@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   X, Users, MessageSquare, Mail, Shield, ShieldCheck, Globe, Send,
   RefreshCw, Download, Trash2, CheckCircle, AlertTriangle, Ban,
@@ -252,13 +252,36 @@ export default function AdminCommandCenter({
     if (isOpen && isAdmin) fetchAllData();
   }, [isOpen, isAdmin, fetchAllData]);
 
-  // Escape key closes modal cleanly
+  const bodyScrollRef = useRef(null);
+
+  // Escape key closes modal cleanly + lock background body scroll on mobile
   useEffect(() => {
     if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
   }, [isOpen, onClose]);
+
+  // Reset scroll to top when switching tabs
+  useEffect(() => {
+    if (bodyScrollRef.current) {
+      bodyScrollRef.current.scrollTop = 0;
+    }
+  }, [activeTab]);
+
+  const handleTabSwitch = (tabId, e) => {
+    setActiveTab(tabId);
+    if (e?.currentTarget?.scrollIntoView) {
+      try {
+        e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      } catch (_) {}
+    }
+  };
 
   if (!isOpen || !isAdmin) return null;
 
@@ -602,11 +625,11 @@ export default function AdminCommandCenter({
 
         {/* Header */}
         <div className="admin-header">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', paddingRight: '34px' }}>
-            <div>
-              <h2 style={{ display: 'flex', alignItems: 'center', gap: '10px', margin: 0 }}>
-                <ShieldCheck size={24} style={{ color: '#38bdf8' }} />
-                {isFr ? 'Centre de Commande Admin v2.0' : 'Admin Command Center v2.0'}
+          <div className="admin-header-row">
+            <div className="admin-header-title">
+              <h2>
+                <ShieldCheck size={22} className="admin-header-icon" />
+                <span>{isFr ? 'Centre de Commande Admin v2.0' : 'Admin Command Center v2.0'}</span>
               </h2>
               <p className="admin-subtitle">
                 {isFr
@@ -614,9 +637,9 @@ export default function AdminCommandCenter({
                   : 'Server-verified Security, Pro Users, Bing / Google Indexing, Newsletter & Audit'}
               </p>
             </div>
-            <button type="button" className="admin-refresh-btn" onClick={fetchAllData} disabled={loading}>
+            <button type="button" className="admin-refresh-btn" onClick={fetchAllData} disabled={loading} title={isFr ? 'Actualiser' : 'Refresh'}>
               <RefreshCw size={15} className={loading ? 'spin-icon' : ''} />
-              {isFr ? 'Actualiser' : 'Refresh'}
+              <span className="admin-refresh-label">{isFr ? 'Actualiser' : 'Refresh'}</span>
             </button>
           </div>
         </div>
@@ -659,28 +682,28 @@ export default function AdminCommandCenter({
         </div>
 
         {/* Navigation Tabs */}
-        <div className="admin-tabs">
-          <button type="button" className={`admin-tab-btn ${activeTab === 'users' ? 'active' : ''}`} onClick={() => setActiveTab('users')}>
-            <Users size={15} /> {isFr ? 'Utilisateurs' : 'Users'} ({users.length})
+        <div className="admin-tabs" role="tablist">
+          <button type="button" role="tab" aria-selected={activeTab === 'users'} className={`admin-tab-btn ${activeTab === 'users' ? 'active' : ''}`} onClick={(e) => handleTabSwitch('users', e)}>
+            <Users size={15} /> <span>{isFr ? 'Utilisateurs' : 'Users'} ({users.length})</span>
           </button>
-          <button type="button" className={`admin-tab-btn ${activeTab === 'seo' ? 'active' : ''}`} onClick={() => setActiveTab('seo')}>
-            <Globe size={15} /> {isFr ? 'SEO & Indexation (Bing / Google)' : 'SEO & Indexing (Bing / Google)'}
+          <button type="button" role="tab" aria-selected={activeTab === 'seo'} className={`admin-tab-btn ${activeTab === 'seo' ? 'active' : ''}`} onClick={(e) => handleTabSwitch('seo', e)}>
+            <Globe size={15} /> <span>{isFr ? 'SEO & Indexation (Bing / Google)' : 'SEO & Indexing (Bing / Google)'}</span>
           </button>
-          <button type="button" className={`admin-tab-btn ${activeTab === 'messages' ? 'active' : ''}`} onClick={() => setActiveTab('messages')}>
-            <MessageSquare size={15} /> {isFr ? 'Messages' : 'Messages'} {unreadMessagesCount > 0 ? `(${unreadMessagesCount})` : ''}
+          <button type="button" role="tab" aria-selected={activeTab === 'messages'} className={`admin-tab-btn ${activeTab === 'messages' ? 'active' : ''}`} onClick={(e) => handleTabSwitch('messages', e)}>
+            <MessageSquare size={15} /> <span>{isFr ? 'Messages' : 'Messages'} {unreadMessagesCount > 0 ? `(${unreadMessagesCount})` : ''}</span>
           </button>
-          <button type="button" className={`admin-tab-btn ${activeTab === 'newsletter' ? 'active' : ''}`} onClick={() => setActiveTab('newsletter')}>
-            <Mail size={15} /> Newsletter ({subscribers.length})
+          <button type="button" role="tab" aria-selected={activeTab === 'newsletter'} className={`admin-tab-btn ${activeTab === 'newsletter' ? 'active' : ''}`} onClick={(e) => handleTabSwitch('newsletter', e)}>
+            <Mail size={15} /> <span>Newsletter ({subscribers.length})</span>
           </button>
-          <button type="button" className={`admin-tab-btn ${activeTab === 'announcements' ? 'active' : ''}`} onClick={() => setActiveTab('announcements')}>
-            <Megaphone size={15} /> {isFr ? 'Bannière & Maintenance' : 'Banner & Maintenance'}
+          <button type="button" role="tab" aria-selected={activeTab === 'announcements'} className={`admin-tab-btn ${activeTab === 'announcements' ? 'active' : ''}`} onClick={(e) => handleTabSwitch('announcements', e)}>
+            <Megaphone size={15} /> <span>{isFr ? 'Bannière & Maintenance' : 'Banner & Maintenance'}</span>
           </button>
-          <button type="button" className={`admin-tab-btn ${activeTab === 'security' ? 'active' : ''}`} onClick={() => setActiveTab('security')}>
-            <Shield size={15} /> {isFr ? 'Sécurité & Audit' : 'Security & Audit'}
+          <button type="button" role="tab" aria-selected={activeTab === 'security'} className={`admin-tab-btn ${activeTab === 'security' ? 'active' : ''}`} onClick={(e) => handleTabSwitch('security', e)}>
+            <Shield size={15} /> <span>{isFr ? 'Sécurité & Audit' : 'Security & Audit'}</span>
           </button>
         </div>
 
-        <div className="admin-body-scroll">
+        <div className="admin-body-scroll" ref={bodyScrollRef}>
           {/* ─── TAB 1: USERS & PRO ─────────────────────────────────────────── */}
           {activeTab === 'users' && (
             <div className="admin-panel-section">
@@ -753,6 +776,14 @@ export default function AdminCommandCenter({
                 </div>
               </div>
 
+              <div className="admin-mobile-user-count">
+                <span>
+                  {isFr
+                    ? `${filteredUsers.length} / ${users.length} utilisateurs`
+                    : `${filteredUsers.length} / ${users.length} users`}
+                </span>
+              </div>
+
               <div className="admin-table-wrap">
                 <table className="admin-table">
                   <thead>
@@ -764,8 +795,12 @@ export default function AdminCommandCenter({
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredUsers.length === 0 ? (
-                      <tr><td colSpan={4} style={{ textAlign: 'center', padding: '24px', color: '#94a3b8' }}>
+                    {loading && users.length === 0 ? (
+                      <tr className="admin-tr-empty"><td colSpan={4} style={{ textAlign: 'center', padding: '24px', color: '#94a3b8' }}>
+                        {isFr ? 'Chargement des utilisateurs...' : 'Loading users...'}
+                      </td></tr>
+                    ) : filteredUsers.length === 0 ? (
+                      <tr className="admin-tr-empty"><td colSpan={4} style={{ textAlign: 'center', padding: '24px', color: '#94a3b8' }}>
                         {isFr ? 'Aucun utilisateur trouvé.' : 'No matching users.'}
                       </td></tr>
                     ) : filteredUsers.map((u) => {
@@ -775,10 +810,10 @@ export default function AdminCommandCenter({
                         ? Math.ceil((new Date(u.premiumUntil).getTime() - Date.now()) / 86400000)
                         : null;
                       return (
-                        <tr key={u.id} className={u.banned ? 'row-banned' : ''}>
-                          <td>
+                        <tr key={u.id} className={`admin-user-row${u.banned ? ' row-banned' : ''}`}>
+                          <td className="admin-td-user">
                             <div className="admin-user-cell">
-                              <strong>{u.email || <em style={{ color: '#94a3b8' }}>(no email)</em>}</strong>
+                              <strong className="admin-user-email">{u.email || <em style={{ color: '#94a3b8' }}>(no email)</em>}</strong>
                               <span className="admin-uid">
                                 {u.id.slice(0, 14)}{u.preRegistered ? ' • VIP PRE-REG' : ''}
                                 {u.email && (
@@ -794,7 +829,7 @@ export default function AdminCommandCenter({
                               </span>
                             </div>
                           </td>
-                          <td>
+                          <td className="admin-td-status">
                             {u.banned ? (
                               <span className="badge-status badge-banned">{isFr ? 'SUSPENDU' : 'BANNED'}</span>
                             ) : activePro ? (
@@ -807,11 +842,11 @@ export default function AdminCommandCenter({
                               <span className="badge-status badge-free">{isFr ? 'GRATUIT' : 'FREE'}</span>
                             )}
                           </td>
-                          <td style={{ fontSize: '0.82rem', color: '#cbd5e1' }}>
+                          <td className="admin-td-exports" style={{ fontSize: '0.82rem', color: '#cbd5e1' }}>
                             <div>{u.freeExportsUsed || 0} / 5 {isFr ? 'gratuits' : 'free'}</div>
                             {u.hasExportCredit && <span className="badge-credit">+1 Credit</span>}
                           </td>
-                          <td>
+                          <td className="admin-td-actions">
                             <div className="admin-actions-row">
                               <button type="button" className="btn-xs btn-pro" onClick={() => handleGrantPremium(u.id, 30)}>+30d</button>
                               <button type="button" className="btn-xs btn-pro" onClick={() => handleGrantPremium(u.id, 365)}>+1y</button>
@@ -1019,7 +1054,7 @@ export default function AdminCommandCenter({
           {/* ─── TAB 4: NEWSLETTER ──────────────────────────────────────────── */}
           {activeTab === 'newsletter' && (
             <div className="admin-panel-section">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+              <div className="admin-section-hdr">
                 <h3 style={{ margin: 0, fontSize: '0.95rem' }}>
                   {isFr ? `Abonnés Newsletter (${subscribers.length})` : `Newsletter Subscribers (${subscribers.length})`}
                 </h3>
@@ -1043,8 +1078,8 @@ export default function AdminCommandCenter({
               ) : (
                 <div className="audit-list">
                   {subscribers.map((s) => (
-                    <div key={s.id} className="audit-row">
-                      <strong>{s.email}</strong>
+                    <div key={s.id} className="audit-row admin-sub-row">
+                      <strong className="admin-sub-email">{s.email}</strong>
                       <span className="audit-time">{s.lang ? s.lang.toUpperCase() : ''} • {String(s.timestamp || '').slice(0, 19).replace('T', ' ')}</span>
                       <button type="button" className="btn-xs btn-danger" onClick={() => handleDeleteSubscriber(s.id)}>
                         <Trash2 size={12} />
