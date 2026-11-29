@@ -5,8 +5,10 @@
 const PAINTER_DB_NAME = 'studiosPro3MFPainterDB';
 const PAINTER_STORE_NAME = 'autosave';
 const PAINTER_SAVE_KEY = 'latest_session';
+const PAINTER_GEO_KEY = 'latest_geo';
 let autoSaveTimer = null;
 let autoSaveDirty = false;
+let lastSavedGeoGen = -1;
 let currentModelTitle = 'StudiosPro Model';
 
 function markProjectDirty(modelTitle) {
@@ -58,12 +60,25 @@ async function saveProjectToIndexedDB(silent = false) {
     let db = null;
     try {
         db = await openPainterDB();
+        const curGen = (typeof currentGeoGen === 'number') ? currentGeoGen : 0;
+        const needGeoWrite = (curGen !== lastSavedGeoGen);
+
+        const v4State = {
+            flushMatrixMap: (typeof flushMatrixMap !== 'undefined' && flushMatrixMap) ? { ...flushMatrixMap } : {},
+            flushMultiplier: typeof flushMultiplier === 'number' ? flushMultiplier : 1.0,
+            flushIntoInfill: typeof flushIntoInfill === 'boolean' ? flushIntoInfill : false,
+            activePrintBedId: typeof activePrintBedId === 'string' ? activePrintBedId : 'bambu_x1c',
+            multiCopyCount: typeof multiCopyCount === 'number' ? multiCopyCount : 1,
+            activePBRFinish: typeof activePBRFinish === 'string' ? activePBRFinish : 'auto'
+        };
+
         const payload = {
-            version: 3,
+            version: 4,
             savedAt: Date.now(),
             hasUserEdits: true,
             modelTitle: currentModelTitle,
-            positions: new Float32Array(posAttr.array),
+            geoGen: curGen,
+            triCount: triangleColors.length,
             triangleColors: new Uint8Array(triangleColors),
             filamentSlots: filamentSlots.map(s => ({
                 id: s.id,
@@ -72,22 +87,31 @@ async function saveProjectToIndexedDB(silent = false) {
                 name: String(s.name || '').slice(0, 40),
                 type: s.type || 'PLA Basic',
                 brand: s.brand || 'Generic',
+                td: typeof s.td === 'number' ? s.td : undefined,
                 visible: s.visible !== false
             })),
             activeSlotIndex: typeof activeSlotIndex === 'number' ? activeSlotIndex : 0,
             cameraPos: camera ? [camera.position.x, camera.position.y, camera.position.z] : null,
-            cameraTarget: controls ? [controls.target.x, controls.target.y, controls.target.z] : null
+            cameraTarget: controls ? [controls.target.x, controls.target.y, controls.target.z] : null,
+            v4State
         };
 
         await new Promise((resolve, reject) => {
             const tx = db.transaction(PAINTER_STORE_NAME, 'readwrite');
             const store = tx.objectStore(PAINTER_STORE_NAME);
+            if (needGeoWrite) {
+                store.put({
+                    geoGen: curGen,
+                    positions: new Float32Array(posAttr.array)
+                }, PAINTER_GEO_KEY);
+            }
             store.put(payload, PAINTER_SAVE_KEY);
             tx.oncomplete = () => resolve(true);
             tx.onerror = (e) => reject(e.target.error || new Error('IDB write error'));
             tx.onabort = (e) => reject(e.target.error || new Error('IDB write aborted'));
         });
 
+        lastSavedGeoGen = curGen;
         autoSaveDirty = false;
         updateSaveIndicator(payload.savedAt);
         if (!silent && typeof showToast === 'function') {
@@ -125,18 +149,28 @@ function updateSaveIndicator(timestampMs) {
     el.title = `Last saved at ${hh}:${mm}`;
 }
 
+async function _readSavedSessionAndGeo(db) {
+    return new Promise((resolve) => {
+        const tx = db.transaction(PAINTER_STORE_NAME, 'readonly');
+        const store = tx.objectStore(PAINTER_STORE_NAME);
+        let saved = null, geoRec = null;
+        const r1 = store.get(PAINTER_SAVE_KEY);
+        const r2 = store.get(PAINTER_GEO_KEY);
+        r1.onsuccess = () => { saved = r1.result || null; };
+        r2.onsuccess = () => { geoRec = r2.result || null; };
+        tx.oncomplete = () => resolve({ saved, geoRec });
+        tx.onerror = () => resolve({ saved: null, geoRec: null });
+    });
+}
+
 async function checkSavedProjectBanner() {
     let db = null;
     try {
         db = await openPainterDB();
-        const saved = await new Promise((resolve) => {
-            const tx = db.transaction(PAINTER_STORE_NAME, 'readonly');
-            const req = tx.objectStore(PAINTER_STORE_NAME).get(PAINTER_SAVE_KEY);
-            req.onsuccess = () => resolve(req.result || null);
-            req.onerror = () => resolve(null);
-        });
+        const { saved, geoRec } = await _readSavedSessionAndGeo(db);
+        const positions = (saved && saved.positions) ? saved.positions : (geoRec && geoRec.positions ? geoRec.positions : null);
 
-        if (!saved || !saved.positions || !saved.triangleColors || saved.triangleColors.length === 0) return;
+        if (!saved || !positions || !saved.triangleColors || saved.triangleColors.length === 0) return;
         // Only offer restore banner if the session had actual user edits (not untouched default demo!)
         if (saved.version >= 3 && !saved.hasUserEdits) return;
         let nonZero = 0;
@@ -166,14 +200,10 @@ async function restoreSavedProject() {
     let db = null;
     try {
         db = await openPainterDB();
-        const saved = await new Promise((resolve) => {
-            const tx = db.transaction(PAINTER_STORE_NAME, 'readonly');
-            const req = tx.objectStore(PAINTER_STORE_NAME).get(PAINTER_SAVE_KEY);
-            req.onsuccess = () => resolve(req.result || null);
-            req.onerror = () => resolve(null);
-        });
+        const { saved, geoRec } = await _readSavedSessionAndGeo(db);
+        const positions = (saved && saved.positions) ? saved.positions : (geoRec && geoRec.positions ? geoRec.positions : null);
 
-        if (!saved || !saved.positions || !saved.triangleColors) {
+        if (!saved || !positions || !saved.triangleColors) {
             if (typeof showToast === 'function') showToast('No saved session found');
             return false;
         }
@@ -182,7 +212,7 @@ async function restoreSavedProject() {
             filamentSlots.length = 0;
             saved.filamentSlots.slice(0, 16).forEach((s, idx) => {
                 const safeCol = typeof normalizeHex === 'function' ? normalizeHex(s.color || s.hex) : (s.color || '#FFFFFF');
-                filamentSlots.push({
+                const slotEntry = {
                     id: idx + 1,
                     color: safeCol,
                     hex: safeCol,
@@ -190,7 +220,9 @@ async function restoreSavedProject() {
                     type: String(s.type || 'PLA Basic').slice(0, 32),
                     brand: String(s.brand || 'Generic').slice(0, 32),
                     visible: s.visible !== false
-                });
+                };
+                if (typeof s.td === 'number' && Number.isFinite(s.td)) slotEntry.td = s.td;
+                filamentSlots.push(slotEntry);
             });
             activeSlotIndex = Math.max(0, Math.min(filamentSlots.length - 1, parseInt(saved.activeSlotIndex, 10) || 0));
             if (typeof refreshSlotRgbFloats === 'function') refreshSlotRgbFloats();
@@ -198,11 +230,11 @@ async function restoreSavedProject() {
         }
 
         const geom = new THREE.BufferGeometry();
-        geom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(saved.positions), 3));
+        geom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
         geom.computeVertexNormals();
         geom.computeBoundingBox();
 
-        const triCount = Math.floor(saved.positions.length / 9);
+        const triCount = Math.floor(positions.length / 9);
         const restoredColors = new Uint8Array(triCount);
         restoredColors.set(saved.triangleColors.subarray(0, triCount));
         for (let i = 0; i < restoredColors.length; i++) {
@@ -214,6 +246,35 @@ async function restoreSavedProject() {
         }
         currentModelTitle = String(saved.modelTitle || 'Restored Model').slice(0, 80);
 
+        // Restore V4 Pro settings (Flush Matrix, Bed Preset, Multi-Copy, PBR Finish)
+        if (saved.v4State && typeof saved.v4State === 'object') {
+            const st = saved.v4State;
+            if (typeof flushMatrixMap !== 'undefined' && st.flushMatrixMap && typeof st.flushMatrixMap === 'object') {
+                flushMatrixMap = { ...st.flushMatrixMap };
+            }
+            if (typeof setFlushMultiplier === 'function' && typeof st.flushMultiplier === 'number') {
+                setFlushMultiplier(st.flushMultiplier);
+            }
+            if (typeof toggleFlushIntoInfill === 'function' && typeof st.flushIntoInfill === 'boolean') {
+                toggleFlushIntoInfill(st.flushIntoInfill);
+            }
+            if (typeof setPrintBedPreset === 'function' && typeof st.activePrintBedId === 'string') {
+                const sel = document.getElementById('select-print-bed');
+                if (sel) sel.value = st.activePrintBedId;
+                setPrintBedPreset(st.activePrintBedId);
+            }
+            if (typeof setMultiCopyCount === 'function' && typeof st.multiCopyCount === 'number') {
+                const sl = document.getElementById('slider-multicopy-count');
+                if (sl) sl.value = st.multiCopyCount;
+                setMultiCopyCount(st.multiCopyCount);
+            }
+            if (typeof setActivePBRFinish === 'function' && typeof st.activePBRFinish === 'string') {
+                const sel = document.getElementById('select-pbr-finish');
+                if (sel) sel.value = st.activePBRFinish;
+                setActivePBRFinish(st.activePBRFinish);
+            }
+        }
+
         if (Array.isArray(saved.cameraPos) && saved.cameraPos.length === 3 && camera && controls) {
             camera.position.set(saved.cameraPos[0], saved.cameraPos[1], saved.cameraPos[2]);
             if (Array.isArray(saved.cameraTarget) && saved.cameraTarget.length === 3) {
@@ -222,6 +283,7 @@ async function restoreSavedProject() {
             controls.update();
         }
 
+        lastSavedGeoGen = (typeof currentGeoGen === 'number') ? currentGeoGen : -1;
         const banner = document.getElementById('recovery-banner');
         if (banner) banner.style.display = 'none';
         updateSaveIndicator(saved.savedAt);
@@ -243,12 +305,15 @@ async function dismissRecoveryBanner() {
 async function clearSavedProject() {
     clearTimeout(autoSaveTimer);
     autoSaveDirty = false;
+    lastSavedGeoGen = -1;
     let db = null;
     try {
         db = await openPainterDB();
         await new Promise((resolve) => {
             const tx = db.transaction(PAINTER_STORE_NAME, 'readwrite');
-            tx.objectStore(PAINTER_STORE_NAME).delete(PAINTER_SAVE_KEY);
+            const store = tx.objectStore(PAINTER_STORE_NAME);
+            store.delete(PAINTER_SAVE_KEY);
+            store.delete(PAINTER_GEO_KEY);
             tx.oncomplete = () => resolve();
             tx.onerror = () => resolve();
             tx.onabort = () => resolve();
@@ -262,13 +327,50 @@ async function clearSavedProject() {
 }
 
 // ==========================================
-// STUDIOS-PRO LICENSE & PAYWALL BRIDGE (HARDENED)
+// STUDIOS-PRO LICENSE & PAYWALL BRIDGE (HARDENED v4.0)
 // ==========================================
 
 function initStudiosProBridge() {
     const STUDIO_REF = 'multicolor-3mf-painter';
+    const urlParams = new URLSearchParams(window.location.search);
+    const isEmbedParam = urlParams.get('embed') === 'true' || urlParams.get('embed') === '1';
     const isEmbedded = (window.self !== window.top);
-    const channel = (isEmbedded && typeof BroadcastChannel !== 'undefined')
+
+    function isTrustedOrigin(origin) {
+        if (!origin || origin === 'null') return false;
+        if (origin === window.location.origin) return true;
+        if (origin === 'https://studios-pro.com' || origin === 'https://www.studios-pro.com') return true;
+        if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return true;
+        return false;
+    }
+
+    // Resolve strict parent origin (NEVER wildcard '*') and detect 3rd-party external embeds!
+    let resolvedParentOrigin = (window.location.origin && window.location.origin !== 'null')
+        ? window.location.origin
+        : 'https://studios-pro.com';
+    let isTrustedHostEmbed = false;
+    if (isEmbedded) {
+        try {
+            if (window.parent && window.parent.location && window.parent.location.origin) {
+                resolvedParentOrigin = window.parent.location.origin;
+                isTrustedHostEmbed = isTrustedOrigin(resolvedParentOrigin);
+            }
+        } catch (_) {
+            // Cross-origin iframe — inspect document.referrer
+            if (document.referrer) {
+                try {
+                    const refOrigin = new URL(document.referrer).origin;
+                    if (isTrustedOrigin(refOrigin)) {
+                        resolvedParentOrigin = refOrigin;
+                        isTrustedHostEmbed = true;
+                    }
+                } catch (__) {}
+            }
+        }
+    }
+    const useHostBridge = isEmbedded && isTrustedHostEmbed && !isEmbedParam;
+
+    const channel = (useHostBridge && typeof BroadcastChannel !== 'undefined')
         ? new BroadcastChannel('studios_pro_channel')
         : null;
 
@@ -281,35 +383,23 @@ function initStudiosProBridge() {
     // Read-only accessor so watermark/UI checks work without allowing console spoofing
     window.isStudiosProPremium = function () { return isPremiumUser === true; };
 
-    function isTrustedOrigin(origin) {
-        if (!origin) return true;
-        if (origin === window.location.origin) return true;
-        if (origin === 'https://studios-pro.com' || origin === 'https://www.studios-pro.com') return true;
-        if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return true;
-        return false;
-    }
-
     function postToHost(msg) {
+        if (!useHostBridge) return;
         const envelope = {
             ...msg,
             _msgId: `${STUDIO_REF}_${Date.now()}_${++msgSeq}`
         };
-        if (channel && isEmbedded) {
+        if (channel) {
             try { channel.postMessage(envelope); } catch (_) {}
         }
-        if (isEmbedded && window.parent) {
-            const targetOrigin = (window.location.origin && window.location.origin !== 'null')
-                ? window.location.origin
-                : '*';
-            try { window.parent.postMessage(envelope, targetOrigin); } catch (_) {
-                try { window.parent.postMessage(envelope, '*'); } catch (__) {}
-            }
+        if (window.parent && resolvedParentOrigin) {
+            try { window.parent.postMessage(envelope, resolvedParentOrigin); } catch (_) {}
         }
     }
     window.studiosProPostToHost = postToHost;
 
-    // Request current user status immediately when embedded
-    if (isEmbedded) {
+    // Request current user status immediately when embedded inside Studios-Pro host
+    if (useHostBridge) {
         postToHost({ type: 'GET_USER_STATUS' });
     }
 
@@ -322,7 +412,7 @@ function initStudiosProBridge() {
             .then(() => {
                 if (!isPremiumUser) {
                     isAllowed = false;
-                    if (isEmbedded) postToHost({ type: 'EXPORT_COMPLETED' });
+                    if (useHostBridge) postToHost({ type: 'EXPORT_COMPLETED' });
                 }
             })
             .catch((err) => {
@@ -356,22 +446,29 @@ function initStudiosProBridge() {
         channel.onmessage = (e) => { if (e && e.data) handleHostMessage(e.data); };
     }
     window.addEventListener('message', (e) => {
-    if (e.origin !== window.location.origin) return;
         if (!e || !e.data || !isTrustedOrigin(e.origin)) return;
         handleHostMessage(e.data);
     });
 
-    // Back button closes embedded iframe cleanly or navigates home standalone
+    // Back button closes embedded Studios-Pro iframe cleanly, hides on 3rd-party ?embed=true, or navigates home standalone
     const backBtn = document.getElementById('back-btn');
     if (backBtn) {
-        backBtn.onclick = function (e) {
-            if (e) { e.preventDefault(); e.stopPropagation(); }
-            if (isEmbedded) {
-                postToHost({ type: 'CLOSE_STUDIO' });
-            } else {
-                window.location.href = '/';
-            }
-        };
+        if (isEmbedParam || (isEmbedded && !isTrustedHostEmbed)) {
+            backBtn.style.display = 'none';
+        } else {
+            backBtn.onclick = async function (e) {
+                if (e) { e.preventDefault(); e.stopPropagation(); }
+                if (autoSaveDirty) {
+                    clearTimeout(autoSaveTimer);
+                    try { await saveProjectToIndexedDB(true); } catch (_) {}
+                }
+                if (useHostBridge) {
+                    postToHost({ type: 'CLOSE_STUDIO' });
+                } else {
+                    window.location.href = '/';
+                }
+            };
+        }
     }
 
     // Standalone local fallback modal buttons
@@ -388,13 +485,13 @@ function initStudiosProBridge() {
     }
     if (upgradeProBtn) {
         upgradeProBtn.onclick = () => {
-            if (isEmbedded) {
+            if (useHostBridge) {
                 postToHost({
                     type: 'START_STRIPE_PAYMENT',
                     payload: { type: 'premium', ref: STUDIO_REF }
                 });
             } else {
-                window.location.href = `https://studios-pro.com/?ref=${STUDIO_REF}&upgrade=pro`;
+                window.open(`https://studios-pro.com/?ref=${STUDIO_REF}&upgrade=pro`, '_blank', 'noopener');
             }
         };
     }
@@ -410,7 +507,7 @@ function initStudiosProBridge() {
 
         pendingAction = actionCallback;
 
-        if (isEmbedded) {
+        if (useHostBridge) {
             postToHost({
                 type: 'TRIGGER_PAYMENT_MODAL',
                 payload: { ref: STUDIO_REF, forcePremium: !!forcePremium }
@@ -443,7 +540,7 @@ function initStudiosProBridge() {
     };
 
     // Approved Paywall Policy:
-    // PAYWALLED = Production 3D/Client exports (.3mf, .stl ZIP, .obj ZIP, Snap-Fit Kit, Batch .3mf ZIP, HTML 3D Client Proof, 4K Mockups)
+    // PAYWALLED = Production 3D/Client exports (.3mf, .stl ZIP, .obj ZIP, .glb PBR, Snap-Fit Kit, Batch .3mf ZIP, HTML 3D Client Proof, 4K Mockups)
     // 100% FREE = .sp3mf project save/load, AR Preview, watermarked PNG Snapshot, watermarked Time-Lapse Video, Turntable, Spool Rack backup
     [
         'exportBambu3MF',
@@ -451,6 +548,7 @@ function initStudiosProBridge() {
         'exportSingleMesh3MF',
         'exportSeparateSTLs',
         'exportOBJ',
+        'exportColoredGLB',
         'executeSplitterExport',
         'executeBatchName3MFExport',
         'exportStandaloneHTML3D',

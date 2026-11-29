@@ -160,6 +160,8 @@ function updateStampHudLabel() {
 let lastStampHit = null;
 
 function adjustActiveStampTransform(deltaRotDeg, scaleMult) {
+    // Preserve lastStampHit across buildStampGhostFromCanvas() -> clearStampGhost() so 3D ghost stays visible!
+    const savedHit = lastStampHit;
     if (isTextStampingMode) {
         pendingTextConfig.rotation = ((pendingTextConfig.rotation || 0) + deltaRotDeg + 360) % 360;
         if (pendingTextConfig.rotation > 180) pendingTextConfig.rotation -= 360;
@@ -196,8 +198,11 @@ function adjustActiveStampTransform(deltaRotDeg, scaleMult) {
         const rendered = renderTextToBitmapCanvas({ ...pendingBatchConfig, text: pendingBatchConfig.sampleName || 'SAMPLE' });
         buildStampGhostFromCanvas(rendered.previewCanvas, rendered.physW, rendered.physH, 'batch');
     }
-    // Keep 3D ghost visible at last hovered hit immediately without needing mouse wiggle!
-    if (lastStampHit) updateStampGhostAtHit(lastStampHit);
+    // Restore and reposition 3D ghost immediately without needing mouse wiggle!
+    if (savedHit) {
+        lastStampHit = savedHit;
+        updateStampGhostAtHit(savedHit);
+    }
 }
 
 function computeStampBasis(hit, rotationDeg = 0) {
@@ -246,31 +251,35 @@ function updateStampGhostAtHit(hit) {
 }
 
 // ==========================================
-// 🧱 CORE WATERTIGHT STAMP ENGINE (EMBOSS / FLUSH INLAY / SURFACE PAINT / ENGRAVE)
-// FIXED: Outward normals on ALL 4 side walls, cliff-safe conformal projection,
-// cylindrical 360° wrap, matched watertight per-pixel quads (zero T-junctions!),
-// Rivara high-res surface paint, wall-safe welded engrave!
+// 🧱 CORE WATERTIGHT STAMP ENGINE v4.0 (EMBOSS / 0mm FLUSH PEI INLAY / SURFACE PAINT / SDF-SAFE ENGRAVE)
+// ZERO internal coplanar walls on flat Greedy Meshing, local-normal Conformal Wrap,
+// trimmed-core Cylindrical 360° Wrap, SDF thin-wall engraving protection, and ultra-fast Batch mode!
 // ==========================================
 function applyBinaryMaskStampToSurface(maskBits, W, H, physW, physH, opts, hit, successToast) {
     const mode = opts.mode || 'emboss'; // 'emboss' | 'inlay' | 'surface' | 'paint' | 'engrave'
     const targetSlot = opts.slot !== undefined ? opts.slot : activeSlotIndex;
-    const rgb = slotRgbFloats[targetSlot] || opts.rgb || [0.97, 0.98, 0.99];
     const depthMm = Math.max(0.2, Math.min(4.0, parseFloat(opts.depth) || 1.2));
     const rotationDeg = parseFloat(opts.rotation) || 0;
     const wrapMode = opts.wrap || 'conformal'; // 'flat' | 'conformal' | 'cylindrical'
     const skipHistoryCommit = !!opts.skipHistoryCommit;
     const suppressToast = !!opts.suppressToast;
+    const fastBatch = !!opts.fastBatch; // Returns { positions, colors } without rebuilding scene/BVH/topology!
+
+    if (!fastBatch && typeof _clearActiveOverlaysForPaint === 'function') {
+        _clearActiveOverlaysForPaint();
+    }
 
     const hitLocalPoint = currentMesh.worldToLocal(hit.point.clone());
     const { T, B, N } = computeStampBasis(hit, rotationDeg);
     const isSolid = (px, py) => (px >= 0 && px < W && py >= 0 && py < H) && maskBits[py * W + px] === 1;
 
     // ---------------------------------------------------------
-    // MODE A: 'surface' / 'paint' / 'engrave' -> Rivara Local Refinement + Paint / Welded Carve
+    // MODE A: 'surface' / 'paint' / 'engrave' -> Rivara Local Refinement + Paint / SDF-Safe Welded Carve
     // ---------------------------------------------------------
     if (mode === 'surface' || mode === 'paint' || mode === 'engrave') {
         const stampRad = Math.hypot(physW * 0.5, physH * 0.5) * 1.12;
-        if (spatialGrid) {
+        let didSubdivide = false;
+        if (!fastBatch && spatialGrid) {
             const targetEdge = Math.max(0.24, Math.min(physW, physH) * 0.045, 0.32);
             const maxESq = targetEdge * targetEdge;
             for (let pass = 0; pass < 4; pass++) {
@@ -291,26 +300,32 @@ function applyBinaryMaskStampToSurface(maskBits, W, H, physW, physH, opts, hit, 
                     if (e0 > maxESq || e1 > maxESq || e2 > maxESq) toSplit.add(f);
                 });
                 if (toSplit.size === 0 || !subdivideFacesLocal(toSplit, 1, true)) break;
+                didSubdivide = true;
             }
         }
 
         const geom = currentMesh.geometry;
         const posAttr = geom.attributes.position;
-        const pos = posAttr.array;
-        const faceCount = (posAttr.count / 3) | 0;
+        const pos = fastBatch ? new Float32Array(posAttr.array) : posAttr.array;
+        const outColors = fastBatch ? new Uint8Array(triangleColors) : triangleColors;
+        const faceCount = (pos.length / 9) | 0;
         if (!meshTopology || meshTopology.faceCount !== faceCount) {
             meshTopology = buildMeshTopology(geom);
         }
 
+        // Compute SDF wall thickness once for thin-wall-safe engraving (prevents punching through 2mm mug/shell walls!)
+        if (mode === 'engrave' && (!wallThicknessScores || wallThicknessScores.length !== faceCount) && typeof computeFastBVHAmbientOcclusion === 'function') {
+            computeFastBVHAmbientOcclusion(6);
+        }
+
         const fn = meshTopology.faceNormals;
-        const engravedVids = new Set();
+        const engravedVidDepth = new Map();
         let paintedFaces = 0;
 
         const evalPointInMask = (vx, vy, vz) => {
             const dx = vx - hitLocalPoint.x;
             const dy = vy - hitLocalPoint.y;
             const dz = vz - hitLocalPoint.z;
-            // Reject faces far in front or behind the hit surface (prevents bleeding onto arms/legs!)
             const depthOff = Math.abs(dx * N.x + dy * N.y + dz * N.z);
             if (depthOff > Math.max(physW, physH) * 0.45 + 3.0) return false;
             const lx = dx * T.x + dy * T.y + dz * T.z;
@@ -326,31 +341,38 @@ function applyBinaryMaskStampToSurface(maskBits, W, H, physW, physH, opts, hit, 
             if (dot < 0.25) return;
 
             const p = f * 9;
-            const cx = spatialGrid.faceCenters[f3], cy = spatialGrid.faceCenters[f3 + 1], cz = spatialGrid.faceCenters[f3 + 2];
-            // 4-point supersampled hit test for clean sharp boundaries
+            const cx = (pos[p] + pos[p + 3] + pos[p + 6]) * 0.3333333333;
+            const cy = (pos[p + 1] + pos[p + 4] + pos[p + 7]) * 0.3333333333;
+            const cz = (pos[p + 2] + pos[p + 5] + pos[p + 8]) * 0.3333333333;
             const votes = (evalPointInMask(cx, cy, cz) ? 2 : 0)
                 + (evalPointInMask(pos[p], pos[p + 1], pos[p + 2]) ? 1 : 0)
                 + (evalPointInMask(pos[p + 3], pos[p + 4], pos[p + 5]) ? 1 : 0)
                 + (evalPointInMask(pos[p + 6], pos[p + 7], pos[p + 8]) ? 1 : 0);
 
             if (votes >= 2) {
-                triangleColors[f] = targetSlot;
+                outColors[f] = targetSlot;
                 paintedFaces++;
                 if (mode === 'engrave' && meshTopology.vertIds) {
-                    engravedVids.add(meshTopology.vertIds[f * 3]);
-                    engravedVids.add(meshTopology.vertIds[f * 3 + 1]);
-                    engravedVids.add(meshTopology.vertIds[f * 3 + 2]);
+                    let localSafe = depthMm;
+                    if (wallThicknessScores && f < wallThicknessScores.length) {
+                        localSafe = Math.min(depthMm, Math.max(0.12, wallThicknessScores[f] * 0.35));
+                    }
+                    for (let k = 0; k < 3; k++) {
+                        const vid = meshTopology.vertIds[f * 3 + k];
+                        const prev = engravedVidDepth.get(vid);
+                        if (prev === undefined || localSafe < prev) engravedVidDepth.set(vid, localSafe);
+                    }
                 }
             }
         });
 
-        // Watertight welded vertex engraving with safe thickness cap (never punctures thin walls!)
-        if (mode === 'engrave' && engravedVids.size > 0 && meshTopology.weldedVertIndices) {
+        if (mode === 'engrave' && engravedVidDepth.size > 0 && meshTopology.weldedVertIndices) {
             geom.computeBoundingBox();
             const bSize = new THREE.Vector3();
             geom.boundingBox.getSize(bSize);
-            const safeDepth = Math.min(depthMm, Math.max(0.35, Math.min(bSize.x, bSize.y, bSize.z) * 0.22));
-            for (const vid of engravedVids) {
+            const globalCap = Math.min(depthMm, Math.max(0.35, Math.min(bSize.x, bSize.y, bSize.z) * 0.22));
+            for (const [vid, localSafe] of engravedVidDepth.entries()) {
+                const safeDepth = Math.min(globalCap, localSafe);
                 const copies = meshTopology.weldedVertIndices[vid];
                 const dx = -N.x * safeDepth;
                 const dy = -N.y * safeDepth;
@@ -360,18 +382,31 @@ function applyBinaryMaskStampToSurface(maskBits, W, H, physW, physH, opts, hit, 
                     pos[vi] += dx; pos[vi + 1] += dy; pos[vi + 2] += dz;
                 }
             }
-            posAttr.needsUpdate = true;
-            geom.computeVertexNormals();
-            if (geom.disposeBoundsTree) geom.disposeBoundsTree();
-            if (geom.computeBoundsTree) geom.computeBoundsTree();
-            spatialGrid = new SpatialGrid(geom, 32);
-            meshTopology = buildMeshTopology(geom);
-            currentGeoGen++;
+            if (!fastBatch) {
+                posAttr.needsUpdate = true;
+                geom.computeVertexNormals();
+                if (geom.disposeBoundsTree) geom.disposeBoundsTree();
+                if (geom.computeBoundsTree) geom.computeBoundsTree();
+                spatialGrid = new SpatialGrid(geom, 32);
+                meshTopology = buildMeshTopology(geom);
+                aoScores = null;
+                wallThicknessScores = null;
+                currentGeoGen++;
+            }
         }
 
-        precomputeGeometryMetrics(geom);
+        if (fastBatch) {
+            return { ok: paintedFaces > 0, positions: pos, colors: outColors };
+        }
+
+        if (didSubdivide || mode === 'engrave') precomputeGeometryMetrics(geom);
 
         if (paintedFaces === 0) {
+            // Keep Undo history consistent if subdivision already mutated geometry!
+            if (didSubdivide) {
+                updateMeshVisualColors();
+                if (!skipHistoryCommit) commitHistory(true);
+            }
             if (!suppressToast) showToast(currentLang === 'fr' ? "Zone trop petite ou hors surface pour imprimer ce motif." : "Area too small or off-surface to stamp motif.");
             return false;
         }
@@ -382,30 +417,55 @@ function applyBinaryMaskStampToSurface(maskBits, W, H, physW, physH, opts, hit, 
     }
 
     // ---------------------------------------------------------
-    // MODE B: 'emboss' (+depthMm raised) OR 'inlay' (#1 Flush 0mm PEI Inlay!)
-    // GUARANTEED OUTWARD NORMALS + #10 GREEDY-MESH FLAT OPTIMIZER (85–95% FEWER TRIS!)
+    // MODE B: 'emboss' (+depthMm raised) OR 'inlay' (0mm Flush PEI Inlay — ZERO Z-Fighting!)
+    // 100% MANIFOLD OUTER-PERIMETER GREEDY MESHING (ZERO INTERNAL WALLS!)
     // ---------------------------------------------------------
     const isInlay = (mode === 'inlay');
     const extrudeZ = (typeof opts.exactExtrudeZ === 'number')
         ? opts.exactExtrudeZ
-        : (isInlay ? 0.04 : depthMm);
+        : (isInlay ? 0.015 : depthMm);
     const baseEmbedZ = (typeof opts.exactBaseZ === 'number')
         ? opts.exactBaseZ
-        : (isInlay ? -Math.min(0.8, Math.max(0.4, depthMm * 0.5)) : -0.18);
+        : (isInlay ? -Math.min(0.8, Math.max(0.45, depthMm * 0.55)) : -0.18);
 
-    // 1. Sample surface depth grid safely (flat / conformal / cylindrical)
+    // 1. Sample surface depth & local normal grid safely (flat / conformal / cylindrical)
     const gridN = (W + 1) * (H + 1);
     const surfOffsets = new Float32Array(gridN);
+    const surfNorms = new Float32Array(gridN * 3);
+    for (let i = 0; i < gridN; i++) {
+        surfNorms[i * 3] = N.x; surfNorms[i * 3 + 1] = N.y; surfNorms[i * 3 + 2] = N.z;
+    }
     const validCorner = new Uint8Array(gridN);
     validCorner.fill(1);
 
-    // For cylindrical wrap (#6), estimate cylinder center & radius around model Y axis
+    // For cylindrical wrap (#6), estimate TRUE core cylinder center from horizontal slice near hitLocalPoint.y
+    // (avoids skew from mug handles, arms, or side protrusions!)
     let cylCenterX = 0, cylCenterZ = 0, cylRadius = 15, cylAngle0 = 0;
     if (wrapMode === 'cylindrical') {
-        currentMesh.geometry.computeBoundingBox();
-        const box = currentMesh.geometry.boundingBox;
-        cylCenterX = (box.min.x + box.max.x) * 0.5;
-        cylCenterZ = (box.min.z + box.max.z) * 0.5;
+        const gPos = currentMesh.geometry.attributes.position.array;
+        const bandH = Math.max(2.0, physH * 0.35);
+        const xs = [], zs = [];
+        const step = Math.max(3, Math.floor((gPos.length / 3) / 1800) * 3);
+        for (let i = 0; i < gPos.length; i += step) {
+            if (Math.abs(gPos[i + 1] - hitLocalPoint.y) <= bandH) {
+                xs.push(gPos[i]);
+                zs.push(gPos[i + 2]);
+            }
+        }
+        if (xs.length >= 16) {
+            xs.sort((a, b) => a - b);
+            zs.sort((a, b) => a - b);
+            // Trimmed midrange (10%..90%) ignores thin side handles cleanly!
+            const lo = Math.floor(xs.length * 0.10);
+            const hi = Math.max(lo + 1, Math.floor(xs.length * 0.90) - 1);
+            cylCenterX = (xs[lo] + xs[hi]) * 0.5;
+            cylCenterZ = (zs[lo] + zs[hi]) * 0.5;
+        } else {
+            currentMesh.geometry.computeBoundingBox();
+            const box = currentMesh.geometry.boundingBox;
+            cylCenterX = (box.min.x + box.max.x) * 0.5;
+            cylCenterZ = (box.min.z + box.max.z) * 0.5;
+        }
         const rx = hitLocalPoint.x - cylCenterX;
         const rz = hitLocalPoint.z - cylCenterZ;
         cylRadius = Math.max(4.0, Math.hypot(rx, rz));
@@ -417,8 +477,8 @@ function applyBinaryMaskStampToSurface(maskBits, W, H, physW, physH, opts, hit, 
         localRay.firstHitOnly = true;
         const tmpOrigin = new THREE.Vector3();
         const rayDirWorld = N.clone().negate().transformDirection(currentMesh.matrixWorld).normalize();
-        const probeDist = Math.max(physW, physH) * 0.35 + 4.0;
-        const maxJumpFromHit = Math.max(1.8, Math.min(physW, physH) * 0.25);
+        const probeDist = Math.max(physW, physH) * 0.45 + 4.0;
+        const maxJumpFromHit = Math.max(2.5, Math.max(physW, physH) * 0.45);
 
         for (let gy = 0; gy <= H; gy++) {
             for (let gx = 0; gx <= W; gx++) {
@@ -432,11 +492,18 @@ function applyBinaryMaskStampToSurface(maskBits, W, H, physW, physH, opts, hit, 
                 if (hits.length > 0) {
                     const hLoc = currentMesh.worldToLocal(hits[0].point.clone());
                     const relZ = hLoc.sub(hitLocalPoint).dot(N);
-                    // Also check hit normal aligns roughly with N so we don't snap onto perpendicular side walls/arms!
                     const hNorm = hits[0].face ? hits[0].face.normal : N;
                     const nDot = hNorm.x * N.x + hNorm.y * N.y + hNorm.z * N.z;
-                    if (Math.abs(relZ) <= maxJumpFromHit && nDot >= 0.35) {
+                    if (Math.abs(relZ) <= maxJumpFromHit && nDot >= 0.30) {
                         surfOffsets[idx] = relZ;
+                        // Blend 65% local surface normal + 35% hit normal so curved extrusions stay rock-solid & unsheared!
+                        const bx = hNorm.x * 0.65 + N.x * 0.35;
+                        const by = hNorm.y * 0.65 + N.y * 0.35;
+                        const bz = hNorm.z * 0.65 + N.z * 0.35;
+                        const bLen = Math.hypot(bx, by, bz) || 1;
+                        surfNorms[idx * 3] = bx / bLen;
+                        surfNorms[idx * 3 + 1] = by / bLen;
+                        surfNorms[idx * 3 + 2] = bz / bLen;
                         validCorner[idx] = 1;
                     } else {
                         surfOffsets[idx] = 0;
@@ -449,7 +516,6 @@ function applyBinaryMaskStampToSurface(maskBits, W, H, physW, physH, opts, hit, 
             }
         }
 
-        // Smooth valid surfOffsets gently (3x3 average over valid neighbors only) to eliminate micro-jags
         const smoothed = new Float32Array(surfOffsets);
         for (let gy = 1; gy < H; gy++) {
             for (let gx = 1; gx < W; gx++) {
@@ -459,7 +525,7 @@ function applyBinaryMaskStampToSurface(maskBits, W, H, physW, physH, opts, hit, 
                 const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
                 for (let d = 0; d < 4; d++) {
                     const ni = (gy + dirs[d][1]) * (W + 1) + (gx + dirs[d][0]);
-                    if (validCorner[ni] && Math.abs(surfOffsets[ni] - surfOffsets[idx]) < 0.7) {
+                    if (validCorner[ni] && Math.abs(surfOffsets[ni] - surfOffsets[idx]) < 0.9) {
                         sum += surfOffsets[ni];
                         wt += 1;
                     }
@@ -470,8 +536,9 @@ function applyBinaryMaskStampToSurface(maskBits, W, H, physW, physH, opts, hit, 
         surfOffsets.set(smoothed);
     }
 
-    // Build effective clipped solid mask (rejects pixels hanging over empty space or huge step cliffs!)
-    const maxCellSlope = 1.15;
+    // Resolution-independent slope guard (fixes narrow text clipping on curved models!)
+    const cellMm = Math.max(physW / Math.max(1, W), physH / Math.max(1, H));
+    const maxCellSlope = Math.max(0.95, cellMm * 2.8);
     const effSolid = new Uint8Array(W * H);
     let anyValidSolid = false;
     for (let y = 0; y < H; y++) {
@@ -492,7 +559,6 @@ function applyBinaryMaskStampToSurface(maskBits, W, H, physW, physH, opts, hit, 
         }
     }
 
-    // Fallback: if strict conformal clipped everything (e.g., text wider than narrow surface), use flat plane safely!
     const useFlatFallback = (wrapMode === 'conformal' && !anyValidSolid);
     if (useFlatFallback) {
         surfOffsets.fill(0);
@@ -519,23 +585,25 @@ function applyBinaryMaskStampToSurface(maskBits, W, H, physW, physH, opts, hit, 
             );
         }
 
-        const surfZ = (wrapMode === 'flat' || useFlatFallback) ? 0 : surfOffsets[cy * (W + 1) + cx];
+        if (wrapMode === 'flat' || useFlatFallback) {
+            return new THREE.Vector3()
+                .copy(hitLocalPoint)
+                .addScaledVector(T, lx)
+                .addScaledVector(B, ly)
+                .addScaledVector(N, pz);
+        }
+
+        const idx = cy * (W + 1) + cx;
+        const surfZ = surfOffsets[idx];
+        const nx = surfNorms[idx * 3], ny = surfNorms[idx * 3 + 1], nz = surfNorms[idx * 3 + 2];
         return new THREE.Vector3()
             .copy(hitLocalPoint)
             .addScaledVector(T, lx)
             .addScaledVector(B, ly)
-            .addScaledVector(N, surfZ + pz);
+            .addScaledVector(N, surfZ)
+            .add(new THREE.Vector3(nx * pz, ny * pz, nz * pz));
     };
 
-    // Emit watertight per-cell matched quads with 100% VERIFIED OUTWARD NORMALS!
-    // Right-handed basis (T = right, B = up, N = outward):
-    //   p(x+1, y) - p(x, y) = +T ; p(x, y+1) - p(x, y) = -B ; p(..., ext) - p(..., base) = +N
-    //   Top Cap (+N):    BL -> BR -> TR -> TL   : (+T) x (+B) = +N ✓
-    //   Bottom Cap (-N): TL -> TR -> BR -> BL   : (+T) x (-B) = -N ✓
-    //   Top Wall (+B):   p(x,y,ext) -> p(x+1,y,ext) -> p(x+1,y,base) -> p(x,y,base) : (+T) x (-N) = +B ✓
-    //   Bot Wall (-B):   p(x+1,y+1,ext) -> p(x,y+1,ext) -> p(x,y+1,base) -> p(x+1,y+1,base) : (-T) x (-N) = -B ✓
-    //   Left Wall (-T):  p(x,y+1,ext) -> p(x,y,ext) -> p(x,y,base) -> p(x,y+1,base) : (+B) x (-N) = -T ✓
-    //   Right Wall (+T): p(x+1,y,ext) -> p(x+1,y+1,ext) -> p(x+1,y+1,base) -> p(x+1,y,base) : (-B) x (-N) = +T ✓
     const newPositions = [];
     const addQuad = (p0, p1, p2, p3) => {
         newPositions.push(
@@ -544,20 +612,16 @@ function applyBinaryMaskStampToSurface(maskBits, W, H, physW, physH, opts, hit, 
         );
     };
 
-    // #10 Greedy Rectangle Meshing for flat stamps (reduces QR/Text tris by 85–95% with 100% manifold closed prisms!)
+    // v4.0 100% MANIFOLD GREEDY MESHING (FLAT):
+    // Greedy top+bottom caps + contiguous outer-perimeter-only side walls -> ZERO internal coplanar walls!
     if (wrapMode === 'flat' || useFlatFallback) {
         const visited = new Uint8Array(W * H);
         for (let y = 0; y < H; y++) {
             for (let x = 0; x < W; x++) {
                 const startIdx = y * W + x;
                 if (!effSolid[startIdx] || visited[startIdx]) continue;
-
-                // Expand width maximally along X
                 let rw = 1;
-                while (x + rw < W && effSolid[y * W + (x + rw)] && !visited[y * W + (x + rw)]) {
-                    rw++;
-                }
-                // Expand height maximally along Y where entire row span [x..x+rw-1] is solid & unvisited
+                while (x + rw < W && effSolid[y * W + (x + rw)] && !visited[y * W + (x + rw)]) rw++;
                 let rh = 1;
                 outerH: while (y + rh < H) {
                     const rowBase = (y + rh) * W + x;
@@ -570,25 +634,47 @@ function applyBinaryMaskStampToSurface(maskBits, W, H, physW, physH, opts, hit, 
                     const rowBase = (y + dy) * W + x;
                     for (let dx = 0; dx < rw; dx++) visited[rowBase + dx] = 1;
                 }
-
-                // Emit one watertight closed 6-sided manifold box for merged rectangle [x..x+rw, y..y+rh]
                 const x1 = x + rw, y1 = y + rh;
-                const TL_t = getLocal3D(x,  y,  extrudeZ);
-                const TR_t = getLocal3D(x1, y,  extrudeZ);
-                const BR_t = getLocal3D(x1, y1, extrudeZ);
-                const BL_t = getLocal3D(x,  y1, extrudeZ);
-
-                const TL_b = getLocal3D(x,  y,  baseEmbedZ);
-                const TR_b = getLocal3D(x1, y,  baseEmbedZ);
-                const BR_b = getLocal3D(x1, y1, baseEmbedZ);
-                const BL_b = getLocal3D(x,  y1, baseEmbedZ);
-
-                addQuad(BL_t, BR_t, TR_t, TL_t); // Top Cap (+N)
-                addQuad(TL_b, TR_b, BR_b, BL_b); // Bottom Cap (-N)
-                addQuad(TL_t, TR_t, TR_b, TL_b); // Top Wall (+B)
-                addQuad(BR_t, BL_t, BL_b, BR_b); // Bottom Wall (-B)
-                addQuad(BL_t, TL_t, TL_b, BL_b); // Left Wall (-T)
-                addQuad(TR_t, BR_t, BR_b, TR_b); // Right Wall (+T)
+                addQuad(getLocal3D(x, y1, extrudeZ), getLocal3D(x1, y1, extrudeZ), getLocal3D(x1, y, extrudeZ), getLocal3D(x, y, extrudeZ));
+                addQuad(getLocal3D(x, y, baseEmbedZ), getLocal3D(x1, y, baseEmbedZ), getLocal3D(x1, y1, baseEmbedZ), getLocal3D(x, y1, baseEmbedZ));
+            }
+        }
+        // Merge contiguous horizontal perimeter walls (Top +B & Bottom -B) — ZERO internal seams!
+        for (let y = 0; y < H; y++) {
+            let x = 0;
+            while (x < W) {
+                if (isEffSolid(x, y) && !isEffSolid(x, y - 1)) {
+                    const x0 = x;
+                    while (x < W && isEffSolid(x, y) && !isEffSolid(x, y - 1)) x++;
+                    addQuad(getLocal3D(x0, y, extrudeZ), getLocal3D(x, y, extrudeZ), getLocal3D(x, y, baseEmbedZ), getLocal3D(x0, y, baseEmbedZ));
+                } else x++;
+            }
+            x = 0;
+            while (x < W) {
+                if (isEffSolid(x, y) && !isEffSolid(x, y + 1)) {
+                    const x0 = x;
+                    while (x < W && isEffSolid(x, y) && !isEffSolid(x, y + 1)) x++;
+                    addQuad(getLocal3D(x, y + 1, extrudeZ), getLocal3D(x0, y + 1, extrudeZ), getLocal3D(x0, y + 1, baseEmbedZ), getLocal3D(x, y + 1, baseEmbedZ));
+                } else x++;
+            }
+        }
+        // Merge contiguous vertical perimeter walls (Left -T & Right +T) — ZERO internal seams!
+        for (let x = 0; x < W; x++) {
+            let y = 0;
+            while (y < H) {
+                if (isEffSolid(x, y) && !isEffSolid(x - 1, y)) {
+                    const y0 = y;
+                    while (y < H && isEffSolid(x, y) && !isEffSolid(x - 1, y)) y++;
+                    addQuad(getLocal3D(x, y, extrudeZ), getLocal3D(x, y0, extrudeZ), getLocal3D(x, y0, baseEmbedZ), getLocal3D(x, y, baseEmbedZ));
+                } else y++;
+            }
+            y = 0;
+            while (y < H) {
+                if (isEffSolid(x, y) && !isEffSolid(x + 1, y)) {
+                    const y0 = y;
+                    while (y < H && isEffSolid(x, y) && !isEffSolid(x + 1, y)) y++;
+                    addQuad(getLocal3D(x + 1, y0, extrudeZ), getLocal3D(x + 1, y, extrudeZ), getLocal3D(x + 1, y, baseEmbedZ), getLocal3D(x + 1, y0, baseEmbedZ));
+                } else y++;
             }
         }
     } else {
@@ -608,13 +694,9 @@ function applyBinaryMaskStampToSurface(maskBits, W, H, physW, physH, opts, hit, 
                 const BL_b = getLocal3D(x,     y + 1, baseEmbedZ);
                 addQuad(TL_b, TR_b, BR_b, BL_b); // Outward -N
 
-                // Top boundary wall (+B outward!)
                 if (!isEffSolid(x, y - 1)) addQuad(TL_t, TR_t, TR_b, TL_b);
-                // Bottom boundary wall (-B outward!)
                 if (!isEffSolid(x, y + 1)) addQuad(BR_t, BL_t, BL_b, BR_b);
-                // Left boundary wall (-T outward!)
                 if (!isEffSolid(x - 1, y)) addQuad(BL_t, TL_t, TL_b, BL_b);
-                // Right boundary wall (+T outward!)
                 if (!isEffSolid(x + 1, y)) addQuad(TR_t, BR_t, BR_b, TR_b);
             }
         }
@@ -624,24 +706,7 @@ function applyBinaryMaskStampToSurface(maskBits, W, H, physW, physH, opts, hit, 
     const addedTris = (addedCoords / 9) | 0;
     if (addedTris === 0) {
         if (!suppressToast) showToast(currentLang === 'fr' ? "Aucun pixel valide sur la surface (réduisez la taille ou passez en mode Plat)." : "No valid pixels on surface (reduce size or switch to Flat wrap).");
-        return false;
-    }
-
-    // If Flush Inlay mode, also paint underlying faces inside mask so there's zero coplanar color flicker
-    if (isInlay && spatialGrid) {
-        const stampRad = Math.hypot(physW * 0.5, physH * 0.5) * 1.05;
-        spatialGrid.querySphere(hitLocalPoint.x, hitLocalPoint.y, hitLocalPoint.z, stampRad, (f) => {
-            const f3 = f * 3;
-            const dx = spatialGrid.faceCenters[f3] - hitLocalPoint.x;
-            const dy = spatialGrid.faceCenters[f3 + 1] - hitLocalPoint.y;
-            const dz = spatialGrid.faceCenters[f3 + 2] - hitLocalPoint.z;
-            if (Math.abs(dx * N.x + dy * N.y + dz * N.z) > 1.2) return;
-            const lx = dx * T.x + dy * T.y + dz * T.z;
-            const ly = dx * B.x + dy * B.y + dz * B.z;
-            const px = Math.floor((lx / physW + 0.5) * W);
-            const py = Math.floor((0.5 - ly / physH) * H);
-            if (isEffSolid(px, py)) triangleColors[f] = targetSlot;
-        });
+        return fastBatch ? { ok: false } : false;
     }
 
     const geom = currentMesh.geometry;
@@ -657,6 +722,29 @@ function applyBinaryMaskStampToSurface(maskBits, W, H, physW, physH, opts, hit, 
     newTriangleColors.set(triangleColors, 0);
     for (let i = 0; i < addedTris; i++) newTriangleColors[oldFaceCount + i] = targetSlot;
 
+    // If Flush PEI Inlay mode, also paint underlying faces inside mask so zero coplanar color flicker occurs!
+    if (isInlay && spatialGrid) {
+        const stampRad = Math.hypot(physW * 0.5, physH * 0.5) * 1.05;
+        const fcArr = spatialGrid.faceCenters;
+        spatialGrid.querySphere(hitLocalPoint.x, hitLocalPoint.y, hitLocalPoint.z, stampRad, (f) => {
+            const f3 = f * 3;
+            const dx = fcArr[f3] - hitLocalPoint.x;
+            const dy = fcArr[f3 + 1] - hitLocalPoint.y;
+            const dz = fcArr[f3 + 2] - hitLocalPoint.z;
+            if (Math.abs(dx * N.x + dy * N.y + dz * N.z) > 1.2) return;
+            const lx = dx * T.x + dy * T.y + dz * T.z;
+            const ly = dx * B.x + dy * B.y + dz * B.z;
+            const px = Math.floor((lx / physW + 0.5) * W);
+            const py = Math.floor((0.5 - ly / physH) * H);
+            if (isEffSolid(px, py)) newTriangleColors[f] = targetSlot;
+        });
+    }
+
+    // Ultra-fast in-memory Batch Export path: zero BVH/Topology/ShadowCamera/UI rebuild overhead!
+    if (fastBatch) {
+        return { ok: true, positions: combinedPositions, colors: newTriangleColors };
+    }
+
     triangleColors = newTriangleColors;
     const newGeom = new THREE.BufferGeometry();
     newGeom.setAttribute('position', new THREE.BufferAttribute(combinedPositions, 3));
@@ -668,6 +756,8 @@ function applyBinaryMaskStampToSurface(maskBits, W, H, physW, physH, opts, hit, 
     geom.dispose();
     currentMesh.geometry = newGeom;
     currentGeoGen++;
+    aoScores = null;
+    wallThicknessScores = null;
 
     spatialGrid = new SpatialGrid(newGeom, 32);
     meshTopology = buildMeshTopology(newGeom);
@@ -958,7 +1048,7 @@ function parseCssColorToHex(raw) {
     return null;
 }
 
-// #10 Pro Multi-Color SVG Parser: splits SVG shapes by unique fill color AND preserves full <g transform> inheritance!
+// #10 Pro Multi-Color SVG Parser v4.0: parses <style> CSS classes, skips hidden elements, & preserves full <g transform>!
 function parseMultiColorSvgText(svgText, filename) {
     try {
         const parser = new DOMParser();
@@ -966,13 +1056,55 @@ function parseMultiColorSvgText(svgText, filename) {
         const svgEl = doc.querySelector('svg');
         if (!svgEl) return null;
 
+        // Parse <style> CSS rules (Illustrator / Figma / Inkscape export `.cls-1 { fill: #ff0000; }`)
+        const cssClassFills = {};
+        const cssHiddenClasses = new Set();
+        svgEl.querySelectorAll('style').forEach(st => {
+            const css = st.textContent || '';
+            const ruleRx = /([^{]+)\{([^}]+)\}/g;
+            let m;
+            while ((m = ruleRx.exec(css)) !== null) {
+                const selectors = m[1].split(',').map(s => s.trim());
+                const body = m[2];
+                const fillM = body.match(/(?:^|;|\s)fill\s*:\s*([^;!\s]+)/i);
+                const hideM = /display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(?:\.0+)?(?:\s|;|$)|fill-opacity\s*:\s*0(?:\.0+)?(?:\s|;|$)/i.test(body);
+                selectors.forEach(sel => {
+                    const clsM = sel.match(/^\.([\w-]+)$/);
+                    if (clsM) {
+                        if (hideM) cssHiddenClasses.add(clsM[1]);
+                        else if (fillM) cssClassFills[clsM[1]] = fillM[1];
+                    }
+                });
+            }
+        });
+
+        const isHiddenEl = (el) => {
+            let cur = el;
+            while (cur && cur !== svgEl.parentElement) {
+                if (cur.getAttribute('display') === 'none' || cur.getAttribute('visibility') === 'hidden') return true;
+                if (cur.getAttribute('opacity') === '0' || cur.getAttribute('fill-opacity') === '0') return true;
+                const st = cur.getAttribute('style') || '';
+                if (/display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(?:\.0+)?(?:\s|;|$)|fill-opacity\s*:\s*0(?:\.0+)?(?:\s|;|$)/i.test(st)) return true;
+                const cls = (cur.getAttribute('class') || '').trim().split(/\s+/);
+                if (cls.some(c => cssHiddenClasses.has(c))) return true;
+                cur = cur.parentElement;
+            }
+            return false;
+        };
+
         const getInheritedFill = (el) => {
             let cur = el;
             while (cur && cur !== svgEl.parentElement) {
                 let f = cur.getAttribute('fill');
                 if (!f && cur.getAttribute('style')) {
-                    const sm = cur.getAttribute('style').match(/fill\s*:\s*([^;]+)/i);
-                    if (sm) f = sm[1];
+                    const sm = cur.getAttribute('style').match(/(?:^|;|\s)fill\s*:\s*([^;]+)/i);
+                    if (sm) f = sm[1].trim();
+                }
+                if (!f && cur.getAttribute('class')) {
+                    const cls = cur.getAttribute('class').trim().split(/\s+/);
+                    for (let ci = 0; ci < cls.length; ci++) {
+                        if (cssClassFills[cls[ci]]) { f = cssClassFills[cls[ci]]; break; }
+                    }
                 }
                 if (f) return f;
                 cur = cur.parentElement;
@@ -994,6 +1126,7 @@ function parseMultiColorSvgText(svgText, filename) {
         const shapes = svgEl.querySelectorAll('path, polygon, polyline, rect, circle, ellipse');
         const colorGroups = new Map(); // hex -> [{ el, transforms }]
         shapes.forEach(el => {
+            if (isHiddenEl(el)) return;
             const fill = getInheritedFill(el);
             if (!fill || fill.trim().toLowerCase() === 'none' || fill.trim().toLowerCase() === 'transparent') return;
             const hex = parseCssColorToHex(fill);
@@ -1002,7 +1135,7 @@ function parseMultiColorSvgText(svgText, filename) {
             colorGroups.get(hex).push({ el, transforms: getAncestorTransforms(el) });
         });
 
-        if (colorGroups.size < 2) return null; // Single-color SVG -> handle normally
+        if (colorGroups.size < 2) return null;
 
         const vb = svgEl.getAttribute('viewBox') || `0 0 ${parseFloat(svgEl.getAttribute('width')) || 100} ${parseFloat(svgEl.getAttribute('height')) || 100}`;
         const parts = vb.trim().split(/[\s,]+/).map(Number);
@@ -1013,12 +1146,12 @@ function parseMultiColorSvgText(svgText, filename) {
             const inner = items.map(({ el, transforms }) => {
                 const clone = el.cloneNode(true);
                 clone.setAttribute('fill', '#FFFFFF');
+                clone.removeAttribute('class');
                 if (clone.getAttribute('style')) {
                     clone.setAttribute('style', clone.getAttribute('style').replace(/fill\s*:\s*[^;]+;?/gi, 'fill:#FFFFFF;'));
                 }
                 clone.removeAttribute('stroke');
                 let xmlStr = serializer.serializeToString(clone);
-                // Re-wrap in exact ancestor <g transform="..."> hierarchy so Illustrator/Figma/Inkscape SVGs align 1:1!
                 for (let ti = transforms.length - 1; ti >= 0; ti--) {
                     xmlStr = `<g transform="${transforms[ti].replace(/"/g, '&quot;')}">${xmlStr}</g>`;
                 }
@@ -1052,7 +1185,6 @@ function handleCustomStencilUpload(e) {
                     : `Multi-Color SVG detected (${multi.layers.length} AMS color layers)!`);
                 return;
             }
-            // Fallback single-color SVG -> load as Image
             const blob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
             const url = URL.createObjectURL(blob);
             const img = new Image();
@@ -1062,6 +1194,10 @@ function handleCustomStencilUpload(e) {
                 activeStencilGlyphId = 'custom';
                 renderCustomStencilPreview();
                 showToast(currentLang === 'fr' ? `Logo SVG chargé : ${file.name}` : `Custom SVG loaded: ${file.name}`);
+            };
+            img.onerror = () => {
+                URL.revokeObjectURL(url);
+                showToast(currentLang === 'fr' ? "Impossible de lire ce fichier SVG." : "Failed to load SVG file.");
             };
             img.src = url;
         };
@@ -1082,6 +1218,9 @@ function handleCustomStencilUpload(e) {
             });
             renderCustomStencilPreview();
             showToast(currentLang === 'fr' ? `Logo chargé : ${file.name}` : `Custom logo loaded: ${file.name}`);
+        };
+        img.onerror = () => {
+            showToast(currentLang === 'fr' ? "Format d'image invalide." : "Invalid image format.");
         };
         img.src = evt.target.result;
     };
@@ -1154,6 +1293,7 @@ function renderCustomStencilPreview() {
             ctx.drawImage(img, 2, 2, canvas.width - 4, canvas.height - 4);
             URL.revokeObjectURL(url);
         };
+        img.onerror = () => { URL.revokeObjectURL(url); };
         img.src = url;
         if (info) {
             const dots = activeStencilData.layers.map(l => `<span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${l.hex};border:1px solid #fff;margin-right:3px;"></span>`).join('');
@@ -1375,19 +1515,20 @@ function startStencilStampingMode() {
 
 async function applyMultiColorSvgStampAtHit(hit) {
     const data = activeStencilData;
-    const S = 64;
+    const S = 72;
     const aspect = data.aspect || 1;
     const W = aspect >= 1 ? S : Math.max(12, Math.round(S * aspect));
     const H = aspect >= 1 ? Math.max(12, Math.round(S / aspect)) : S;
     const physH = Math.max(4, pendingStencilConfig.size || 14);
     const physW = physH * aspect;
 
-    let stampedLayers = 0;
+    // Pre-rasterize all layers so top SVG layers cleanly carve out lower layers in Flush Inlay / Emboss (ZERO overlap!)
+    const rasterized = [];
     for (let li = 0; li < data.layers.length; li++) {
         const layer = data.layers[li];
         let targetSlot = 0;
         if (pendingStencilConfig.autoAddSvgSlots) {
-            targetSlot = addColorAsNewSlot(layer.hex, `SVG #${li + 1}`);
+            targetSlot = addColorAsNewSlot(layer.hex, `SVG #${li + 1}`, /*skipHistory=*/true);
         } else {
             const c = hexToRgb(layer.hex);
             targetSlot = findClosestSlotPerceptual(c.r / 255, c.g / 255, c.b / 255);
@@ -1412,13 +1553,30 @@ async function applyMultiColorSvgStampAtHit(hit) {
             img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
             img.src = url;
         });
+        if (maskBits) rasterized.push({ maskBits, targetSlot, li });
+    }
 
-        if (!maskBits) continue;
-        // Slightly stagger depth by 0.01mm per layer in emboss so layers never Z-fight
+    // Subtract upper-layer pixels from lower-layer masks so multi-color SVG layers interlock like jigsaw puzzles (ZERO Z-fighting!)
+    const claimed = new Uint8Array(W * H);
+    for (let idx = rasterized.length - 1; idx >= 0; idx--) {
+        const bits = rasterized[idx].maskBits;
+        for (let p = 0; p < bits.length; p++) {
+            if (bits[p]) {
+                if (claimed[p]) bits[p] = 0;
+                else claimed[p] = 1;
+            }
+        }
+    }
+
+    let stampedLayers = 0;
+    const isInlay = (pendingStencilConfig.mode === 'inlay');
+    for (let idx = 0; idx < rasterized.length; idx++) {
+        const { maskBits, targetSlot } = rasterized[idx];
         const ok = applyBinaryMaskStampToSurface(maskBits, W, H, physW, physH, {
             ...pendingStencilConfig,
             slot: targetSlot,
-            depth: (pendingStencilConfig.depth || 1.2) + li * 0.02,
+            depth: isInlay ? (pendingStencilConfig.depth || 0.8) : (pendingStencilConfig.depth || 1.2),
+            exactExtrudeZ: isInlay ? (0.015 + idx * 0.002) : undefined,
             skipHistoryCommit: true,
             suppressToast: true
         }, hit, null);
@@ -1426,10 +1584,11 @@ async function applyMultiColorSvgStampAtHit(hit) {
     }
 
     if (stampedLayers > 0) {
+        if (typeof updateStats === 'function') updateStats();
         commitHistory(true);
         showToast(currentLang === 'fr'
-            ? `Logo SVG Multi-Couleur estampé (${stampedLayers} couches AMS) !`
-            : `Multi-Color SVG stamped (${stampedLayers} AMS color layers)!`);
+            ? `Logo SVG Multi-Couleur estampé (${stampedLayers} couches AMS sans chevauchement) !`
+            : `Multi-Color SVG stamped (${stampedLayers} interlocking AMS layers)!`);
     } else {
         showToast(currentLang === 'fr' ? "Aucune couche SVG valide." : "No valid SVG layers generated.");
     }
@@ -1585,6 +1744,8 @@ function previewReliefThreshold(pct) {
 }
 
 function applyReliefColoring() {
+    if (!currentMesh || !triangleColors) return;
+    if (typeof _clearActiveOverlaysForPaint === 'function') _clearActiveOverlaysForPaint();
     const pct = parseFloat(document.getElementById('slider-relief-depth').value);
     const threshold = reliefMinVal + reliefSpan * (pct / 100);
     const geom = currentMesh.geometry;
@@ -1858,6 +2019,12 @@ function applyDecalProjection() {
         [15 / 16 - 0.5,  7 / 16 - 0.5, 13 / 16 - 0.5,  5 / 16 - 0.5]
     ];
     const useDither = (ditherMode === 'bayer' || ditherMode === 'dither');
+    if (typeof _clearActiveOverlaysForPaint === 'function') _clearActiveOverlaysForPaint();
+
+    // Fast BVH occlusion raycaster so frontOnly NEVER bleeds photo decals onto occluded rear/interior walls!
+    const useOcclusionRay = !!(frontOnly && geom.boundsTree && typeof geom.boundsTree.raycastFirst === 'function');
+    const occRay = useOcclusionRay ? new THREE.Ray() : null;
+    const occEps = Math.max(0.06, Math.max(uSpan, vSpan) * 0.0012);
 
     for (let f = 0; f < faceCount; f++) {
         const f3 = f * 3;
@@ -1881,12 +2048,24 @@ function applyDecalProjection() {
         const pIdx = (py * w + px) * 4;
         if (imgData[pIdx + 3] < 50) continue;
 
+        // BVH visibility check toward projector along +viewDir: skip occluded interior/back surfaces!
+        if (useOcclusionRay) {
+            occRay.origin.set(cx + viewDir.x * occEps, cy + viewDir.y * occEps, cz + viewDir.z * occEps);
+            occRay.direction.copy(viewDir);
+            const occHit = geom.boundsTree.raycastFirst(occRay, THREE.DoubleSide);
+            if (occHit && occHit.distance > occEps * 0.5) continue;
+        }
+
         let r = imgData[pIdx] / 255;
         let g = imgData[pIdx + 1] / 255;
         let b = imgData[pIdx + 2] / 255;
 
         if (useDither) {
-            const ditherAmt = bayer4[py & 3][px & 3] * 0.22;
+            // Spatial 3D Bayer dither (eliminates aliasing noise when high-res photos map onto coarser meshes!)
+            const bVal = (typeof sampleBayer3D === 'function')
+                ? (sampleBayer3D(cx, cy, cz, Math.max(0.6, Math.min(uSpan, vSpan) * 0.015)) - 0.5)
+                : (bayer4[py & 3][px & 3]);
+            const ditherAmt = bVal * 0.24;
             r = Math.max(0, Math.min(1, r + ditherAmt));
             g = Math.max(0, Math.min(1, g + ditherAmt));
             b = Math.max(0, Math.min(1, b + ditherAmt));

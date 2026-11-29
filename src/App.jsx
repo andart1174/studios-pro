@@ -3158,7 +3158,7 @@ const StudiosPro = () => {
         )}
         {isPainterOpen && (
           <motion.div className="studio-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <iframe src="/apps/multicolor-3mf-painter/index.html" className="studio-iframe" title="Studio MultiColor 3MF Painter" />
+            <iframe src={`/apps/multicolor-3mf-painter/index.html?lang=${lang}`} allow="clipboard-write; fullscreen" className="studio-iframe" title="Studio MultiColor 3MF Painter" />
           </motion.div>
         )}
         {isCoasterOpen && (

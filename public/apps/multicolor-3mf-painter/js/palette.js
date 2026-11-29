@@ -159,7 +159,7 @@ function toggleSlotSolo(index, ev) {
     }
 }
 
-function addColorAsNewSlot(hex, name) {
+function addColorAsNewSlot(hex, name, skipHistory = false) {
     const clean = normalizeHex(hex, '#38BDF8');
     // Check if an almost identical color already exists
     const existingIdx = filamentSlots.findIndex(s => normalizeHex(s.color) === clean);
@@ -169,7 +169,9 @@ function addColorAsNewSlot(hex, name) {
         return existingIdx;
     }
     if (filamentSlots.length >= 16) {
-        showToast(currentLang === 'fr' ? "Maximum 16 bobines (4 AMS) atteint." : "Maximum 16 slots (4 AMS) reached.");
+        if (!skipHistory) {
+            showToast(currentLang === 'fr' ? "Maximum 16 bobines (4 AMS) atteint." : "Maximum 16 slots (4 AMS) reached.");
+        }
         return activeSlotIndex;
     }
     const newId = filamentSlots.length + 1;
@@ -183,9 +185,12 @@ function addColorAsNewSlot(hex, name) {
     refreshSlotRgbFloats();
     activeSlotIndex = filamentSlots.length - 1;
     renderFilamentGrid();
-    if (typeof commitHistory === 'function') commitHistory(false);
-    if (typeof updateStats === 'function') updateStats();
-    showToast(currentLang === 'fr' ? `Slot #${newId} (${clean}) ajouté à l'AMS !` : `Added Slot #${newId} (${clean}) to AMS!`);
+    if (typeof updatePerSlotPBRBuffer === 'function') updatePerSlotPBRBuffer();
+    if (!skipHistory) {
+        if (typeof commitHistory === 'function') commitHistory(false);
+        if (typeof updateStats === 'function') updateStats();
+        showToast(currentLang === 'fr' ? `Slot #${newId} (${clean}) ajouté à l'AMS !` : `Added Slot #${newId} (${clean}) to AMS!`);
+    }
     return activeSlotIndex;
 }
 
@@ -314,6 +319,7 @@ function removeActiveSlot() {
     filamentSlots.splice(removedIdx, 1);
     filamentSlots.forEach((s, idx) => s.id = idx + 1);
     if (typeof loadedSpoolsIndices !== 'undefined' && loadedSpoolsIndices) loadedSpoolsIndices = null;
+    if (typeof flushMatrixMap !== 'undefined' && flushMatrixMap) flushMatrixMap = {};
     refreshSlotRgbFloats();
     activeSlotIndex = Math.max(0, Math.min(filamentSlots.length - 1, removedIdx - 1));
     if (typeof updateMeshVisualColors === 'function') updateMeshVisualColors();
@@ -345,6 +351,7 @@ function _remapOutOfRangeSlotsPerceptual(oldRgbSnapshot) {
 
 function applyPresetPalette(type) {
     soloSlotIndex = -1;
+    if (typeof flushMatrixMap !== 'undefined' && flushMatrixMap) flushMatrixMap = {};
     const oldRgb = slotRgbFloats.map(v => v ? v.slice() : [0.5, 0.5, 0.5]);
     if (type === 'studio4') {
         filamentSlots = [
@@ -396,7 +403,7 @@ function applyPresetPalette(type) {
     showToast(currentLang === 'fr' ? "Palette prédéfinie appliquée !" : "Preset palette applied!");
 }
 
-// Perceptual CIELAB K-Means++ palette extractor from image
+// Perceptual CIELAB K-Means++ palette extractor from image (supports up to 16 AMS slots!)
 function extractPaletteFromImage(e) {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
@@ -422,7 +429,7 @@ function extractPaletteFromImage(e) {
                 return;
             }
 
-            const kCount = Math.min(8, Math.max(4, filamentSlots.length));
+            const kCount = Math.min(16, Math.max(4, filamentSlots.length));
             const centers = [samples[0].slice()];
             while (centers.length < kCount) {
                 let farthest = samples[0], maxDist = -1;
@@ -460,6 +467,7 @@ function extractPaletteFromImage(e) {
             }
 
             soloSlotIndex = -1;
+            if (typeof flushMatrixMap !== 'undefined' && flushMatrixMap) flushMatrixMap = {};
             const oldRgb = slotRgbFloats.map(v => v ? v.slice() : [0.5, 0.5, 0.5]);
             filamentSlots = centers.map((c, idx) => {
                 const hex = rgbToHex(c[0], c[1], c[2]);
@@ -482,12 +490,18 @@ function extractPaletteFromImage(e) {
 
 function populateSlotDropdowns() {
     const selects = [
-        'relief-base-slot', 'relief-emboss-slot', 'cavity-slot-select',
+        'relief-base-slot', 'relief-emboss-slot', 'cavity-slot-select', 'ao-wash-slot-select',
         'swap-slot-a', 'swap-slot-b', 'text-color-slot', 'stencil-color-slot',
         'height-bottom-slot', 'height-top-slot',
         'qr-fg-slot', 'qr-bg-slot', 'batch-color-slot', 'pattern-target-slot',
         'airbrush-grad-slot-a', 'airbrush-grad-slot-b'
     ];
+    let darkestIdx = 0, lowestLum = Infinity;
+    for (let i = 0; i < filamentSlots.length; i++) {
+        const lum = getSlotLuminance01(i);
+        if (lum < lowestLum) { lowestLum = lum; darkestIdx = i; }
+    }
+
     selects.forEach(id => {
         const el = document.getElementById(id);
         if (!el) return;
@@ -510,12 +524,12 @@ function populateSlotDropdowns() {
             el.value = 'all';
         } else if (prevVal !== '' && !isNaN(prevNum) && prevNum >= 0 && prevNum < filamentSlots.length) {
             el.value = prevNum;
-        } else if (id === 'relief-base-slot' || id === 'height-bottom-slot' || id === 'qr-bg-slot') el.value = 0;
-        else if (id === 'relief-emboss-slot' || id === 'height-top-slot') el.value = Math.min(1, filamentSlots.length - 1);
-        else if (id === 'cavity-slot-select' || id === 'qr-fg-slot') el.value = Math.min(2, filamentSlots.length - 1);
+        } else if (id === 'relief-base-slot' || id === 'height-bottom-slot' || id === 'qr-bg-slot' || id === 'airbrush-grad-slot-a') el.value = 0;
+        else if (id === 'relief-emboss-slot' || id === 'height-top-slot' || id === 'airbrush-grad-slot-b') el.value = Math.min(1, filamentSlots.length - 1);
+        else if (id === 'cavity-slot-select' || id === 'ao-wash-slot-select') el.value = darkestIdx;
+        else if (id === 'qr-fg-slot') el.value = Math.min(2, filamentSlots.length - 1);
         else if (id === 'swap-slot-b') el.value = Math.min(1, filamentSlots.length - 1);
-        else if (id === 'text-color-slot' || id === 'batch-color-slot') el.value = Math.min(activeSlotIndex, filamentSlots.length - 1);
-        else if (id === 'stencil-color-slot') el.value = Math.min(activeSlotIndex, filamentSlots.length - 1);
+        else if (id === 'text-color-slot' || id === 'batch-color-slot' || id === 'stencil-color-slot') el.value = Math.min(activeSlotIndex, filamentSlots.length - 1);
         else if (id === 'pattern-target-slot') el.value = 'all';
     });
 }
@@ -578,7 +592,19 @@ function openColorEditor(slotIdx) {
     const titleEl = document.getElementById('color-editor-title');
     if (titleEl) titleEl.innerText = `${translations[currentLang].btnEditColor} Slot #${slot.id} (${slot.name})`;
     document.getElementById('modal-slot-name').value = slot.name;
-    document.getElementById('modal-slot-type').value = slot.type || "PLA Basic";
+    const typeSel = document.getElementById('modal-slot-type');
+    const slotType = slot.type || "PLA Basic";
+    if (typeSel) {
+        // Dynamically preserve custom/Spool-Rack material types (e.g. "PLA Metallic", "PLA Marble", "PETG Translucent")
+        const hasOpt = Array.from(typeSel.options).some(o => o.value === slotType);
+        if (!hasOpt) {
+            const dynOpt = document.createElement('option');
+            dynOpt.value = slotType;
+            dynOpt.textContent = slotType;
+            typeSel.appendChild(dynOpt);
+        }
+        typeSel.value = slotType;
+    }
 
     setPickerFromHex(slot.color);
     drawSpectrum();
@@ -599,16 +625,22 @@ function applyColorEditor() {
     const fallback = filamentSlots[editingSlotIndex] ? filamentSlots[editingSlotIndex].color : '#FFFFFF';
     const hex = normalizeHex(rawHex, fallback);
     const name = document.getElementById('modal-slot-name').value.trim() || hex;
-    const type = document.getElementById('modal-slot-type').value;
+    const type = document.getElementById('modal-slot-type').value || filamentSlots[editingSlotIndex].type || 'PLA Basic';
 
+    const prevHex = filamentSlots[editingSlotIndex].color;
     filamentSlots[editingSlotIndex].color = hex;
     filamentSlots[editingSlotIndex].hex = hex;
     filamentSlots[editingSlotIndex].name = name;
     filamentSlots[editingSlotIndex].type = type;
+    if (prevHex !== hex) {
+        delete filamentSlots[editingSlotIndex].brand;
+        delete filamentSlots[editingSlotIndex].td;
+    }
 
     refreshSlotRgbFloats();
     renderFilamentGrid();
     updateSingleSlotColor(editingSlotIndex);
+    if (typeof updatePerSlotPBRBuffer === 'function') updatePerSlotPBRBuffer();
     if (typeof applyActivePBRMaterialToMesh === 'function') applyActivePBRMaterialToMesh();
     if (typeof markCbnDirty === 'function') markCbnDirty();
     if (typeof updateStats === 'function') updateStats();
@@ -631,8 +663,7 @@ function switchCatalogTab(tab) {
         'studio-pla': 'PLA Basic',
         'studio-matte': 'PLA Matte',
         'studio-silk': 'PLA Silk',
-        'studio-pro': 'PLA Basic',
-        'studio-petg': 'PETG'
+        'studio-pro': 'PLA Basic'
     };
     const swatches = filamentCatalogs[tab] || [];
     swatches.forEach(s => {

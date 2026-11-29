@@ -116,6 +116,19 @@ function init3D() {
     window.addEventListener('blur', onPointerUp);
     renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
 
+    // Alt + Mouse Wheel resizes brush smoothly without zooming camera (works on QWERTY & AZERTY!)
+    renderer.domElement.addEventListener('wheel', (e) => {
+        if (!e.altKey) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const sl = document.getElementById('slider-brush-size');
+        if (!sl || typeof setBrushRadius !== 'function') return;
+        const cur = parseFloat(sl.value) || 2;
+        const factor = e.deltaY < 0 ? 1.15 : 0.87;
+        const next = Math.max(parseFloat(sl.min) || 0.2, Math.min(parseFloat(sl.max) || 30, +(cur * factor).toFixed(2)));
+        setBrushRadius(next);
+    }, { passive: false, capture: true });
+
     if (typeof initBrushHelper === 'function') initBrushHelper();
 
     if (!animationLoopStarted) {
@@ -124,9 +137,26 @@ function init3D() {
     }
 }
 
+let camAnimState = null;
+
 function animate() {
     requestAnimationFrame(animate);
     if (isContextLost || !renderer || !scene || !camera) return;
+
+    // Pause main viewport rendering while video capture loops drive their own synchronized frames!
+    if ((typeof isRecordingTurntable !== 'undefined' && isRecordingTurntable) ||
+        (typeof isRecordingTimelapse !== 'undefined' && isRecordingTimelapse)) {
+        return;
+    }
+
+    if (camAnimState) {
+        const tNorm = Math.min(1, (performance.now() - camAnimState.startTime) / camAnimState.durationMs);
+        const ease = 1 - Math.pow(1 - tNorm, 3);
+        camera.position.lerpVectors(camAnimState.fromPos, camAnimState.toPos, ease);
+        if (controls) controls.target.lerpVectors(camAnimState.fromTarget, camAnimState.toTarget, ease);
+        if (tNorm >= 1) camAnimState = null;
+    }
+
     if (controls) controls.update();
     if (pointerDirty) {
         pointerDirty = false;
@@ -142,6 +172,142 @@ function animate() {
     }
 }
 
+function snapCameraView(preset) {
+    if (!camera || !controls) return;
+    const center = new THREE.Vector3(0, 15, 0);
+    let dist = 75;
+    if (currentMesh && currentMesh.geometry) {
+        const box = new THREE.Box3().setFromObject(currentMesh);
+        const size = new THREE.Vector3();
+        box.getCenter(center);
+        box.getSize(size);
+        const maxDim = Math.max(size.x, size.y, size.z, 10);
+        const fov = camera.fov * (Math.PI / 180);
+        dist = Math.max(22, (maxDim / 2) / Math.tan(fov / 2) * 1.65);
+    }
+
+    const dirMap = {
+        front: new THREE.Vector3(0, 0.04, 1),
+        back: new THREE.Vector3(0, 0.04, -1),
+        left: new THREE.Vector3(-1, 0.04, 0),
+        right: new THREE.Vector3(1, 0.04, 0),
+        top: new THREE.Vector3(0, 1, 0.002),
+        bottom: new THREE.Vector3(0, -1, 0.002),
+        iso: new THREE.Vector3(0.72, 0.45, 0.92)
+    };
+    const dir = (dirMap[preset] || dirMap.iso).clone().normalize();
+    camAnimState = {
+        startTime: performance.now(),
+        durationMs: 220,
+        fromPos: camera.position.clone(),
+        toPos: center.clone().addScaledVector(dir, dist),
+        fromTarget: controls.target.clone(),
+        toTarget: center.clone()
+    };
+}
+
+function switchInspectorTab(tabId) {
+    const valid = ['paint', 'stamps', 'plate', 'demos'];
+    const target = valid.includes(tabId) ? tabId : 'paint';
+    document.querySelectorAll('.inspector-tab-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === target;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+    });
+    document.querySelectorAll('.inspector-tab-pane').forEach(pane => {
+        pane.classList.toggle('active', pane.dataset.tab === target);
+    });
+    const scrollEl = document.querySelector('.inspector-scroll-body');
+    if (scrollEl) scrollEl.scrollTop = 0;
+    try { sessionStorage.setItem('sp_painter_tab', target); } catch (_) {}
+    if (typeof refreshIcons === 'function') refreshIcons();
+}
+
+function updateContextToolbar() {
+    const bar = document.getElementById('context-tool-bar');
+    if (!bar) return;
+    const isFr = (typeof currentLang !== 'undefined' && currentLang === 'fr');
+    const tool = typeof activeTool !== 'undefined' ? activeTool : 'brush';
+    const slot = (typeof filamentSlots !== 'undefined' && filamentSlots[activeSlotIndex])
+        ? filamentSlots[activeSlotIndex]
+        : { color: '#38bdf8', name: 'Slot #1' };
+    const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const slotChip = `<span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:50%;background:${esc(slot.color)};border:1px solid rgba(255,255,255,0.5);"></span><strong style="color:#f8fafc;">#${(activeSlotIndex || 0) + 1}</strong></span>`;
+
+    if (tool === 'brush' || tool === 'airbrush' || tool === 'eraser') {
+        const rad = typeof brushRadius !== 'undefined' ? brushRadius : 2;
+        const smoothOn = typeof isSmoothBoundaryEnabled !== 'undefined' && isSmoothBoundaryEnabled;
+        const nameLbl = tool === 'airbrush'
+            ? (isFr ? 'Aérographe Dither' : 'Airbrush Dither')
+            : (tool === 'eraser' ? (isFr ? 'Gomme' : 'Eraser') : (isFr ? 'Pinceau' : 'Brush'));
+        bar.innerHTML = `
+            <span class="ctx-badge">${nameLbl}</span>
+            <span class="ctx-sep"></span>
+            ${slotChip}
+            <span class="ctx-sep"></span>
+            <span>${isFr ? 'Rayon' : 'Radius'}: <strong style="color:#38bdf8;">${rad.toFixed(1)}mm</strong></span>
+            <button class="btn-secondary" style="padding:2px 6px;font-size:0.68rem;" onclick="setBrushRadius(Math.max(0.2, +((brushRadius||2)*0.75).toFixed(2)))">−</button>
+            <button class="btn-secondary" style="padding:2px 6px;font-size:0.68rem;" onclick="setBrushRadius(Math.min(30, +((brushRadius||2)*1.3).toFixed(2)))">+</button>
+            <button class="btn-secondary ${smoothOn ? 'active' : ''}" style="padding:2px 7px;font-size:0.68rem;" onclick="toggleSmoothBoundary(); updateContextToolbar();">${isFr ? 'Bords Lisses' : 'Smooth Edges'}: ${smoothOn ? 'ON' : 'OFF'}</button>
+        `;
+    } else if (tool === 'bucket' || tool === 'wand') {
+        const ang = document.getElementById('slider-angle')?.value || '38';
+        const mode = typeof fillBehaviorMode !== 'undefined' ? fillBehaviorMode : 'crease';
+        bar.innerHTML = `
+            <span class="ctx-badge">${tool === 'wand' ? (isFr ? 'Baguette Magique' : 'Magic Wand') : (isFr ? 'Pot de Peinture' : 'Smart Bucket')}</span>
+            <span class="ctx-sep"></span>
+            ${slotChip}
+            <span class="ctx-sep"></span>
+            <span>${isFr ? 'Angle' : 'Angle'}: <strong style="color:#38bdf8;">${ang}°</strong> (${mode === 'planar' ? (isFr ? 'Planaire' : 'Planar') : (isFr ? 'Arêtes' : 'Crease')})</span>
+        `;
+    } else if (tool === 'tape') {
+        bar.innerHTML = `
+            <span class="ctx-badge">${isFr ? 'Ruban Laser' : 'Laser Tape'}</span>
+            <span class="ctx-sep"></span>
+            <span>${isFr ? 'Cliquez des points pour tracer • Entrée pour couper & peindre' : 'Click vertices along surface • Enter to cut & paint'}</span>
+        `;
+    } else if (tool === 'line') {
+        bar.innerHTML = `
+            <span class="ctx-badge">${isFr ? 'Ligne Droite' : 'Straight Line'}</span>
+            <span class="ctx-sep"></span>
+            ${slotChip}
+            <span class="ctx-sep"></span>
+            <span>${isFr ? 'Cliquez point A puis point B sur le modèle' : 'Click point A then point B on model'}</span>
+        `;
+    } else if (tool === 'shell') {
+        bar.innerHTML = `
+            <span class="ctx-badge">${isFr ? 'Coque / Pièce' : 'Shell Clicker'}</span>
+            <span class="ctx-sep"></span>
+            ${slotChip}
+            <span class="ctx-sep"></span>
+            <span>${isFr ? 'Cliquez une pièce entière pour la peindre en 1 clic' : 'Click any whole connected part to fill in 1 click'}</span>
+        `;
+    } else if (tool === 'dropper') {
+        bar.innerHTML = `
+            <span class="ctx-badge">${isFr ? 'Pipette' : 'Eyedropper'}</span>
+            <span class="ctx-sep"></span>
+            <span>${isFr ? 'Cliquez sur le modèle pour sélectionner sa bobine AMS' : 'Click anywhere on model to pick its AMS filament slot'}</span>
+        `;
+    } else {
+        bar.innerHTML = `
+            <span class="ctx-badge">${isFr ? 'Orbite / Vue' : 'Orbit / Inspect'}</span>
+            <span class="ctx-sep"></span>
+            <span>${isFr ? 'Clic gauche pour pivoter • [B] Pinceau • [?] Raccourcis' : 'Left drag to orbit • [B] Brush • [?] Shortcuts'}</span>
+        `;
+    }
+}
+
+function openShortcutsModal() {
+    const m = document.getElementById('shortcuts-modal');
+    if (m) m.classList.add('open');
+    if (typeof refreshIcons === 'function') refreshIcons();
+}
+
+function closeShortcutsModal() {
+    const m = document.getElementById('shortcuts-modal');
+    if (m) m.classList.remove('open');
+}
+
 function onWindowResize() {
     const container = document.getElementById('viewport-container');
     if (!container || !camera || !renderer) return;
@@ -150,8 +316,11 @@ function onWindowResize() {
     if (!isMobile) {
         document.body.classList.remove('mobile-view-panel', 'mobile-view-canvas');
         if (bar) bar.style.display = 'none';
-    } else if (bar) {
-        bar.style.display = document.body.classList.contains('mobile-view-panel') ? 'none' : 'flex';
+    } else {
+        if (!document.body.classList.contains('mobile-view-panel') && !document.body.classList.contains('mobile-view-canvas')) {
+            document.body.classList.add('mobile-view-canvas');
+        }
+        if (bar) bar.style.display = document.body.classList.contains('mobile-view-panel') ? 'none' : 'flex';
     }
     const w = container.clientWidth || window.innerWidth;
     const h = container.clientHeight || window.innerHeight;
@@ -286,19 +455,27 @@ function setupDragAndDrop() {
     }
 
     let dragCounter = 0;
+    const hasDraggedFiles = (e) => {
+        if (!e || !e.dataTransfer || !e.dataTransfer.types) return false;
+        return Array.from(e.dataTransfer.types).includes('Files');
+    };
     window.addEventListener('dragenter', (e) => {
+        if (!hasDraggedFiles(e)) return;
         e.preventDefault();
         dragCounter++;
         if (dropOverlay) dropOverlay.classList.add('dragover');
     });
     window.addEventListener('dragover', (e) => {
+        if (!hasDraggedFiles(e)) return;
         e.preventDefault();
     });
-    window.addEventListener('dragleave', () => {
+    window.addEventListener('dragleave', (e) => {
+        if (dragCounter === 0) return;
         dragCounter = Math.max(0, dragCounter - 1);
         if (dragCounter === 0 && dropOverlay) dropOverlay.classList.remove('dragover');
     });
     window.addEventListener('drop', (e) => {
+        if (!hasDraggedFiles(e)) return;
         e.preventDefault();
         dragCounter = 0;
         if (dropOverlay) dropOverlay.classList.remove('dragover');
@@ -375,8 +552,8 @@ function onKeyDown(e) {
         return;
     }
 
-    // Allow Ctrl+Z / Ctrl+Y everywhere EXCEPT inside text input fields (works on sliders/checkboxes too!)
-    if (!isTextField && (e.ctrlKey || e.metaKey) && key === 'z') {
+    // Block Ctrl+Z / Ctrl+Y when any modal is open or inside text inputs so we never silently mutate the mesh behind a dialog
+    if (!isTextField && !isAnyModalOpen() && (e.ctrlKey || e.metaKey) && key === 'z') {
         e.preventDefault();
         if (e.shiftKey) {
             if (typeof redoColor === 'function') redoColor();
@@ -385,7 +562,7 @@ function onKeyDown(e) {
         }
         return;
     }
-    if (!isTextField && (e.ctrlKey || e.metaKey) && key === 'y') {
+    if (!isTextField && !isAnyModalOpen() && (e.ctrlKey || e.metaKey) && key === 'y') {
         e.preventDefault();
         if (typeof redoColor === 'function') redoColor();
         return;
@@ -393,7 +570,18 @@ function onKeyDown(e) {
 
     // NEVER intercept Ctrl/Cmd/Alt browser shortcuts (Ctrl+C, Ctrl+S, Ctrl+R, Ctrl+P, Ctrl+A, etc.)
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (isTextField || tag === 'SELECT' || isAnyModalOpen()) return;
+    if (isTextField || tag === 'SELECT') return;
+
+    // `?` toggles Keyboard Shortcuts cheatsheet
+    if (e.key === '?') {
+        e.preventDefault();
+        const sm = document.getElementById('shortcuts-modal');
+        if (sm && sm.classList.contains('open')) closeShortcutsModal();
+        else if (!isAnyModalOpen()) openShortcutsModal();
+        return;
+    }
+
+    if (isAnyModalOpen()) return;
 
     // Live 3D Stamp Ghost Preview shortcuts (Q/E rotate, +/- scale!)
     const inStampMode = (typeof isTextStampingMode !== 'undefined' && isTextStampingMode) ||
@@ -422,6 +610,16 @@ function onKeyDown(e) {
         }
     }
 
+    // Quick AMS filament slot selection: keys 1..9
+    if (key >= '1' && key <= '9' && !e.shiftKey) {
+        const idx = parseInt(key, 10) - 1;
+        if (typeof filamentSlots !== 'undefined' && idx < filamentSlots.length && typeof selectSlot === 'function') {
+            selectSlot(idx);
+            if (typeof updateContextToolbar === 'function') updateContextToolbar();
+        }
+        return;
+    }
+
     switch (key) {
         case 'v': selectTool('view'); break;
         case 'b': selectTool('brush'); break;
@@ -443,10 +641,13 @@ function onKeyDown(e) {
         case 'k': if (typeof openSplitterModal === 'function') openSplitterModal(); break;
         case 'a': if (typeof openAutoPaintAIModal === 'function') openAutoPaintAIModal(); break;
         case ' ':
+            if (tag === 'BUTTON' || tag === 'A') return;
             e.preventDefault();
             resetCamera();
             break;
-        case '[': {
+        case '[':
+        case '-':
+        case '_': {
             const sl = document.getElementById('slider-brush-size');
             if (sl) {
                 const cur = parseFloat(sl.value) || 2;
@@ -455,7 +656,9 @@ function onKeyDown(e) {
             }
             break;
         }
-        case ']': {
+        case ']':
+        case '=':
+        case '+': {
             const sl = document.getElementById('slider-brush-size');
             if (sl) {
                 const cur = parseFloat(sl.value) || 2;
@@ -609,6 +812,7 @@ function filterDemoCategory(cat, btn) {
 
 function makePart(geom, tx = 0, ty = 0, tz = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, slot = null) {
     const g = geom.index ? geom.toNonIndexed() : geom.clone();
+    if (geom && typeof geom.dispose === 'function') geom.dispose();
     if (sx !== 1 || sy !== 1 || sz !== 1) g.scale(sx, sy, sz);
     if (rx !== 0) g.rotateX(rx);
     if (ry !== 0) g.rotateY(ry);
@@ -625,11 +829,15 @@ function combineGeometries(geoms) {
     for (const src of geoms) {
         if (!src) continue;
         const g = src.index ? src.toNonIndexed() : src;
+        if (src.index && typeof src.dispose === 'function') src.dispose();
         if (src.userData && src.userData.slot !== undefined) {
             g.userData = { slot: src.userData.slot };
         }
         const pos = g.attributes.position;
-        if (!pos) continue;
+        if (!pos) {
+            if (typeof g.dispose === 'function') g.dispose();
+            continue;
+        }
         totalVerts += pos.count;
         prepared.push(g);
     }
@@ -648,6 +856,7 @@ function combineGeometries(geoms) {
         for (let t = 0; t < tris; t++) preColors[tOffset + t] = s;
         vOffset += g.attributes.position.count;
         tOffset += tris;
+        if (typeof g.dispose === 'function') g.dispose();
     }
 
     const out = new THREE.BufferGeometry();
@@ -664,18 +873,30 @@ function combineGeometries(geoms) {
     return out;
 }
 
-function loadDemoModel(name) {
+function loadDemoModel(name, skipConfirm = false) {
+    if (!skipConfirm && currentMesh && currentMesh.geometry) {
+        const hasEdits = (typeof historyIndex === 'number' && historyIndex > 0) ||
+            (typeof autoSaveDirty === 'boolean' && autoSaveDirty) ||
+            (typeof currentModelTitle === 'string' && !currentModelTitle.startsWith('Demo_'));
+        if (hasEdits) {
+            const msg = typeof t === 'function'
+                ? t('confirmLoadDemo', 'Replace your current painted model with this demo? (Unsaved edits will be cleared)')
+                : 'Replace your current painted model with this demo?';
+            if (!window.confirm(msg)) return;
+        }
+    }
+
     const P = [];
     const B = (w, h, d) => new THREE.BoxGeometry(w, h, d, 2, 2, 2);
-    const S = (r, ws = 24, hs = 18, ...rest) => new THREE.SphereGeometry(r, ws, hs, ...rest);
+    const S = (r, ws = 24, hs = 18) => new THREE.SphereGeometry(r, ws, hs);
     const C = (rt, rb, h, seg = 24) => new THREE.CylinderGeometry(rt, rb, h, seg, 1);
-    const T = (r, tube, rs = 14, ts = 32, ...rest) => new THREE.TorusGeometry(r, tube, rs, ts, ...rest);
+    const T = (r, tube, rs = 14, ts = 32) => new THREE.TorusGeometry(r, tube, rs, ts);
     const Co = (r, h, seg = 24) => new THREE.ConeGeometry(r, h, seg);
 
     switch (name) {
         case 'robot':
             P.push(makePart(B(16, 18, 12), 0, 17, 0, 0, 0, 0, 1, 1, 1, 0)); // torso
-            P.push(makePart(C(3.0, 3.4, 3.2, 16), 0, 26.8, 0, 0, 0, 0, 1, 1, 1, 2)); // solid neck joint (connects head!)
+            P.push(makePart(C(3.0, 3.4, 3.2, 16), 0, 26.8, 0, 0, 0, 0, 1, 1, 1, 2)); // solid neck joint
             P.push(makePart(B(11, 10, 10), 0, 32, 0, 0, 0, 0, 1, 1, 1, 1)); // head
             P.push(makePart(B(8, 3, 2.5), 0, 33, 5.2, 0, 0, 0, 1, 1, 1, 2)); // visor
             P.push(makePart(C(0.7, 0.7, 5, 12), 0, 39.5, 0, 0, 0, 0, 1, 1, 1, 3)); // antenna stem
@@ -683,8 +904,8 @@ function loadDemoModel(name) {
             P.push(makePart(B(8, 8, 2), 0, 18, 6.2, 0, 0, 0, 1, 1, 1, 1)); // chest plate
             P.push(makePart(S(2.4, 14, 10), -8.8, 22, 0, 0, 0, 0, 1, 1, 1, 2)); // left shoulder joint
             P.push(makePart(S(2.4, 14, 10), 8.8, 22, 0, 0, 0, 0, 1, 1, 1, 2)); // right shoulder joint
-            P.push(makePart(C(2.2, 2.2, 13, 16), -10.2, 16.5, 0, 0, 0, 0.12, 1, 1, 1, 3)); // left arm connected
-            P.push(makePart(C(2.2, 2.2, 13, 16), 10.2, 16.5, 0, 0, 0, -0.12, 1, 1, 1, 3)); // right arm connected
+            P.push(makePart(C(2.2, 2.2, 13, 16), -10.2, 16.5, 0, 0, 0, 0.12, 1, 1, 1, 3)); // left arm
+            P.push(makePart(C(2.2, 2.2, 13, 16), 10.2, 16.5, 0, 0, 0, -0.12, 1, 1, 1, 3)); // right arm
             P.push(makePart(B(4.5, 8.6, 5), -4.2, 4.3, 0, 0, 0, 0, 1, 1, 1, 0)); // left leg
             P.push(makePart(B(4.5, 8.6, 5), 4.2, 4.3, 0, 0, 0, 0, 1, 1, 1, 0)); // right leg
             break;
@@ -693,38 +914,42 @@ function loadDemoModel(name) {
             P.push(makePart(B(20, 18, 14), 0, 20, 0, 0, 0, 0, 1, 1, 1, 0)); // core chassis
             P.push(makePart(B(8, 9, 9), 0, 31, 1, 0, 0, 0, 1, 1, 1, 1)); // cockpit head
             P.push(makePart(B(6, 2.5, 2), 0, 31.5, 5.5, 0, 0, 0, 1, 1, 1, 2)); // optical slit
-            P.push(makePart(B(9, 10, 11), -15, 24, 0, 0, 0, 0.15, 1, 1, 1, 1)); // shoulder L
-            P.push(makePart(B(9, 10, 11), 15, 24, 0, 0, 0, -0.15, 1, 1, 1, 1)); // shoulder R
-            P.push(makePart(C(1.8, 2.2, 14, 16), -15, 29, 4, Math.PI / 2, 0, 0, 1, 1, 1, 3)); // cannon L
-            P.push(makePart(C(1.8, 2.2, 14, 16), 15, 29, 4, Math.PI / 2, 0, 0, 1, 1, 1, 3)); // cannon R
+            P.push(makePart(B(9, 10, 11), -14, 24, 0, 0, 0, 0.15, 1, 1, 1, 1)); // shoulder L connected
+            P.push(makePart(B(9, 10, 11), 14, 24, 0, 0, 0, -0.15, 1, 1, 1, 1)); // shoulder R connected
+            P.push(makePart(C(1.8, 2.2, 14, 16), -14, 29, 4, Math.PI / 2, 0, 0, 1, 1, 1, 3)); // cannon L
+            P.push(makePart(C(1.8, 2.2, 14, 16), 14, 29, 4, Math.PI / 2, 0, 0, 1, 1, 1, 3)); // cannon R
             P.push(makePart(B(6.5, 12, 8), -6.5, 6, 0, 0, 0, 0, 1, 1, 1, 0));
             P.push(makePart(B(6.5, 12, 8), 6.5, 6, 0, 0, 0, 0, 1, 1, 1, 0));
             break;
 
         case 'android':
-            P.push(makePart(C(7, 5, 17, 24), 0, 19, 0, 0, 0, 0, 1, 1, 1, 0));
-            P.push(makePart(S(6, 28, 22), 0, 33, 0, 0, 0, 0, 0.9, 1.1, 0.95, 1));
-            P.push(makePart(C(5.2, 5.2, 3.2, 24), 0, 33.5, 0.8, Math.PI / 2, 0, 0, 1, 0.4, 1, 2));
-            P.push(makePart(new THREE.OctahedronGeometry(3.2, 0), 0, 21, 5.4, 0, 0, 0, 1, 1, 0.6, 2));
-            P.push(makePart(C(2.2, 1.6, 14, 16), -9.5, 19, 0, 0, 0, 0.22, 1, 1, 1, 1));
-            P.push(makePart(C(2.2, 1.6, 14, 16), 9.5, 19, 0, 0, 0, -0.22, 1, 1, 1, 1));
-            P.push(makePart(C(3, 4.5, 11, 20), 0, 5.5, 0, 0, 0, 0, 1, 1, 1, 0));
+            P.push(makePart(C(7, 5, 17, 24), 0, 19, 0, 0, 0, 0, 1, 1, 1, 0)); // torso
+            P.push(makePart(C(2.6, 3.0, 4.0, 16), 0, 28.0, 0, 0, 0, 0, 1, 1, 1, 0)); // solid neck joint
+            P.push(makePart(S(6, 28, 22), 0, 33, 0, 0, 0, 0, 0.9, 1.1, 0.95, 1)); // head
+            P.push(makePart(C(5.2, 5.2, 3.2, 24), 0, 33.5, 0.8, Math.PI / 2, 0, 0, 1, 0.4, 1, 2)); // visor
+            P.push(makePart(new THREE.OctahedronGeometry(3.2, 0), 0, 21, 5.4, 0, 0, 0, 1, 1, 0.6, 2)); // chest crystal
+            P.push(makePart(S(2.5, 14, 12), -7.4, 24.5, 0, 0, 0, 0, 1, 1, 1, 1)); // shoulder L
+            P.push(makePart(S(2.5, 14, 12), 7.4, 24.5, 0, 0, 0, 0, 1, 1, 1, 1)); // shoulder R
+            P.push(makePart(C(2.2, 1.6, 14, 16), -8.8, 18.5, 0, 0, 0, 0.16, 1, 1, 1, 1)); // arm L connected
+            P.push(makePart(C(2.2, 1.6, 14, 16), 8.8, 18.5, 0, 0, 0, -0.16, 1, 1, 1, 1)); // arm R connected
+            P.push(makePart(C(3.4, 5.5, 11.5, 24), 0, 5.75, 0, 0, 0, 0, 1, 1, 1, 0)); // grounded base pedestal
             break;
 
         case 'drone':
-            P.push(makePart(B(14, 5, 16), 0, 6, 0, 0, 0, 0, 1, 1, 1, 0));
-            P.push(makePart(S(3.2, 20, 16), 0, 5.5, 8.5, 0, 0, 0, 1, 1, 1, 2)); // camera gimbal
+            P.push(makePart(B(14, 5, 16), 0, 4.5, 0, 0, 0, 0, 1, 1, 1, 0));
+            P.push(makePart(B(10, 2.2, 12), 0, 1.1, 0, 0, 0, 0, 1, 1, 1, 3)); // flat landing skid base
+            P.push(makePart(S(3.2, 20, 16), 0, 4.5, 8.2, 0, 0, 0, 1, 1, 1, 2)); // camera gimbal
             for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-                P.push(makePart(B(14, 2, 2.5), sx * 10, 6, sz * 10, 0, sx * sz * -Math.PI / 4, 0, 1, 1, 1, 3));
-                P.push(makePart(C(2.2, 2.5, 4, 16), sx * 15, 7, sz * 15, 0, 0, 0, 1, 1, 1, 1));
-                P.push(makePart(T(6.5, 0.8, 10, 24), sx * 15, 8.5, sz * 15, Math.PI / 2, 0, 0, 1, 1, 1, 2));
+                P.push(makePart(B(14, 2, 2.5), sx * 10, 4.8, sz * 10, 0, sx * sz * -Math.PI / 4, 0, 1, 1, 1, 3));
+                P.push(makePart(C(2.2, 2.5, 4, 16), sx * 15, 5.8, sz * 15, 0, 0, 0, 1, 1, 1, 1));
+                P.push(makePart(T(6.5, 0.8, 10, 24), sx * 15, 7.2, sz * 15, Math.PI / 2, 0, 0, 1, 1, 1, 2));
             }
             break;
 
         case 'rocket':
             P.push(makePart(C(7, 8, 24, 32), 0, 18, 0, 0, 0, 0, 1, 1, 1, 0)); // fuselage
             P.push(makePart(Co(7.05, 12, 32), 0, 36, 0, 0, 0, 0, 1, 1, 1, 1)); // nose cone
-            P.push(makePart(C(4.5, 6.5, 5, 24), 0, 3.5, 0, 0, 0, 0, 1, 1, 1, 3)); // nozzle
+            P.push(makePart(C(4.5, 6.5, 6.5, 24), 0, 3.25, 0, 0, 0, 0, 1, 1, 1, 3)); // nozzle grounded
             P.push(makePart(T(3.5, 0.9, 12, 24), 0, 21, 7.2, 0, 0, 0, 1, 1, 1, 2)); // porthole rim
             P.push(makePart(S(2.8, 16, 12), 0, 21, 7.1, 0, 0, 0, 1, 1, 0.35, 2)); // porthole glass
             for (let k = 0; k < 4; k++) {
@@ -734,92 +959,100 @@ function loadDemoModel(name) {
             break;
 
         case 'ufo':
-            P.push(makePart(S(20, 36, 20), 0, 6, 0, 0, 0, 0, 1, 0.26, 1, 0)); // saucer hull
-            P.push(makePart(S(9.5, 28, 18), 0, 9.5, 0, 0, 0, 0, 1, 0.85, 1, 2)); // glass dome
-            P.push(makePart(T(19.5, 1.1, 12, 36), 0, 6, 0, Math.PI / 2, 0, 0, 1, 1, 1, 1)); // rim ring
+            P.push(makePart(S(20, 36, 20), 0, 6.5, 0, 0, 0, 0, 1, 0.26, 1, 0)); // saucer hull
+            P.push(makePart(S(9.5, 28, 18), 0, 10, 0, 0, 0, 0, 1, 0.85, 1, 2)); // glass dome
+            P.push(makePart(T(19.5, 1.1, 12, 36), 0, 6.5, 0, Math.PI / 2, 0, 0, 1, 1, 1, 1)); // rim ring
             for (let k = 0; k < 8; k++) {
                 const a = (k * Math.PI * 2) / 8;
-                P.push(makePart(S(1.6, 12, 10), Math.cos(a) * 14, 7.5, Math.sin(a) * 14, 0, 0, 0, 1, 1, 1, 1));
+                P.push(makePart(S(1.6, 12, 10), Math.cos(a) * 14, 8, Math.sin(a) * 14, 0, 0, 0, 1, 1, 1, 1));
             }
-            P.push(makePart(C(3, 5, 4, 24), 0, 2, 0, 0, 0, 0, 1, 1, 1, 3));
+            P.push(makePart(C(4.5, 6.5, 4.5, 24), 0, 2.25, 0, 0, 0, 0, 1, 1, 1, 3)); // solid tractor base
             break;
 
         case 'alien':
-            P.push(makePart(C(5.2, 4, 15, 24), 0, 13, 0, 0, 0, 0, 1, 1, 0.75, 0));
-            P.push(makePart(S(9.5, 28, 22), 0, 28, 0, 0.15, 0, 0, 0.9, 1.25, 1.05, 0));
-            P.push(makePart(S(3.2, 18, 14), -3.8, 28, 8.2, 0, -0.3, -0.35, 1.25, 0.65, 0.55, 2));
-            P.push(makePart(S(3.2, 18, 14), 3.8, 28, 8.2, 0, 0.3, 0.35, 1.25, 0.65, 0.55, 2));
-            P.push(makePart(C(1.6, 1.4, 13, 12), -7.2, 13, 0, 0, 0, 0.22, 1, 1, 1, 1));
-            P.push(makePart(C(1.6, 1.4, 13, 12), 7.2, 13, 0, 0, 0, -0.22, 1, 1, 1, 1));
-            P.push(makePart(C(5, 6.5, 5, 24), 0, 2.5, 0, 0, 0, 0, 1, 1, 1, 3));
+            P.push(makePart(C(5.2, 4, 15, 24), 0, 12.5, 0, 0, 0, 0, 1, 1, 0.75, 0)); // torso
+            P.push(makePart(C(2.2, 2.6, 4.5, 16), 0, 20.5, 0, 0, 0, 0, 1, 1, 1, 0)); // solid neck
+            P.push(makePart(S(9.5, 28, 22), 0, 28, 0, 0.15, 0, 0, 0.9, 1.25, 1.05, 0)); // head
+            P.push(makePart(S(3.2, 18, 14), -3.8, 28, 8.2, 0, -0.3, -0.35, 1.25, 0.65, 0.55, 2)); // eye L
+            P.push(makePart(S(3.2, 18, 14), 3.8, 28, 8.2, 0, 0.3, 0.35, 1.25, 0.65, 0.55, 2)); // eye R
+            P.push(makePart(S(2.0, 12, 10), -5.4, 18.2, 0, 0, 0, 0, 1, 1, 1, 1)); // shoulder L
+            P.push(makePart(S(2.0, 12, 10), 5.4, 18.2, 0, 0, 0, 0, 1, 1, 1, 1)); // shoulder R
+            P.push(makePart(C(1.6, 1.4, 13, 12), -6.5, 12.8, 0, 0, 0, 0.16, 1, 1, 1, 1)); // arm L connected
+            P.push(makePart(C(1.6, 1.4, 13, 12), 6.5, 12.8, 0, 0, 0, -0.16, 1, 1, 1, 1)); // arm R connected
+            P.push(makePart(C(5.2, 6.8, 5.5, 24), 0, 2.75, 0, 0, 0, 0, 1, 1, 1, 3)); // base
             break;
 
         case 'xenomorph':
-            P.push(makePart(C(5.5, 4, 16, 24), 0, 14, 0, 0, 0, 0, 1, 1, 0.85, 0));
-            P.push(makePart(S(7.5, 24, 18), 0, 29, -4, -0.2, 0, 0, 0.75, 0.85, 1.9, 0));
-            P.push(makePart(B(4, 3, 5), 0, 25, 7, 0, 0, 0, 1, 1, 1, 3));
+            P.push(makePart(C(5.5, 4, 16, 24), 0, 13.5, 0, 0, 0, 0, 1, 1, 0.85, 0));
+            P.push(makePart(S(7.5, 24, 18), 0, 28, -4, -0.2, 0, 0, 0.75, 0.85, 1.9, 0));
+            P.push(makePart(B(4, 3, 5), 0, 24, 7, 0, 0, 0, 1, 1, 1, 3));
             for (let i = 0; i < 4; i++) {
-                P.push(makePart(B(2.2, 5.5, 2), 0, 21 - i * 3.5, -5.5, -0.4, 0, 0, 1, 1, 1, 1));
+                P.push(makePart(B(2.2, 5.5, 2.6), 0, 20.5 - i * 3.5, -5.0, -0.4, 0, 0, 1, 1, 1, 1));
             }
-            P.push(makePart(C(6, 7.5, 4, 24), 0, 2, 0, 0, 0, 0, 1, 1, 1, 3));
+            P.push(makePart(C(6, 7.5, 6, 24), 0, 3, 0, 0, 0, 0, 1, 1, 1, 3));
             break;
 
         case 'cyclops':
-            P.push(makePart(S(11, 28, 22), 0, 18, 0, 0, 0, 0, 1, 1.15, 1, 0));
-            P.push(makePart(S(5.2, 22, 18), 0, 20, 8.8, 0, 0, 0, 1, 1, 0.65, 1));
-            P.push(makePart(S(2.4, 16, 12), 0, 20, 11.4, 0, 0, 0, 1, 1, 0.5, 2));
+            P.push(makePart(S(11, 28, 22), 0, 17, 0, 0, 0, 0, 1, 1.15, 1, 0));
+            P.push(makePart(S(5.2, 22, 18), 0, 19, 8.8, 0, 0, 0, 1, 1, 0.65, 1));
+            P.push(makePart(S(2.4, 16, 12), 0, 19, 11.4, 0, 0, 0, 1, 1, 0.5, 2));
+            P.push(makePart(C(8.5, 10.5, 3, 28), 0, 1.5, 0, 0, 0, 0, 1, 1, 1, 1)); // grounded skirt base
             for (let k = 0; k < 6; k++) {
                 const a = (k * Math.PI * 2) / 6;
-                P.push(makePart(C(2.2, 1.0, 10, 16), Math.cos(a) * 8, 5, Math.sin(a) * 8, Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4, 1, 1, 1, 1));
+                P.push(makePart(C(2.2, 1.4, 10, 16), Math.cos(a) * 7.5, 5.2, Math.sin(a) * 7.5, Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35, 1, 1, 1, 1));
             }
             break;
 
         case 'tripod':
-            P.push(makePart(S(11, 28, 20), 0, 26, 0, 0, 0, 0, 1.15, 0.68, 1.15, 0));
-            P.push(makePart(S(3.2, 16, 14), 0, 26, 11, 0, 0, 0, 1, 1, 0.7, 2));
+            P.push(makePart(S(11, 28, 20), 0, 25, 0, 0, 0, 0, 1.15, 0.68, 1.15, 0));
+            P.push(makePart(S(3.2, 16, 14), 0, 25, 11, 0, 0, 0, 1, 1, 0.7, 2));
             for (let k = 0; k < 3; k++) {
                 const a = (k * Math.PI * 2) / 3;
-                P.push(makePart(C(1.8, 1.2, 25, 16), Math.cos(a) * 9.5, 12, Math.sin(a) * 9.5, -Math.sin(a) * 0.28, 0, Math.cos(a) * 0.28, 1, 1, 1, 3));
-                P.push(makePart(C(2.8, 3.2, 2.5, 16), Math.cos(a) * 13, 1.25, Math.sin(a) * 13, 0, 0, 0, 1, 1, 1, 1));
+                P.push(makePart(C(1.8, 1.4, 25, 16), Math.cos(a) * 9.5, 12.2, Math.sin(a) * 9.5, -Math.sin(a) * 0.25, 0, Math.cos(a) * 0.25, 1, 1, 1, 3));
+                P.push(makePart(C(2.8, 3.4, 2.5, 16), Math.cos(a) * 12.5, 1.25, Math.sin(a) * 12.5, 0, 0, 0, 1, 1, 1, 1));
             }
             break;
 
         case 'astronaut':
             P.push(makePart(B(14, 16, 10), 0, 16, 0, 0, 0, 0, 1, 1, 1, 1)); // white suit
             P.push(makePart(B(11, 13, 6), 0, 17, -7, 0, 0, 0, 1, 1, 1, 0)); // backpack
-            P.push(makePart(S(8.5, 28, 22), 0, 31, 0, 0, 0, 0, 1, 1, 1, 1)); // helmet
-            P.push(makePart(S(6.5, 24, 18), 0, 31, 3.4, 0, 0, 0, 1.02, 0.85, 0.85, 2)); // gold visor
-            P.push(makePart(C(2.4, 2.2, 12, 16), -9.5, 17, 0, 0, 0, 0.25, 1, 1, 1, 1));
-            P.push(makePart(C(2.4, 2.2, 12, 16), 9.5, 17, 0, 0, 0, -0.25, 1, 1, 1, 1));
+            P.push(makePart(S(8.5, 28, 22), 0, 30.5, 0, 0, 0, 0, 1, 1, 1, 1)); // helmet
+            P.push(makePart(S(6.5, 24, 18), 0, 30.5, 3.4, 0, 0, 0, 1.02, 0.85, 0.85, 2)); // gold visor
+            P.push(makePart(C(2.4, 2.2, 12, 16), -8.8, 17, 0, 0, 0, 0.22, 1, 1, 1, 1));
+            P.push(makePart(C(2.4, 2.2, 12, 16), 8.8, 17, 0, 0, 0, -0.22, 1, 1, 1, 1));
             P.push(makePart(C(2.8, 3.2, 9, 16), -4, 4.5, 0, 0, 0, 0, 1, 1, 1, 1));
             P.push(makePart(C(2.8, 3.2, 9, 16), 4, 4.5, 0, 0, 0, 0, 1, 1, 1, 1));
             break;
 
         case 'knight':
+            // Watertight closed full-sphere dome (zero open hemisphere boundary!)
             P.push(makePart(C(10, 11, 20, 28), 0, 12, 0, 0, 0, 0, 1, 1, 1.05, 0));
-            P.push(makePart(S(10, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2), 0, 22, 0, 0, 0, 0, 1, 0.9, 1.05, 0));
+            P.push(makePart(S(10, 28, 20), 0, 21.5, 0, 0, 0, 0, 1, 0.88, 1.05, 0));
             P.push(makePart(B(11, 3, 5), 0, 17, 9, 0, 0, 0, 1, 1, 1, 2)); // visor
             P.push(makePart(B(3, 8, 14), 0, 30, -1, 0.2, 0, 0, 1, 1, 1, 1)); // red plume
-            P.push(makePart(C(11, 12.5, 3, 28), 0, 1.5, 0, 0, 0, 0, 1, 1, 1, 3));
+            P.push(makePart(C(11, 12.5, 3, 28), 0, 1.5, 0, 0, 0, 0, 1, 1, 1, 3)); // collar base
             break;
 
         case 'wizard':
             P.push(makePart(C(5, 11, 20, 24), 0, 10, 0, 0, 0, 0, 1, 1, 1, 0)); // robe
-            P.push(makePart(S(5.2, 22, 16), 0, 23, 0, 0, 0, 0, 1, 1, 1, 3)); // head
-            P.push(makePart(Co(4.5, 7, 16), 0, 20, 3.5, Math.PI, 0, 0, 1, 1, 0.7, 1)); // beard
-            P.push(makePart(C(11, 11, 1.6, 28), 0, 27, 0, 0, 0, 0, 1, 1, 1, 2)); // brim
-            P.push(makePart(Co(6.2, 16, 24), 0, 35, 0, -0.15, 0, 0, 1, 1, 1, 2)); // pointy hat
-            P.push(makePart(C(1, 1, 26, 12), 11, 13, 2, 0, 0, 0, 1, 1, 1, 3)); // staff
-            P.push(makePart(new THREE.OctahedronGeometry(2.6, 0), 11, 27.5, 2, 0, 0, 0, 1, 1.2, 1, 1)); // crystal
+            P.push(makePart(S(5.2, 22, 16), 0, 22.8, 0, 0, 0, 0, 1, 1, 1, 3)); // head
+            P.push(makePart(Co(4.5, 7, 16), 0, 19.8, 3.5, Math.PI, 0, 0, 1, 1, 0.7, 1)); // beard
+            P.push(makePart(C(11, 11, 1.6, 28), 0, 26.8, 0, 0, 0, 0, 1, 1, 1, 2)); // brim
+            P.push(makePart(Co(6.2, 16, 24), 0, 34.8, 0, -0.15, 0, 0, 1, 1, 1, 2)); // pointy hat
+            // Solid sleeve arm + hand physically gripping staff (zero floating parts!)
+            P.push(makePart(C(2.2, 1.7, 7.2, 16), 7.4, 15.2, 1.2, 0, 0, -1.25, 1, 1, 1, 0)); // right sleeve arm
+            P.push(makePart(S(1.8, 12, 10), 10.6, 14.5, 2, 0, 0, 0, 1, 1, 1, 3)); // hand gripping staff
+            P.push(makePart(C(1.1, 1.1, 26, 14), 10.8, 13, 2, 0, 0, 0, 1, 1, 1, 3)); // grounded staff
+            P.push(makePart(new THREE.OctahedronGeometry(2.6, 0), 10.8, 27.2, 2, 0, 0, 0, 1, 1.2, 1, 1)); // crystal
             break;
 
         case 'ninja':
             P.push(makePart(B(13, 16, 9), 0, 16, 0, 0, 0, 0, 1, 1, 1, 0));
-            P.push(makePart(S(6.5, 24, 18), 0, 29, 0, 0, 0, 0, 1, 1, 1, 0));
-            P.push(makePart(B(8, 2.4, 2), 0, 29.5, 5.8, 0, 0, 0, 1, 1, 1, 2)); // eye slit
-            P.push(makePart(T(6.6, 0.9, 10, 24), 0, 31.5, 0, Math.PI / 2, 0, 0, 1, 1, 1, 1)); // headband
-            P.push(makePart(B(1.4, 24, 2), 0, 22, -6.5, 0, 0, 0.55, 1, 1, 1, 3)); // katana 1
-            P.push(makePart(B(1.4, 24, 2), 0, 22, -6.5, 0, 0, -0.55, 1, 1, 1, 3)); // katana 2
+            P.push(makePart(S(6.5, 24, 18), 0, 28.5, 0, 0, 0, 0, 1, 1, 1, 0));
+            P.push(makePart(B(8, 2.4, 2), 0, 29, 5.8, 0, 0, 0, 1, 1, 1, 2)); // eye slit
+            P.push(makePart(T(6.6, 0.9, 10, 24), 0, 31, 0, Math.PI / 2, 0, 0, 1, 1, 1, 1)); // headband
+            P.push(makePart(B(1.4, 24, 2.2), 0, 21.5, -5.2, 0, 0, 0.55, 1, 1, 1, 3)); // katana 1 anchored to back
+            P.push(makePart(B(1.4, 24, 2.2), 0, 21.5, -5.2, 0, 0, -0.55, 1, 1, 1, 3)); // katana 2 anchored to back
             P.push(makePart(B(4.2, 8, 5), -3.8, 4, 0, 0, 0, 0, 1, 1, 1, 0));
             P.push(makePart(B(4.2, 8, 5), 3.8, 4, 0, 0, 0, 0, 1, 1, 1, 0));
             break;
@@ -838,63 +1071,70 @@ function loadDemoModel(name) {
             P.push(makePart(C(5, 6.5, 17, 32), 0, 20.5, 0, 0, 0, 0, 1, 1, 1, 0));
             P.push(makePart(T(6.2, 1.3, 12, 32), 0, 29, 0, Math.PI / 2, 0, 0, 1, 1, 1, 1));
             P.push(makePart(C(7.5, 5.2, 6.5, 32), 0, 33, 0, 0, 0, 0, 1, 1, 1, 1));
-            P.push(makePart(B(2.2, 7.5, 2.2), 0, 40, 0, 0, 0, 0, 1, 1, 1, 2));
-            P.push(makePart(B(6.5, 2.2, 2.2), 0, 41, 0, 0, 0, 0, 1, 1, 1, 2));
+            P.push(makePart(B(2.2, 7.5, 2.2), 0, 39.5, 0, 0, 0, 0, 1, 1, 1, 2));
+            P.push(makePart(B(6.5, 2.2, 2.2), 0, 40.5, 0, 0, 0, 0, 1, 1, 1, 2));
             break;
 
         case 'trophy':
+            // Watertight closed full-loop handles tucked inside cup walls (zero open half-torus holes!)
             P.push(makePart(B(16, 6, 16), 0, 3, 0, 0, 0, 0, 1, 1, 1, 3)); // base plinth
             P.push(makePart(C(3.5, 5.5, 10, 24), 0, 11, 0, 0, 0, 0, 1, 1, 1, 1)); // stem
             P.push(makePart(C(11, 4.5, 16, 32), 0, 24, 0, 0, 0, 0, 1, 1, 1, 1)); // cup
             P.push(makePart(T(11, 1.1, 12, 32), 0, 32, 0, Math.PI / 2, 0, 0, 1, 1, 1, 2)); // rim
-            P.push(makePart(T(5.5, 1.4, 12, 24, Math.PI), -10.5, 25, 0, 0, 0, Math.PI / 2, 1, 1, 1, 1));
-            P.push(makePart(T(5.5, 1.4, 12, 24, Math.PI), 10.5, 25, 0, 0, 0, -Math.PI / 2, 1, 1, 1, 1));
+            P.push(makePart(T(5.5, 1.4, 12, 28), -9.6, 25, 0, 0, 0, 0, 1, 1.05, 1, 1)); // closed loop L
+            P.push(makePart(T(5.5, 1.4, 12, 28), 9.6, 25, 0, 0, 0, 0, 1, 1.05, 1, 1)); // closed loop R
             break;
 
         case 'cat':
-            P.push(makePart(S(11, 28, 22), 0, 12, 0, 0, 0, 0, 1, 1.05, 0.95, 0));
+            P.push(makePart(C(8.8, 9.5, 2.8, 28), 0, 1.4, 0, 0, 0, 0, 1, 1, 0.95, 0)); // flat grounded base
+            P.push(makePart(S(11, 28, 22), 0, 12.2, 0, 0, 0, 0, 1, 1.05, 0.95, 0));
             P.push(makePart(S(9.5, 28, 22), 0, 27, 0.5, 0, 0, 0, 1.05, 0.92, 0.95, 0));
-            P.push(makePart(Co(3.6, 7.5, 16), -6.5, 36.5, 0.5, 0, 0, 0.25, 1, 1, 0.7, 1));
-            P.push(makePart(Co(3.6, 7.5, 16), 6.5, 36.5, 0.5, 0, 0, -0.25, 1, 1, 0.7, 1));
+            P.push(makePart(Co(3.6, 7.5, 16), -6.5, 36.2, 0.5, 0, 0, 0.25, 1, 1, 0.7, 1));
+            P.push(makePart(Co(3.6, 7.5, 16), 6.5, 36.2, 0.5, 0, 0, -0.25, 1, 1, 0.7, 1));
             P.push(makePart(T(7.2, 1.2, 12, 28), 0, 20, 0, Math.PI / 2, 0, 0, 1, 1, 1, 1)); // collar
             P.push(makePart(S(2.2, 16, 12), 0, 18.5, 7.5, 0, 0, 0, 1, 1, 1, 2)); // gold bell
             P.push(makePart(S(1.4, 12, 10), 0, 26.5, 9.2, 0, 0, 0, 1, 1, 1, 1)); // nose
             break;
 
         case 'bear':
-            P.push(makePart(S(10.5, 28, 20), 0, 11.5, 0, 0, 0, 0, 1, 1.1, 0.95, 0));
+            P.push(makePart(C(8.8, 9.5, 2.8, 28), 0, 1.4, 0, 0, 0, 0, 1, 1, 0.95, 0)); // flat grounded base
+            P.push(makePart(S(10.5, 28, 20), 0, 11.8, 0, 0, 0, 0, 1, 1.1, 0.95, 0));
             P.push(makePart(S(9, 28, 20), 0, 26, 0.5, 0, 0, 0, 1, 0.95, 0.95, 0));
             P.push(makePart(S(3.2, 16, 14), -7, 33.5, 0, 0, 0, 0, 1, 1, 0.6, 1));
             P.push(makePart(S(3.2, 16, 14), 7, 33.5, 0, 0, 0, 0, 1, 1, 0.6, 1));
             P.push(makePart(S(4.2, 20, 16), 0, 24.5, 7.8, 0, 0, 0, 1.1, 0.85, 0.85, 1)); // muzzle
             P.push(makePart(S(1.5, 12, 10), 0, 25.5, 11.2, 0, 0, 0, 1, 1, 1, 3)); // nose
-            P.push(makePart(S(4, 16, 14), -6.5, 3.5, 5, 0, 0, 0, 1, 0.75, 1.3, 1));
-            P.push(makePart(S(4, 16, 14), 6.5, 3.5, 5, 0, 0, 0, 1, 0.75, 1.3, 1));
+            P.push(makePart(S(4, 16, 14), -6.5, 3.2, 5, 0, 0, 0, 1, 0.75, 1.3, 1));
+            P.push(makePart(S(4, 16, 14), 6.5, 3.2, 5, 0, 0, 0, 1, 0.75, 1.3, 1));
             break;
 
         case 'panda':
-            P.push(makePart(S(11, 28, 22), 0, 11.5, 0, 0, 0, 0, 1, 1.05, 0.95, 1)); // white torso
-            P.push(makePart(S(9.5, 28, 22), 0, 26, 0.8, 0, 0, 0, 1.05, 0.95, 0.95, 1)); // white head
+            P.push(makePart(C(9.2, 10.2, 2.8, 28), 0, 1.4, 0, 0, 0, 0, 1, 1, 0.95, 1)); // flat grounded base
+            P.push(makePart(S(11, 28, 22), 0, 12, 0, 0, 0, 0, 1, 1.05, 0.95, 1)); // white torso
+            P.push(makePart(S(9.5, 28, 22), 0, 26.2, 0.8, 0, 0, 0, 1.05, 0.95, 0.95, 1)); // white head
             P.push(makePart(S(3.4, 16, 14), -7.2, 33.5, 0, 0, 0, 0, 1, 1, 0.6, 0)); // black ears
             P.push(makePart(S(3.4, 16, 14), 7.2, 33.5, 0, 0, 0, 0, 1, 1, 0.6, 0));
             P.push(makePart(S(2.8, 16, 12), -3.8, 27, 8.8, 0, 0, -0.3, 1.15, 0.85, 0.55, 0)); // eye patches
             P.push(makePart(S(2.8, 16, 12), 3.8, 27, 8.8, 0, 0, 0.3, 1.15, 0.85, 0.55, 0));
-            P.push(makePart(C(1.2, 1.2, 20, 12), 10.5, 14, 5, 0, 0, -0.15, 1, 1, 1, 2)); // bamboo stalk
-            P.push(makePart(S(4.2, 16, 14), -6.5, 3.5, 4.5, 0, 0, 0, 1, 0.8, 1.2, 0));
-            P.push(makePart(S(4.2, 16, 14), 6.5, 3.5, 4.5, 0, 0, 0, 1, 0.8, 1.2, 0));
+            // Arm + paw gripping bamboo stalk (zero floating bamboo!)
+            P.push(makePart(S(3.2, 14, 12), 8.2, 14.5, 4.5, 0, 0, -0.35, 1.15, 0.85, 1.1, 0)); // black arm/paw
+            P.push(makePart(C(1.3, 1.3, 22, 14), 10.2, 11.2, 5.0, 0, 0, -0.1, 1, 1, 1, 2)); // grounded bamboo stalk
+            P.push(makePart(S(4.2, 16, 14), -6.5, 3.2, 4.5, 0, 0, 0, 1, 0.8, 1.2, 0));
+            P.push(makePart(S(4.2, 16, 14), 6.5, 3.2, 4.5, 0, 0, 0, 1, 0.8, 1.2, 0));
             break;
 
         case 'penguin':
             P.push(makePart(S(11, 28, 22), 0, 15, 0, 0, 0, 0, 1, 1.35, 0.95, 0));
             P.push(makePart(S(8.5, 24, 18), 0, 13.5, 3.8, 0, 0, 0, 0.95, 1.1, 0.78, 1)); // white belly
             P.push(makePart(Co(2.6, 6, 16), 0, 25, 10.5, Math.PI / 2, 0, 0, 1, 1, 0.7, 2)); // beak
-            P.push(makePart(S(3.2, 14, 12), -11, 15, 0, 0, 0, 0.45, 0.35, 2.2, 0.75, 0)); // flipper L
-            P.push(makePart(S(3.2, 14, 12), 11, 15, 0, 0, 0, -0.45, 0.35, 2.2, 0.75, 0)); // flipper R
-            P.push(makePart(B(5.5, 2, 7.5), -4.5, 1, 3, 0, 0.25, 0, 1, 1, 1, 2)); // foot L
-            P.push(makePart(B(5.5, 2, 7.5), 4.5, 1, 3, 0, -0.25, 0, 1, 1, 1, 2)); // foot R
+            P.push(makePart(S(3.2, 14, 12), -10.5, 15, 0, 0, 0, 0.45, 0.35, 2.2, 0.75, 0)); // flipper L
+            P.push(makePart(S(3.2, 14, 12), 10.5, 15, 0, 0, 0, -0.45, 0.35, 2.2, 0.75, 0)); // flipper R
+            P.push(makePart(B(5.5, 2.4, 7.5), -4.5, 1.2, 3, 0, 0.25, 0, 1, 1, 1, 2)); // foot L
+            P.push(makePart(B(5.5, 2.4, 7.5), 4.5, 1.2, 3, 0, -0.25, 0, 1, 1, 1, 2)); // foot R
             break;
 
         case 'duck':
+            P.push(makePart(C(8.5, 9.5, 2.4, 28), 0, 1.2, -1, 0, 0, 0, 0.92, 1, 1.25, 2)); // flat pond base
             P.push(makePart(S(11, 28, 22), 0, 9.5, -1, 0, 0, 0, 0.95, 0.8, 1.3, 2));
             P.push(makePart(S(7.5, 24, 20), 0, 21, 7.5, 0, 0, 0, 1, 1, 1, 2));
             P.push(makePart(S(4.2, 18, 14), 0, 19.5, 14.5, 0, 0, 0, 1.15, 0.42, 1.1, 1)); // orange beak
@@ -903,14 +1143,15 @@ function loadDemoModel(name) {
             break;
 
         case 'frog':
+            P.push(makePart(C(9.5, 10.5, 2.4, 28), 0, 1.2, 0, 0, 0, 0, 1.1, 1, 1.1, 2)); // flat bed contact
             P.push(makePart(S(11, 28, 20), 0, 8, 0, 0, 0, 0, 1.15, 0.72, 1.15, 2));
             P.push(makePart(S(8, 22, 16), 0, 6.2, 2.2, 0, 0, 0, 1, 0.65, 1, 1)); // pale belly
             P.push(makePart(S(3.6, 18, 14), -5.2, 15.5, 6.5, 0, 0, 0, 1, 1, 1, 2)); // eye bulb L
             P.push(makePart(S(3.6, 18, 14), 5.2, 15.5, 6.5, 0, 0, 0, 1, 1, 1, 2)); // eye bulb R
             P.push(makePart(S(1.8, 12, 10), -5.2, 15.8, 9.2, 0, 0, 0, 1, 1, 0.6, 0)); // pupil
             P.push(makePart(S(1.8, 12, 10), 5.2, 15.8, 9.2, 0, 0, 0, 1, 1, 0.6, 0));
-            P.push(makePart(B(5, 2, 7), -9, 1, 5, 0, 0.4, 0, 1, 1, 1, 2));
-            P.push(makePart(B(5, 2, 7), 9, 1, 5, 0, -0.4, 0, 1, 1, 1, 2));
+            P.push(makePart(B(5, 2.2, 7), -9, 1.1, 5, 0, 0.4, 0, 1, 1, 1, 2));
+            P.push(makePart(B(5, 2.2, 7), 9, 1.1, 5, 0, -0.4, 0, 1, 1, 1, 2));
             break;
 
         case 'owl':
@@ -925,12 +1166,13 @@ function loadDemoModel(name) {
             break;
 
         case 'whale':
+            P.push(makePart(C(8.5, 9.8, 2.4, 28), 0, 1.2, 2, 0, 0, 0, 0.85, 1, 1.35, 1)); // flat ocean base
             P.push(makePart(S(12, 32, 24), 0, 10, 2, 0, 0, 0, 0.9, 0.82, 1.55, 0));
             P.push(makePart(S(10.5, 28, 20), 0, 6.8, 3.2, 0, 0, 0, 0.85, 0.65, 1.4, 1)); // underbelly
-            P.push(makePart(B(16, 1.6, 7), 0, 10, -18, 0.25, 0, 0, 1, 1, 1, 0)); // tail fluke
-            P.push(makePart(B(8, 1.5, 4.5), -11, 7, 3, 0, 0.3, -0.25, 1, 1, 1, 0)); // left pectoral fin
-            P.push(makePart(B(8, 1.5, 4.5), 11, 7, 3, 0, -0.3, 0.25, 1, 1, 1, 0)); // right pectoral fin
-            P.push(makePart(S(2.2, 12, 10), 0, 20, 6, 0, 0, 0, 1, 1.6, 1, 2)); // splash
+            P.push(makePart(B(16, 1.6, 7), 0, 10, -17, 0.25, 0, 0, 1, 1, 1, 0)); // tail fluke connected
+            P.push(makePart(B(8, 1.5, 4.5), -10.5, 7, 3, 0, 0.3, -0.25, 1, 1, 1, 0)); // left pectoral fin
+            P.push(makePart(B(8, 1.5, 4.5), 10.5, 7, 3, 0, -0.3, 0.25, 1, 1, 1, 0)); // right pectoral fin
+            P.push(makePart(S(2.2, 12, 10), 0, 19.8, 6, 0, 0, 0, 1, 1.6, 1, 2)); // splash
             break;
 
         case 'dino':
@@ -943,6 +1185,7 @@ function loadDemoModel(name) {
             break;
 
         case 'dragon':
+            P.push(makePart(C(8.5, 9.8, 2.8, 12), 0, 1.4, 0, 0, 0, 0, 0.95, 1, 1.1, 1)); // flat low-poly base
             P.push(makePart(new THREE.IcosahedronGeometry(10.5, 1), 0, 13, 0, 0, 0, 0, 0.9, 1.2, 1.1, 1));
             P.push(makePart(new THREE.IcosahedronGeometry(7.2, 1), 0, 27, 4, 0, 0, 0, 0.9, 0.95, 1.2, 1));
             P.push(makePart(Co(2.2, 11, 6), -4.5, 35, 1, -0.35, 0, 0.35, 1, 1, 1, 2));
@@ -990,11 +1233,24 @@ function loadDemoModel(name) {
             }
             break;
 
-        case 'mug':
-            P.push(makePart(C(11, 11, 22, 36), 0, 11, 0, 0, 0, 0, 1, 1, 1, 1));
-            P.push(makePart(C(9.6, 9.6, 2.5, 32), 0, 20.9, 0, 0, 0, 0, 1, 1, 1, 3)); // coffee surface
-            P.push(makePart(T(6.5, 1.8, 14, 28, Math.PI), 11, 11.5, 0, 0, 0, -Math.PI / 2, 1, 1, 1, 2));
+        case 'mug': {
+            // Truly hollow thick-walled watertight mug (closed Lathe profile) + inner coffee + closed full-loop handle!
+            const mugPts = [
+                new THREE.Vector2(0.001, 0),
+                new THREE.Vector2(10.8, 0),
+                new THREE.Vector2(11.2, 0.8),
+                new THREE.Vector2(11.2, 21.4),
+                new THREE.Vector2(10.5, 22.0),
+                new THREE.Vector2(9.4, 22.0),
+                new THREE.Vector2(9.0, 21.3),
+                new THREE.Vector2(9.0, 2.6),
+                new THREE.Vector2(0.001, 2.6)
+            ];
+            P.push(makePart(new THREE.LatheGeometry(mugPts, 36), 0, 0, 0, 0, 0, 0, 1, 1, 1, 1)); // hollow mug body
+            P.push(makePart(C(8.95, 8.95, 1.4, 32), 0, 17.5, 0, 0, 0, 0, 1, 1, 1, 3)); // recessed coffee surface
+            P.push(makePart(T(6.2, 1.75, 14, 32), 10.6, 11.2, 0, 0, 0, 0, 1, 1.05, 1, 2)); // watertight closed handle
             break;
+        }
 
         case 'gamepad':
             P.push(makePart(B(32, 6, 16), 0, 3, 0, 0, 0, 0, 1, 1, 1, 0));
@@ -1030,7 +1286,7 @@ function loadDemoModel(name) {
             break;
 
         default:
-            loadDemoModel('robot');
+            loadDemoModel('robot', skipConfirm);
             return;
     }
 
@@ -1038,6 +1294,7 @@ function loadDemoModel(name) {
     const colors = combined.userData && combined.userData.preColors ? combined.userData.preColors : null;
     if (typeof currentModelTitle !== 'undefined') currentModelTitle = `Demo_${name}`;
     setLoadedGeometry(combined, colors, null, true);
+    if (typeof autoSaveDirty !== 'undefined') autoSaveDirty = false;
     if (typeof updateStats === 'function') updateStats();
 }
 
@@ -1065,6 +1322,20 @@ function initToolbarFloatingTooltips() {
     });
 }
 
+function initModalBackdropClosing() {
+    document.querySelectorAll('.modal-overlay').forEach(overlay => {
+        overlay.addEventListener('click', (e) => {
+            if (e.target === overlay) closeAllModals();
+        });
+    });
+    const payModal = document.getElementById('local-payment-modal');
+    if (payModal) {
+        payModal.addEventListener('click', (e) => {
+            if (e.target === payModal) payModal.style.display = 'none';
+        });
+    }
+}
+
 // ==========================================
 // BOOTSTRAP ON DOMCONTENTLOADED
 // ==========================================
@@ -1073,6 +1344,36 @@ document.addEventListener('DOMContentLoaded', () => {
     init3D();
     setupDragAndDrop();
     initToolbarFloatingTooltips();
+    initModalBackdropClosing();
+
+    // Auto-sync Contextual Tool Bar whenever tool, brush radius, or active slot changes
+    if (typeof window.selectTool === 'function' && !window.selectTool._v4CtxHooked) {
+        const origSelectTool = window.selectTool;
+        window.selectTool = function () {
+            const res = origSelectTool.apply(this, arguments);
+            updateContextToolbar();
+            return res;
+        };
+        window.selectTool._v4CtxHooked = true;
+    }
+    if (typeof window.setBrushRadius === 'function' && !window.setBrushRadius._v4CtxHooked) {
+        const origSetRad = window.setBrushRadius;
+        window.setBrushRadius = function () {
+            const res = origSetRad.apply(this, arguments);
+            updateContextToolbar();
+            return res;
+        };
+        window.setBrushRadius._v4CtxHooked = true;
+    }
+    if (typeof window.selectSlot === 'function' && !window.selectSlot._v4CtxHooked) {
+        const origSelectSlot = window.selectSlot;
+        window.selectSlot = function () {
+            const res = origSelectSlot.apply(this, arguments);
+            updateContextToolbar();
+            return res;
+        };
+        window.selectSlot._v4CtxHooked = true;
+    }
 
     if (typeof renderFilamentGrid === 'function') renderFilamentGrid();
     if (typeof refreshSlotRgbFloats === 'function') refreshSlotRgbFloats();
@@ -1092,10 +1393,16 @@ document.addEventListener('DOMContentLoaded', () => {
         setLang(currentLang);
     }
 
-    // Load requested demo or default 'robot'
+    // Initialize mobile canvas view cleanly on narrow screens
+    if (window.innerWidth <= 900) {
+        setMobileView('canvas');
+    }
+
+    // Load requested demo or default 'robot' (skip overwrite confirm on boot)
     const reqDemo = params.get('demo');
-    loadDemoModel(reqDemo || 'robot');
+    loadDemoModel(reqDemo || 'robot', true);
     selectTool('brush');
+    updateContextToolbar();
 
     if (typeof checkSavedProjectBanner === 'function') {
         setTimeout(checkSavedProjectBanner, 600);

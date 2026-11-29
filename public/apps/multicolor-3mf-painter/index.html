@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MultiColor 3MF Painter — Bambu AMS & OrcaSlicer Studio | Studios-Pro</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/painter.css">
 
-    <!-- Three.js r128 + MeshBVH + Loaders/Exporters + AR Bridge + JSZip + Lucide -->
+    <!-- Three.js r128 + MeshBVH + Loaders/Exporters + DRACOLoader + AR Bridge + JSZip + Pinned Lucide -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.5.10/umd/index.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
@@ -18,10 +18,11 @@
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/3MFLoader.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/OBJLoader.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js"></script>
     <script src="../ar-viewer/ar-bridge.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <meta name="description" content="Paint STL and 3MF models online for Bambu Lab AMS and OrcaSlicer with AI Auto-Color and multi-part 3MF export." />
   <link rel="canonical" href="https://studios-pro.com/apps/multicolor-3mf-painter/" />
   <meta property="og:title" content="MultiColor 3MF Painter — Bambu AMS & OrcaSlicer Studio | Studios-Pro" />
@@ -37,7 +38,7 @@
             <i data-lucide="arrow-left" style="width:15px;height:15px;"></i>
             <span>Studios</span>
         </button>
-        <span class="brand-badge">BAMBU AMS & ORCASLICER</span>
+        <span class="brand-badge">BAMBU AMS &amp; ORCASLICER</span>
         <span class="brand-title">MultiColor 3MF Painter</span>
         <span class="brand-sub" data-i18n="headerSubtitle">Multi-Color 3D Model Colorizer</span>
         <span id="autosave-status" style="font-size:0.7rem;color:#64748b;font-family:Inter,monospace;" title="Auto-Save"></span>
@@ -48,6 +49,10 @@
             <button id="btn-lang-en" class="lang-btn active" onclick="setLang('en')">EN</button>
             <button id="btn-lang-fr" class="lang-btn" onclick="setLang('fr')">FR</button>
         </div>
+
+        <button class="btn-top btn-shortcuts-top" onclick="openShortcutsModal()" title="Keyboard Shortcuts (?)" data-i18n-title="btnShortcuts">
+            <i data-lucide="keyboard" style="width:15px;height:15px;"></i>
+        </button>
 
         <button class="btn-top" onclick="undoColor()" title="Undo (Ctrl+Z)">
             <i data-lucide="undo-2" style="width:15px;height:15px;"></i>
@@ -72,7 +77,7 @@
             <span data-i18n="btnTimelapseShort">Time-Lapse</span>
         </button>
 
-        <button class="btn-top" onclick="openARPreview()" title="Open in AR Viewer">
+        <button class="btn-top btn-ar-top" onclick="openARPreview()" title="Open in AR Viewer">
             <i data-lucide="smartphone" style="width:15px;height:15px;"></i>
             <span>AR</span>
         </button>
@@ -201,40 +206,57 @@
             </button>
         </div>
 
-        <!-- Top Viewport HUD Toggles -->
-        <div class="viewport-hud">
-            <button id="btn-wireframe" class="hud-btn" onclick="toggleWireframe()">
-                <i data-lucide="grid-3x3" style="width:14px;height:14px;"></i>
-                <span id="hud-wireframe">Wireframe: <strong>OFF</strong></span>
-            </button>
-            <button id="btn-grid" class="hud-btn active" onclick="toggleGrid()">
-                <i data-lucide="table" style="width:14px;height:14px;"></i>
-                <span id="hud-grid">Grid: <strong>ON</strong></span>
-            </button>
-            <button id="btn-symmetry" class="hud-btn" onclick="cycleSymmetry()">
-                <i data-lucide="flip-horizontal" style="width:14px;height:14px;"></i>
-                <span id="hud-symmetry">Mirror: <strong>OFF</strong></span>
-            </button>
-            <button id="btn-backface-toggle" class="hud-btn active" onclick="toggleBackfaceProtection()">
-                <i data-lucide="shield-check" style="width:14px;height:14px;"></i>
-                <span id="hud-backface">Front-Only: <strong>ON</strong></span>
-            </button>
-            <button id="btn-edgelock-toggle" class="hud-btn" onclick="toggleEdgeLock()">
-                <i data-lucide="magnet" style="width:14px;height:14px;"></i>
-                <span id="hud-edgelock">Edge-Lock: <strong>OFF</strong></span>
-            </button>
-            <button id="btn-adaptive-toggle" class="hud-btn active" onclick="toggleAdaptiveBrush()">
-                <i data-lucide="zap" style="width:14px;height:14px;"></i>
-                <span id="hud-adaptive">Adaptive Brush: <strong>ON</strong></span>
-            </button>
-            <button class="hud-btn" onclick="layModelFlatOnBed()">
-                <i data-lucide="arrow-up-circle" style="width:14px;height:14px;"></i>
-                <span data-i18n="hudOrientUp">Lay Flat / Z-Up</span>
-            </button>
+        <!-- Top-Left Non-Overlapping HUD Stack (View Toggles + Contextual Active-Tool Bar) -->
+        <div class="viewport-hud-top-stack">
+            <div class="viewport-hud">
+                <button id="btn-wireframe" class="hud-btn" onclick="toggleWireframe()">
+                    <i data-lucide="grid-3x3" style="width:14px;height:14px;"></i>
+                    <span id="hud-wireframe">Wireframe: <strong>OFF</strong></span>
+                </button>
+                <button id="btn-grid" class="hud-btn active" onclick="toggleGrid()">
+                    <i data-lucide="table" style="width:14px;height:14px;"></i>
+                    <span id="hud-grid">Grid: <strong>ON</strong></span>
+                </button>
+                <button id="btn-symmetry" class="hud-btn" onclick="cycleSymmetry()">
+                    <i data-lucide="flip-horizontal" style="width:14px;height:14px;"></i>
+                    <span id="hud-symmetry">Mirror: <strong>OFF</strong></span>
+                </button>
+                <button id="btn-backface-toggle" class="hud-btn active" onclick="toggleBackfaceProtection()">
+                    <i data-lucide="shield-check" style="width:14px;height:14px;"></i>
+                    <span id="hud-backface">Front-Only: <strong>ON</strong></span>
+                </button>
+                <button id="btn-edgelock-toggle" class="hud-btn" onclick="toggleEdgeLock()">
+                    <i data-lucide="magnet" style="width:14px;height:14px;"></i>
+                    <span id="hud-edgelock">Edge-Lock: <strong>OFF</strong></span>
+                </button>
+                <button id="btn-adaptive-toggle" class="hud-btn active" onclick="toggleAdaptiveBrush()">
+                    <i data-lucide="zap" style="width:14px;height:14px;"></i>
+                    <span id="hud-adaptive">Adaptive Brush: <strong>ON</strong></span>
+                </button>
+                <button class="hud-btn" onclick="layModelFlatOnBed()">
+                    <i data-lucide="arrow-up-circle" style="width:14px;height:14px;"></i>
+                    <span data-i18n="hudOrientUp">Lay Flat / Z-Up</span>
+                </button>
+            </div>
+            <!-- Contextual Active-Tool Quick Bar (v4.0) -->
+            <div id="context-tool-bar" class="context-tool-bar"></div>
+        </div>
+
+        <!-- Interactive 3D ViewCube HUD (Top-Right, 1-Click Camera Snapping) -->
+        <div id="viewcube-hud" class="viewcube-hud">
+            <div class="viewcube-grid">
+                <button class="vc-btn vc-iso" onclick="snapCameraView('iso')" data-i18n="vcIso">Iso</button>
+                <button class="vc-btn" onclick="snapCameraView('top')" data-i18n="vcTop">Top</button>
+                <button class="vc-btn" onclick="snapCameraView('back')" data-i18n="vcBack">Back</button>
+                <button class="vc-btn" onclick="snapCameraView('left')" data-i18n="vcLeft">Left</button>
+                <button class="vc-btn" onclick="snapCameraView('front')" data-i18n="vcFront">Front</button>
+                <button class="vc-btn" onclick="snapCameraView('right')" data-i18n="vcRight">Right</button>
+            </div>
+            <button class="vc-btn" style="width:100%;" onclick="snapCameraView('bottom')" data-i18n="vcBottom">Bottom</button>
         </div>
 
         <!-- Top-Right Quick Orbit / Zoom Controls -->
-        <div class="viewport-nav-controls" style="position:absolute;right:14px;top:64px;display:flex;flex-direction:column;gap:5px;z-index:18;">
+        <div class="viewport-nav-controls" style="position:absolute;right:14px;top:106px;display:flex;flex-direction:column;gap:5px;z-index:18;">
             <button class="hud-btn" onclick="zoomCamera(0.82)" title="Zoom In"><i data-lucide="zoom-in" style="width:15px;height:15px;"></i></button>
             <button class="hud-btn" onclick="zoomCamera(1.22)" title="Zoom Out"><i data-lucide="zoom-out" style="width:15px;height:15px;"></i></button>
             <button class="hud-btn" onclick="rotateCameraStep(-45)" title="Orbit -45°"><i data-lucide="rotate-ccw" style="width:15px;height:15px;"></i></button>
@@ -272,479 +294,548 @@
         <div id="mobile-filament-bar" class="mobile-filament-bar"></div>
     </div>
 
-    <!-- Right Control Panel -->
+    <!-- Right Control Panel — 4-Tab Studio Inspector (v4.0) -->
     <aside class="panel-right">
-        <!-- 1. Filament Color Palette -->
-        <section class="panel-section">
-            <div class="section-header">
-                <span class="section-title">
-                    <i data-lucide="palette" style="width:15px;height:15px;color:#38bdf8;"></i>
-                    <span data-i18n="paletteTitle">Filament Color Palette</span>
-                </span>
-                <div style="display:flex;gap:5px;">
-                    <button class="btn-secondary" onclick="openColorEditor(activeSlotIndex)" data-i18n="btnEditColor">Edit</button>
-                    <button class="btn-secondary" onclick="addNewFilamentSlot()" title="Add Filament Slot">+ Slot</button>
-                </div>
-            </div>
+        <div class="inspector-tabs" role="tablist">
+            <button class="inspector-tab-btn active" data-tab="paint" role="tab" onclick="switchInspectorTab('paint')">
+                <i data-lucide="paintbrush" style="width:15px;height:15px;"></i>
+                <span data-i18n="tabPaint">Paint</span>
+            </button>
+            <button class="inspector-tab-btn" data-tab="stamps" role="tab" onclick="switchInspectorTab('stamps')">
+                <i data-lucide="sparkles" style="width:15px;height:15px;"></i>
+                <span data-i18n="tabStampsAI">Stamps &amp; AI</span>
+            </button>
+            <button class="inspector-tab-btn" data-tab="plate" role="tab" onclick="switchInspectorTab('plate')">
+                <i data-lucide="layers" style="width:15px;height:15px;"></i>
+                <span data-i18n="tabPlateAMS">Plate &amp; AMS</span>
+            </button>
+            <button class="inspector-tab-btn" data-tab="demos" role="tab" onclick="switchInspectorTab('demos')">
+                <i data-lucide="shapes" style="width:15px;height:15px;"></i>
+                <span data-i18n="tabDemos">Demos</span>
+            </button>
+        </div>
 
-            <div id="filament-grid" class="filament-grid"></div>
-            <div id="filament-usage-summary"></div>
-
-            <div class="slot-actions-bar">
-                <button class="btn-secondary" style="flex:1;" onclick="openSwapModal()">
-                    <i data-lucide="arrow-left-right" style="width:13px;height:13px;"></i>
-                    <span data-i18n="btnSwapSlots">Swap Colors</span>
-                </button>
-                <button class="btn-secondary" onclick="removeActiveSlot()" data-i18n="btnRemoveSlot">Delete Slot</button>
-                <label class="btn-secondary" style="cursor:pointer;">
-                    <i data-lucide="pipette" style="width:13px;height:13px;"></i>
-                    <span data-i18n="btnExtractFromImg">Extract</span>
-                    <input type="file" accept="image/*" style="display:none;" onchange="extractPaletteFromImage(event)">
-                </label>
-            </div>
-
-            <div style="font-size:0.72rem;color:#94a3b8;margin-top:9px;" data-i18n="labelPresets">Palette Presets:</div>
-            <div class="palette-presets">
-                <button class="preset-chip" onclick="applyPresetPalette('studio4')">AMS 4-Color</button>
-                <button class="preset-chip" onclick="applyPresetPalette('studio8')">AMS 8-Color</button>
-                <button class="preset-chip" onclick="applyPresetPalette('cyberpunk')">Cyberpunk</button>
-                <button class="preset-chip" onclick="applyPresetPalette('earth')">Earth / Wood</button>
-                <button class="preset-chip" onclick="applyPresetPalette('pastel')">Kawaii Pastel</button>
-            </div>
-
-            <!-- #5 Shared My Spool Rack (256 Spools) + PBR Filament Finish -->
-            <div style="display:flex;gap:6px;margin-top:10px;align-items:center;">
-                <button class="btn-action emerald-style" style="margin:0;flex:1;padding:7px 10px;font-size:0.76rem;" onclick="openSpoolRackModal()">
-                    <i data-lucide="database" style="width:14px;height:14px;"></i>
-                    <span data-i18n="btnMySpoolRack">My Spool Rack (256)</span>
-                </button>
-                <select id="select-pbr-finish" class="select-box" style="width:auto;padding:6px 8px;font-size:0.73rem;" onchange="setActivePBRFinish(this.value)" title="PBR Filament Finish">
-                    <option value="auto" data-i18n="optPBRAuto">PBR: Auto</option>
-                    <option value="standard" data-i18n="optPBRStandard">PLA Basic</option>
-                    <option value="matte" data-i18n="optPBRMatte">PLA Matte</option>
-                    <option value="silk" data-i18n="optPBRSilk">PLA Silk</option>
-                    <option value="metallic" data-i18n="optPBRMetallic">Metallic</option>
-                    <option value="translucent" data-i18n="optPBRTranslucent">Translucent</option>
-                </select>
-            </div>
-        </section>
-
-        <!-- 2. Brush, Fill, Sculpt & Pattern Texture Settings -->
-        <section class="panel-section">
-            <div class="section-header">
-                <span class="section-title">
-                    <i data-lucide="sliders" style="width:15px;height:15px;color:#38bdf8;"></i>
-                    <span data-i18n="brushSettingsTitle">Brush & Fill Settings</span>
-                </span>
-            </div>
-
-            <div class="control-group">
-                <div class="control-label">
-                    <span data-i18n="labelBrushSize">Brush Radius (mm):</span>
-                    <strong id="val-brush-size" style="color:#38bdf8;">2 mm</strong>
-                </div>
-                <input id="slider-brush-size" class="control-slider" type="range" min="0.2" max="30" step="0.2" value="2" oninput="setBrushRadius(this.value)">
-                <div class="quick-radii">
-                    <button class="quick-rad-btn" onclick="setBrushRadius(0.6)">0.6</button>
-                    <button class="quick-rad-btn" onclick="setBrushRadius(1.5)">1.5</button>
-                    <button class="quick-rad-btn" onclick="setBrushRadius(3)">3.0</button>
-                    <button class="quick-rad-btn" onclick="setBrushRadius(6)">6.0</button>
-                    <button class="quick-rad-btn" onclick="setBrushRadius(12)">12</button>
-                </div>
-            </div>
-
-            <div class="control-group">
-                <div class="control-label">
-                    <span data-i18n="labelSculptMode">Paint Relief Sculpt:</span>
-                </div>
-                <select id="select-brush-sculpt" class="select-box" onchange="setBrushSculptMode(this.value)">
-                    <option value="none" data-i18n="optSculptNone">Color Only (Flat)</option>
-                    <option value="emboss" data-i18n="optSculptEmboss">Color + Raised (+0.4mm)</option>
-                    <option value="engrave" data-i18n="optSculptEngrave">Color + Recessed (-0.4mm)</option>
-                </select>
-            </div>
-
-            <div class="control-group">
-                <div class="control-label">
-                    <span data-i18n="labelAngleThreshold">Fill Tolerance Angle:</span>
-                    <strong id="val-angle" style="color:#38bdf8;">38°</strong>
-                </div>
-                <input id="slider-angle" class="control-slider" type="range" min="5" max="120" step="1" value="38" oninput="document.getElementById('val-angle').textContent = this.value + '°'">
-                <div style="margin-top:7px;">
-                    <div style="font-size:0.72rem;color:#94a3b8;margin-bottom:3px;" data-i18n="labelFillMode">Fill Behavior:</div>
-                    <select id="select-fill-mode" class="select-box" onchange="setFillBehaviorMode(this.value)">
-                        <option value="crease" data-i18n="optFillCrease">Crease-Bounded (Full Curved Parts)</option>
-                        <option value="planar" data-i18n="optFillPlanar">Planar Only (Flat Faces)</option>
-                    </select>
-                </div>
-                <label style="display:flex;align-items:center;gap:7px;font-size:0.75rem;color:#cbd5e1;margin-top:8px;cursor:pointer;">
-                    <input type="checkbox" id="check-connected-fill" checked>
-                    <span data-i18n="checkConnectedFill">Contiguous connected surface only (no bleed)</span>
-                </label>
-            </div>
-
-            <!-- Procedural Pattern Brush Texture Controls (FIXED: passes this.value + Tactile 3D Relief!) -->
-            <div class="control-group">
-                <div class="control-label">
-                    <span data-i18n="labelBrushTexture">Brush Texture Pattern:</span>
-                </div>
-                <select id="select-brush-texture" class="select-box" onchange="updateBrushTexture(this.value)">
-                    <option value="none" data-i18n="texSolid">🟢 Solid Paint (Standard)</option>
-                    <optgroup label="❤️ Romantic &amp; Nature" data-i18n-label="grpRomanticNature">
-                        <option value="hearts" data-i18n="texHearts">❤️ Sweet Hearts Pattern</option>
-                        <option value="waves" data-i18n="texWaves">🌊 Oceanic Waves &amp; Ripples</option>
-                        <option value="pawprints" data-i18n="texPawprints">🐾 Puppy &amp; Cat Paw Prints</option>
-                        <option value="scales" data-i18n="texScales">🐉 Dragon &amp; Reptile Scales</option>
-                        <option value="wood" data-i18n="texWood">🪵 Organic Wood Grain</option>
-                        <option value="voronoi" data-i18n="texVoronoi">🧬 Voronoi Organic Bio-Cells</option>
-                        <option value="foliage" data-i18n="texFoliage">🍃 Ivy &amp; Foliage Leaves</option>
-                    </optgroup>
-                    <optgroup label="⭐ Figures &amp; Iconic Objects" data-i18n-label="grpFiguresObjects">
-                        <option value="stars" data-i18n="texStars">⭐ Celestial 5-Point Stars</option>
-                        <option value="lightning" data-i18n="texLightning">⚡ Thunder &amp; Lightning Bolts</option>
-                        <option value="puzzle" data-i18n="texPuzzle">🧩 Jigsaw Puzzle Pieces</option>
-                        <option value="bricks" data-i18n="texBricks">🧱 Urban Brick Wall Masonry</option>
-                        <option value="gears" data-i18n="texGears">⚙️ Steampunk Mechanical Gears</option>
-                        <option value="skull" data-i18n="texSkull">💀 Pirate Skull &amp; Bones</option>
-                    </optgroup>
-                    <optgroup label="📐 Geometric &amp; Tech Figures" data-i18n-label="grpGeometricTech">
-                        <option value="honeycomb" data-i18n="texHoneycomb">🐝 Hexagonal Honeycomb</option>
-                        <option value="carbon" data-i18n="texCarbon">🏎️ Carbon Fiber Weave</option>
-                        <option value="diamonds" data-i18n="texDiamonds">💎 Rhombus &amp; Diamond Lattice</option>
-                        <option value="checker" data-i18n="texChecker">🏁 Racing Checkerboard</option>
-                        <option value="polkadots" data-i18n="texPolkadots">⚪ Retro Polka Dots</option>
-                        <option value="triangles" data-i18n="texTriangles">📐 Isometric Tech Triangles</option>
-                        <option value="chainmail" data-i18n="texChainmail">⛓️ Interlinked Chainmail</option>
-                        <option value="houndstooth" data-i18n="texHoundstooth">👔 Luxury Houndstooth Weave</option>
-                    </optgroup>
-                    <optgroup label="🌀 Hypnotic &amp; Artistic" data-i18n-label="grpHypnoticArtistic">
-                        <option value="spiral" data-i18n="texSpiral">🌀 Hypnotic Vortex Spiral</option>
-                        <option value="zebra" data-i18n="texZebra">🦓 Safari Zebra / Tiger Stripes</option>
-                        <option value="camouflage" data-i18n="texCamouflage">🪖 Military Camo Blotch</option>
-                        <option value="circuit" data-i18n="texCircuit">💻 Cyberpunk Circuit Board</option>
-                        <option value="dither" data-i18n="texDither">👾 Stippled Dither / Noise</option>
-                    </optgroup>
-                </select>
-
-                <div id="group-texture-scale" style="display:none;margin-top:10px;padding:10px;background:rgba(255,255,255,0.03);border:1px solid var(--border-panel);border-radius:10px;">
-                    <div class="control-label">
-                        <span data-i18n="labelBrushTextureMode">Brush Paint Mode:</span>
-                    </div>
-                    <div style="display:flex;gap:6px;margin-bottom:8px;">
-                        <button id="btn-tex-mode-stamp" class="btn-secondary active" style="flex:1;" onclick="setBrushTextureStampMode('stamp')" data-i18n="btnTexModeStamp">🎯 Stamp</button>
-                        <button id="btn-tex-mode-tile" class="btn-secondary" style="flex:1;" onclick="setBrushTextureStampMode('tile')" data-i18n="btnTexModeTile">🌐 Tile</button>
+        <div class="inspector-scroll-body">
+            <!-- TAB 1: PAINT (Palette + Brush + Smooth Edges + AO Crevice Wash + Patterns + Airbrush) -->
+            <div class="inspector-tab-pane active" data-tab="paint">
+                <!-- 1. Filament Color Palette -->
+                <section class="panel-section">
+                    <div class="section-header">
+                        <span class="section-title">
+                            <i data-lucide="palette" style="width:15px;height:15px;color:#38bdf8;"></i>
+                            <span data-i18n="paletteTitle">Filament Color Palette</span>
+                        </span>
+                        <div style="display:flex;gap:5px;">
+                            <button class="btn-secondary" onclick="openColorEditor(activeSlotIndex)" data-i18n="btnEditColor">Edit</button>
+                            <button class="btn-secondary" onclick="addNewFilamentSlot()" title="Add Filament Slot">+ Slot</button>
+                        </div>
                     </div>
 
-                    <div class="control-label">
-                        <span data-i18n="labelTextureScale">Texture Scale:</span>
-                        <strong id="val-texture-scale" style="color:#38bdf8;">14 mm</strong>
-                    </div>
-                    <input id="slider-texture-scale" class="control-slider" type="range" min="3" max="45" step="1" value="14" oninput="updateBrushTextureScale(this.value)">
-                    <div style="display:flex;gap:4px;margin:6px 0;">
-                        <button class="quick-rad-btn" onclick="setPatternScalePreset(8)" data-i18n="btnPatternScaleSmall">Small</button>
-                        <button class="quick-rad-btn" onclick="setPatternScalePreset(16)" data-i18n="btnPatternScaleMed">Med</button>
-                        <button class="quick-rad-btn" onclick="setPatternScalePreset(28)" data-i18n="btnPatternScaleLarge">Bold</button>
-                        <button class="quick-rad-btn" onclick="autoFitPatternScale()" data-i18n="btnPatternScaleAuto">🎯 Fit</button>
+                    <div id="filament-grid" class="filament-grid"></div>
+                    <div id="filament-usage-summary"></div>
+
+                    <div class="slot-actions-bar">
+                        <button class="btn-secondary" style="flex:1;" onclick="openSwapModal()">
+                            <i data-lucide="arrow-left-right" style="width:13px;height:13px;"></i>
+                            <span data-i18n="btnSwapSlots">Swap Colors</span>
+                        </button>
+                        <button class="btn-secondary" onclick="removeActiveSlot()" data-i18n="btnRemoveSlot">Delete Slot</button>
+                        <label class="btn-secondary" style="cursor:pointer;">
+                            <i data-lucide="pipette" style="width:13px;height:13px;"></i>
+                            <span data-i18n="btnExtractFromImg">Extract</span>
+                            <input type="file" accept="image/*" style="display:none;" onchange="extractPaletteFromImage(event)">
+                        </label>
                     </div>
 
-                    <div class="control-label">
-                        <span data-i18n="labelTextureAngle">Pattern Angle:</span>
-                        <strong id="val-texture-angle" style="color:#38bdf8;">0°</strong>
+                    <div style="font-size:0.72rem;color:#94a3b8;margin-top:9px;" data-i18n="labelPresets">Palette Presets:</div>
+                    <div class="palette-presets">
+                        <button class="preset-chip" onclick="applyPresetPalette('studio4')">AMS 4-Color</button>
+                        <button class="preset-chip" onclick="applyPresetPalette('studio8')">AMS 8-Color</button>
+                        <button class="preset-chip" onclick="applyPresetPalette('cyberpunk')">Cyberpunk</button>
+                        <button class="preset-chip" onclick="applyPresetPalette('earth')">Earth / Wood</button>
+                        <button class="preset-chip" onclick="applyPresetPalette('pastel')">Kawaii Pastel</button>
                     </div>
-                    <input id="slider-texture-angle" class="control-slider" type="range" min="0" max="360" step="5" value="0" oninput="updateBrushTextureAngle(this.value)">
 
-                    <div class="control-label" style="margin-top:8px;">
-                        <span data-i18n="labelTactileRelief">3D Tactile Relief (mm):</span>
-                        <strong id="val-pattern-relief" style="color:#38bdf8;">0 mm (Flat)</strong>
+                    <!-- #5 Shared My Spool Rack (266 Spools) + PBR Filament Finish -->
+                    <div style="display:flex;gap:6px;margin-top:10px;align-items:center;">
+                        <button class="btn-action emerald-style" style="margin:0;flex:1;padding:7px 10px;font-size:0.76rem;" onclick="openSpoolRackModal()">
+                            <i data-lucide="database" style="width:14px;height:14px;"></i>
+                            <span data-i18n="btnMySpoolRack">My Spool Rack (266)</span>
+                        </button>
+                        <select id="select-pbr-finish" class="select-box" style="width:auto;padding:6px 8px;font-size:0.73rem;" onchange="setActivePBRFinish(this.value)" title="PBR Filament Finish">
+                            <option value="auto" data-i18n="optPBRAuto">PBR: Auto</option>
+                            <option value="standard" data-i18n="optPBRStandard">PLA Basic</option>
+                            <option value="matte" data-i18n="optPBRMatte">PLA Matte</option>
+                            <option value="silk" data-i18n="optPBRSilk">PLA Silk</option>
+                            <option value="metallic" data-i18n="optPBRMetallic">Metallic</option>
+                            <option value="translucent" data-i18n="optPBRTranslucent">Translucent</option>
+                        </select>
                     </div>
-                    <input id="slider-pattern-relief" class="control-slider" type="range" min="-0.6" max="0.8" step="0.1" value="0" oninput="updatePatternRelief(this.value)">
+                </section>
 
-                    <div style="display:flex;align-items:center;gap:10px;margin-top:8px;">
-                        <canvas id="canvas-pattern-preview" width="54" height="54" style="border-radius:8px;border:1px solid var(--border-panel);background:#0f172a;flex-shrink:0;"></canvas>
-                        <div style="flex:1;min-width:0;">
-                            <div id="lbl-pattern-preview-name" style="font-size:0.74rem;font-weight:700;color:#fff;margin-bottom:4px;">Pattern</div>
-                            <div style="display:flex;gap:4px;">
-                                <button id="btn-pattern-invert" class="btn-secondary" style="flex:1;" onclick="togglePatternInvert()" data-i18n="btnInvertPattern">Invert ⇄</button>
-                                <button class="btn-secondary" onclick="resetPatternSettings()" title="Reset">↺</button>
+                <!-- 2. Brush, Precision Edge Clipping, AO Wash, Fill, Sculpt & Pattern Texture Settings -->
+                <section class="panel-section">
+                    <div class="section-header">
+                        <span class="section-title">
+                            <i data-lucide="sliders" style="width:15px;height:15px;color:#38bdf8;"></i>
+                            <span data-i18n="brushSettingsTitle">Brush &amp; Fill Settings</span>
+                        </span>
+                    </div>
+
+                    <div class="control-group">
+                        <div class="control-label">
+                            <span data-i18n="labelBrushSize">Brush Radius (mm):</span>
+                            <strong id="val-brush-size" style="color:#38bdf8;">2 mm</strong>
+                        </div>
+                        <input id="slider-brush-size" class="control-slider" type="range" min="0.2" max="30" step="0.2" value="2" oninput="setBrushRadius(this.value)">
+                        <div class="quick-radii">
+                            <button class="quick-rad-btn" onclick="setBrushRadius(0.6)">0.6</button>
+                            <button class="quick-rad-btn" onclick="setBrushRadius(1.5)">1.5</button>
+                            <button class="quick-rad-btn" onclick="setBrushRadius(3)">3.0</button>
+                            <button class="quick-rad-btn" onclick="setBrushRadius(6)">6.0</button>
+                            <button class="quick-rad-btn" onclick="setBrushRadius(12)">12</button>
+                        </div>
+                    </div>
+
+                    <!-- V4.0 Precision Painting Toggles (Smooth Circular Edges, Multi-Shell, Stylus-Only) -->
+                    <div class="v4-toggle-row">
+                        <button id="btn-smooth-boundary-toggle" class="v4-pill-toggle active" onclick="toggleSmoothBoundary()" title="Bambu-grade smooth curved stroke edge clipping">
+                            <i data-lucide="circle-dot" style="width:12px;height:12px;"></i>
+                            <span data-i18n="btnSmoothBoundary">Smooth Edges</span>
+                        </button>
+                        <button id="btn-multishell-toggle" class="v4-pill-toggle active" onclick="toggleMultiShellBrush()" title="Paint seamlessly across touching shells">
+                            <i data-lucide="layers" style="width:12px;height:12px;"></i>
+                            <span data-i18n="btnMultiShell">Multi-Shell</span>
+                        </button>
+                        <button id="btn-stylus-only-toggle" class="v4-pill-toggle" onclick="toggleStylusOnlyMode()" title="Apple Pencil / Stylus paints; fingers orbit/zoom">
+                            <i data-lucide="pen-tool" style="width:12px;height:12px;"></i>
+                            <span data-i18n="btnStylusOnly">Stylus Only</span>
+                        </button>
+                    </div>
+
+                    <!-- V4.0 1-Click AO Crevice Wash Card -->
+                    <div class="v3-subcard" style="margin-bottom:12px;">
+                        <div style="font-size:0.74rem;font-weight:700;color:#c084fc;margin-bottom:7px;" data-i18n="aoWashTitle">🖌️ 1-Click AO Crevice Wash (Miniatures)</div>
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:7px;align-items:end;">
+                            <div>
+                                <div style="font-size:0.68rem;color:#94a3b8;margin-bottom:3px;" data-i18n="labelAOWashSlot">Wash / Shade Filament:</div>
+                                <select id="ao-wash-slot-select" class="select-box" style="padding:5px 7px;font-size:0.73rem;"></select>
+                            </div>
+                            <div>
+                                <div class="control-label" style="margin-bottom:3px;">
+                                    <span style="font-size:0.68rem;" data-i18n="labelAOWashStrength">Depth:</span>
+                                    <strong id="val-ao-wash-threshold" style="color:#c084fc;font-size:0.7rem;">42%</strong>
+                                </div>
+                                <input id="slider-ao-wash-threshold" class="control-slider" type="range" min="15" max="80" step="1" value="42" oninput="document.getElementById('val-ao-wash-threshold').textContent = this.value + '%'">
+                            </div>
+                        </div>
+                        <button class="btn-action magic-style" style="margin:0;padding:7px 10px;font-size:0.75rem;" onclick="applyAOCreviceWash((parseFloat(document.getElementById('slider-ao-wash-threshold')?.value)||42)/100, parseInt(document.getElementById('ao-wash-slot-select')?.value, 10))">
+                            <i data-lucide="droplets" style="width:14px;height:14px;"></i>
+                            <span data-i18n="btnApplyAOWash">Apply AO Crevice Wash</span>
+                        </button>
+                    </div>
+
+                    <div class="control-group">
+                        <div class="control-label">
+                            <span data-i18n="labelSculptMode">Paint Relief Sculpt:</span>
+                        </div>
+                        <select id="select-brush-sculpt" class="select-box" onchange="setBrushSculptMode(this.value)">
+                            <option value="none" data-i18n="optSculptNone">Color Only (Flat)</option>
+                            <option value="emboss" data-i18n="optSculptEmboss">Color + Raised (+0.4mm)</option>
+                            <option value="engrave" data-i18n="optSculptEngrave">Color + Recessed (-0.4mm)</option>
+                        </select>
+                    </div>
+
+                    <div class="control-group">
+                        <div class="control-label">
+                            <span data-i18n="labelAngleThreshold">Fill Tolerance Angle:</span>
+                            <strong id="val-angle" style="color:#38bdf8;">38°</strong>
+                        </div>
+                        <input id="slider-angle" class="control-slider" type="range" min="5" max="120" step="1" value="38" oninput="document.getElementById('val-angle').textContent = this.value + '°'">
+                        <div style="margin-top:7px;">
+                            <div style="font-size:0.72rem;color:#94a3b8;margin-bottom:3px;" data-i18n="labelFillMode">Fill Behavior:</div>
+                            <select id="select-fill-mode" class="select-box" onchange="setFillBehaviorMode(this.value)">
+                                <option value="crease" data-i18n="optFillCrease">Crease-Bounded (Full Curved Parts)</option>
+                                <option value="planar" data-i18n="optFillPlanar">Planar Only (Flat Faces)</option>
+                            </select>
+                        </div>
+                        <label style="display:flex;align-items:center;gap:7px;font-size:0.75rem;color:#cbd5e1;margin-top:8px;cursor:pointer;">
+                            <input type="checkbox" id="check-connected-fill" checked>
+                            <span data-i18n="checkConnectedFill">Contiguous connected surface only (no bleed)</span>
+                        </label>
+                    </div>
+
+                    <!-- Procedural Pattern Brush Texture Controls -->
+                    <div class="control-group">
+                        <div class="control-label">
+                            <span data-i18n="labelBrushTexture">Brush Texture Pattern:</span>
+                        </div>
+                        <select id="select-brush-texture" class="select-box" onchange="updateBrushTexture(this.value)">
+                            <option value="none" data-i18n="texSolid">🟢 Solid Paint (Standard)</option>
+                            <optgroup label="❤️ Romantic &amp; Nature" data-i18n-label="grpRomanticNature">
+                                <option value="hearts" data-i18n="texHearts">❤️ Sweet Hearts Pattern</option>
+                                <option value="waves" data-i18n="texWaves">🌊 Oceanic Waves &amp; Ripples</option>
+                                <option value="pawprints" data-i18n="texPawprints">🐾 Puppy &amp; Cat Paw Prints</option>
+                                <option value="scales" data-i18n="texScales">🐉 Dragon &amp; Reptile Scales</option>
+                                <option value="wood" data-i18n="texWood">🪵 Organic Wood Grain</option>
+                                <option value="voronoi" data-i18n="texVoronoi">🧬 Voronoi Organic Bio-Cells</option>
+                                <option value="foliage" data-i18n="texFoliage">🍃 Ivy &amp; Foliage Leaves</option>
+                            </optgroup>
+                            <optgroup label="⭐ Figures &amp; Iconic Objects" data-i18n-label="grpFiguresObjects">
+                                <option value="stars" data-i18n="texStars">⭐ Celestial 5-Point Stars</option>
+                                <option value="lightning" data-i18n="texLightning">⚡ Thunder &amp; Lightning Bolts</option>
+                                <option value="puzzle" data-i18n="texPuzzle">🧩 Jigsaw Puzzle Pieces</option>
+                                <option value="bricks" data-i18n="texBricks">🧱 Urban Brick Wall Masonry</option>
+                                <option value="gears" data-i18n="texGears">⚙️ Steampunk Mechanical Gears</option>
+                                <option value="skull" data-i18n="texSkull">💀 Pirate Skull &amp; Bones</option>
+                            </optgroup>
+                            <optgroup label="📐 Geometric &amp; Tech Figures" data-i18n-label="grpGeometricTech">
+                                <option value="honeycomb" data-i18n="texHoneycomb">🐝 Hexagonal Honeycomb</option>
+                                <option value="carbon" data-i18n="texCarbon">🏎️ Carbon Fiber Weave</option>
+                                <option value="diamonds" data-i18n="texDiamonds">💎 Rhombus &amp; Diamond Lattice</option>
+                                <option value="checker" data-i18n="texChecker">🏁 Racing Checkerboard</option>
+                                <option value="polkadots" data-i18n="texPolkadots">⚪ Retro Polka Dots</option>
+                                <option value="triangles" data-i18n="texTriangles">📐 Isometric Tech Triangles</option>
+                                <option value="chainmail" data-i18n="texChainmail">⛓️ Interlinked Chainmail</option>
+                                <option value="houndstooth" data-i18n="texHoundstooth">👔 Luxury Houndstooth Weave</option>
+                            </optgroup>
+                            <optgroup label="🌀 Hypnotic &amp; Artistic" data-i18n-label="grpHypnoticArtistic">
+                                <option value="spiral" data-i18n="texSpiral">🌀 Hypnotic Vortex Spiral</option>
+                                <option value="zebra" data-i18n="texZebra">🦓 Safari Zebra / Tiger Stripes</option>
+                                <option value="camouflage" data-i18n="texCamouflage">🪖 Military Camo Blotch</option>
+                                <option value="circuit" data-i18n="texCircuit">💻 Cyberpunk Circuit Board</option>
+                                <option value="dither" data-i18n="texDither">👾 Stippled Dither / Noise</option>
+                            </optgroup>
+                        </select>
+
+                        <div id="group-texture-scale" style="display:none;margin-top:10px;padding:10px;background:rgba(255,255,255,0.03);border:1px solid var(--border-panel);border-radius:10px;">
+                            <div class="control-label">
+                                <span data-i18n="labelBrushTextureMode">Brush Paint Mode:</span>
+                            </div>
+                            <div style="display:flex;gap:6px;margin-bottom:8px;">
+                                <button id="btn-tex-mode-stamp" class="btn-secondary active" style="flex:1;" onclick="setBrushTextureStampMode('stamp')" data-i18n="btnTexModeStamp">🎯 Stamp</button>
+                                <button id="btn-tex-mode-tile" class="btn-secondary" style="flex:1;" onclick="setBrushTextureStampMode('tile')" data-i18n="btnTexModeTile">🌐 Tile</button>
+                            </div>
+
+                            <div class="control-label">
+                                <span data-i18n="labelTextureScale">Texture Scale:</span>
+                                <strong id="val-texture-scale" style="color:#38bdf8;">14 mm</strong>
+                            </div>
+                            <input id="slider-texture-scale" class="control-slider" type="range" min="3" max="45" step="1" value="14" oninput="updateBrushTextureScale(this.value)">
+                            <div style="display:flex;gap:4px;margin:6px 0;">
+                                <button class="quick-rad-btn" onclick="setPatternScalePreset(8)" data-i18n="btnPatternScaleSmall">Small</button>
+                                <button class="quick-rad-btn" onclick="setPatternScalePreset(16)" data-i18n="btnPatternScaleMed">Med</button>
+                                <button class="quick-rad-btn" onclick="setPatternScalePreset(28)" data-i18n="btnPatternScaleLarge">Bold</button>
+                                <button class="quick-rad-btn" onclick="autoFitPatternScale()" data-i18n="btnPatternScaleAuto">🎯 Fit</button>
+                            </div>
+
+                            <div class="control-label">
+                                <span data-i18n="labelTextureAngle">Pattern Angle:</span>
+                                <strong id="val-texture-angle" style="color:#38bdf8;">0°</strong>
+                            </div>
+                            <input id="slider-texture-angle" class="control-slider" type="range" min="0" max="360" step="5" value="0" oninput="updateBrushTextureAngle(this.value)">
+
+                            <div class="control-label" style="margin-top:8px;">
+                                <span data-i18n="labelTactileRelief">3D Tactile Relief (mm):</span>
+                                <strong id="val-pattern-relief" style="color:#38bdf8;">0 mm (Flat)</strong>
+                            </div>
+                            <input id="slider-pattern-relief" class="control-slider" type="range" min="-0.6" max="0.8" step="0.1" value="0" oninput="updatePatternRelief(this.value)">
+
+                            <div style="display:flex;align-items:center;gap:10px;margin-top:8px;">
+                                <canvas id="canvas-pattern-preview" width="54" height="54" style="border-radius:8px;border:1px solid var(--border-panel);background:#0f172a;flex-shrink:0;"></canvas>
+                                <div style="flex:1;min-width:0;">
+                                    <div id="lbl-pattern-preview-name" style="font-size:0.74rem;font-weight:700;color:#fff;margin-bottom:4px;">Pattern</div>
+                                    <div style="display:flex;gap:4px;">
+                                        <button id="btn-pattern-invert" class="btn-secondary" style="flex:1;" onclick="togglePatternInvert()" data-i18n="btnInvertPattern">Invert ⇄</button>
+                                        <button class="btn-secondary" onclick="resetPatternSettings()" title="Reset">↺</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div style="margin-top:8px;">
+                                <select id="pattern-target-slot" class="select-box" style="margin-bottom:6px;padding:5px 8px;font-size:0.74rem;"></select>
+                                <div style="display:flex;gap:6px;">
+                                    <button class="btn-secondary" style="flex:1;" onclick="applyTexturePatternToModel('all')" data-i18n="btnApplyPatternAll">Apply All</button>
+                                    <button class="btn-secondary" style="flex:1;" onclick="applyTexturePatternToModel('mask')" data-i18n="btnApplyPatternColor">Target Slot</button>
+                                </div>
                             </div>
                         </div>
                     </div>
 
-                    <div style="margin-top:8px;">
-                        <select id="pattern-target-slot" class="select-box" style="margin-bottom:6px;padding:5px 8px;font-size:0.74rem;"></select>
-                        <div style="display:flex;gap:6px;">
-                            <button class="btn-secondary" style="flex:1;" onclick="applyTexturePatternToModel('all')" data-i18n="btnApplyPatternAll">Apply All</button>
-                            <button class="btn-secondary" style="flex:1;" onclick="applyTexturePatternToModel('mask')" data-i18n="btnApplyPatternColor">Target Slot</button>
+                    <!-- #7 3D Spatial Airbrush Dither & Gradient Paint Panel -->
+                    <div id="airbrush-dither-controls" class="v3-subcard" style="display:none;margin-bottom:12px;">
+                        <div style="font-size:0.76rem;font-weight:700;color:#38bdf8;margin-bottom:8px;" data-i18n="airbrushTitle">🌈 3D Spatial Airbrush Dither (AMS Halftone)</div>
+                        <div class="control-label">
+                            <span data-i18n="labelAirbrushDot">Dither Dot Pitch (Nozzle Safe):</span>
+                            <strong id="val-airbrush-dot" style="color:#38bdf8;">0.8 mm</strong>
                         </div>
+                        <input class="control-slider" type="range" min="0.4" max="2.4" step="0.2" value="0.8" oninput="setAirbrushDotSize(this.value)">
+                        <div class="control-label" style="margin-top:8px;">
+                            <span data-i18n="labelAirbrushSoftness">Feather Softness:</span>
+                            <strong id="val-airbrush-softness" style="color:#38bdf8;">72%</strong>
+                        </div>
+                        <input class="control-slider" type="range" min="20" max="100" step="4" value="72" oninput="setAirbrushSoftness(this.value)">
+                        <div style="font-size:0.72rem;color:#94a3b8;margin:8px 0 4px;" data-i18n="labelAirbrushGrad">1-Click Whole-Model Spatial Gradient:</div>
+                        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;margin-bottom:6px;">
+                            <select id="airbrush-grad-axis" class="select-box" style="padding:4px 6px;font-size:0.72rem;">
+                                <option value="y">Y (Height)</option>
+                                <option value="x">X (Width)</option>
+                                <option value="z">Z (Depth)</option>
+                                <option value="radial">Radial</option>
+                            </select>
+                            <select id="airbrush-grad-slot-a" class="select-box" style="padding:4px 6px;font-size:0.72rem;"></select>
+                            <select id="airbrush-grad-slot-b" class="select-box" style="padding:4px 6px;font-size:0.72rem;"></select>
+                        </div>
+                        <button class="btn-secondary" style="width:100%;" onclick="apply3DGradientDither(document.getElementById('airbrush-grad-axis').value, document.getElementById('airbrush-grad-slot-a').value, document.getElementById('airbrush-grad-slot-b').value, 0.15, 0.85, airbrushDotMm)" data-i18n="btnApplyAirbrushGrad">🌈 Apply 3D Dither Gradient</button>
                     </div>
-                </div>
+
+                    <div style="font-size:0.74rem;color:#94a3b8;margin-bottom:6px;" data-i18n="labelMeshDetail">Mesh Precision &amp; Sharpness:</div>
+                    <div style="display:flex;gap:6px;">
+                        <button class="btn-action" style="margin:0;flex:1;" onclick="subdivideCurrentMesh()">
+                            <i data-lucide="sparkles" style="width:14px;height:14px;"></i>
+                            <span data-i18n="btnSubdivideMesh">Subdivide Mesh</span>
+                        </button>
+                        <button class="btn-secondary" onclick="simplifyCurrentMeshUI()" data-i18n="btnSimplify" title="Merge redundant triangles for smoother slicing">Simplify</button>
+                    </div>
+                </section>
             </div>
 
-            <!-- #7 3D Spatial Airbrush Dither & Gradient Paint Panel -->
-            <div id="airbrush-dither-controls" class="v3-subcard" style="display:none;margin-bottom:12px;">
-                <div style="font-size:0.76rem;font-weight:700;color:#38bdf8;margin-bottom:8px;" data-i18n="airbrushTitle">🌈 3D Spatial Airbrush Dither (AMS Halftone)</div>
-                <div class="control-label">
-                    <span data-i18n="labelAirbrushDot">Dither Dot Pitch (Nozzle Safe):</span>
-                    <strong id="val-airbrush-dot" style="color:#38bdf8;">0.8 mm</strong>
-                </div>
-                <input class="control-slider" type="range" min="0.4" max="2.4" step="0.2" value="0.8" oninput="setAirbrushDotSize(this.value)">
-                <div class="control-label" style="margin-top:8px;">
-                    <span data-i18n="labelAirbrushSoftness">Feather Softness:</span>
-                    <strong id="val-airbrush-softness" style="color:#38bdf8;">72%</strong>
-                </div>
-                <input class="control-slider" type="range" min="20" max="100" step="4" value="72" oninput="setAirbrushSoftness(this.value)">
-                <div style="font-size:0.72rem;color:#94a3b8;margin:8px 0 4px;" data-i18n="labelAirbrushGrad">1-Click Whole-Model Spatial Gradient:</div>
-                <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;margin-bottom:6px;">
-                    <select id="airbrush-grad-axis" class="select-box" style="padding:4px 6px;font-size:0.72rem;">
-                        <option value="y">Y (Height)</option>
-                        <option value="x">X (Width)</option>
-                        <option value="z">Z (Depth)</option>
-                        <option value="radial">Radial</option>
-                    </select>
-                    <select id="airbrush-grad-slot-a" class="select-box" style="padding:4px 6px;font-size:0.72rem;"></select>
-                    <select id="airbrush-grad-slot-b" class="select-box" style="padding:4px 6px;font-size:0.72rem;"></select>
-                </div>
-                <button class="btn-secondary" style="width:100%;" onclick="apply3DGradientDither(document.getElementById('airbrush-grad-axis').value, document.getElementById('airbrush-grad-slot-a').value, document.getElementById('airbrush-grad-slot-b').value, 0.15, 0.85, airbrushDotMm)" data-i18n="btnApplyAirbrushGrad">🌈 Apply 3D Dither Gradient</button>
+            <!-- TAB 2: STAMPS & AI (AI Auto-Paint, Relief, Cavity, Decal, 3D Text, Stencils/SVG, QR/Batch, Splitter) -->
+            <div class="inspector-tab-pane" data-tab="stamps">
+                <section class="panel-section">
+                    <div class="section-header">
+                        <span class="section-title">
+                            <i data-lucide="wand-2" style="width:15px;height:15px;color:#c084fc;"></i>
+                            <span data-i18n="autoColorTitle">Smart &amp; Magic Tools</span>
+                        </span>
+                    </div>
+
+                    <button class="btn-action magic-style" onclick="openAutoPaintAIModal()">
+                        <i data-lucide="sparkles" style="width:15px;height:15px;"></i>
+                        <span data-i18n="btnAutoPaintAI">AI Auto-Paint</span>
+                    </button>
+                    <button class="btn-action emerald-style" onclick="oneClickMedallionMaster()">
+                        <i data-lucide="award" style="width:15px;height:15px;"></i>
+                        <span data-i18n="btnMedallionMaster">1-Click Portrait &amp; Medallion Master</span>
+                    </button>
+                    <button class="btn-action" onclick="openReliefModal()">
+                        <i data-lucide="layers" style="width:15px;height:15px;"></i>
+                        <span data-i18n="btnAutoRelief">Relief &amp; Portrait Auto-Color (Emboss)</span>
+                    </button>
+                    <button class="btn-action cavity-style" onclick="openCavityModal()">
+                        <i data-lucide="pen-tool" style="width:15px;height:15px;"></i>
+                        <span data-i18n="btnCavityLines">Engraved Lines &amp; Cavity Inset Color</span>
+                    </button>
+                    <button class="btn-action" onclick="openDecalModal()">
+                        <i data-lucide="image" style="width:15px;height:15px;"></i>
+                        <span data-i18n="btnProjectPhoto">Project Photo / Texture onto 3D</span>
+                    </button>
+                    <button class="btn-action" onclick="openTextModal()">
+                        <i data-lucide="type" style="width:15px;height:15px;"></i>
+                        <span data-i18n="btnTextStamp">3D Text &amp; Name Stamper</span>
+                    </button>
+                    <button class="btn-action" onclick="openStencilModal()">
+                        <i data-lucide="stamp" style="width:15px;height:15px;"></i>
+                        <span data-i18n="btnStencilStamp">3D Stencils &amp; Logos Stamper</span>
+                    </button>
+                    <button class="btn-action emerald-style" onclick="openQRBatchModal('qr')">
+                        <i data-lucide="qr-code" style="width:15px;height:15px;"></i>
+                        <span data-i18n="btnQRBatch">3D QR Code &amp; Batch Name Generator</span>
+                    </button>
+                    <button class="btn-action" onclick="openSplitterModal()">
+                        <i data-lucide="scissors" style="width:15px;height:15px;"></i>
+                        <span data-i18n="btnPartSplitter">Snap-Fit Part Splitter (1-Color Printers)</span>
+                    </button>
+
+                    <div style="display:flex;gap:6px;margin-top:8px;">
+                        <button class="btn-secondary" style="flex:1;" onclick="colorAll()" data-i18n="btnFillAll">Fill All</button>
+                        <button class="btn-secondary" style="flex:1;" onclick="resetAllColors()" data-i18n="btnResetColors">Reset Slot 1</button>
+                    </div>
+                </section>
             </div>
 
-            <div style="font-size:0.74rem;color:#94a3b8;margin-bottom:6px;" data-i18n="labelMeshDetail">Mesh Precision &amp; Sharpness:</div>
-            <div style="display:flex;gap:6px;">
-                <button class="btn-action" style="margin:0;flex:1;" onclick="subdivideCurrentMesh()">
-                    <i data-lucide="sparkles" style="width:14px;height:14px;"></i>
-                    <span data-i18n="btnSubdivideMesh">Subdivide Mesh</span>
-                </button>
-                <button class="btn-secondary" onclick="simplifyCurrentMeshUI()" data-i18n="btnSimplify" title="Merge redundant triangles for smoother slicing">Simplify</button>
-            </div>
-        </section>
+            <!-- TAB 3: PLATE & AMS (Virtual PEI Bed, Multi-Copy, Preflight, 26-Axis Orient, Flush Matrix, Cost, Time-Lapse, Save) -->
+            <div class="inspector-tab-pane" data-tab="plate">
+                <section class="panel-section">
+                    <div class="section-header">
+                        <span class="section-title">
+                            <i data-lucide="maximize" style="width:15px;height:15px;color:#38bdf8;"></i>
+                            <span data-i18n="scaleTitle">Build Plate, Scale &amp; AMS Pro</span>
+                        </span>
+                    </div>
 
-        <!-- 3. Build Plate, Multi-Copy Waste Saver, Preflight & AMS Optimizer -->
-        <section class="panel-section">
-            <div class="section-header">
-                <span class="section-title">
-                    <i data-lucide="maximize" style="width:15px;height:15px;color:#38bdf8;"></i>
-                    <span data-i18n="scaleTitle">Build Plate, Scale &amp; AMS Pro</span>
-                </span>
-            </div>
+                    <!-- #4 Virtual Print Bed & Multi-Copy Plate Waste Saver -->
+                    <div class="v3-subcard" style="margin-bottom:10px;">
+                        <div class="control-label" style="margin-bottom:5px;">
+                            <span data-i18n="labelPrintBed">Virtual PEI Print Bed:</span>
+                            <button class="btn-secondary" style="padding:2px 8px;font-size:0.68rem;" onclick="fitModelToPrintBed()" data-i18n="btnFitBed">Fit Bed</button>
+                        </div>
+                        <select id="select-print-bed" class="select-box" style="margin-bottom:8px;padding:6px 8px;font-size:0.75rem;" onchange="setPrintBedPreset(this.value)">
+                            <option value="bambu_a1_mini">Bambu A1 Mini (180×180 mm)</option>
+                            <option value="bambu_x1c" selected>Bambu X1C / P1S / A1 (256×256 mm)</option>
+                            <option value="prusa_mk4">Prusa MK4 / Core One (250×210 mm)</option>
+                            <option value="creality_k1max">Creality K1 Max / K2 (300×300 mm)</option>
+                            <option value="voron_350">Voron 2.4 / Trident (350×350 mm)</option>
+                        </select>
+                        <div id="bed-overflow-badge" style="display:none;font-size:0.72rem;color:#fca5a5;background:rgba(239,68,68,0.18);border:1px solid rgba(239,68,68,0.45);border-radius:6px;padding:4px 8px;margin-bottom:8px;"></div>
 
-            <!-- #4 Virtual Print Bed & Multi-Copy Plate Waste Saver -->
-            <div class="v3-subcard" style="margin-bottom:10px;">
-                <div class="control-label" style="margin-bottom:5px;">
-                    <span data-i18n="labelPrintBed">Virtual PEI Print Bed:</span>
-                    <button class="btn-secondary" style="padding:2px 8px;font-size:0.68rem;" onclick="fitModelToPrintBed()" data-i18n="btnFitBed">Fit Bed</button>
-                </div>
-                <select id="select-print-bed" class="select-box" style="margin-bottom:8px;padding:6px 8px;font-size:0.75rem;" onchange="setPrintBedPreset(this.value)">
-                    <option value="bambu_a1_mini">Bambu A1 Mini (180×180 mm)</option>
-                    <option value="bambu_x1c" selected>Bambu X1C / P1S / A1 (256×256 mm)</option>
-                    <option value="prusa_mk4">Prusa MK4 / Core One (250×210 mm)</option>
-                    <option value="creality_k1max">Creality K1 Max / K2 (300×300 mm)</option>
-                </select>
-                <div id="bed-overflow-badge" style="display:none;font-size:0.72rem;color:#fca5a5;background:rgba(239,68,68,0.18);border:1px solid rgba(239,68,68,0.45);border-radius:6px;padding:4px 8px;margin-bottom:8px;"></div>
+                        <div class="control-label">
+                            <span data-i18n="labelMultiCopy">Plate Copies (AMS Waste Saver):</span>
+                            <strong id="val-multicopy-count" style="color:#34d399;">1×</strong>
+                        </div>
+                        <input id="slider-multicopy-count" class="control-slider" type="range" min="1" max="9" step="1" value="1" oninput="setMultiCopyCount(this.value)">
+                        <div id="multicopy-savings-badge" style="font-size:0.72rem;color:#cbd5e1;margin-top:5px;"></div>
+                    </div>
 
-                <div class="control-label">
-                    <span data-i18n="labelMultiCopy">Plate Copies (AMS Waste Saver):</span>
-                    <strong id="val-multicopy-count" style="color:#34d399;">1×</strong>
-                </div>
-                <input id="slider-multicopy-count" class="control-slider" type="range" min="1" max="9" step="1" value="1" oninput="setMultiCopyCount(this.value)">
-                <div id="multicopy-savings-badge" style="font-size:0.72rem;color:#cbd5e1;margin-top:5px;"></div>
-            </div>
+                    <!-- #6 3D Printability Preflight Inspector -->
+                    <div class="v3-subcard" style="margin-bottom:10px;">
+                        <div style="font-size:0.73rem;font-weight:700;color:#cbd5e1;margin-bottom:6px;" data-i18n="preflightTitle">🔬 3D Printability Preflight Inspector</div>
+                        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;">
+                            <button class="btn-secondary preflight-btn" data-mode="overhang" onclick="setPreflightMode('overhang')" style="padding:5px 4px;font-size:0.7rem;" data-i18n="btnPreflightOverhang">⚠️ Overhangs</button>
+                            <button class="btn-secondary preflight-btn" data-mode="speckle" onclick="setPreflightMode('speckle')" style="padding:5px 4px;font-size:0.7rem;" data-i18n="btnPreflightSpeckle">🔍 &lt;0.4mm</button>
+                            <button class="btn-secondary preflight-btn" data-mode="floating" onclick="setPreflightMode('floating')" style="padding:5px 4px;font-size:0.7rem;" data-i18n="btnPreflightFloating">🧩 Floating</button>
+                        </div>
+                        <div id="preflight-status-box" style="display:none;font-size:0.72rem;color:#e2e8f0;margin-top:6px;padding:6px 8px;background:rgba(255,255,255,0.04);border-radius:6px;"></div>
+                        <button id="btn-preflight-clean-speckles" class="btn-action emerald-style" style="display:none;margin-top:6px;margin-bottom:0;padding:6px;font-size:0.74rem;" onclick="autoCleanSubNozzleSpeckles()" data-i18n="btnCleanSubNozzle">✨ Auto-Clean Sub-Nozzle Dots</button>
+                    </div>
 
-            <!-- #6 3D Printability Preflight Inspector -->
-            <div class="v3-subcard" style="margin-bottom:10px;">
-                <div style="font-size:0.73rem;font-weight:700;color:#cbd5e1;margin-bottom:6px;" data-i18n="preflightTitle">🔬 3D Printability Preflight Inspector</div>
-                <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;">
-                    <button class="btn-secondary preflight-btn" data-mode="overhang" onclick="setPreflightMode('overhang')" style="padding:5px 4px;font-size:0.7rem;" data-i18n="btnPreflightOverhang">⚠️ Overhangs</button>
-                    <button class="btn-secondary preflight-btn" data-mode="speckle" onclick="setPreflightMode('speckle')" style="padding:5px 4px;font-size:0.7rem;" data-i18n="btnPreflightSpeckle">🔍 &lt;0.4mm</button>
-                    <button class="btn-secondary preflight-btn" data-mode="floating" onclick="setPreflightMode('floating')" style="padding:5px 4px;font-size:0.7rem;" data-i18n="btnPreflightFloating">🧩 Floating</button>
-                </div>
-                <div id="preflight-status-box" style="display:none;font-size:0.72rem;color:#e2e8f0;margin-top:6px;padding:6px 8px;background:rgba(255,255,255,0.04);border-radius:6px;"></div>
-                <button id="btn-preflight-clean-speckles" class="btn-action emerald-style" style="display:none;margin-top:6px;margin-bottom:0;padding:6px;font-size:0.74rem;" onclick="autoCleanSubNozzleSpeckles()" data-i18n="btnCleanSubNozzle">✨ Auto-Clean Sub-Nozzle Dots</button>
-            </div>
+                    <div style="display:flex;gap:5px;margin-bottom:8px;">
+                        <button class="btn-secondary" style="flex:1;" onclick="autoOrientZUpToYUp()" data-i18n="btnOrientAuto">Auto-Orient</button>
+                        <button class="btn-secondary" style="flex:1;" onclick="layModelFlatOnBed()" data-i18n="btnLayFlat">Lay Flat</button>
+                    </div>
+                    <div style="display:flex;gap:5px;margin-bottom:8px;">
+                        <button class="btn-secondary" style="flex:1;" onclick="rotateModel90('x')">Rot X 90°</button>
+                        <button class="btn-secondary" style="flex:1;" onclick="rotateModel90('y')">Rot Y 90°</button>
+                        <button class="btn-secondary" style="flex:1;" onclick="rotateModel90('z')">Rot Z 90°</button>
+                        <button class="btn-secondary" onclick="scaleModel(0.5)">50%</button>
+                        <button class="btn-secondary" onclick="scaleModel(1.5)">150%</button>
+                    </div>
 
-            <div style="display:flex;gap:5px;margin-bottom:8px;">
-                <button class="btn-secondary" style="flex:1;" onclick="autoOrientZUpToYUp()" data-i18n="btnOrientAuto">Auto-Orient</button>
-                <button class="btn-secondary" style="flex:1;" onclick="layModelFlatOnBed()" data-i18n="btnLayFlat">Lay Flat</button>
-            </div>
-            <div style="display:flex;gap:5px;margin-bottom:8px;">
-                <button class="btn-secondary" style="flex:1;" onclick="rotateModel90('x')">Rot X 90°</button>
-                <button class="btn-secondary" style="flex:1;" onclick="rotateModel90('y')">Rot Y 90°</button>
-                <button class="btn-secondary" style="flex:1;" onclick="rotateModel90('z')">Rot Z 90°</button>
-                <button class="btn-secondary" onclick="scaleModel(0.5)">50%</button>
-                <button class="btn-secondary" onclick="scaleModel(1.5)">150%</button>
-            </div>
+                    <button class="btn-action magic-style" onclick="openTimelapseModal()">
+                        <i data-lucide="clapperboard" style="width:15px;height:15px;"></i>
+                        <span data-i18n="btnTimelapseFull">AMS Layer-Build Time-Lapse Video</span>
+                    </button>
+                    <button class="btn-action emerald-style" onclick="openSmartOrientModal()">
+                        <i data-lucide="compass" style="width:15px;height:15px;"></i>
+                        <span data-i18n="btnSmartOrient26">Smart 26-Axis Zero-Waste Auto-Orient</span>
+                    </button>
+                    <button class="btn-action" onclick="openFlushMatrixModal()">
+                        <i data-lucide="grid" style="width:15px;height:15px;"></i>
+                        <span data-i18n="btnFlushMatrix">AMS Flush Matrix (mm³) &amp; Order</span>
+                    </button>
+                    <button class="btn-action cavity-style" onclick="openCostCalculatorModal()">
+                        <i data-lucide="calculator" style="width:15px;height:15px;"></i>
+                        <span data-i18n="btnCostCalc">Etsy / MakerWorld Cost &amp; Profit Calc</span>
+                    </button>
+                    <button class="btn-action" onclick="openMockupModal()">
+                        <i data-lucide="camera" style="width:15px;height:15px;"></i>
+                        <span data-i18n="btn4KMockups">4K Studio Gallery Mockups</span>
+                    </button>
 
-            <button class="btn-action magic-style" onclick="openTimelapseModal()">
-                <i data-lucide="clapperboard" style="width:15px;height:15px;"></i>
-                <span data-i18n="btnTimelapseFull">AMS Layer-Build Time-Lapse Video</span>
-            </button>
-            <button class="btn-action emerald-style" onclick="openSmartOrientModal()">
-                <i data-lucide="compass" style="width:15px;height:15px;"></i>
-                <span data-i18n="btnSmartOrient26">Smart 26-Axis Zero-Waste Auto-Orient</span>
-            </button>
-            <button class="btn-action" onclick="openFlushMatrixModal()">
-                <i data-lucide="grid" style="width:15px;height:15px;"></i>
-                <span data-i18n="btnFlushMatrix">AMS Flush Matrix (mm³) &amp; Order</span>
-            </button>
-            <button class="btn-action cavity-style" onclick="openCostCalculatorModal()">
-                <i data-lucide="calculator" style="width:15px;height:15px;"></i>
-                <span data-i18n="btnCostCalc">Etsy / MakerWorld Cost &amp; Profit Calc</span>
-            </button>
-            <button class="btn-action" onclick="openMockupModal()">
-                <i data-lucide="camera" style="width:15px;height:15px;"></i>
-                <span data-i18n="btn4KMockups">4K Studio Gallery Mockups</span>
-            </button>
+                    <button class="btn-action" onclick="openPurgeOptimizerModal()">
+                        <i data-lucide="bar-chart-3" style="width:15px;height:15px;"></i>
+                        <span data-i18n="btnPurgeOptimizer">Filament Waste &amp; Purge Optimizer</span>
+                    </button>
+                    <button id="btn-purge-heatmap" class="btn-action" onclick="togglePurgeHeatmap()">
+                        <i data-lucide="flame" style="width:15px;height:15px;"></i>
+                        <span data-i18n="btnPurgeHeatmap">Multi-Color Purge Heatmap</span>
+                    </button>
+                    <button class="btn-action" onclick="openLoadedSpoolsModal()">
+                        <i data-lucide="disc" style="width:15px;height:15px;"></i>
+                        <span data-i18n="btnFitSpools">Fit to My Loaded Spools</span>
+                    </button>
+                    <button id="btn-cbn" class="btn-action" onclick="toggleColorByNumbers()">
+                        <i data-lucide="hash" style="width:15px;height:15px;"></i>
+                        <span data-i18n="btnColorByNumbers">Color by Numbers Mode</span>
+                    </button>
+                    <button class="btn-action" onclick="openHeightColorModal()">
+                        <i data-lucide="align-vertical-distribute-center" style="width:15px;height:15px;"></i>
+                        <span data-i18n="btnAutoHeight">Height-Based Layer Color</span>
+                    </button>
 
-            <button class="btn-action" onclick="openPurgeOptimizerModal()">
-                <i data-lucide="bar-chart-3" style="width:15px;height:15px;"></i>
-                <span data-i18n="btnPurgeOptimizer">Filament Waste &amp; Purge Optimizer</span>
-            </button>
-            <button id="btn-purge-heatmap" class="btn-action" onclick="togglePurgeHeatmap()">
-                <i data-lucide="flame" style="width:15px;height:15px;"></i>
-                <span data-i18n="btnPurgeHeatmap">Multi-Color Purge Heatmap</span>
-            </button>
-            <button class="btn-action" onclick="openLoadedSpoolsModal()">
-                <i data-lucide="disc" style="width:15px;height:15px;"></i>
-                <span data-i18n="btnFitSpools">Fit to My Loaded Spools</span>
-            </button>
-            <button id="btn-cbn" class="btn-action" onclick="toggleColorByNumbers()">
-                <i data-lucide="hash" style="width:15px;height:15px;"></i>
-                <span data-i18n="btnColorByNumbers">Color by Numbers Mode</span>
-            </button>
-            <button class="btn-action" onclick="openHeightColorModal()">
-                <i data-lucide="align-vertical-distribute-center" style="width:15px;height:15px;"></i>
-                <span data-i18n="btnAutoHeight">Height-Based Layer Color</span>
-            </button>
-
-            <div style="display:flex;gap:6px;margin-top:4px;">
-                <button class="btn-secondary" style="flex:1;" onclick="saveProjectToIndexedDB(false)" data-i18n="btnSaveSession">Save Session</button>
-                <button class="btn-secondary" onclick="clearSavedProject()" data-i18n="btnClear" title="Clear saved browser recovery">Clear</button>
-            </div>
-            <div style="display:flex;gap:6px;margin-top:6px;">
-                <button class="btn-secondary" style="flex:1;" onclick="exportEditableProjectFile()">
-                    <i data-lucide="save" style="width:13px;height:13px;"></i>
-                    <span data-i18n="btnSaveProjectFile">Save Project (.sp3mf)</span>
-                </button>
-                <label class="btn-secondary" style="cursor:pointer;">
-                    <i data-lucide="folder-open" style="width:13px;height:13px;"></i>
-                    <span data-i18n="btnLoadProjectFile">Load Project</span>
-                    <input type="file" accept=".sp3mf,.zip" style="display:none;" onchange="importEditableProjectFile(event)">
-                </label>
-            </div>
-        </section>
-
-        <!-- 4. Smart & Magic Multi-Color Tools -->
-        <section class="panel-section">
-            <div class="section-header">
-                <span class="section-title">
-                    <i data-lucide="wand-2" style="width:15px;height:15px;color:#c084fc;"></i>
-                    <span data-i18n="autoColorTitle">Smart &amp; Magic Tools</span>
-                </span>
+                    <div style="display:flex;gap:6px;margin-top:4px;">
+                        <button class="btn-secondary" style="flex:1;" onclick="saveProjectToIndexedDB(false)" data-i18n="btnSaveSession">Save Session</button>
+                        <button class="btn-secondary" onclick="clearSavedProject()" data-i18n="btnClear" title="Clear saved browser recovery">Clear</button>
+                    </div>
+                    <div style="display:flex;gap:6px;margin-top:6px;">
+                        <button class="btn-secondary" style="flex:1;" onclick="exportEditableProjectFile()">
+                            <i data-lucide="save" style="width:13px;height:13px;"></i>
+                            <span data-i18n="btnSaveProjectFile">Save Project (.sp3mf)</span>
+                        </button>
+                        <label class="btn-secondary" style="cursor:pointer;">
+                            <i data-lucide="folder-open" style="width:13px;height:13px;"></i>
+                            <span data-i18n="btnLoadProjectFile">Load Project</span>
+                            <input type="file" accept=".sp3mf,.zip" style="display:none;" onchange="importEditableProjectFile(event)">
+                        </label>
+                    </div>
+                </section>
             </div>
 
-            <button class="btn-action magic-style" onclick="openAutoPaintAIModal()">
-                <i data-lucide="sparkles" style="width:15px;height:15px;"></i>
-                <span data-i18n="btnAutoPaintAI">AI Auto-Paint</span>
-            </button>
-            <button class="btn-action emerald-style" onclick="oneClickMedallionMaster()">
-                <i data-lucide="award" style="width:15px;height:15px;"></i>
-                <span data-i18n="btnMedallionMaster">1-Click Portrait &amp; Medallion Master</span>
-            </button>
-            <button class="btn-action" onclick="openReliefModal()">
-                <i data-lucide="layers" style="width:15px;height:15px;"></i>
-                <span data-i18n="btnAutoRelief">Relief &amp; Portrait Auto-Color (Emboss)</span>
-            </button>
-            <button class="btn-action cavity-style" onclick="openCavityModal()">
-                <i data-lucide="pen-tool" style="width:15px;height:15px;"></i>
-                <span data-i18n="btnCavityLines">Engraved Lines &amp; Cavity Inset Color</span>
-            </button>
-            <button class="btn-action" onclick="openDecalModal()">
-                <i data-lucide="image" style="width:15px;height:15px;"></i>
-                <span data-i18n="btnProjectPhoto">Project Photo / Texture onto 3D</span>
-            </button>
-            <button class="btn-action" onclick="openTextModal()">
-                <i data-lucide="type" style="width:15px;height:15px;"></i>
-                <span data-i18n="btnTextStamp">3D Text &amp; Name Stamper</span>
-            </button>
-            <button class="btn-action" onclick="openStencilModal()">
-                <i data-lucide="stamp" style="width:15px;height:15px;"></i>
-                <span data-i18n="btnStencilStamp">3D Stencils &amp; Logos Stamper</span>
-            </button>
-            <button class="btn-action emerald-style" onclick="openQRBatchModal('qr')">
-                <i data-lucide="qr-code" style="width:15px;height:15px;"></i>
-                <span data-i18n="btnQRBatch">3D QR Code &amp; Batch Name Generator</span>
-            </button>
-            <button class="btn-action" onclick="openSplitterModal()">
-                <i data-lucide="scissors" style="width:15px;height:15px;"></i>
-                <span data-i18n="btnPartSplitter">Snap-Fit Part Splitter (1-Color Printers)</span>
-            </button>
+            <!-- TAB 4: DEMOS (35 Watertight Interactive Multi-Color Demo Models) -->
+            <div class="inspector-tab-pane" data-tab="demos">
+                <section class="panel-section">
+                    <div class="section-header">
+                        <span class="section-title">
+                            <i data-lucide="shapes" style="width:15px;height:15px;color:#38bdf8;"></i>
+                            <span data-i18n="demoTitle">Test Demo Models</span>
+                        </span>
+                    </div>
 
-            <div style="display:flex;gap:6px;margin-top:4px;">
-                <button class="btn-secondary" style="flex:1;" onclick="colorAll()" data-i18n="btnFillAll">Fill All</button>
-                <button class="btn-secondary" style="flex:1;" onclick="resetAllColors()" data-i18n="btnResetColors">Reset Slot 1</button>
+                    <div class="demo-filter-bar">
+                        <button class="demo-filter-btn active" onclick="filterDemoCategory('all', this)" data-i18n="demoCatAll">All (35)</button>
+                        <button class="demo-filter-btn" onclick="filterDemoCategory('robots', this)" data-i18n="demoCatRobots">🤖 Robots</button>
+                        <button class="demo-filter-btn" onclick="filterDemoCategory('aliens', this)" data-i18n="demoCatAliens">👽 Aliens</button>
+                        <button class="demo-filter-btn" onclick="filterDemoCategory('figures', this)" data-i18n="demoCatFigures">🗿 Figures</button>
+                        <button class="demo-filter-btn" onclick="filterDemoCategory('animals', this)" data-i18n="demoCatAnimals">🐾 Animals</button>
+                        <button class="demo-filter-btn" onclick="filterDemoCategory('houses', this)" data-i18n="demoCatHouses">🏠 Houses</button>
+                        <button class="demo-filter-btn" onclick="filterDemoCategory('objects', this)" data-i18n="demoCatObjects">🚗 Objects</button>
+                    </div>
+
+                    <div class="demo-grid">
+                        <div class="demo-card" data-cat="robots" onclick="loadDemoModel('robot')"><div>🤖</div><div class="demo-title" data-i18n="demoRobot">Retro Robot</div><div class="demo-desc" data-i18n="demoRobotDesc">Antenna &amp; arms</div></div>
+                        <div class="demo-card" data-cat="robots" onclick="loadDemoModel('mech')"><div>🦾</div><div class="demo-title" data-i18n="demoMech">Mech Titan</div><div class="demo-desc" data-i18n="demoMechDesc">Cannons &amp; armor</div></div>
+                        <div class="demo-card" data-cat="robots" onclick="loadDemoModel('android')"><div>🔮</div><div class="demo-title" data-i18n="demoAndroid">Cyber Android</div><div class="demo-desc" data-i18n="demoAndroidDesc">Visor &amp; core crystal</div></div>
+                        <div class="demo-card" data-cat="robots" onclick="loadDemoModel('drone')"><div>🚁</div><div class="demo-title" data-i18n="demoDrone">Recon Drone</div><div class="demo-desc" data-i18n="demoDroneDesc">4 rotors &amp; sensor eye</div></div>
+                        <div class="demo-card" data-cat="robots" onclick="loadDemoModel('rocket')"><div>🚀</div><div class="demo-title" data-i18n="demoRocket">Space Rocket</div><div class="demo-desc" data-i18n="demoRocketDesc">Fins &amp; thruster</div></div>
+                        <div class="demo-card" data-cat="robots" onclick="loadDemoModel('ufo')"><div>🛸</div><div class="demo-title" data-i18n="demoUfo">Cyber UFO</div><div class="demo-desc" data-i18n="demoUfoDesc">Cockpit &amp; lights</div></div>
+
+                        <div class="demo-card" data-cat="aliens" onclick="loadDemoModel('alien')"><div>👽</div><div class="demo-title" data-i18n="demoAlien">Grey Alien</div><div class="demo-desc" data-i18n="demoAlienDesc">Almond eyes &amp; skull</div></div>
+                        <div class="demo-card" data-cat="aliens" onclick="loadDemoModel('xenomorph')"><div>👾</div><div class="demo-title" data-i18n="demoXenomorph">Cosmic Alien</div><div class="demo-desc" data-i18n="demoXenomorphDesc">Elongated crest &amp; jaw</div></div>
+                        <div class="demo-card" data-cat="aliens" onclick="loadDemoModel('cyclops')"><div>🐙</div><div class="demo-title" data-i18n="demoCyclops">Tentacle Alien</div><div class="demo-desc" data-i18n="demoCyclopsDesc">Cyclops eye &amp; tentacles</div></div>
+                        <div class="demo-card" data-cat="aliens" onclick="loadDemoModel('tripod')"><div>🕷️</div><div class="demo-title" data-i18n="demoTripod">Martian Tripod</div><div class="demo-desc" data-i18n="demoTripodDesc">War dome &amp; 3 legs</div></div>
+
+                        <div class="demo-card" data-cat="figures" onclick="loadDemoModel('astronaut')"><div>🧑‍🚀</div><div class="demo-title" data-i18n="demoAstronaut">Space Astronaut</div><div class="demo-desc" data-i18n="demoAstronautDesc">Visor &amp; oxygen pack</div></div>
+                        <div class="demo-card" data-cat="figures" onclick="loadDemoModel('knight')"><div>⚔️</div><div class="demo-title" data-i18n="demoKnight">Knight Helmet</div><div class="demo-desc" data-i18n="demoKnightDesc">Visor &amp; feather plume</div></div>
+                        <div class="demo-card" data-cat="figures" onclick="loadDemoModel('wizard')"><div>🧙</div><div class="demo-title" data-i18n="demoWizard">Mystic Wizard</div><div class="demo-desc" data-i18n="demoWizardDesc">Pointy hat &amp; magic staff</div></div>
+                        <div class="demo-card" data-cat="figures" onclick="loadDemoModel('ninja')"><div>🥷</div><div class="demo-title" data-i18n="demoNinja">Stealth Ninja</div><div class="demo-desc" data-i18n="demoNinjaDesc">Mask &amp; dual katanas</div></div>
+                        <div class="demo-card" data-cat="figures" onclick="loadDemoModel('moai')"><div>🗿</div><div class="demo-title" data-i18n="demoMoai">Moai Statue</div><div class="demo-desc" data-i18n="demoMoaiDesc">Monolith head &amp; hat</div></div>
+                        <div class="demo-card" data-cat="figures" onclick="loadDemoModel('chess')"><div>👑</div><div class="demo-title" data-i18n="demoChess">Chess King</div><div class="demo-desc" data-i18n="demoChessDesc">Regal crown &amp; cross</div></div>
+                        <div class="demo-card" data-cat="figures" onclick="loadDemoModel('trophy')"><div>🏆</div><div class="demo-title" data-i18n="demoTrophy">Trophy Cup</div><div class="demo-desc" data-i18n="demoTrophyDesc">Pedestal &amp; handles</div></div>
+
+                        <div class="demo-card" data-cat="animals" onclick="loadDemoModel('cat')"><div>🐱</div><div class="demo-title" data-i18n="demoCat">Lucky Cat</div><div class="demo-desc" data-i18n="demoCatDesc">Ears &amp; bell</div></div>
+                        <div class="demo-card" data-cat="animals" onclick="loadDemoModel('bear')"><div>🧸</div><div class="demo-title" data-i18n="demoBear">Teddy Bear</div><div class="demo-desc" data-i18n="demoBearDesc">Muzzle &amp; paws</div></div>
+                        <div class="demo-card" data-cat="animals" onclick="loadDemoModel('panda')"><div>🐼</div><div class="demo-title" data-i18n="demoPanda">Giant Panda</div><div class="demo-desc" data-i18n="demoPandaDesc">Eye patches &amp; bamboo</div></div>
+                        <div class="demo-card" data-cat="animals" onclick="loadDemoModel('penguin')"><div>🐧</div><div class="demo-title" data-i18n="demoPenguin">Arctic Penguin</div><div class="demo-desc" data-i18n="demoPenguinDesc">Belly &amp; flippers</div></div>
+                        <div class="demo-card" data-cat="animals" onclick="loadDemoModel('duck')"><div>🦆</div><div class="demo-title" data-i18n="demoDuck">Rubber Duck</div><div class="demo-desc" data-i18n="demoDuckDesc">Beak &amp; wings</div></div>
+                        <div class="demo-card" data-cat="animals" onclick="loadDemoModel('frog')"><div>🐸</div><div class="demo-title" data-i18n="demoFrog">Tree Frog</div><div class="demo-desc" data-i18n="demoFrogDesc">Bulbous eyes &amp; webbed feet</div></div>
+                        <div class="demo-card" data-cat="animals" onclick="loadDemoModel('owl')"><div>🦉</div><div class="demo-title" data-i18n="demoOwl">Horned Owl</div><div class="demo-desc" data-i18n="demoOwlDesc">Ear tufts &amp; wood perch</div></div>
+                        <div class="demo-card" data-cat="animals" onclick="loadDemoModel('whale')"><div>🐋</div><div class="demo-title" data-i18n="demoWhale">Ocean Whale</div><div class="demo-desc" data-i18n="demoWhaleDesc">Tail fluke &amp; blowhole</div></div>
+                        <div class="demo-card" data-cat="animals" onclick="loadDemoModel('dino')"><div>🦖</div><div class="demo-title" data-i18n="demoDino">T-Rex Dinosaur</div><div class="demo-desc" data-i18n="demoDinoDesc">Jaws, teeth &amp; tail</div></div>
+                        <div class="demo-card" data-cat="animals" onclick="loadDemoModel('dragon')"><div>🐉</div><div class="demo-title" data-i18n="demoDragon">Low-Poly Creature</div><div class="demo-desc" data-i18n="demoDragonDesc">Horns &amp; spines</div></div>
+
+                        <div class="demo-card" data-cat="houses" onclick="loadDemoModel('cottage')"><div>🏡</div><div class="demo-title" data-i18n="demoCottage">Cozy Cottage</div><div class="demo-desc" data-i18n="demoCottageDesc">Roof &amp; chimney</div></div>
+                        <div class="demo-card" data-cat="houses" onclick="loadDemoModel('castle')"><div>🏰</div><div class="demo-title" data-i18n="demoCastle">Medieval Tower</div><div class="demo-desc" data-i18n="demoCastleDesc">Battlements &amp; gate</div></div>
+                        <div class="demo-card" data-cat="houses" onclick="loadDemoModel('lighthouse')"><div>🚨</div><div class="demo-title" data-i18n="demoLighthouse">Lighthouse</div><div class="demo-desc" data-i18n="demoLighthouseDesc">Tower &amp; balcony</div></div>
+
+                        <div class="demo-card" data-cat="objects" onclick="loadDemoModel('car')"><div>🚗</div><div class="demo-title" data-i18n="demoCar">Retro Mini Car</div><div class="demo-desc" data-i18n="demoCarDesc">Cabin &amp; wheels</div></div>
+                        <div class="demo-card" data-cat="objects" onclick="loadDemoModel('mug')"><div>☕</div><div class="demo-title" data-i18n="demoMug">Coffee Mug</div><div class="demo-desc" data-i18n="demoMugDesc">Handle &amp; liquid</div></div>
+                        <div class="demo-card" data-cat="objects" onclick="loadDemoModel('gamepad')"><div>🎮</div><div class="demo-title" data-i18n="demoGamepad">Arcade Gamepad</div><div class="demo-desc" data-i18n="demoGamepadDesc">D-Pad &amp; buttons</div></div>
+                        <div class="demo-card" data-cat="objects" onclick="loadDemoModel('coaster')"><div>🏅</div><div class="demo-title" data-i18n="demoCoaster">Dual Coaster</div><div class="demo-desc" data-i18n="demoCoasterDesc">Embossed emblem</div></div>
+                        <div class="demo-card" data-cat="objects" onclick="loadDemoModel('tag')"><div>🏷️</div><div class="demo-title" data-i18n="demoTag">Embossed Tag</div><div class="demo-desc" data-i18n="demoTagDesc">Relief portrait</div></div>
+                    </div>
+                </section>
             </div>
-        </section>
-
-        <!-- 5. 35 Interactive Multi-Color Demo Models -->
-        <section class="panel-section">
-            <div class="section-header">
-                <span class="section-title">
-                    <i data-lucide="shapes" style="width:15px;height:15px;color:#38bdf8;"></i>
-                    <span data-i18n="demoTitle">Test Demo Models</span>
-                </span>
-            </div>
-
-            <div class="demo-filter-bar">
-                <button class="demo-filter-btn active" onclick="filterDemoCategory('all', this)" data-i18n="demoCatAll">All (35)</button>
-                <button class="demo-filter-btn" onclick="filterDemoCategory('robots', this)" data-i18n="demoCatRobots">🤖 Robots</button>
-                <button class="demo-filter-btn" onclick="filterDemoCategory('aliens', this)" data-i18n="demoCatAliens">👽 Aliens</button>
-                <button class="demo-filter-btn" onclick="filterDemoCategory('figures', this)" data-i18n="demoCatFigures">🗿 Figures</button>
-                <button class="demo-filter-btn" onclick="filterDemoCategory('animals', this)" data-i18n="demoCatAnimals">🐾 Animals</button>
-                <button class="demo-filter-btn" onclick="filterDemoCategory('houses', this)" data-i18n="demoCatHouses">🏠 Houses</button>
-                <button class="demo-filter-btn" onclick="filterDemoCategory('objects', this)" data-i18n="demoCatObjects">🚗 Objects</button>
-            </div>
-
-            <div class="demo-grid">
-                <div class="demo-card" data-cat="robots" onclick="loadDemoModel('robot')"><div>🤖</div><div class="demo-title" data-i18n="demoRobot">Retro Robot</div><div class="demo-desc" data-i18n="demoRobotDesc">Antenna &amp; arms</div></div>
-                <div class="demo-card" data-cat="robots" onclick="loadDemoModel('mech')"><div>🦾</div><div class="demo-title" data-i18n="demoMech">Mech Titan</div><div class="demo-desc" data-i18n="demoMechDesc">Cannons &amp; armor</div></div>
-                <div class="demo-card" data-cat="robots" onclick="loadDemoModel('android')"><div>🔮</div><div class="demo-title" data-i18n="demoAndroid">Cyber Android</div><div class="demo-desc" data-i18n="demoAndroidDesc">Visor &amp; core crystal</div></div>
-                <div class="demo-card" data-cat="robots" onclick="loadDemoModel('drone')"><div>🚁</div><div class="demo-title" data-i18n="demoDrone">Recon Drone</div><div class="demo-desc" data-i18n="demoDroneDesc">4 rotors &amp; sensor eye</div></div>
-                <div class="demo-card" data-cat="robots" onclick="loadDemoModel('rocket')"><div>🚀</div><div class="demo-title" data-i18n="demoRocket">Space Rocket</div><div class="demo-desc" data-i18n="demoRocketDesc">Fins &amp; thruster</div></div>
-                <div class="demo-card" data-cat="robots" onclick="loadDemoModel('ufo')"><div>🛸</div><div class="demo-title" data-i18n="demoUfo">Cyber UFO</div><div class="demo-desc" data-i18n="demoUfoDesc">Cockpit &amp; lights</div></div>
-
-                <div class="demo-card" data-cat="aliens" onclick="loadDemoModel('alien')"><div>👽</div><div class="demo-title" data-i18n="demoAlien">Grey Alien</div><div class="demo-desc" data-i18n="demoAlienDesc">Almond eyes &amp; skull</div></div>
-                <div class="demo-card" data-cat="aliens" onclick="loadDemoModel('xenomorph')"><div>👾</div><div class="demo-title" data-i18n="demoXenomorph">Cosmic Alien</div><div class="demo-desc" data-i18n="demoXenomorphDesc">Elongated crest &amp; jaw</div></div>
-                <div class="demo-card" data-cat="aliens" onclick="loadDemoModel('cyclops')"><div>🐙</div><div class="demo-title" data-i18n="demoCyclops">Tentacle Alien</div><div class="demo-desc" data-i18n="demoCyclopsDesc">Cyclops eye &amp; tentacles</div></div>
-                <div class="demo-card" data-cat="aliens" onclick="loadDemoModel('tripod')"><div>🕷️</div><div class="demo-title" data-i18n="demoTripod">Martian Tripod</div><div class="demo-desc" data-i18n="demoTripodDesc">War dome &amp; 3 legs</div></div>
-
-                <div class="demo-card" data-cat="figures" onclick="loadDemoModel('astronaut')"><div>🧑‍🚀</div><div class="demo-title" data-i18n="demoAstronaut">Space Astronaut</div><div class="demo-desc" data-i18n="demoAstronautDesc">Visor &amp; oxygen pack</div></div>
-                <div class="demo-card" data-cat="figures" onclick="loadDemoModel('knight')"><div>⚔️</div><div class="demo-title" data-i18n="demoKnight">Knight Helmet</div><div class="demo-desc" data-i18n="demoKnightDesc">Visor &amp; feather plume</div></div>
-                <div class="demo-card" data-cat="figures" onclick="loadDemoModel('wizard')"><div>🧙</div><div class="demo-title" data-i18n="demoWizard">Mystic Wizard</div><div class="demo-desc" data-i18n="demoWizardDesc">Pointy hat &amp; magic staff</div></div>
-                <div class="demo-card" data-cat="figures" onclick="loadDemoModel('ninja')"><div>🥷</div><div class="demo-title" data-i18n="demoNinja">Stealth Ninja</div><div class="demo-desc" data-i18n="demoNinjaDesc">Mask &amp; dual katanas</div></div>
-                <div class="demo-card" data-cat="figures" onclick="loadDemoModel('moai')"><div>🗿</div><div class="demo-title" data-i18n="demoMoai">Moai Statue</div><div class="demo-desc" data-i18n="demoMoaiDesc">Monolith head &amp; hat</div></div>
-                <div class="demo-card" data-cat="figures" onclick="loadDemoModel('chess')"><div>👑</div><div class="demo-title" data-i18n="demoChess">Chess King</div><div class="demo-desc" data-i18n="demoChessDesc">Regal crown &amp; cross</div></div>
-                <div class="demo-card" data-cat="figures" onclick="loadDemoModel('trophy')"><div>🏆</div><div class="demo-title" data-i18n="demoTrophy">Trophy Cup</div><div class="demo-desc" data-i18n="demoTrophyDesc">Pedestal &amp; handles</div></div>
-
-                <div class="demo-card" data-cat="animals" onclick="loadDemoModel('cat')"><div>🐱</div><div class="demo-title" data-i18n="demoCat">Lucky Cat</div><div class="demo-desc" data-i18n="demoCatDesc">Ears &amp; bell</div></div>
-                <div class="demo-card" data-cat="animals" onclick="loadDemoModel('bear')"><div>🧸</div><div class="demo-title" data-i18n="demoBear">Teddy Bear</div><div class="demo-desc" data-i18n="demoBearDesc">Muzzle &amp; paws</div></div>
-                <div class="demo-card" data-cat="animals" onclick="loadDemoModel('panda')"><div>🐼</div><div class="demo-title" data-i18n="demoPanda">Giant Panda</div><div class="demo-desc" data-i18n="demoPandaDesc">Eye patches &amp; bamboo</div></div>
-                <div class="demo-card" data-cat="animals" onclick="loadDemoModel('penguin')"><div>🐧</div><div class="demo-title" data-i18n="demoPenguin">Arctic Penguin</div><div class="demo-desc" data-i18n="demoPenguinDesc">Belly &amp; flippers</div></div>
-                <div class="demo-card" data-cat="animals" onclick="loadDemoModel('duck')"><div>🦆</div><div class="demo-title" data-i18n="demoDuck">Rubber Duck</div><div class="demo-desc" data-i18n="demoDuckDesc">Beak &amp; wings</div></div>
-                <div class="demo-card" data-cat="animals" onclick="loadDemoModel('frog')"><div>🐸</div><div class="demo-title" data-i18n="demoFrog">Tree Frog</div><div class="demo-desc" data-i18n="demoFrogDesc">Bulbous eyes &amp; webbed feet</div></div>
-                <div class="demo-card" data-cat="animals" onclick="loadDemoModel('owl')"><div>🦉</div><div class="demo-title" data-i18n="demoOwl">Horned Owl</div><div class="demo-desc" data-i18n="demoOwlDesc">Ear tufts &amp; wood perch</div></div>
-                <div class="demo-card" data-cat="animals" onclick="loadDemoModel('whale')"><div>🐋</div><div class="demo-title" data-i18n="demoWhale">Ocean Whale</div><div class="demo-desc" data-i18n="demoWhaleDesc">Tail fluke &amp; blowhole</div></div>
-                <div class="demo-card" data-cat="animals" onclick="loadDemoModel('dino')"><div>🦖</div><div class="demo-title" data-i18n="demoDino">T-Rex Dinosaur</div><div class="demo-desc" data-i18n="demoDinoDesc">Jaws, teeth &amp; tail</div></div>
-                <div class="demo-card" data-cat="animals" onclick="loadDemoModel('dragon')"><div>🐉</div><div class="demo-title" data-i18n="demoDragon">Low-Poly Creature</div><div class="demo-desc" data-i18n="demoDragonDesc">Horns &amp; spines</div></div>
-
-                <div class="demo-card" data-cat="houses" onclick="loadDemoModel('cottage')"><div>🏡</div><div class="demo-title" data-i18n="demoCottage">Cozy Cottage</div><div class="demo-desc" data-i18n="demoCottageDesc">Roof &amp; chimney</div></div>
-                <div class="demo-card" data-cat="houses" onclick="loadDemoModel('castle')"><div>🏰</div><div class="demo-title" data-i18n="demoCastle">Medieval Tower</div><div class="demo-desc" data-i18n="demoCastleDesc">Battlements &amp; gate</div></div>
-                <div class="demo-card" data-cat="houses" onclick="loadDemoModel('lighthouse')"><div>🚨</div><div class="demo-title" data-i18n="demoLighthouse">Lighthouse</div><div class="demo-desc" data-i18n="demoLighthouseDesc">Tower &amp; balcony</div></div>
-
-                <div class="demo-card" data-cat="objects" onclick="loadDemoModel('car')"><div>🚗</div><div class="demo-title" data-i18n="demoCar">Retro Mini Car</div><div class="demo-desc" data-i18n="demoCarDesc">Cabin &amp; wheels</div></div>
-                <div class="demo-card" data-cat="objects" onclick="loadDemoModel('mug')"><div>☕</div><div class="demo-title" data-i18n="demoMug">Coffee Mug</div><div class="demo-desc" data-i18n="demoMugDesc">Handle &amp; liquid</div></div>
-                <div class="demo-card" data-cat="objects" onclick="loadDemoModel('gamepad')"><div>🎮</div><div class="demo-title" data-i18n="demoGamepad">Arcade Gamepad</div><div class="demo-desc" data-i18n="demoGamepadDesc">D-Pad &amp; buttons</div></div>
-                <div class="demo-card" data-cat="objects" onclick="loadDemoModel('coaster')"><div>🏅</div><div class="demo-title" data-i18n="demoCoaster">Dual Coaster</div><div class="demo-desc" data-i18n="demoCoasterDesc">Embossed emblem</div></div>
-                <div class="demo-card" data-cat="objects" onclick="loadDemoModel('tag')"><div>🏷️</div><div class="demo-title" data-i18n="demoTag">Embossed Tag</div><div class="demo-desc" data-i18n="demoTagDesc">Relief portrait</div></div>
-            </div>
-        </section>
+        </div>
     </aside>
 </main>
 
@@ -813,10 +904,18 @@
             <i data-lucide="chevron-right"></i>
         </div>
 
+        <div class="export-option" onclick="exportColoredGLB()">
+            <div>
+                <div class="export-opt-title" data-i18n="optGLBTitle">🧊 Colored PBR 3D Model (.GLB — Blender / AR)</div>
+                <div class="export-opt-desc" data-i18n="optGLBDesc">Compact indexed glTF 2.0 binary preserving Silk, Matte &amp; Metallic finishes per filament</div>
+            </div>
+            <i data-lucide="chevron-right"></i>
+        </div>
+
         <div class="export-option" onclick="exportStandaloneHTML3D()">
             <div>
-                <div class="export-opt-title" data-i18n="optHTML3DTitle">🌐 Interactive 3D Client Proof (Offline .HTML)</div>
-                <div class="export-opt-desc" data-i18n="optHTML3DDesc">Self-contained rotatable 3D web viewer with filament list for clients (zero dependencies)</div>
+                <div class="export-opt-title" data-i18n="optHTML3DTitle">🌐 Interactive WebGL 3D Client Proof (Offline .HTML)</div>
+                <div class="export-opt-desc" data-i18n="optHTML3DDesc">Self-contained WebGL rotatable 3D viewer with filament list for clients (zero dependencies)</div>
             </div>
             <i data-lucide="chevron-right"></i>
         </div>
@@ -871,7 +970,10 @@
                         <option value="PLA Basic">PLA Basic</option>
                         <option value="PLA Matte">PLA Matte</option>
                         <option value="PLA Silk">PLA Silk</option>
+                        <option value="PLA Metallic">PLA Metallic</option>
+                        <option value="PLA Marble">PLA Marble</option>
                         <option value="PETG">PETG</option>
+                        <option value="PETG Translucent">PETG Translucent</option>
                         <option value="ABS / ASA">ABS / ASA</option>
                         <option value="TPU">TPU</option>
                     </select>
@@ -909,7 +1011,7 @@
 
         <div style="font-size:0.78rem;color:#cbd5e1;margin-bottom:6px;" data-i18n="aiPromptTitle">Paint from Text Idea / Concept:</div>
         <div style="display:flex;gap:8px;margin-bottom:10px;">
-            <input id="ai-prompt-input" class="text-input-box" type="text" placeholder="e.g. Volcanic Dragon Red & Gold, Cyber Neon, Forest...">
+            <input id="ai-prompt-input" class="text-input-box" type="text" placeholder="e.g. Iron Man, Volcanic Dragon, Cyber Neon, Forest..." data-i18n-placeholder="phAIPrompt">
             <button class="btn-primary" onclick="executeAIPromptPaint()" data-i18n="btnAIPaintIdea">Colorize</button>
         </div>
 
@@ -922,12 +1024,18 @@
             <button class="btn-secondary" style="margin-left:auto;" onclick="applyAIRandomStyle()" data-i18n="btnAISurprise">🎲 Surprise Me!</button>
         </div>
 
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
             <span style="font-size:0.78rem;color:#cbd5e1;" data-i18n="aiStylesGridTitle">Curated Master Themes (1-Click Color):</span>
-            <label style="display:flex;align-items:center;gap:5px;font-size:0.72rem;color:#94a3b8;cursor:pointer;">
-                <input type="checkbox" id="ai-respect-slot-count">
-                <span data-i18n="labelRespectSlots">Lock to my current AMS slot count</span>
-            </label>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+                <label style="display:flex;align-items:center;gap:5px;font-size:0.72rem;color:#34d399;cursor:pointer;font-weight:600;">
+                    <input type="checkbox" id="ai-use-my-spools">
+                    <span data-i18n="labelUseMySpools">Use my loaded spools only</span>
+                </label>
+                <label style="display:flex;align-items:center;gap:5px;font-size:0.72rem;color:#94a3b8;cursor:pointer;">
+                    <input type="checkbox" id="ai-respect-slot-count">
+                    <span data-i18n="labelRespectSlots">Lock to my current AMS slot count</span>
+                </label>
+            </div>
         </div>
         <div id="ai-themes-grid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;max-height:240px;overflow-y:auto;"></div>
 
@@ -1148,7 +1256,7 @@
         <div class="control-group">
             <div class="control-label">
                 <span data-i18n="labelTextContent">Text to Stamp:</span>
-                <span style="font-size:0.68rem;color:#64748b;">Use | for multi-line</span>
+                <span style="font-size:0.68rem;color:#64748b;" data-i18n="hintTextMultiLine">Use | for multi-line</span>
             </div>
             <input id="text-stamp-input" class="text-input-box" type="text" value="STUDIOS PRO">
         </div>
@@ -1254,14 +1362,14 @@
             <div style="flex:1;min-width:0;">
                 <div id="stencil-custom-info" style="font-size:0.74rem;color:#e2e8f0;margin-bottom:4px;"></div>
                 <div style="display:flex;align-items:center;gap:8px;">
-                    <span style="font-size:0.68rem;color:#94a3b8;">Threshold:</span>
+                    <span style="font-size:0.68rem;color:#94a3b8;" data-i18n="lblStencilThreshold">Threshold:</span>
                     <input id="slider-stencil-threshold" class="control-slider" type="range" min="30" max="230" value="128" style="flex:1;" oninput="renderCustomStencilPreview()">
                     <label style="font-size:0.7rem;color:#cbd5e1;display:flex;align-items:center;gap:4px;cursor:pointer;">
-                        <input type="checkbox" id="check-stencil-invert" onchange="renderCustomStencilPreview()"> Invert
+                        <input type="checkbox" id="check-stencil-invert" onchange="renderCustomStencilPreview()"> <span data-i18n="lblStencilInvert">Invert</span>
                     </label>
                 </div>
                 <label style="font-size:0.69rem;color:#93c5fd;display:flex;align-items:center;gap:5px;margin-top:4px;cursor:pointer;">
-                    <input type="checkbox" id="check-svg-autoadd-slots" checked> Auto-add Multi-Color SVG fills to AMS slots
+                    <input type="checkbox" id="check-svg-autoadd-slots" checked> <span data-i18n="lblSvgAutoSlots">Auto-add Multi-Color SVG fills to AMS slots</span>
                 </label>
             </div>
         </div>
@@ -1277,11 +1385,11 @@
                 </select>
             </div>
             <div>
-                <div style="font-size:0.74rem;color:#94a3b8;margin-bottom:4px;">Surface Wrap:</div>
+                <div style="font-size:0.74rem;color:#94a3b8;margin-bottom:4px;" data-i18n="labelSurfaceWrap">Surface Wrap:</div>
                 <select id="stencil-stamp-wrap" class="select-box">
-                    <option value="conformal">Conformal Curved (Safe Clip)</option>
-                    <option value="flat">Flat Planar</option>
-                    <option value="cylindrical">Cylindrical 360° Wrap</option>
+                    <option value="conformal" data-i18n="optWrapConformal">Conformal Curved (Safe Clip)</option>
+                    <option value="flat" data-i18n="optWrapFlatShort">Flat Planar</option>
+                    <option value="cylindrical" data-i18n="optWrapCylShort">Cylindrical 360° Wrap</option>
                 </select>
             </div>
         </div>
@@ -1289,21 +1397,21 @@
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px;">
             <div>
                 <div class="control-label">
-                    <span>Size:</span>
+                    <span data-i18n="labelSizeShort">Size:</span>
                     <strong id="val-stencil-size" style="color:#38bdf8;">12 mm</strong>
                 </div>
                 <input id="slider-stencil-size" class="control-slider" type="range" min="4" max="45" step="1" value="12" oninput="document.getElementById('val-stencil-size').textContent = this.value + ' mm'">
             </div>
             <div>
                 <div class="control-label">
-                    <span>Depth:</span>
+                    <span data-i18n="labelDepthShort">Depth:</span>
                     <strong id="val-stencil-depth" style="color:#38bdf8;">1.2 mm</strong>
                 </div>
                 <input id="slider-stencil-depth" class="control-slider" type="range" min="0.4" max="3.0" step="0.2" value="1.2" oninput="document.getElementById('val-stencil-depth').textContent = parseFloat(this.value).toFixed(1) + ' mm'">
             </div>
             <div>
                 <div class="control-label">
-                    <span>Angle:</span>
+                    <span data-i18n="lblAngleShort">Angle:</span>
                     <strong id="val-stencil-rotation" style="color:#38bdf8;">0°</strong>
                 </div>
                 <input id="slider-stencil-rotation" class="control-slider" type="range" min="-180" max="180" step="5" value="0" oninput="document.getElementById('val-stencil-rotation').textContent = this.value + '°'">
@@ -1677,17 +1785,17 @@ SOPHIE</textarea>
     </div>
 </div>
 
-<!-- #5 Shared "My Spool Rack" (256 Commercial Spools) Modal -->
+<!-- #5 Shared "My Spool Rack" (266 Commercial Spools) Modal -->
 <div id="spool-rack-modal" class="modal-overlay">
     <div class="modal-card" style="width:660px;">
         <div class="modal-title">
             <i data-lucide="database" style="color:#10b981;"></i>
-            <span data-i18n="modalSpoolRackTitle">My Spool Rack (256 Verified Commercial Spools)</span>
+            <span data-i18n="modalSpoolRackTitle">My Spool Rack (266 Verified Commercial Spools)</span>
         </div>
         <div class="modal-desc" data-i18n="modalSpoolRackDesc">Shared across Studios-Pro apps! Star (★) spools you own, load any spool into your active AMS slot (+), or 1-click match your whole 3D model to your owned spools!</div>
 
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center;">
-            <input id="spool-rack-search" class="text-input-box" style="flex:1;min-width:150px;" type="text" placeholder="Search Bambu, Polymaker, Sunlu, eSUN..." oninput="renderSpoolRackList()">
+            <input id="spool-rack-search" class="text-input-box" style="flex:1;min-width:150px;" type="text" placeholder="Search Bambu, Polymaker, Sunlu, eSUN..." data-i18n-placeholder="phRackSearch" oninput="renderSpoolRackList()">
             <select id="spool-rack-brand-filter" class="select-box" style="width:auto;" onchange="renderSpoolRackList()">
                 <option value="all">All Brands</option>
                 <option value="Bambu Lab">Bambu Lab</option>
@@ -1695,6 +1803,7 @@ SOPHIE</textarea>
                 <option value="Bambu Silk">Bambu Silk</option>
                 <option value="Bambu Metal">Bambu Metal</option>
                 <option value="Bambu PETG">Bambu PETG</option>
+                <option value="Bambu CMYK">Bambu CMYK</option>
                 <option value="Polymaker">Polymaker</option>
                 <option value="Sunlu">Sunlu</option>
                 <option value="eSUN">eSUN</option>
@@ -1704,6 +1813,7 @@ SOPHIE</textarea>
                 <option value="Hatchbox">Hatchbox</option>
                 <option value="Creality">Creality</option>
                 <option value="VoxelPLA">VoxelPLA</option>
+                <option value="Custom">Custom</option>
             </select>
             <label style="display:flex;align-items:center;gap:5px;font-size:0.74rem;color:#cbd5e1;cursor:pointer;white-space:nowrap;">
                 <input type="checkbox" id="spool-rack-owned-only" onchange="renderSpoolRackList()">
@@ -1826,6 +1936,34 @@ SOPHIE</textarea>
         </div>
 
         <button class="modal-close" onclick="closeMockupModal()" data-i18n="btnClose">Close</button>
+    </div>
+</div>
+
+<!-- Keyboard & Tablet Shortcuts Modal (v4.0) -->
+<div id="shortcuts-modal" class="modal-overlay">
+    <div class="modal-card" style="width:540px;">
+        <div class="modal-title">
+            <i data-lucide="keyboard" style="color:#38bdf8;"></i>
+            <span data-i18n="modalShortcutsTitle">Keyboard &amp; Tablet Shortcuts</span>
+        </div>
+        <div class="modal-desc" data-i18n="modalShortcutsDesc">Speed up multi-color 3D painting with pro shortcuts &amp; AZERTY-safe keys.</div>
+
+        <div class="shortcut-grid">
+            <div class="shortcut-row"><span>Brush / Airbrush</span><kbd>B / D</kbd></div>
+            <div class="shortcut-row"><span>Smart Bucket / Wand</span><kbd>F / W</kbd></div>
+            <div class="shortcut-row"><span>Shell / Line / Tape</span><kbd>G / L / X</kbd></div>
+            <div class="shortcut-row"><span>Eyedropper / Eraser</span><kbd>I / E</kbd></div>
+            <div class="shortcut-row"><span>Orbit / Reset Camera</span><kbd>V / Space</kbd></div>
+            <div class="shortcut-row"><span>Select AMS Slot 1–9</span><kbd>1 – 9</kbd></div>
+            <div class="shortcut-row"><span>Resize Brush (AZERTY)</span><kbd>- / = / Alt+Wheel</kbd></div>
+            <div class="shortcut-row"><span>Undo / Redo</span><kbd>Ctrl+Z / Ctrl+Y</kbd></div>
+            <div class="shortcut-row"><span>3D Text / Stencil / QR</span><kbd>T / S / Q</kbd></div>
+            <div class="shortcut-row"><span>AI Auto-Paint / Relief</span><kbd>A / R</kbd></div>
+            <div class="shortcut-row"><span>Rotate / Scale Stamp</span><kbd>Q / E / − / +</kbd></div>
+            <div class="shortcut-row"><span>Shortcuts / Close</span><kbd>? / Esc</kbd></div>
+        </div>
+
+        <button class="modal-close" onclick="closeShortcutsModal()" data-i18n="btnClose">Close</button>
     </div>
 </div>
 

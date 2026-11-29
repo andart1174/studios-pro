@@ -187,6 +187,8 @@ const AI_THEMES_CATALOG = [
 
 let selectedAIThemeId = AI_THEMES_CATALOG[0].id;
 let selectedAIStyle = 'anatomy';
+let _cachedSegGeoGen = -1;
+let _cachedSegResult = null;
 
 function openAutoPaintAIModal() {
     const modal = document.getElementById('auto-paint-ai-modal');
@@ -247,15 +249,19 @@ function selectAIStyleChip(styleName) {
 
 /**
  * Segment mesh triangles into coherent smooth regions bounded by dihedral creases
- * or disconnected mesh islands, then classify regions semantically for smart coloring.
+ * or disconnected mesh islands, with bilateral symmetry pairing & geometry-gen caching.
  */
-function segmentMeshRegions() {
+function segmentMeshRegions(forceRefresh = false) {
     if (!currentMesh || !currentMesh.geometry) return null;
     const geom = currentMesh.geometry;
     const posAttr = geom.attributes.position;
     if (!posAttr) return null;
 
     const triCount = Math.floor(posAttr.count / 3);
+    if (!forceRefresh && typeof currentGeoGen === 'number' && _cachedSegGeoGen === currentGeoGen && _cachedSegResult && _cachedSegResult.triCount === triCount) {
+        return _cachedSegResult;
+    }
+
     if (!meshTopology || meshTopology.faceCount !== triCount) {
         if (typeof buildMeshTopology === 'function') meshTopology = buildMeshTopology(geom);
     }
@@ -390,7 +396,8 @@ function segmentMeshRegions() {
             minY,
             maxY,
             creaseRatio: creaseFaces / Math.max(1, tris.length),
-            role: 'body'
+            role: 'body',
+            symPartner: -1
         });
     }
 
@@ -400,24 +407,58 @@ function segmentMeshRegions() {
 
     for (let i = 0; i < regions.length; i++) {
         const reg = regions[i];
-        if (reg.id === largestRegId && reg.areaFraction > 0.18) {
+        if (reg.id === largestRegId && reg.areaFraction > 0.16) {
             reg.role = 'body';
-        } else if (reg.relY < 0.16 && (reg.normal.y < -0.25 || reg.areaFraction > 0.04)) {
+        } else if (reg.relY < 0.15 && (reg.normal.y < -0.25 || reg.areaFraction > 0.04)) {
             reg.role = 'base';
         } else if (reg.relY > 0.72 || (reg.relY > 0.58 && reg.radialRatio > 0.52 && reg.areaFraction < 0.12)) {
             reg.role = 'crown';
-        } else if (reg.areaFraction < 0.055 && (reg.relZ > 0.55 || reg.radialRatio > 0.55 || reg.creaseRatio > 0.45)) {
+        } else if (reg.areaFraction < 0.06 && (reg.relZ > 0.55 || reg.radialRatio > 0.52 || reg.creaseRatio > 0.42)) {
             reg.role = 'accent';
-        } else if (reg.creaseRatio > 0.6 || (reg.relY >= 0.36 && reg.relY <= 0.54 && reg.areaFraction < 0.15)) {
+        } else if (reg.creaseRatio > 0.55 || (reg.relY >= 0.34 && reg.relY <= 0.56 && reg.areaFraction < 0.16)) {
             reg.role = 'trim';
-        } else if (reg.relY < 0.3) {
+        } else if (reg.relY < 0.28) {
             reg.role = 'base';
         } else {
             reg.role = 'body';
         }
     }
 
-    return {
+    // Bilateral X-Symmetry Region Pairing: eyes, ears, arms, horns, wheels always get IDENTICAL colors!
+    const tolX = Math.max(1.5, size.x * 0.12);
+    const tolY = Math.max(1.5, size.y * 0.09);
+    const tolZ = Math.max(1.5, size.z * 0.10);
+    for (let i = 0; i < regions.length; i++) {
+        const a = regions[i];
+        if (a.symPartner >= 0) continue;
+        const offX = a.centroid.x - center.x;
+        if (Math.abs(offX) < tolX * 0.45) continue; // Centerline region
+        let bestJ = -1, bestScore = Infinity;
+        for (let j = i + 1; j < regions.length; j++) {
+            const b = regions[j];
+            if (b.symPartner >= 0) continue;
+            const dxMirror = Math.abs((a.centroid.x - center.x) + (b.centroid.x - center.x));
+            if (dxMirror > tolX) continue;
+            const dy = Math.abs(a.centroid.y - b.centroid.y);
+            if (dy > tolY) continue;
+            const dz = Math.abs(a.centroid.z - b.centroid.z);
+            if (dz > tolZ) continue;
+            const areaRatio = Math.max(a.area, b.area) / Math.max(1e-6, Math.min(a.area, b.area));
+            if (areaRatio > 2.2) continue;
+            const score = dxMirror + dy + dz;
+            if (score < bestScore) { bestScore = score; bestJ = j; }
+        }
+        if (bestJ >= 0) {
+            a.symPartner = bestJ;
+            regions[bestJ].symPartner = i;
+            // Synchronize semantic role cleanly between symmetric pairs (prefer accent/crown/trim over body)
+            const prio = { accent: 4, crown: 3, trim: 2, base: 1, body: 0 };
+            if ((prio[regions[bestJ].role] || 0) > (prio[a.role] || 0)) a.role = regions[bestJ].role;
+            else regions[bestJ].role = a.role;
+        }
+    }
+
+    const result = {
         triCount,
         bbox,
         size,
@@ -428,6 +469,11 @@ function segmentMeshRegions() {
         triCentroids,
         maxEdgeAngle
     };
+    if (typeof currentGeoGen === 'number') {
+        _cachedSegGeoGen = currentGeoGen;
+        _cachedSegResult = result;
+    }
+    return result;
 }
 
 function analyzeModelAnatomy() {
@@ -444,6 +490,7 @@ function analyzeModelAnatomy() {
     for (let t = 0; t < seg.triCount; t++) {
         if (seg.maxEdgeAngle[t] > 0.3) sharpCount++;
     }
+    const symPairs = seg.regions.filter(r => r.symPartner > r.id).length;
     const sharpPct = Math.round((sharpCount / Math.max(1, seg.triCount)) * 100);
     const regCount = seg.regions.length;
     const isMechanical = regCount > 24 || sharpPct > 28;
@@ -451,8 +498,8 @@ function analyzeModelAnatomy() {
 
     if (infoEl) {
         infoEl.innerHTML = isFr
-            ? `<strong>Analyse Géométrique :</strong> ${regCount} régions détectées • ${sharpPct}% arêtes nettes (${isMechanical ? 'Mécanique / Low-Poly' : 'Organique / Sculpté'})`
-            : `<strong>Geometry Analysis:</strong> ${regCount} smooth regions • ${sharpPct}% crisp creases (${isMechanical ? 'Mechanical / Faceted' : 'Organic / Sculpted'})`;
+            ? `<strong>Analyse Géométrique v4 :</strong> ${regCount} régions • ${symPairs} paires symétriques • ${sharpPct}% arêtes (${isMechanical ? 'Mécanique / Facetté' : 'Organique / Sculpté'})`
+            : `<strong>Geometry Analysis v4:</strong> ${regCount} regions • ${symPairs} symmetric pairs • ${sharpPct}% creases (${isMechanical ? 'Mechanical / Faceted' : 'Organic / Sculpted'})`;
     }
     return seg;
 }
@@ -477,19 +524,53 @@ function applyAIRandomStyle() {
 }
 
 function parsePromptToTheme(promptText) {
-    const text = (promptText || '').toLowerCase().trim();
-    const colorKeywords = [
-        { keys: ['black', 'noir', 'obsidian', 'carbon', 'dark', 'sombre', 'shadow'], hex: '#14171F', name: 'Obsidian' },
-        { keys: ['white', 'blanc', 'snow', 'neige', 'ivory', 'ivoire', 'pearl', 'perle'], hex: '#F8FAFC', name: 'Pearl White' },
-        { keys: ['red', 'rouge', 'crimson', 'blood', 'ruby', 'lava', 'feu', 'fire', 'iron'], hex: '#DC2626', name: 'Crimson Red' },
-        { keys: ['blue', 'bleu', 'cobalt', 'ocean', 'sea', 'mer', 'sky', 'ciel', 'ice', 'glace'], hex: '#2563EB', name: 'Cobalt Blue' },
-        { keys: ['cyan', 'turquoise', 'neon', 'néon', 'cyber', 'laser', 'aqua'], hex: '#00E5FF', name: 'Cyber Cyan' },
-        { keys: ['green', 'vert', 'emerald', 'forest', 'forêt', 'moss', 'mousse', 'lime', 'toxic', 'jade'], hex: '#16A34A', name: 'Emerald Green' },
-        { keys: ['gold', 'or', 'doré', 'brass', 'laiton', 'yellow', 'jaune', 'sun', 'soleil', 'pikachu'], hex: '#FACC15', name: 'Imperial Gold' },
-        { keys: ['orange', 'amber', 'ambre', 'ember', 'braise', 'pumpkin', 'citrouille', 'copper', 'cuivre'], hex: '#F97316', name: 'Molten Orange' },
-        { keys: ['purple', 'violet', 'magenta', 'pink', 'rose', 'sakura', 'fuchsia', 'witch'], hex: '#EC4899', name: 'Neon Magenta' },
-        { keys: ['silver', 'argent', 'grey', 'gray', 'gris', 'steel', 'acier', 'titanium', 'chrome'], hex: '#94A3B8', name: 'Titanium Silver' },
-        { keys: ['brown', 'marron', 'wood', 'bois', 'bark', 'écorce', 'bronze', 'leather', 'cuir'], hex: '#78350F', name: 'Umber Wood' }
+    const raw = (promptText || '').trim();
+    const text = raw.toLowerCase();
+
+    // Popular character / franchise palettes (instant iconic multi-color results!)
+    const characterThemes = [
+        { rx: /iron\s*man|ironman|stark/, name: 'Iron Man MK85', colors: [
+            { hex: '#B91C1C', name: 'Hot Rod Red' }, { hex: '#FACC15', name: 'Titanium Gold' },
+            { hex: '#38BDF8', name: 'Arc Reactor Cyan' }, { hex: '#374151', name: 'Carbon Gunmetal' }
+        ]},
+        { rx: /spider[\s-]?man|spiderman|spidey/, name: 'Spider-Man', colors: [
+            { hex: '#DC2626', name: 'Web Crimson' }, { hex: '#1D4ED8', name: 'Suit Cobalt' },
+            { hex: '#111827', name: 'Web Black' }, { hex: '#F8FAFC', name: 'Lens White' }
+        ]},
+        { rx: /storm\s?trooper|clone\s?trooper/, name: 'Stormtrooper', colors: [
+            { hex: '#F8FAFC', name: 'Armor White' }, { hex: '#111827', name: 'Visor Black' },
+            { hex: '#64748B', name: 'Vent Grey' }, { hex: '#2563EB', name: 'Squad Blue' }
+        ]},
+        { rx: /darth\s*vader|vader|sith/, name: 'Darth Vader', colors: [
+            { hex: '#111827', name: 'Sith Black' }, { hex: '#DC2626', name: 'Saber Red' },
+            { hex: '#4B5563', name: 'Helmet Gunmetal' }, { hex: '#E5E7EB', name: 'Chest Chrome' }
+        ]},
+        { rx: /pikachu|pokemon|pok[eé]mon/, name: 'Electric Mascot', colors: [
+            { hex: '#FACC15', name: 'Bolt Yellow' }, { hex: '#111827', name: 'Ear Tip Black' },
+            { hex: '#EF4444', name: 'Cheek Red' }, { hex: '#92400E', name: 'Tail Brown' }
+        ]},
+        { rx: /gundam|rx-?78/, name: 'RX-78 Mecha', colors: [
+            { hex: '#F8FAFC', name: 'Mecha White' }, { hex: '#1D4ED8', name: 'Torso Blue' },
+            { hex: '#DC2626', name: 'Shield Red' }, { hex: '#FACC15', name: 'V-Fin Gold' },
+            { hex: '#475569', name: 'Inner Frame Grey' }
+        ]},
+        { rx: /deadpool/, name: 'Merc Red', colors: [
+            { hex: '#B91C1C', name: 'Suit Crimson' }, { hex: '#111827', name: 'Tactical Black' },
+            { hex: '#F8FAFC', name: 'Eye White' }, { hex: '#78350F', name: 'Pouch Leather' }
+        ]},
+        { rx: /mario|plombier/, name: 'Arcade Hero', colors: [
+            { hex: '#DC2626', name: 'Cap Red' }, { hex: '#2563EB', name: 'Overall Blue' },
+            { hex: '#FACC15', name: 'Button Gold' }, { hex: '#78350F', name: 'Boot Brown' },
+            { hex: '#F8FAFC', name: 'Glove White' }
+        ]},
+        { rx: /batman|dark\s*knight|gotham/, name: 'Dark Vigilante', colors: [
+            { hex: '#18181B', name: 'Cape Black' }, { hex: '#475569', name: 'Armor Slate' },
+            { hex: '#EAB308', name: 'Utility Gold' }, { hex: '#F8FAFC', name: 'Cowl White' }
+        ]},
+        { rx: /joker/, name: 'Chaos Jester', colors: [
+            { hex: '#7E22CE', name: 'Suit Purple' }, { hex: '#16A34A', name: 'Hair Toxic Green' },
+            { hex: '#F8FAFC', name: 'Chalk White' }, { hex: '#DC2626', name: 'Smile Red' }
+        ]}
     ];
 
     // Check style keywords
@@ -500,7 +581,26 @@ function parsePromptToTheme(promptText) {
     else if (/(duo|bicol|contrast|mono|2-color)/.test(text)) style = 'duotone';
     else if (/(smart|anatomy|anatom|real|pro)/.test(text)) style = 'anatomy';
 
-    // Direct match to curated catalog themes first
+    for (const ct of characterThemes) {
+        if (ct.rx.test(text)) {
+            return { theme: { id: 'char-' + ct.name, name: ct.name, colors: ct.colors }, style };
+        }
+    }
+
+    const colorKeywords = [
+        { keys: ['black', 'blacks', 'noir', 'noirs', 'noire', 'obsidian', 'carbon', 'dark', 'sombre', 'shadow'], hex: '#14171F', name: 'Obsidian' },
+        { keys: ['white', 'whites', 'blanc', 'blancs', 'blanche', 'snow', 'neige', 'ivory', 'ivoire', 'pearl', 'perle'], hex: '#F8FAFC', name: 'Pearl White' },
+        { keys: ['red', 'reds', 'rouge', 'rouges', 'crimson', 'blood', 'ruby', 'lava', 'feu', 'fire'], hex: '#DC2626', name: 'Crimson Red' },
+        { keys: ['blue', 'blues', 'bleu', 'bleus', 'bleue', 'cobalt', 'ocean', 'océan', 'sea', 'mer', 'sky', 'ciel', 'ice', 'glace'], hex: '#2563EB', name: 'Cobalt Blue' },
+        { keys: ['cyan', 'turquoise', 'neon', 'néon', 'cyber', 'laser', 'aqua'], hex: '#00E5FF', name: 'Cyber Cyan' },
+        { keys: ['green', 'greens', 'vert', 'verts', 'verte', 'emerald', 'forest', 'forêt', 'moss', 'mousse', 'lime', 'toxic', 'jade'], hex: '#16A34A', name: 'Emerald Green' },
+        { keys: ['gold', 'golds', 'golden', 'or', 'doré', 'dorée', 'dorés', 'brass', 'laiton', 'yellow', 'yellows', 'jaune', 'jaunes', 'sun', 'soleil'], hex: '#FACC15', name: 'Imperial Gold' },
+        { keys: ['orange', 'oranges', 'amber', 'ambre', 'ember', 'braise', 'pumpkin', 'citrouille', 'copper', 'cuivre'], hex: '#F97316', name: 'Molten Orange' },
+        { keys: ['purple', 'purples', 'violet', 'violets', 'magenta', 'pink', 'pinks', 'rose', 'roses', 'sakura', 'fuchsia', 'witch'], hex: '#EC4899', name: 'Neon Magenta' },
+        { keys: ['silver', 'argent', 'grey', 'gray', 'gris', 'steel', 'acier', 'titanium', 'chrome'], hex: '#94A3B8', name: 'Titanium Silver' },
+        { keys: ['brown', 'browns', 'marron', 'wood', 'bois', 'bark', 'écorce', 'bronze', 'leather', 'cuir'], hex: '#78350F', name: 'Umber Wood' }
+    ];
+
     const catalogHints = [
         { id: 'cyberpunk', rx: /(cyber|neon|néon|sci-?fi|tron|mecha|synth|futur)/ },
         { id: 'dragon', rx: /(dragon|volcan|lava|lave|feu|fire|inferno|charizard)/ },
@@ -509,7 +609,7 @@ function parsePromptToTheme(promptText) {
         { id: 'forest', rx: /(forest|forêt|elf|nature|tree|arbre|wood|bois|jungle)/ },
         { id: 'royal', rx: /(royal|king|roi|paladin|knight|chevalier|hero|captain)/ },
         { id: 'pastel', rx: /(pastel|kawaii|cute|mignon|candy|bonbon|unicorn)/ },
-        { id: 'stealth', rx: /(stealth|furtif|tactical|tactique|military|army|batman)/ },
+        { id: 'stealth', rx: /(stealth|furtif|tactical|tactique|military|army)/ },
         { id: 'ocean', rx: /(ocean|océan|coral|corail|shark|requin|fish|poisson|marine)/ },
         { id: 'steampunk', rx: /(steampunk|brass|laiton|clock|horloge|copper|cuivre|vintage)/ },
         { id: 'halloween', rx: /(halloween|spooky|pumpkin|citrouille|ghost|fantôme|witch)/ },
@@ -524,10 +624,10 @@ function parsePromptToTheme(promptText) {
         }
     }
 
-    // Word-boundary matching so "forest"/"orange" never falsely match French "or" (gold)!
+    // Word-boundary matching supporting French elisions (d'or, l'océan, l'acier) while avoiding "forest" -> "or"!
     const hasWord = (kw) => {
         const esc = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        return new RegExp(`(?:^|[\\s,.;:!?()\\/-])${esc}(?:$|[\\s,.;:!?()\\/-])`, 'i').test(text);
+        return new RegExp(`(?:^|[\\s,.;:!?()\\/'’-])${esc}(?:$|[\\s,.;:!?()\\/'’-])`, 'i').test(text);
     };
 
     const explicitColors = [];
@@ -537,6 +637,16 @@ function parsePromptToTheme(promptText) {
                 explicitColors.push({ hex: ck.hex, name: ck.name });
             }
         }
+    }
+
+    // Single color + catalog theme (e.g. "Cyberpunk Red" or "Dragon Gold") -> inject requested color prominently!
+    if (explicitColors.length === 1 && matchedTheme) {
+        const req = explicitColors[0];
+        const merged = [matchedTheme.colors[0], req, ...matchedTheme.colors.slice(1).filter(c => c.hex !== req.hex)].slice(0, 6);
+        return {
+            theme: { id: 'custom-hybrid', name: `${matchedTheme.name} + ${req.name}`, colors: merged },
+            style
+        };
     }
 
     if (explicitColors.length >= 2) {
@@ -550,7 +660,7 @@ function parsePromptToTheme(promptText) {
         return {
             theme: {
                 id: 'custom-prompt',
-                name: promptText.slice(0, 28) || 'AI Custom',
+                name: raw.slice(0, 28) || 'AI Custom',
                 colors: padded.slice(0, 8)
             },
             style
@@ -559,6 +669,23 @@ function parsePromptToTheme(promptText) {
 
     if (matchedTheme) {
         return { theme: matchedTheme, style };
+    }
+
+    if (explicitColors.length === 1) {
+        const req = explicitColors[0];
+        return {
+            theme: {
+                id: 'custom-single',
+                name: raw.slice(0, 28) || req.name,
+                colors: [
+                    req,
+                    { hex: '#14171F', name: 'Carbon Matte' },
+                    { hex: '#F8FAFC', name: 'Pearl White' },
+                    { hex: '#94A3B8', name: 'Titanium Silver' }
+                ]
+            },
+            style
+        };
     }
 
     // Fallback: seed deterministic colors from prompt hash if unknown text
@@ -580,9 +707,81 @@ function executeAIPromptPaint() {
     closeAutoPaintAIModal();
 }
 
+// Anti-Speckle Majority Smoothing Pass: absorbs tiny isolated <4-triangle confetti islands -> cuts AMS swaps!
+function smoothAISpeckles(minClusterTris = 4) {
+    if (!triangleColors || !meshTopology || !meshTopology.faceNeighbors) return;
+    const triCount = triangleColors.length;
+    const adj = meshTopology.faceNeighbors;
+    const visited = new Uint8Array(triCount);
+    const queue = new Int32Array(triCount);
+
+    for (let start = 0; start < triCount; start++) {
+        if (visited[start]) continue;
+        const slot = triangleColors[start];
+        let head = 0, tail = 0;
+        queue[tail++] = start;
+        visited[start] = 1;
+        const cluster = [];
+        const borderCounts = new Map();
+
+        while (head < tail) {
+            const f = queue[head++];
+            cluster.push(f);
+            const nbs = adj[f];
+            for (let k = 0; k < nbs.length; k++) {
+                const nb = nbs[k];
+                const nbSlot = triangleColors[nb];
+                if (nbSlot === slot) {
+                    if (!visited[nb]) { visited[nb] = 1; queue[tail++] = nb; }
+                } else {
+                    borderCounts.set(nbSlot, (borderCounts.get(nbSlot) || 0) + 1);
+                }
+            }
+        }
+        if (cluster.length < minClusterTris && borderCounts.size > 0) {
+            let bestSlot = slot, bestCnt = -1;
+            for (const [s, c] of borderCounts.entries()) {
+                if (c > bestCnt) { bestCnt = c; bestSlot = s; }
+            }
+            for (let i = 0; i < cluster.length; i++) triangleColors[cluster[i]] = bestSlot;
+        }
+    }
+}
+
+// Assign semantic roles cleanly to the user's OWN loaded filament slots ("Use My Spools" mode!)
+function _resolveSlotsFromUserPalette() {
+    const n = filamentSlots.length;
+    if (n <= 1) return { bodySlot: 0, primarySlot: 0, secondarySlot: 0, accentSlot: 0, trimSlot: 0, inkSlot: 0 };
+
+    const meta = filamentSlots.map((s, idx) => {
+        const c = new THREE.Color(s.color || '#FFFFFF');
+        const hsl = { h: 0, s: 0, l: 0 };
+        c.getHSL(hsl);
+        const lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+        return { idx, lum, sat: hsl.s };
+    });
+
+    const byDarkest = [...meta].sort((a, b) => a.lum - b.lum);
+    const byVibrant = [...meta].sort((a, b) => (b.sat * 0.7 + (1 - Math.abs(b.lum - 0.5)) * 0.3) - (a.sat * 0.7 + (1 - Math.abs(a.lum - 0.5)) * 0.3));
+
+    const bodySlot = 0; // Keep user's Slot #1 as main body!
+    const inkSlot = byDarkest[0].idx;
+    const pool = byVibrant.map(m => m.idx).filter(i => i !== bodySlot);
+    if (pool.length === 0) pool.push(0);
+
+    return {
+        bodySlot,
+        primarySlot: pool[0 % pool.length],
+        secondarySlot: pool[1 % pool.length],
+        accentSlot: pool[2 % pool.length],
+        trimSlot: pool[3 % pool.length],
+        inkSlot
+    };
+}
+
 /**
- * Core AI painting engine: updates palette slots, assigns coherent multi-color slots
- * using geometry segmentation, saves undo history once, and refreshes GPU buffers.
+ * Core AI painting engine v4.0: fixes inverted body/base assignment, adds bilateral X-symmetry,
+ * "Use My Spools" mode, AO/crease accenting, and anti-speckle AMS swap reduction!
  */
 function applyAIPaletteAndPaint(theme, styleMode) {
     if (!currentMesh || !currentMesh.geometry || !triangleColors) {
@@ -597,44 +796,69 @@ function applyAIPaletteAndPaint(theme, styleMode) {
         const hBtn = document.getElementById('btn-purge-heatmap');
         if (hBtn) hBtn.classList.remove('active');
     }
+    if (typeof activePreflightMode !== 'undefined' && activePreflightMode !== 'none' && typeof setPreflightMode === 'function') {
+        setPreflightMode('none', true);
+    }
 
+    const useMySpools = !!document.getElementById('ai-use-my-spools')?.checked;
     const respectCurrentSlots = !!document.getElementById('ai-respect-slot-count')?.checked;
-    // Update filamentSlots cleanly while optionally locking to user's existing AMS slot count
-    const targetCount = respectCurrentSlots
-        ? Math.max(2, filamentSlots.length)
-        : Math.min(16, Math.max(filamentSlots.length, theme.colors.length, 4));
-    while (filamentSlots.length < targetCount) {
-        const src = theme.colors[filamentSlots.length % theme.colors.length];
-        filamentSlots.push({
-            id: filamentSlots.length + 1,
-            color: src.hex,
-            hex: src.hex,
-            name: src.name,
-            type: 'PLA Basic',
-            visible: true
-        });
+
+    if (!useMySpools) {
+        const targetCount = respectCurrentSlots
+            ? Math.max(2, filamentSlots.length)
+            : Math.min(16, Math.max(filamentSlots.length, theme.colors.length, 4));
+        while (filamentSlots.length < targetCount) {
+            const src = theme.colors[filamentSlots.length % theme.colors.length];
+            filamentSlots.push({
+                id: filamentSlots.length + 1,
+                color: src.hex,
+                hex: src.hex,
+                name: src.name,
+                type: 'PLA Basic',
+                visible: true
+            });
+        }
+        for (let i = 0; i < theme.colors.length && i < filamentSlots.length; i++) {
+            filamentSlots[i].id = i + 1;
+            filamentSlots[i].color = theme.colors[i].hex;
+            filamentSlots[i].hex = theme.colors[i].hex;
+            filamentSlots[i].name = theme.colors[i].name;
+            filamentSlots[i].type = filamentSlots[i].type || 'PLA Basic';
+            filamentSlots[i].visible = true;
+            delete filamentSlots[i].brand;
+        }
+        if (typeof refreshSlotRgbFloats === 'function') refreshSlotRgbFloats();
+        if (typeof renderFilamentGrid === 'function') renderFilamentGrid();
     }
-    for (let i = 0; i < theme.colors.length && i < filamentSlots.length; i++) {
-        filamentSlots[i].id = i + 1;
-        filamentSlots[i].color = theme.colors[i].hex;
-        filamentSlots[i].hex = theme.colors[i].hex;
-        filamentSlots[i].name = theme.colors[i].name;
-        filamentSlots[i].type = filamentSlots[i].type || 'PLA Basic';
-        filamentSlots[i].visible = true;
-    }
-    if (typeof refreshSlotRgbFloats === 'function') refreshSlotRgbFloats();
-    if (typeof renderFilamentGrid === 'function') renderFilamentGrid();
 
     const seg = segmentMeshRegions();
     if (!seg) return;
 
-    const paletteLen = Math.min(filamentSlots.length, theme.colors.length);
-    const bodySlot = 0;
-    const primarySlot = Math.min(1, paletteLen - 1);
-    const secondarySlot = Math.min(2, paletteLen - 1);
-    const accentSlot = Math.min(3, paletteLen - 1);
-    const trimSlot = Math.min(4, paletteLen - 1);
-    const baseSlot = Math.min(5, paletteLen - 1);
+    const paletteLen = useMySpools ? filamentSlots.length : Math.min(filamentSlots.length, theme.colors.length);
+    let bodySlot, primarySlot, secondarySlot, accentSlot, trimSlot, inkSlot;
+    if (useMySpools) {
+        const mapped = _resolveSlotsFromUserPalette();
+        bodySlot = mapped.bodySlot;
+        primarySlot = mapped.primarySlot;
+        secondarySlot = mapped.secondarySlot;
+        accentSlot = mapped.accentSlot;
+        trimSlot = mapped.trimSlot;
+        inkSlot = mapped.inkSlot;
+    } else {
+        bodySlot = 0;
+        primarySlot = Math.min(1, paletteLen - 1);
+        secondarySlot = Math.min(2, paletteLen - 1);
+        accentSlot = Math.min(3, paletteLen - 1);
+        trimSlot = Math.min(4, paletteLen - 1);
+        // Pick darkest slot for ink outlines
+        inkSlot = bodySlot;
+        let lowestLum = Infinity;
+        for (let s = 0; s < paletteLen; s++) {
+            const c = new THREE.Color(filamentSlots[s].color || '#FFFFFF');
+            const lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+            if (lum < lowestLum) { lowestLum = lum; inkSlot = s; }
+        }
+    }
 
     const triCount = seg.triCount;
     const minY = seg.bbox.min.y;
@@ -658,7 +882,6 @@ function applyAIPaletteAndPaint(theme, styleMode) {
             }
         }
     } else if (styleMode === 'camouflage') {
-        // Large print-friendly organic blobs (smooth Voronoi-like centers, no confetti)
         const scale = 6.5 / Math.max(seg.size.x, seg.size.y, seg.size.z, 1);
         for (let t = 0; t < triCount; t++) {
             const cx = seg.triCentroids[t * 3] * scale;
@@ -671,19 +894,13 @@ function applyAIPaletteAndPaint(theme, styleMode) {
             triangleColors[t] = Math.min(paletteLen - 1, Math.floor(norm * paletteLen));
         }
     } else if (styleMode === 'cel') {
-        // Find actual darkest slot in active palette for comic ink outline
-        let inkSlot = bodySlot;
-        let lowestLum = Infinity;
-        for (let s = 0; s < paletteLen; s++) {
-            const c = new THREE.Color(filamentSlots[s].color || '#FFFFFF');
-            const lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
-            if (lum < lowestLum) { lowestLum = lum; inkSlot = s; }
-        }
         const fillPool = [];
         for (let s = 0; s < paletteLen; s++) if (s !== inkSlot) fillPool.push(s);
         if (fillPool.length === 0) fillPool.push(0);
 
+        const regSlot = new Int32Array(seg.regions.length).fill(-1);
         for (let r = 0; r < seg.regions.length; r++) {
+            if (regSlot[r] >= 0) continue;
             const reg = seg.regions[r];
             let slot = fillPool[0];
             if (reg.role === 'crown') slot = fillPool[1 % fillPool.length];
@@ -691,12 +908,14 @@ function applyAIPaletteAndPaint(theme, styleMode) {
             else if (reg.role === 'trim') slot = fillPool[3 % fillPool.length];
             else if (reg.role === 'base') slot = fillPool[0];
             else slot = fillPool[r % fillPool.length];
-
-            for (let k = 0; k < reg.tris.length; k++) {
-                triangleColors[reg.tris[k]] = slot;
-            }
+            regSlot[r] = slot;
+            if (reg.symPartner >= 0) regSlot[reg.symPartner] = slot;
         }
-        // Only ink creases if mesh isn't low-poly all-90-deg boxes (check fraction of sharp tris!)
+        for (let r = 0; r < seg.regions.length; r++) {
+            const slot = regSlot[r];
+            const tris = seg.regions[r].tris;
+            for (let k = 0; k < tris.length; k++) triangleColors[tris[k]] = slot;
+        }
         let sharpRatio = 0;
         for (let t = 0; t < triCount; t++) if (seg.maxEdgeAngle[t] > 0.55) sharpRatio++;
         sharpRatio /= Math.max(1, triCount);
@@ -707,49 +926,54 @@ function applyAIPaletteAndPaint(theme, styleMode) {
             }
         }
     } else {
-        // 'anatomy' / default intelligent region assignment
+        // 'anatomy' v4.0: body uses colors[0] (FIXED!), symmetric pairs share slots, zero wasted underside spool!
         const hasMultipleRegions = seg.regions.length >= 3;
         if (hasMultipleRegions) {
+            const regSlot = new Int32Array(seg.regions.length).fill(-1);
             for (let r = 0; r < seg.regions.length; r++) {
+                if (regSlot[r] >= 0) continue;
                 const reg = seg.regions[r];
-                let slot = primarySlot;
-                if (reg.role === 'body') slot = primarySlot;
-                else if (reg.role === 'crown') slot = secondarySlot;
-                else if (reg.role === 'accent') slot = accentSlot;
-                else if (reg.role === 'trim') slot = trimSlot;
-                else if (reg.role === 'base') slot = bodySlot;
-                for (let k = 0; k < reg.tris.length; k++) {
-                    triangleColors[reg.tris[k]] = slot;
-                }
+                let slot = bodySlot;
+                if (reg.role === 'body') slot = bodySlot;
+                else if (reg.role === 'crown') slot = primarySlot;
+                else if (reg.role === 'accent') slot = secondarySlot;
+                else if (reg.role === 'trim') slot = accentSlot;
+                else if (reg.role === 'base') slot = trimSlot;
+                regSlot[r] = slot;
+                if (reg.symPartner >= 0) regSlot[reg.symPartner] = slot;
             }
-            // Also give the bottom flat pedestal band a grounded base color if huge
-            for (let t = 0; t < triCount; t++) {
-                const rel = (seg.triCentroids[t * 3 + 1] - minY) / heightY;
-                if (rel < 0.08 && seg.triNormals[t * 3 + 1] < -0.5) {
-                    triangleColors[t] = baseSlot;
-                }
+            for (let r = 0; r < seg.regions.length; r++) {
+                const slot = regSlot[r];
+                const tris = seg.regions[r].tris;
+                for (let k = 0; k < tris.length; k++) triangleColors[tris[k]] = slot;
             }
         } else {
-            // Very smooth single-patch organic sculpt: smooth vertical + normal + radial highlights
+            // Very smooth single-patch organic sculpt: smooth vertical + normal + crevice highlights
             for (let t = 0; t < triCount; t++) {
                 const cy = seg.triCentroids[t * 3 + 1];
                 const ny = seg.triNormals[t * 3 + 1];
                 const rel = (cy - minY) / heightY;
-                if (rel < 0.16) triangleColors[t] = bodySlot;
-                else if (rel > 0.78) triangleColors[t] = secondarySlot;
-                else if (ny > 0.65) triangleColors[t] = accentSlot;
-                else if (seg.maxEdgeAngle[t] > 0.35) triangleColors[t] = trimSlot;
-                else triangleColors[t] = primarySlot;
+                if (rel < 0.14) triangleColors[t] = trimSlot;
+                else if (rel > 0.78) triangleColors[t] = primarySlot;
+                else if (ny > 0.65) triangleColors[t] = secondarySlot;
+                else if (seg.maxEdgeAngle[t] > 0.35) triangleColors[t] = accentSlot;
+                else triangleColors[t] = bodySlot;
             }
         }
+    }
+
+    // Anti-speckle pass for cleaner prints & fewer AMS color swaps!
+    if (styleMode !== 'cel' && triCount > 64) {
+        smoothAISpeckles(4);
     }
 
     if (typeof updateMeshVisualColors === 'function') updateMeshVisualColors();
     if (typeof commitHistory === 'function') commitHistory(false);
 
     const isFr = (typeof currentLang !== 'undefined' && currentLang === 'fr');
+    const modeLabel = useMySpools ? (isFr ? 'Vos Bobines' : 'My Spools') : (isFr ? (theme.nameFr || theme.name) : theme.name);
     showToast(isFr
-        ? `IA Auto-Paint appliqué : ${theme.nameFr || theme.name} (${styleMode})`
-        : `AI Auto-Paint applied: ${theme.name} (${styleMode})`
+        ? `IA Auto-Paint v4 appliqué : ${modeLabel} (${styleMode})`
+        : `AI Auto-Paint v4 applied: ${modeLabel} (${styleMode})`
     );
 }

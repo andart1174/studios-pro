@@ -9,6 +9,9 @@ let activeTool = 'brush';
 let isBackfaceProtected = true;
 let isEdgeLockEnabled = false; // #2 Magnetic Edge-Lock Brush
 let isAdaptiveBrushEnabled = true;
+let isSmoothBoundaryEnabled = true; // v4.0 Bambu-grade circular boundary clipping!
+let isMultiShellBrushEnabled = true; // v4.0 Seamless brush across overlapping demo parts
+let isStylusOnlyMode = false; // v4.0 Apple Pencil / Stylus-only palm rejection
 let brushSculptMode = 'none'; // 'none' | 'emboss' | 'engrave'
 let fillBehaviorMode = 'crease'; // 'crease' (full curved parts) | 'planar'
 let symmetryAxis = 'none'; // 'none' | 'x' | 'y' | 'z'
@@ -22,6 +25,12 @@ let lineStartNormal = null;
 let lineStartNdc = null;
 let currentPenPressure = 1.0;
 
+// Multi-touch & background-orbit state (iPad/Mobile ergonomics!)
+const _activePointers = new Set();
+let _strokeBackupColors = null;
+let _isBackgroundOrbitDrag = false;
+let _strokePendingSculptRebuild = false;
+
 // #3 Laser-Sharp Masking Tape Polyline Cut-Paint state
 let tapePoints = []; // [{ point: Vector3, normal: Vector3 }]
 let tapePreviewGroup = null;
@@ -33,8 +42,54 @@ let isPatternInverted = false;
 let brushTextureStampMode = 'stamp'; // 'stamp' | 'tile'
 let brushPatternReliefMm = 0.0; // #10 Tactile 3D Pattern Relief (mm)
 
-// Track welded vertex displacement by welded vertex ID (watertight, strictly capped!)
+// Track welded vertex displacement by quantized spatial key (stable across subdivision!)
 let sculptAccumByVid = new Map();
+
+function _clearActiveOverlaysForPaint() {
+    if (typeof isShowingPurgeHeatmap !== 'undefined' && isShowingPurgeHeatmap) {
+        isShowingPurgeHeatmap = false;
+        const hb = document.getElementById('btn-purge-heatmap');
+        if (hb) hb.classList.remove('active');
+    }
+    if (typeof activePreflightMode !== 'undefined' && activePreflightMode !== 'none') {
+        activePreflightMode = 'none';
+        document.querySelectorAll('.preflight-btn').forEach(b => b.classList.remove('active'));
+        const phud = document.getElementById('preflight-status-box');
+        if (phud) phud.style.display = 'none';
+        const pclean = document.getElementById('btn-preflight-clean-speckles');
+        if (pclean) pclean.style.display = 'none';
+    }
+}
+
+function toggleSmoothBoundary() {
+    isSmoothBoundaryEnabled = !isSmoothBoundaryEnabled;
+    const btn = document.getElementById('btn-smooth-boundary-toggle');
+    if (btn) btn.classList.toggle('active', isSmoothBoundaryEnabled);
+    showToast(isSmoothBoundaryEnabled
+        ? (currentLang === 'fr' ? "Contours circulaires ultra-lisses activés (style Bambu) !" : "Smooth circular brush edges ON (Bambu-grade)!")
+        : (currentLang === 'fr' ? "Contours circulaires désactivés (mode rapide)" : "Smooth circular brush edges OFF (fast mode)"));
+}
+
+function toggleMultiShellBrush() {
+    isMultiShellBrushEnabled = !isMultiShellBrushEnabled;
+    const btn = document.getElementById('btn-multishell-toggle');
+    if (btn) btn.classList.toggle('active', isMultiShellBrushEnabled);
+    showToast(isMultiShellBrushEnabled
+        ? (currentLang === 'fr' ? "Pont Multi-Coques activé : peint sans coupure entre pièces jointes !" : "Multi-Shell Bridge ON: paints seamlessly across joined parts!")
+        : (currentLang === 'fr' ? "Pont Multi-Coques désactivé (coque unique)" : "Multi-Shell Bridge OFF (single shell only)"));
+}
+
+function toggleStylusOnlyMode() {
+    isStylusOnlyMode = !isStylusOnlyMode;
+    const btn = document.getElementById('btn-stylus-only-toggle');
+    if (btn) btn.classList.toggle('active', isStylusOnlyMode);
+    if (controls && controls.touches && typeof THREE.TOUCH !== 'undefined') {
+        controls.touches.ONE = (isStylusOnlyMode || activeTool === 'view') ? THREE.TOUCH.ROTATE : null;
+    }
+    showToast(isStylusOnlyMode
+        ? (currentLang === 'fr' ? "Mode Stylet seul : le doigt pivote la vue, le stylet peint !" : "Stylus-Only Mode ON: finger orbits, stylus paints!")
+        : (currentLang === 'fr' ? "Mode Stylet seul désactivé" : "Stylus-Only Mode OFF"));
+}
 
 function initBrushHelper() {
     const ringGeom = new THREE.RingGeometry(0.88, 1.0, 48);
@@ -249,9 +304,11 @@ function sampleBayer3D(x, y, z, dotMm) {
     const ix = Math.floor(x * inv) & 3;
     const iy = Math.floor(y * inv) & 3;
     const iz = Math.floor(z * inv) & 3;
-    // Combine 3D cell coordinates cleanly into a well-distributed [0, 1) Bayer threshold
-    const b2d = BAYER_4X4[(iy << 2) | ((ix + iz * 2) & 3)];
-    return (b2d + 0.5) / 16.0;
+    // Isotropic 3D Bayer rank-1 interleaving: full 16-level halftone on horizontal, vertical & sloped faces!
+    const u = (ix + iz * 3) & 3;
+    const v = (iy + ((iz >> 1) | ((iz & 1) << 1))) & 3;
+    const b2d = BAYER_4X4[(v << 2) | u];
+    return (((b2d + iz * 5) & 15) + 0.5) / 16.0;
 }
 
 function setAirbrushDotSize(val) {
@@ -276,12 +333,13 @@ function apply3DGradientDither(axis = 'y', slotAIdx = 0, slotBIdx = 1, bandStart
     const faceCount = (pos.length / 9) | 0;
     if (faceCount === 0) return;
 
-    // Ensure enough mesh detail for clean dither dots (auto-subdivide once if coarse)
-    if (faceCount < 16000 && typeof subdivideCurrentMesh === 'function') {
-        const prevCommit = typeof commitHistory === 'function';
-        // Only refine if mesh is very coarse (< 8000 tris)
-        if (faceCount < 8000) {
-            subdivideCurrentMesh();
+    // Auto-refine very coarse models once WITHOUT double-committing Undo history!
+    let didGeoChange = false;
+    if (faceCount < 8000 && typeof subdivideFacesLocal === 'function') {
+        const allF = new Set();
+        for (let f = 0; f < faceCount; f++) allF.add(f);
+        if (subdivideFacesLocal(allF, 1, true)) {
+            didGeoChange = true;
         }
     }
 
@@ -316,17 +374,26 @@ function apply3DGradientDither(axis = 'y', slotAIdx = 0, slotBIdx = 1, bandStart
     }
 
     if (typeof soloSlotIndex !== 'undefined') soloSlotIndex = -1;
-    if (typeof isShowingPurgeHeatmap !== 'undefined') isShowingPurgeHeatmap = false;
+    _clearActiveOverlaysForPaint();
     updateMeshVisualColors();
-    if (typeof commitHistory === 'function') commitHistory(false);
+    if (typeof commitHistory === 'function') commitHistory(didGeoChange);
     showToast(currentLang === 'fr'
         ? `🌈 Dégradé Airbrush 3D appliqué (${filamentSlots[sA]?.name} ➔ ${filamentSlots[sB]?.name}) !`
         : `🌈 3D Airbrush Dither Gradient applied (${filamentSlots[sA]?.name} ➔ ${filamentSlots[sB]?.name})!`);
 }
 
-// Shift-key Pan binding BEFORE OrbitControls pointerdown
+function _isModalOrInputActive() {
+    const ae = document.activeElement;
+    if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT' || ae.isContentEditable)) {
+        return true;
+    }
+    const openModals = document.querySelectorAll('.modal-backdrop.open, .modal-overlay.open, .modal-backdrop[style*="flex"], .modal-overlay[style*="flex"]');
+    return openModals.length > 0;
+}
+
+// Shift-key Pan binding BEFORE OrbitControls pointerdown (safely ignores text inputs & open modals!)
 window.addEventListener('keydown', (e) => {
-    if (e.key === 'Shift' && controls && controls.mouseButtons && activeTool !== 'view') {
+    if (e.key === 'Shift' && !_isModalOrInputActive() && controls && controls.mouseButtons && activeTool !== 'view') {
         _shiftPanActive = true;
         controls.mouseButtons.LEFT = THREE.MOUSE.PAN;
     }
@@ -340,6 +407,7 @@ window.addEventListener('keyup', (e) => {
     }
 });
 window.addEventListener('blur', () => {
+    _activePointers.clear();
     if (_shiftPanActive) {
         _shiftPanActive = false;
         if (controls && controls.mouseButtons && activeTool !== 'view') {
@@ -366,6 +434,7 @@ function selectTool(tool) {
 
     const airbrushPanel = document.getElementById('airbrush-dither-controls');
     if (airbrushPanel) airbrushPanel.style.display = (activeTool === 'airbrush') ? 'block' : 'none';
+    if (typeof updateContextToolbar === 'function') updateContextToolbar();
 
     if (!controls) return;
     controls.enabled = true;
@@ -378,17 +447,17 @@ function selectTool(tool) {
         if (brushHelperRing) brushHelperRing.visible = false;
     } else if (activeTool === 'brush' || activeTool === 'airbrush' || activeTool === 'line' || activeTool === 'eraser' || activeTool === 'tape') {
         if (controls.mouseButtons) controls.mouseButtons.LEFT = _shiftPanActive ? THREE.MOUSE.PAN : null;
-        if (controls.touches && typeof THREE.TOUCH !== 'undefined') controls.touches.ONE = null;
+        if (controls.touches && typeof THREE.TOUCH !== 'undefined') controls.touches.ONE = isStylusOnlyMode ? THREE.TOUCH.ROTATE : null;
         if (vp) vp.style.cursor = 'crosshair';
         if (activeTool === 'tape' && brushHelperRing) brushHelperRing.visible = false;
     } else if (activeTool === 'bucket' || activeTool === 'wand' || activeTool === 'shell') {
         if (controls.mouseButtons) controls.mouseButtons.LEFT = _shiftPanActive ? THREE.MOUSE.PAN : null;
-        if (controls.touches && typeof THREE.TOUCH !== 'undefined') controls.touches.ONE = null;
+        if (controls.touches && typeof THREE.TOUCH !== 'undefined') controls.touches.ONE = isStylusOnlyMode ? THREE.TOUCH.ROTATE : null;
         if (vp) vp.style.cursor = 'cell';
         if (brushHelperRing) brushHelperRing.visible = false;
     } else if (activeTool === 'dropper') {
         if (controls.mouseButtons) controls.mouseButtons.LEFT = _shiftPanActive ? THREE.MOUSE.PAN : null;
-        if (controls.touches && typeof THREE.TOUCH !== 'undefined') controls.touches.ONE = null;
+        if (controls.touches && typeof THREE.TOUCH !== 'undefined') controls.touches.ONE = isStylusOnlyMode ? THREE.TOUCH.ROTATE : null;
         if (vp) vp.style.cursor = 'help';
         if (brushHelperRing) brushHelperRing.visible = false;
     }
@@ -414,7 +483,38 @@ function getRaycastIntersection() {
 }
 
 function onPointerDown(e) {
+    _activePointers.add(e.pointerId);
+
+    // Multi-touch Pinch-Zoom / Pan Protection: cancel painting & rollback accidental dot when 2nd finger lands!
+    if (_activePointers.size > 1) {
+        if (isPainting) {
+            isPainting = false;
+            lastHitPoint = null;
+            lastHitNormal = null;
+            if (_strokeBackupColors && !strokeDidModifyGeo && triangleColors && _strokeBackupColors.length === triangleColors.length) {
+                triangleColors.set(_strokeBackupColors);
+                updateMeshVisualColors(undefined, undefined, true);
+            }
+            _strokeBackupColors = null;
+            strokeDidModify = false;
+            strokeDidModifyGeo = false;
+            _strokePendingSculptRebuild = false;
+        }
+        if (controls && controls.touches && typeof THREE.TOUCH !== 'undefined') {
+            controls.touches.ONE = THREE.TOUCH.ROTATE;
+        }
+        return;
+    }
+
     if (e.button !== 0 && e.pointerType === 'mouse') return;
+
+    // Stylus-Only Mode (Apple Pencil / iPad palm rejection): 1-finger touch orbits, pen/mouse paints!
+    if (isStylusOnlyMode && e.pointerType === 'touch') {
+        if (controls && controls.touches && typeof THREE.TOUCH !== 'undefined') {
+            controls.touches.ONE = THREE.TOUCH.ROTATE;
+        }
+        return;
+    }
 
     // Allow Shift + Left Drag to Pan smoothly even while Brush is active!
     if (e.shiftKey && controls) {
@@ -463,18 +563,30 @@ function onPointerDown(e) {
     if (activeTool === 'view') return;
 
     const hit = getRaycastIntersection();
+    if (!hit) {
+        // Ergonomic Background Orbit: dragging empty space orbits the camera even while Brush/Fill is active!
+        if (controls) {
+            _isBackgroundOrbitDrag = true;
+            if (controls.mouseButtons) controls.mouseButtons.LEFT = THREE.MOUSE.ROTATE;
+            if (controls.touches && typeof THREE.TOUCH !== 'undefined') controls.touches.ONE = THREE.TOUCH.ROTATE;
+        }
+        return;
+    }
+
     if (activeTool === 'brush' || activeTool === 'airbrush' || activeTool === 'eraser') {
-        if (!hit) return;
+        _clearActiveOverlaysForPaint();
         isPainting = true;
         strokeDidModify = false;
         strokeDidModifyGeo = false;
+        _strokePendingSculptRebuild = false;
+        _strokeBackupColors = triangleColors ? new Uint8Array(triangleColors) : null;
         sculptAccumByVid.clear();
         lastHitPoint = null;
         lastHitNormal = null;
         updateBrushHelperWithHit(hit);
         paintStroke(hit);
     } else if (activeTool === 'line') {
-        if (!hit) return;
+        _clearActiveOverlaysForPaint();
         if (!lineStartPoint) {
             lineStartPoint = hit.point.clone();
             lineStartNormal = hit.face ? hit.face.normal.clone() : new THREE.Vector3(0, 1, 0);
@@ -491,7 +603,6 @@ function onPointerDown(e) {
             showToast(currentLang === 'fr' ? "Ligne conforme peinte !" : "Conformal line painted!");
         }
     } else if (activeTool === 'tape') {
-        if (!hit) return;
         const n = hit.face ? hit.face.normal.clone().normalize() : new THREE.Vector3(0, 1, 0);
         tapePoints.push({ point: currentMesh.worldToLocal(hit.point.clone()), normal: n });
         updateTapePreviewVisuals();
@@ -499,17 +610,18 @@ function onPointerDown(e) {
             showToast(currentLang === 'fr' ? "Point 1 placé. Cliquez pour tracer le ruban, puis 'Peindre Bande' ou 'Remplir Zone' !" : "Point 1 placed. Click to trace tape, then click 'Paint Stripe' or 'Fill Inside'!");
         }
     } else if (activeTool === 'bucket') {
-        if (hit) bucketFillAtHit(hit);
+        bucketFillAtHit(hit);
     } else if (activeTool === 'wand') {
-        if (hit) smartWandAtHit(hit);
+        smartWandAtHit(hit);
     } else if (activeTool === 'shell') {
-        if (hit) shellComponentFillAtHit(hit);
+        shellComponentFillAtHit(hit);
     } else if (activeTool === 'dropper') {
-        if (hit) eyedropperAtHit(hit);
+        eyedropperAtHit(hit);
     }
 }
 
 function onPointerMove(e) {
+    if (_activePointers.size > 1) return;
     const rect = renderer.domElement.getBoundingClientRect();
     mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -520,36 +632,60 @@ function onPointerMove(e) {
     pointerDirty = true;
 }
 
-function onPointerUp() {
-    // Restore LEFT mouse button restriction after Shift+Left pan
-    if (activeTool !== 'view' && controls && controls.mouseButtons) {
-        controls.mouseButtons.LEFT = _shiftPanActive ? THREE.MOUSE.PAN : null;
+function onPointerUp(e) {
+    if (e && e.pointerId !== undefined) _activePointers.delete(e.pointerId);
+    else _activePointers.clear();
+
+    // Restore tool pointer restrictions after Shift+Left pan, background orbit, or pinch-zoom
+    if (_activePointers.size === 0 && activeTool !== 'view' && controls) {
+        _isBackgroundOrbitDrag = false;
+        if (controls.mouseButtons) controls.mouseButtons.LEFT = _shiftPanActive ? THREE.MOUSE.PAN : null;
+        if (controls.touches && typeof THREE.TOUCH !== 'undefined') {
+            controls.touches.ONE = isStylusOnlyMode ? THREE.TOUCH.ROTATE : null;
+        }
     }
     if (isPainting) {
         isPainting = false;
         lastHitPoint = null;
         lastHitNormal = null;
-        if (strokeDidModifyGeo && currentMesh) {
+        _strokeBackupColors = null;
+        if ((strokeDidModifyGeo || _strokePendingSculptRebuild) && currentMesh) {
             const g = currentMesh.geometry;
+            if (_strokePendingSculptRebuild) {
+                g.computeVertexNormals();
+                if (g.disposeBoundsTree) g.disposeBoundsTree();
+                if (g.computeBoundsTree) g.computeBoundsTree();
+                spatialGrid = new SpatialGrid(g, 32);
+                currentGeoGen++;
+            }
             g.computeBoundingBox();
             g.computeBoundingSphere();
             meshTopology = buildMeshTopology(g);
             precomputeGeometryMetrics(g);
+            aoScores = null;
+            wallThicknessScores = null;
+            if (typeof updatePerSlotPBRBuffer === 'function') updatePerSlotPBRBuffer();
             if (typeof updateShadowCameraForMesh === 'function') updateShadowCameraForMesh(g);
             if (typeof rebuildMultiCopyClones === 'function') rebuildMultiCopyClones();
         }
         if (strokeDidModify || strokeDidModifyGeo) {
-            if (typeof commitHistory === 'function') commitHistory(strokeDidModifyGeo);
+            if (typeof commitHistory === 'function') commitHistory(strokeDidModifyGeo || _strokePendingSculptRebuild);
             if (typeof markCbnDirty === 'function') markCbnDirty();
             if (typeof updateStats === 'function') updateStats();
         }
         strokeDidModify = false;
         strokeDidModifyGeo = false;
+        _strokePendingSculptRebuild = false;
     }
     if (controls) controls.enabled = true;
 }
 
 function updateBrushHelperWithHit(hit) {
+    // Reset stroke interpolation anchor whenever pointer drifts off the mesh (eliminates air-gap streaks!)
+    if (isPainting && !hit) {
+        lastHitPoint = null;
+        lastHitNormal = null;
+    }
     // Also update live 3D Ghost Preview for Text / Stencil / QR Stamping!
     if ((typeof isTextStampingMode !== 'undefined' && isTextStampingMode) ||
         (typeof isStencilStampingMode !== 'undefined' && isStencilStampingMode) ||
@@ -643,11 +779,14 @@ function paintStraightLine(p1, p2, n1 = null, n2 = null, ndc1 = null, ndc2 = nul
     const step = Math.max(0.18, radius * 0.35);
     const steps = Math.min(90, Math.max(2, Math.ceil(dist / step)));
     const projRay = new THREE.Raycaster();
-    projRay.firstHitOnly = true;
+    const isClipped = (typeof layerSliceRatio === 'number' && layerSliceRatio < 0.999 && currentMesh.material && currentMesh.material.clippingPlanes && currentMesh.material.clippingPlanes.length > 0);
+    const clipPlane = isClipped ? currentMesh.material.clippingPlanes[0] : null;
+    projRay.firstHitOnly = !isClipped;
     const ndcTmp = new THREE.Vector2();
 
     strokeDidModify = false;
     strokeDidModifyGeo = false;
+    _strokePendingSculptRebuild = false;
     sculptAccumByVid.clear();
 
     for (let s = 0; s <= steps; s++) {
@@ -656,29 +795,50 @@ function paintStraightLine(p1, p2, n1 = null, n2 = null, ndc1 = null, ndc2 = nul
         let nm = (n1 && n2) ? n1.clone().lerp(n2, t).normalize() : (n1 || n2);
         let fIdx = undefined;
 
-        // Project onto curved surface along screen-space ray so lines wrap cleanly on spheres/cylinders!
+        // Project onto curved surface along screen-space ray (respecting active Z-slice plane!)
         if (ndc1 && ndc2 && camera && currentMesh) {
             ndcTmp.lerpVectors(ndc1, ndc2, t);
             projRay.setFromCamera(ndcTmp, camera);
             const hits = projRay.intersectObject(currentMesh);
-            if (hits.length > 0 && hits[0].point.distanceTo(pt) < Math.max(dist * 0.55, radius * 4)) {
-                pt = hits[0].point;
-                if (hits[0].face) nm = hits[0].face.normal.clone();
-                fIdx = hits[0].faceIndex;
+            let chosen = null;
+            for (let hi = 0; hi < hits.length; hi++) {
+                if (!clipPlane || clipPlane.distanceToPoint(hits[hi].point) >= -0.02) {
+                    chosen = hits[hi];
+                    break;
+                }
+            }
+            if (chosen && chosen.point.distanceTo(pt) < Math.max(dist * 0.55, radius * 4)) {
+                pt = chosen.point;
+                if (chosen.face) nm = chosen.face.normal.clone();
+                fIdx = chosen.faceIndex;
             }
         }
         paintSphereAtPoint(pt, radius, nm, fIdx);
     }
-    if (strokeDidModifyGeo && currentMesh) precomputeGeometryMetrics(currentMesh.geometry);
+    if ((strokeDidModifyGeo || _strokePendingSculptRebuild) && currentMesh) {
+        const g = currentMesh.geometry;
+        if (_strokePendingSculptRebuild) {
+            g.computeVertexNormals();
+            if (g.disposeBoundsTree) g.disposeBoundsTree();
+            if (g.computeBoundsTree) g.computeBoundsTree();
+            spatialGrid = new SpatialGrid(g, 32);
+            currentGeoGen++;
+        }
+        meshTopology = buildMeshTopology(g);
+        precomputeGeometryMetrics(g);
+        if (typeof updatePerSlotPBRBuffer === 'function') updatePerSlotPBRBuffer();
+    }
     if (strokeDidModify || strokeDidModifyGeo) {
-        if (typeof commitHistory === 'function') commitHistory(strokeDidModifyGeo);
+        if (typeof commitHistory === 'function') commitHistory(strokeDidModifyGeo || _strokePendingSculptRebuild);
         if (typeof updateStats === 'function') updateStats();
     }
+    _strokePendingSculptRebuild = false;
 }
 
+// v4.0 Smart Boundary-Only Adaptive Refinement + Bambu-Grade Circular Edge Clipping!
+// Refines ONLY boundary-straddling triangles (zero interior triangle bloat!) and defers topology rebuilds!
 function maybeAdaptiveSubdivideNear(centers, queryRad, brushRadius, passNormals = null) {
     if (!isAdaptiveBrushEnabled || !spatialGrid || !currentMesh) return false;
-    // Eraser should never bloat geometry triangle count!
     if (activeTool === 'eraser') return false;
     const geom = currentMesh.geometry;
     const pos = geom.attributes.position.array;
@@ -687,17 +847,22 @@ function maybeAdaptiveSubdivideNear(centers, queryRad, brushRadius, passNormals 
 
     const isPat = (activeBrushTexture !== 'none');
     const isAirbrush = (activeTool === 'airbrush');
+    const isSolidBrush = (!isPat && !isAirbrush && activeTool === 'brush');
     const maxAllowedEdge = isAirbrush
         ? Math.max(0.35, Math.min(brushRadius * 0.25, (airbrushDotMm || 0.8) * 0.9, 1.0))
         : (isPat
             ? Math.max(0.32, Math.min(brushRadius * 0.35, (brushTextureScale || 14) * 0.11, 1.1))
-            : Math.max(0.38, Math.min(brushRadius * 0.42, 1.4)));
+            : Math.max(0.45, Math.min(brushRadius * 0.55, 1.8)));
     const maxEdgeSq = maxAllowedEdge * maxAllowedEdge;
+    const rSq = brushRadius * brushRadius;
+    const hugeEdgeSq = Math.max(maxEdgeSq, (brushRadius * 1.15) ** 2);
     let didAnySplit = false;
 
-    for (let pass = 0; pass < 3; pass++) {
+    const maxPasses = isSolidBrush ? 2 : 3;
+    for (let pass = 0; pass < maxPasses; pass++) {
         const curPos = currentMesh.geometry.attributes.position.array;
-        const fn = (meshTopology && meshTopology.faceNormals && meshTopology.faceCount === ((curPos.length / 9) | 0))
+        const curCount = (curPos.length / 9) | 0;
+        const fn = (meshTopology && meshTopology.faceNormals && meshTopology.faceCount === curCount)
             ? meshTopology.faceNormals
             : null;
         const toSplit = new Set();
@@ -706,28 +871,67 @@ function maybeAdaptiveSubdivideNear(centers, queryRad, brushRadius, passNormals 
             const [cx, cy, cz] = centers[c];
             const pn = passNormals && passNormals[c] ? passNormals[c] : null;
             spatialGrid.querySphere(cx, cy, cz, queryRad, (f) => {
-                // Respect Front-Only so thin walls don't get subdivided on the back side!
-                if (isBackfaceProtected && pn && fn) {
-                    const f3 = f * 3;
-                    if (fn[f3] * pn.x + fn[f3 + 1] * pn.y + fn[f3 + 2] * pn.z < 0.12) return;
-                }
                 const p = f * 9;
                 const ax = curPos[p], ay = curPos[p + 1], az = curPos[p + 2];
                 const bx = curPos[p + 3], by = curPos[p + 4], bz = curPos[p + 5];
                 const cxp = curPos[p + 6], cyp = curPos[p + 7], czp = curPos[p + 8];
+                if (isBackfaceProtected && pn) {
+                    let nx, ny, nz;
+                    if (fn) {
+                        const f3 = f * 3;
+                        nx = fn[f3]; ny = fn[f3 + 1]; nz = fn[f3 + 2];
+                    } else {
+                        const abx = bx - ax, aby = by - ay, abz = bz - az;
+                        const acx = cxp - ax, acy = cyp - ay, acz = czp - az;
+                        nx = aby * acz - abz * acy;
+                        ny = abz * acx - abx * acz;
+                        nz = abx * acy - aby * acx;
+                        const invL = 1 / (Math.hypot(nx, ny, nz) || 1);
+                        nx *= invL; ny *= invL; nz *= invL;
+                    }
+                    if (nx * pn.x + ny * pn.y + nz * pn.z < 0.12) return;
+                }
                 const e01 = (bx - ax) ** 2 + (by - ay) ** 2 + (bz - az) ** 2;
                 const e12 = (cxp - bx) ** 2 + (cyp - by) ** 2 + (czp - bz) ** 2;
                 const e20 = (ax - cxp) ** 2 + (ay - cyp) ** 2 + (az - czp) ** 2;
-                if (e01 > maxEdgeSq || e12 > maxEdgeSq || e20 > maxEdgeSq) {
-                    toSplit.add(f);
+                const maxE = Math.max(e01, e12, e20);
+                if (maxE <= maxEdgeSq) return;
+
+                if (isSolidBrush) {
+                    // Boundary-only refinement: skip faces completely inside the brush sphere!
+                    const in0 = ((ax - cx) ** 2 + (ay - cy) ** 2 + (az - cz) ** 2) <= rSq ? 1 : 0;
+                    const in1 = ((bx - cx) ** 2 + (by - cy) ** 2 + (bz - cz) ** 2) <= rSq ? 1 : 0;
+                    const in2 = ((cxp - cx) ** 2 + (cyp - cy) ** 2 + (czp - cz) ** 2) <= rSq ? 1 : 0;
+                    const inCount = in0 + in1 + in2;
+                    if (inCount === 3) return; // Fully interior -> ZERO triangle bloat!
+                    if (inCount === 0 && maxE < hugeEdgeSq) return; // Outside and small
                 }
+                toSplit.add(f);
             });
         }
         if (toSplit.size === 0) break;
-        const didSplit = subdivideFacesLocal(toSplit, 1, /*skipCurvature=*/true);
+        const didSplit = subdivideFacesLocal(toSplit, 1, /*skipCurvature=*/true, { deferPostBuild: isPainting });
         if (!didSplit) break;
         didAnySplit = true;
         strokeDidModifyGeo = true;
+    }
+
+    // Bambu-Grade Smooth Circular Contour Clipping along the exact brush sphere rim!
+    if (isSolidBrush && isSmoothBoundaryEnabled && typeof clipMeshAlongBrushSphere === 'function' && brushRadius >= 0.4) {
+        for (let c = 0; c < centers.length; c++) {
+            const [cx, cy, cz] = centers[c];
+            const pn = passNormals && passNormals[c] ? passNormals[c] : null;
+            const clipped = clipMeshAlongBrushSphere(
+                new THREE.Vector3(cx, cy, cz),
+                brushRadius,
+                pn,
+                { deferPostBuild: isPainting, isBackfaceProtected }
+            );
+            if (clipped) {
+                didAnySplit = true;
+                strokeDidModifyGeo = true;
+            }
+        }
     }
     return didAnySplit;
 }
@@ -754,10 +958,47 @@ function findBestSeedFaceNear(px, py, pz, queryRad, normal) {
     return bestFace;
 }
 
-// Collect faces in brush sphere using Geodesic BFS (no air-gap bleed!) + optional Magnetic Edge-Lock!
+// Collect faces in brush sphere: Geodesic BFS + Magnetic Edge-Lock OR seamless Multi-Shell Bridge!
 function collectBrushFaces(px, py, pz, queryRad, normal, seedFaceHint) {
     const geom = currentMesh.geometry;
-    const faceCount = (geom.attributes.position.count / 3) | 0;
+    const pos = geom.attributes.position.array;
+    const faceCount = (pos.length / 3 / 3) | 0;
+
+    // Fast seamless Multi-Shell Bridge (paints smoothly across joined demo shells while respecting Front-Only & thin walls!)
+    if (isMultiShellBrushEnabled && !isEdgeLockEnabled) {
+        const list = [];
+        const fn = (meshTopology && meshTopology.faceNormals && meshTopology.faceCount === faceCount)
+            ? meshTopology.faceNormals : null;
+        const maxDepth = queryRad * 0.92;
+        spatialGrid.querySphere(px, py, pz, queryRad, (f) => {
+            if (isBackfaceProtected && normal) {
+                let nx, ny, nz;
+                if (fn) {
+                    const f3 = f * 3;
+                    nx = fn[f3]; ny = fn[f3 + 1]; nz = fn[f3 + 2];
+                } else {
+                    const p = f * 9;
+                    const ax = pos[p], ay = pos[p + 1], az = pos[p + 2];
+                    const abx = pos[p + 3] - ax, aby = pos[p + 4] - ay, abz = pos[p + 5] - az;
+                    const acx = pos[p + 6] - ax, acy = pos[p + 7] - ay, acz = pos[p + 8] - az;
+                    nx = aby * acz - abz * acy;
+                    ny = abz * acx - abx * acz;
+                    nz = abx * acy - aby * acx;
+                    const invL = 1 / (Math.hypot(nx, ny, nz) || 1);
+                    nx *= invL; ny *= invL; nz *= invL;
+                }
+                if (nx * normal.x + ny * normal.y + nz * normal.z < 0.15) return;
+                const p = f * 9;
+                const cx = (pos[p] + pos[p + 3] + pos[p + 6]) * 0.3333333333 - px;
+                const cy = (pos[p + 1] + pos[p + 4] + pos[p + 7]) * 0.3333333333 - py;
+                const cz = (pos[p + 2] + pos[p + 5] + pos[p + 8]) * 0.3333333333 - pz;
+                if (Math.abs(cx * normal.x + cy * normal.y + cz * normal.z) > maxDepth) return;
+            }
+            list.push(f);
+        });
+        return list;
+    }
+
     if (!meshTopology || meshTopology.faceCount !== faceCount) {
         meshTopology = buildMeshTopology(geom);
     }
@@ -774,7 +1015,6 @@ function collectBrushFaces(px, py, pz, queryRad, normal, seedFaceHint) {
         : findBestSeedFaceNear(px, py, pz, queryRad, normal);
     if (seed < 0) return [];
 
-    const pos = geom.attributes.position.array;
     const fn = meshTopology.faceNormals;
     const adj = meshTopology.faceNeighbors;
     const rSq = queryRad * queryRad;
@@ -856,14 +1096,14 @@ function paintSphereAtPoint(worldPoint, radius, hitNormal, seedFaceHint = undefi
         });
     }
 
-    // Smart Rivara Adaptive Subdivision on coarse faces inside the brush sphere
+    // Smart Boundary-Only Adaptive Subdivision + Bambu-Grade Smooth Circular Contour Clipping
     const didSubdivide = maybeAdaptiveSubdivideNear(
         passes.map(p => [p.x, p.y, p.z]),
         queryRad,
         radius,
         passes.map(p => p.norm)
     );
-    if (didSubdivide) passes[0].seed = undefined; // Face indices shifted after subdivision
+    if (didSubdivide) passes[0].seed = undefined;
 
     const geom = currentMesh.geometry;
     const colorAttr = geom.attributes.color;
@@ -872,20 +1112,29 @@ function paintSphereAtPoint(worldPoint, radius, hitNormal, seedFaceHint = undefi
     const colArr = colorAttr.array;
     const pos = posAttr.array;
     const faceCount = (posAttr.count / 3) | 0;
-    if (!meshTopology || meshTopology.faceCount !== faceCount) {
+
+    const sculptTargetMm = (brushSculptMode === 'emboss') ? 0.4
+        : (brushSculptMode === 'engrave' ? -0.4
+        : (activeBrushTexture !== 'none' && brushPatternReliefMm !== 0 ? brushPatternReliefMm : 0));
+
+    // Only rebuild topology mid-stroke when actively sculpting, edge-locking, or tiling textures
+    if ((sculptTargetMm !== 0 || isEdgeLockEnabled || !isMultiShellBrushEnabled || (activeBrushTexture !== 'none' && brushTextureStampMode === 'tile')) &&
+        (!meshTopology || meshTopology.faceCount !== faceCount)) {
         meshTopology = buildMeshTopology(geom);
+    }
+
+    // Compute SDF wall thickness once if user activates engraving so thin walls never puncture!
+    if (sculptTargetMm < 0 && (!wallThicknessScores || wallThicknessScores.length !== faceCount) && typeof computeFastBVHAmbientOcclusion === 'function') {
+        computeFastBVHAmbientOcclusion(6);
     }
 
     const stampSize = (activeBrushTexture !== 'none') ? (brushTextureScale || (radius * 2)) : radius;
     const stampAngle = brushTextureAngle || 0;
     const stampInvert = isPatternInverted;
     let changed = false;
+    let dirtyMinFace = faceCount;
+    let dirtyMaxFace = -1;
 
-    const sculptTargetMm = (brushSculptMode === 'emboss') ? 0.4
-        : (brushSculptMode === 'engrave' ? -0.4
-        : (activeBrushTexture !== 'none' && brushPatternReliefMm !== 0 ? brushPatternReliefMm : 0));
-
-    // Welded vertex displacements keyed by unique topological vertex ID -> 100% watertight & capped!
     const weldedDispMap = new Map();
     const invMat = new THREE.Matrix4().copy(currentMesh.matrixWorld).invert();
     const camUpLocal = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion).transformDirection(invMat);
@@ -895,7 +1144,7 @@ function paintSphereAtPoint(worldPoint, radius, hitNormal, seedFaceHint = undefi
         const px = pass.x, py = pass.y, pz = pass.z;
         const normal = pass.norm;
 
-        // Upright, non-mirrored screen-aligned tangent basis (FIXED!)
+        // Upright screen-aligned tangent basis (mirrored cleanly on symmetry pass pIdx > 0!)
         let T = null, B = null;
         if (activeBrushTexture !== 'none' && brushTextureStampMode === 'stamp') {
             const N = (normal ? normal.clone() : new THREE.Vector3(0, 0, 1)).normalize();
@@ -906,6 +1155,7 @@ function paintSphereAtPoint(worldPoint, radius, hitNormal, seedFaceHint = undefi
             }
             B.normalize();
             T = new THREE.Vector3().crossVectors(B, N).normalize();
+            if (pIdx > 0) T.negate(); // True mirror symmetry for pattern stamps!
         }
 
         const rSq = radius * radius;
@@ -917,14 +1167,12 @@ function paintSphereAtPoint(worldPoint, radius, hitNormal, seedFaceHint = undefi
             const v0x = pos[p0],     v0y = pos[p0 + 1], v0z = pos[p0 + 2];
             const v1x = pos[p0 + 3], v1y = pos[p0 + 4], v1z = pos[p0 + 5];
             const v2x = pos[p0 + 6], v2y = pos[p0 + 7], v2z = pos[p0 + 8];
-            const f3 = f * 3;
-            const cx = spatialGrid.faceCenters[f3];
-            const cy = spatialGrid.faceCenters[f3 + 1];
-            const cz = spatialGrid.faceCenters[f3 + 2];
+            const cx = (v0x + v1x + v2x) * 0.3333333333;
+            const cy = (v0y + v1y + v2y) * 0.3333333333;
+            const cz = (v0z + v1z + v2z) * 0.3333333333;
 
             let hitMask = true;
             if (activeTool === 'airbrush') {
-                // #7 3D Spatial Bayer Airbrush Dither: solid core -> smooth printable halftone feather!
                 const distFromCenter = Math.hypot(cx - px, cy - py, cz - pz);
                 if (distFromCenter > radius) {
                     hitMask = false;
@@ -965,29 +1213,37 @@ function paintSphereAtPoint(worldPoint, radius, hitNormal, seedFaceHint = undefi
                     if (dSq > rSq || !evaluateBrushTexture(f, meshTopology.faceNormals)) hitMask = false;
                 }
             } else {
-                const d0 = ((v0x - px) ** 2 + (v0y - py) ** 2 + (v0z - pz) ** 2) <= rSq;
-                const d1 = ((v1x - px) ** 2 + (v1y - py) ** 2 + (v1z - pz) ** 2) <= rSq;
-                const d2 = ((v2x - px) ** 2 + (v2y - py) ** 2 + (v2z - pz) ** 2) <= rSq;
-                const dC = ((cx - px) ** 2 + (cy - py) ** 2 + (cz - pz) ** 2) <= rSq;
-
-                const m01x = (v0x + v1x) * 0.5 - px, m01y = (v0y + v1y) * 0.5 - py, m01z = (v0z + v1z) * 0.5 - pz;
-                const d01 = (m01x * m01x + m01y * m01y + m01z * m01z) <= rSq;
-                const m12x = (v1x + v2x) * 0.5 - px, m12y = (v1y + v2y) * 0.5 - py, m12z = (v1z + v2z) * 0.5 - pz;
-                const d12 = (m12x * m12x + m12y * m12y + m12z * m12z) <= rSq;
-                const m20x = (v2x + v0x) * 0.5 - px, m20y = (v2y + v0y) * 0.5 - py, m20z = (v2z + v0z) * 0.5 - pz;
-                const d20 = (m20x * m20x + m20y * m20y + m20z * m20z) <= rSq;
-
-                const solidWeight = (dC ? 2 : 0) + (d01 ? 1 : 0) + (d12 ? 1 : 0) + (d20 ? 1 : 0) + (d0 ? 1 : 0) + (d1 ? 1 : 0) + (d2 ? 1 : 0);
-                const exactInside = pointTriangleDistSq(px, py, pz, v0x, v0y, v0z, v1x, v1y, v1z, v2x, v2y, v2z) <= rSq * 0.45;
-                if (!exactInside && (solidWeight < 4 || (!dC && solidWeight < 5))) hitMask = false;
+                const cDistSq = (cx - px) ** 2 + (cy - py) ** 2 + (cz - pz) ** 2;
+                if (isSmoothBoundaryEnabled) {
+                    // After exact circular contour clipping, triangle centroids are strictly inside or outside the brush disc!
+                    if (cDistSq > rSq * 1.01) hitMask = false;
+                } else {
+                    const d0 = ((v0x - px) ** 2 + (v0y - py) ** 2 + (v0z - pz) ** 2) <= rSq;
+                    const d1 = ((v1x - px) ** 2 + (v1y - py) ** 2 + (v1z - pz) ** 2) <= rSq;
+                    const d2 = ((v2x - px) ** 2 + (v2y - py) ** 2 + (v2z - pz) ** 2) <= rSq;
+                    const dC = cDistSq <= rSq;
+                    const m01x = (v0x + v1x) * 0.5 - px, m01y = (v0y + v1y) * 0.5 - py, m01z = (v0z + v1z) * 0.5 - pz;
+                    const d01 = (m01x * m01x + m01y * m01y + m01z * m01z) <= rSq;
+                    const m12x = (v1x + v2x) * 0.5 - px, m12y = (v1y + v2y) * 0.5 - py, m12z = (v1z + v2z) * 0.5 - pz;
+                    const d12 = (m12x * m12x + m12y * m12y + m12z * m12z) <= rSq;
+                    const m20x = (v2x + v0x) * 0.5 - px, m20y = (v2y + v0y) * 0.5 - py, m20z = (v2z + v0z) * 0.5 - pz;
+                    const d20 = (m20x * m20x + m20y * m20y + m20z * m20z) <= rSq;
+                    const solidWeight = (dC ? 2 : 0) + (d01 ? 1 : 0) + (d12 ? 1 : 0) + (d20 ? 1 : 0) + (d0 ? 1 : 0) + (d1 ? 1 : 0) + (d2 ? 1 : 0);
+                    const exactInside = pointTriangleDistSq(px, py, pz, v0x, v0y, v0z, v1x, v1y, v1z, v2x, v2y, v2z) <= rSq * 0.45;
+                    if (!exactInside && (solidWeight < 4 || (!dC && solidWeight < 5))) hitMask = false;
+                }
             }
 
             if (!hitMask) continue;
 
-            // Watertight Welded Sculpting (moves ALL copies of welded vertex vid identically along smooth normal, strictly capped!)
+            // Watertight Welded Sculpting with SDF Thin-Wall Protection & spatial cap key!
             if (sculptTargetMm !== 0 && activeTool === 'brush' && meshTopology && meshTopology.vertIds) {
-                const maxCap = Math.abs(sculptTargetMm);
+                let maxCap = Math.abs(sculptTargetMm);
                 const sign = Math.sign(sculptTargetMm);
+                if (sign < 0 && wallThicknessScores && f < wallThicknessScores.length) {
+                    const safeDepth = Math.max(0.05, wallThicknessScores[f] * 0.35);
+                    if (maxCap > safeDepth) maxCap = safeDepth;
+                }
                 const effRad = Math.max(radius, queryRad);
                 for (let k = 0; k < 3; k++) {
                     const vid = meshTopology.vertIds[f * 3 + k];
@@ -997,13 +1253,13 @@ function paintSphereAtPoint(worldPoint, radius, hitNormal, seedFaceHint = undefi
                     if (d >= effRad) continue;
                     const falloff = 0.5 * (1 + Math.cos(Math.PI * (d / effRad)));
                     const desiredTotal = sign * maxCap * falloff;
-                    const already = sculptAccumByVid.get(vid) || 0;
-                    // Only move further toward desiredTotal, never overshoot maxCap!
+                    const sKey = `${Math.round(vx * 200)}_${Math.round(vy * 200)}_${Math.round(vz * 200)}`;
+                    const already = sculptAccumByVid.get(sKey) || 0;
                     const delta = (sign > 0)
                         ? Math.max(0, Math.min(desiredTotal - already, maxCap * 0.45 * falloff))
                         : Math.min(0, Math.max(desiredTotal - already, -maxCap * 0.45 * falloff));
                     if (Math.abs(delta) > 1e-4) {
-                        weldedDispMap.set(vid, { delta, nextAccum: already + delta });
+                        weldedDispMap.set(vid, { delta, nextAccum: already + delta, sKey });
                     }
                 }
             }
@@ -1013,12 +1269,14 @@ function paintSphereAtPoint(worldPoint, radius, hitNormal, seedFaceHint = undefi
                 colArr[p0]     = rgb[0]; colArr[p0 + 1] = rgb[1]; colArr[p0 + 2] = rgb[2];
                 colArr[p0 + 3] = rgb[0]; colArr[p0 + 4] = rgb[1]; colArr[p0 + 5] = rgb[2];
                 colArr[p0 + 6] = rgb[0]; colArr[p0 + 7] = rgb[1]; colArr[p0 + 8] = rgb[2];
+                if (f < dirtyMinFace) dirtyMinFace = f;
+                if (f > dirtyMaxFace) dirtyMaxFace = f;
                 changed = true;
             }
         }
     }
 
-    // Apply welded vertex displacements across EVERY shared triangle copy (100% crack-free!)
+    // Apply welded vertex displacements across EVERY shared triangle copy (BVH rebuild deferred to pointerUp for 60 FPS!)
     if (weldedDispMap.size > 0 && meshTopology && meshTopology.weldedVertIndices) {
         const wn = meshTopology.weldedVertNormals;
         for (const [vid, info] of weldedDispMap.entries()) {
@@ -1031,98 +1289,135 @@ function paintSphereAtPoint(worldPoint, radius, hitNormal, seedFaceHint = undefi
                 pos[vi + 1] += dy;
                 pos[vi + 2] += dz;
             }
-            sculptAccumByVid.set(vid, info.nextAccum);
+            sculptAccumByVid.set(info.sKey, info.nextAccum);
         }
         posAttr.needsUpdate = true;
         geom.computeVertexNormals();
-        if (geom.disposeBoundsTree) geom.disposeBoundsTree();
-        if (geom.computeBoundsTree) geom.computeBoundsTree();
-        spatialGrid = new SpatialGrid(geom, 32);
-        currentGeoGen++;
+        _strokePendingSculptRebuild = true;
         strokeDidModifyGeo = true;
     }
 
     if (changed) {
+        if (!didSubdivide && dirtyMinFace <= dirtyMaxFace) {
+            colorAttr.updateRange.offset = dirtyMinFace * 9;
+            colorAttr.updateRange.count = (dirtyMaxFace - dirtyMinFace + 1) * 9;
+        } else {
+            colorAttr.updateRange.offset = 0;
+            colorAttr.updateRange.count = -1;
+        }
         colorAttr.needsUpdate = true;
+        if (typeof updatePerSlotPBRBuffer === 'function') {
+            updatePerSlotPBRBuffer(dirtyMinFace, dirtyMaxFace);
+        }
         strokeDidModify = true;
     }
 }
 
 // ==========================================
-// ✂️ #3 LASER-SHARP MASKING TAPE CUT-PAINT EXECUTION
+// ✂️ #3 LASER-SHARP MASKING TAPE CUT-PAINT EXECUTION (BATCHED + SYMMETRY!)
 // ==========================================
 function executeTapeCutPaint(mode = 'stripe') {
     if (!currentMesh || !triangleColors || tapePoints.length < 2) {
         showToast(currentLang === 'fr' ? "Placez au moins 2 points sur le modèle !" : "Place at least 2 points on the model first!");
         return;
     }
+    _clearActiveOverlaysForPaint();
     const targetSlot = activeSlotIndex;
     const widthMm = Math.max(0.5, (parseFloat(document.getElementById('slider-brush-size')?.value) || 2) * 1.0);
-    const pts = tapePoints.map(tp => tp.point.clone());
-    const norms = tapePoints.map(tp => tp.normal.clone());
+    const basePts = tapePoints.map(tp => tp.point.clone());
+    const baseNorms = tapePoints.map(tp => tp.normal.clone());
 
-    // Average plane normal for local 2D projection
-    const avgN = new THREE.Vector3();
-    norms.forEach(n => avgN.add(n));
-    if (avgN.lengthSq() < 1e-4) avgN.set(0, 0, 1);
-    avgN.normalize();
+    const mCenter = getModelMirrorCenter();
+    const mirrorPt = (p) => {
+        if (symmetryAxis === 'x') return new THREE.Vector3(2 * mCenter.x - p.x, p.y, p.z);
+        if (symmetryAxis === 'y') return new THREE.Vector3(p.x, 2 * mCenter.y - p.y, p.z);
+        if (symmetryAxis === 'z') return new THREE.Vector3(p.x, p.y, 2 * mCenter.z - p.z);
+        return p.clone();
+    };
+    const mirrorNm = (n) => {
+        if (symmetryAxis === 'x') return new THREE.Vector3(-n.x, n.y, n.z);
+        if (symmetryAxis === 'y') return new THREE.Vector3(n.x, -n.y, n.z);
+        if (symmetryAxis === 'z') return new THREE.Vector3(n.x, n.y, -n.z);
+        return n.clone();
+    };
 
-    if (mode === 'loop' && pts.length >= 3) {
-        // Split mesh along EVERY edge plane of the closed polygon for laser-sharp borders!
-        let cx = 0, cy = 0, cz = 0;
-        pts.forEach(p => { cx += p.x; cy += p.y; cz += p.z; });
-        const center = new THREE.Vector3(cx / pts.length, cy / pts.length, cz / pts.length);
-        let maxR = 2;
-        pts.forEach(p => { maxR = Math.max(maxR, p.distanceTo(center)); });
+    const tapeSets = [{ pts: basePts, norms: baseNorms }];
+    if (symmetryAxis !== 'none') {
+        tapeSets.push({ pts: basePts.map(mirrorPt), norms: baseNorms.map(mirrorNm) });
+    }
 
-        for (let i = 0; i < pts.length; i++) {
-            const a = pts[i];
-            const b = pts[(i + 1) % pts.length];
-            const edgeDir = new THREE.Vector3().subVectors(b, a);
-            if (edgeDir.lengthSq() < 1e-6) continue;
-            const cutNormal = new THREE.Vector3().crossVectors(edgeDir, avgN).normalize();
-            const segMid = a.clone().add(b).multiplyScalar(0.5);
-            const segRad = a.distanceTo(b) * 0.6 + 1.5;
-            splitMeshAlongPlane(a, cutNormal, segRad, segMid);
+    if (mode === 'loop' && basePts.length >= 3) {
+        // Collect ALL polygon edge planes across primary + mirror passes, split in ONE fast batch!
+        const allPlanes = [];
+        const loopMeta = [];
+        for (const set of tapeSets) {
+            const { pts, norms } = set;
+            const avgN = new THREE.Vector3();
+            norms.forEach(n => avgN.add(n));
+            if (avgN.lengthSq() < 1e-4) avgN.set(0, 0, 1);
+            avgN.normalize();
+
+            let cx = 0, cy = 0, cz = 0;
+            pts.forEach(p => { cx += p.x; cy += p.y; cz += p.z; });
+            const center = new THREE.Vector3(cx / pts.length, cy / pts.length, cz / pts.length);
+            let maxR = 2;
+            pts.forEach(p => { maxR = Math.max(maxR, p.distanceTo(center)); });
+
+            for (let i = 0; i < pts.length; i++) {
+                const a = pts[i], b = pts[(i + 1) % pts.length];
+                const edgeDir = new THREE.Vector3().subVectors(b, a);
+                if (edgeDir.lengthSq() < 1e-6) continue;
+                const cutNormal = new THREE.Vector3().crossVectors(edgeDir, avgN);
+                if (cutNormal.lengthSq() < 1e-6) continue;
+                cutNormal.normalize();
+                const segMid = a.clone().add(b).multiplyScalar(0.5);
+                const segRad = a.distanceTo(b) * 0.6 + 1.5;
+                allPlanes.push({ point: a, normal: cutNormal, scopeRadius: segRad, scopeCenter: segMid });
+            }
+            loopMeta.push({ pts, avgN, center, maxR });
         }
 
-        // Build 2D basis on avgN to run point-in-polygon test cleanly on split triangles
-        const up = Math.abs(avgN.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
-        const T = new THREE.Vector3().crossVectors(up, avgN).normalize();
-        const B = new THREE.Vector3().crossVectors(avgN, T).normalize();
-        const poly2D = pts.map(p => {
-            const d = p.clone().sub(center);
-            return [d.dot(T), d.dot(B)];
-        });
-
-        const pointInPoly = (x, y) => {
-            let inside = false;
-            for (let i = 0, j = poly2D.length - 1; i < poly2D.length; j = i++) {
-                const xi = poly2D[i][0], yi = poly2D[i][1];
-                const xj = poly2D[j][0], yj = poly2D[j][1];
-                const intersect = ((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / ((yj - yi) || 1e-9) + xi);
-                if (intersect) inside = !inside;
-            }
-            return inside;
-        };
+        if (typeof splitMeshAlongPlanesBatch === 'function') {
+            splitMeshAlongPlanesBatch(allPlanes, true);
+        } else {
+            allPlanes.forEach(pl => splitMeshAlongPlane(pl.point, pl.normal, pl.scopeRadius, pl.scopeCenter));
+        }
 
         let painted = 0;
         const fc = meshTopology.faceCount;
         const fn = meshTopology.faceNormals;
         const fcent = meshTopology.faceCenters;
-        for (let f = 0; f < fc; f++) {
-            if (isBackfaceProtected) {
-                if (fn[f * 3] * avgN.x + fn[f * 3 + 1] * avgN.y + fn[f * 3 + 2] * avgN.z < 0.25) continue;
-            }
-            const dx = fcent[f * 3] - center.x;
-            const dy = fcent[f * 3 + 1] - center.y;
-            const dz = fcent[f * 3 + 2] - center.z;
-            if (dx * dx + dy * dy + dz * dz > (maxR + 2) ** 2) continue;
-            const u = dx * T.x + dy * T.y + dz * T.z;
-            const v = dx * B.x + dy * B.y + dz * B.z;
-            if (pointInPoly(u, v)) {
-                triangleColors[f] = targetSlot;
-                painted++;
+
+        for (const lm of loopMeta) {
+            const { pts, avgN, center, maxR } = lm;
+            const up = Math.abs(avgN.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+            const T = new THREE.Vector3().crossVectors(up, avgN).normalize();
+            const B = new THREE.Vector3().crossVectors(avgN, T).normalize();
+            const poly2D = pts.map(p => {
+                const d = p.clone().sub(center);
+                return [d.dot(T), d.dot(B)];
+            });
+            const pointInPoly = (x, y) => {
+                let inside = false;
+                for (let i = 0, j = poly2D.length - 1; i < poly2D.length; j = i++) {
+                    const xi = poly2D[i][0], yi = poly2D[i][1];
+                    const xj = poly2D[j][0], yj = poly2D[j][1];
+                    const intersect = ((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / ((yj - yi) || 1e-9) + xi);
+                    if (intersect) inside = !inside;
+                }
+                return inside;
+            };
+            const maxR2 = (maxR + 2) ** 2;
+            for (let f = 0; f < fc; f++) {
+                if (isBackfaceProtected && (fn[f * 3] * avgN.x + fn[f * 3 + 1] * avgN.y + fn[f * 3 + 2] * avgN.z < 0.25)) continue;
+                const dx = fcent[f * 3] - center.x;
+                const dy = fcent[f * 3 + 1] - center.y;
+                const dz = fcent[f * 3 + 2] - center.z;
+                if (dx * dx + dy * dy + dz * dz > maxR2) continue;
+                if (pointInPoly(dx * T.x + dy * T.y + dz * T.z, dx * B.x + dy * B.y + dz * B.z)) {
+                    triangleColors[f] = targetSlot;
+                    painted++;
+                }
             }
         }
         updateMeshVisualColors();
@@ -1130,43 +1425,58 @@ function executeTapeCutPaint(mode = 'stripe') {
         clearTapePreview();
         showToast(currentLang === 'fr' ? `Zone découpée au laser et peinte (${painted} faces) !` : `Laser-cut polygon filled (${painted} faces)!`);
     } else {
-        // Laser Stripe mode: cut BOTH parallel borders at ±widthMm along each segment, then fill exact band!
+        // Laser Stripe mode: batch ALL cut planes across segments & mirror pass into ONE fast rebuild!
         const halfW = widthMm * 0.5;
-        for (let i = 0; i < pts.length - 1; i++) {
-            const a = pts[i], b = pts[i + 1];
-            const seg = new THREE.Vector3().subVectors(b, a);
-            const segLen = seg.length();
-            if (segLen < 1e-4) continue;
-            const segDir = seg.clone().divideScalar(segLen);
-            const segN = norms[i].clone().add(norms[i + 1]).normalize();
-            const sideN = new THREE.Vector3().crossVectors(segDir, segN).normalize();
-            const mid = a.clone().add(b).multiplyScalar(0.5);
-            const scopeR = segLen * 0.55 + halfW + 1.5;
+        const allPlanes = [];
+        const segMeta = [];
 
-            splitMeshAlongPlane(a.clone().addScaledVector(sideN, halfW), sideN, scopeR, mid);
-            splitMeshAlongPlane(a.clone().addScaledVector(sideN, -halfW), sideN, scopeR, mid);
-            // Also cut clean start & end caps
-            splitMeshAlongPlane(a, segDir, halfW + 2.0, a);
-            splitMeshAlongPlane(b, segDir, halfW + 2.0, b);
+        for (const set of tapeSets) {
+            const { pts, norms } = set;
+            const avgN = new THREE.Vector3();
+            norms.forEach(n => avgN.add(n));
+            if (avgN.lengthSq() < 1e-4) avgN.set(0, 0, 1);
+            avgN.normalize();
+
+            for (let i = 0; i < pts.length - 1; i++) {
+                const a = pts[i], b = pts[i + 1];
+                const seg = new THREE.Vector3().subVectors(b, a);
+                const segLen = seg.length();
+                if (segLen < 1e-4) continue;
+                const segDir = seg.clone().divideScalar(segLen);
+                const segN = norms[i].clone().add(norms[i + 1]);
+                if (segN.lengthSq() < 1e-4) segN.copy(avgN);
+                segN.normalize();
+                const sideN = new THREE.Vector3().crossVectors(segDir, segN);
+                if (sideN.lengthSq() < 1e-4) {
+                    const fallbackUp = Math.abs(segDir.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+                    sideN.crossVectors(segDir, fallbackUp);
+                }
+                sideN.normalize();
+                const mid = a.clone().add(b).multiplyScalar(0.5);
+                const scopeR = segLen * 0.55 + halfW + 1.5;
+
+                allPlanes.push({ point: a.clone().addScaledVector(sideN, halfW), normal: sideN, scopeRadius: scopeR, scopeCenter: mid });
+                allPlanes.push({ point: a.clone().addScaledVector(sideN, -halfW), normal: sideN, scopeRadius: scopeR, scopeCenter: mid });
+                allPlanes.push({ point: a, normal: segDir, scopeRadius: halfW + 2.0, scopeCenter: a });
+                allPlanes.push({ point: b, normal: segDir, scopeRadius: halfW + 2.0, scopeCenter: b });
+                segMeta.push({ a, segLen, segDir, segN, sideN });
+            }
+        }
+
+        if (typeof splitMeshAlongPlanesBatch === 'function') {
+            splitMeshAlongPlanesBatch(allPlanes, true);
+        } else {
+            allPlanes.forEach(pl => splitMeshAlongPlane(pl.point, pl.normal, pl.scopeRadius, pl.scopeCenter));
         }
 
         let painted = 0;
         const fc = meshTopology.faceCount;
         const fn = meshTopology.faceNormals;
         const fcent = meshTopology.faceCenters;
-        for (let i = 0; i < pts.length - 1; i++) {
-            const a = pts[i], b = pts[i + 1];
-            const seg = new THREE.Vector3().subVectors(b, a);
-            const segLen = seg.length();
-            if (segLen < 1e-4) continue;
-            const segDir = seg.clone().divideScalar(segLen);
-            const segN = norms[i].clone().add(norms[i + 1]).normalize();
-            const sideN = new THREE.Vector3().crossVectors(segDir, segN).normalize();
-
+        for (const sm of segMeta) {
+            const { a, segLen, segDir, segN, sideN } = sm;
             for (let f = 0; f < fc; f++) {
-                if (isBackfaceProtected) {
-                    if (fn[f * 3] * segN.x + fn[f * 3 + 1] * segN.y + fn[f * 3 + 2] * segN.z < 0.25) continue;
-                }
+                if (isBackfaceProtected && (fn[f * 3] * segN.x + fn[f * 3 + 1] * segN.y + fn[f * 3 + 2] * segN.z < 0.25)) continue;
                 const dx = fcent[f * 3] - a.x;
                 const dy = fcent[f * 3 + 1] - a.y;
                 const dz = fcent[f * 3 + 2] - a.z;
@@ -1189,11 +1499,19 @@ function executeTapeCutPaint(mode = 'stripe') {
     }
 }
 
+function _getDynamicMirrorSearchRadius(geom) {
+    const geomBox = geom.boundingBox || (geom.computeBoundingBox(), geom.boundingBox);
+    const bSize = new THREE.Vector3();
+    geomBox.getSize(bSize);
+    return Math.max(2.5, Math.max(bSize.x, bSize.y, bSize.z) * 0.12);
+}
+
 // ==========================================
 // 🧩 #11 SMART SHELL / COMPONENT 1-CLICK FILL
 // ==========================================
 function shellComponentFillAtHit(hit) {
     if (!hit || hit.faceIndex === undefined || !currentMesh || !triangleColors) return;
+    _clearActiveOverlaysForPaint();
     const geom = currentMesh.geometry;
     const faceCount = (geom.attributes.position.count / 3) | 0;
     if (!meshTopology || meshTopology.faceCount !== faceCount || !meshTopology.shells) {
@@ -1216,7 +1534,7 @@ function shellComponentFillAtHit(hit) {
     };
     fillShell(sid);
 
-    // Optional Mirror Shell!
+    // Optional Mirror Shell (scaled to model size!)
     if (symmetryAxis !== 'none' && spatialGrid) {
         const mCenter = getModelMirrorCenter();
         const s3 = hit.faceIndex * 3;
@@ -1225,8 +1543,9 @@ function shellComponentFillAtHit(hit) {
         else if (symmetryAxis === 'y') sy = 2 * mCenter.y - sy;
         else if (symmetryAxis === 'z') sz = 2 * mCenter.z - sz;
 
+        const searchRad = _getDynamicMirrorSearchRadius(geom);
         let bestFace = -1, bestDist = Infinity;
-        spatialGrid.querySphere(sx, sy, sz, 6.0, (cand) => {
+        spatialGrid.querySphere(sx, sy, sz, searchRad, (cand) => {
             const c3 = cand * 3;
             const d = (meshTopology.faceCenters[c3] - sx) ** 2 + (meshTopology.faceCenters[c3 + 1] - sy) ** 2 + (meshTopology.faceCenters[c3 + 2] - sz) ** 2;
             if (d < bestDist) { bestDist = d; bestFace = cand; }
@@ -1247,9 +1566,10 @@ function shellComponentFillAtHit(hit) {
         : `Entire component filled (${painted.toLocaleString()} faces)!`);
 }
 
-// Smart Connected 3D Surface Flood Fill (Crease-Bounded OR Planar + Mirror support!)
+// Smart Connected Same-Color Flood Fill (Crease-Bounded OR Planar + Mirror support!)
 function bucketFillAtHit(hit) {
     if (!hit || hit.faceIndex === undefined || !currentMesh || !triangleColors) return;
+    _clearActiveOverlaysForPaint();
     const startSlot = triangleColors[hit.faceIndex];
     if (startSlot === activeSlotIndex) {
         showToast(currentLang === 'fr' ? "Cette zone utilise déjà cette couleur." : "This surface already uses this color.");
@@ -1319,8 +1639,9 @@ function bucketFillAtHit(hit) {
             else if (symmetryAxis === 'y') { sy = 2 * mCenter.y - sy; sny = -sny; }
             else if (symmetryAxis === 'z') { sz = 2 * mCenter.z - sz; snz = -snz; }
 
+            const searchRad = _getDynamicMirrorSearchRadius(geom);
             let bestFace = -1, bestDistSq = Infinity;
-            spatialGrid.querySphere(sx, sy, sz, 6.0, (candFace) => {
+            spatialGrid.querySphere(sx, sy, sz, searchRad, (candFace) => {
                 if (visited[candFace]) return;
                 const c3 = candFace * 3;
                 if (snx * meshTopology.faceNormals[c3] + sny * meshTopology.faceNormals[c3 + 1] + snz * meshTopology.faceNormals[c3 + 2] < 0.65) return;
@@ -1333,10 +1654,15 @@ function bucketFillAtHit(hit) {
         const hx = meshTopology.faceNormals[hit.faceIndex * 3];
         const hy = meshTopology.faceNormals[hit.faceIndex * 3 + 1];
         const hz = meshTopology.faceNormals[hit.faceIndex * 3 + 2];
+        const mHx = symmetryAxis === 'x' ? -hx : hx;
+        const mHy = symmetryAxis === 'y' ? -hy : hy;
+        const mHz = symmetryAxis === 'z' ? -hz : hz;
         for (let f = 0; f < meshTopology.faceCount; f++) {
             const f3 = f * 3;
-            const dot = meshTopology.faceNormals[f3] * hx + meshTopology.faceNormals[f3 + 1] * hy + meshTopology.faceNormals[f3 + 2] * hz;
-            if (dot >= cosTol && (startSlot === undefined || triangleColors[f] === startSlot)) {
+            const nx = meshTopology.faceNormals[f3], ny = meshTopology.faceNormals[f3 + 1], nz = meshTopology.faceNormals[f3 + 2];
+            const dot1 = nx * hx + ny * hy + nz * hz;
+            const dot2 = (symmetryAxis !== 'none') ? (nx * mHx + ny * mHy + nz * mHz) : -2;
+            if ((dot1 >= cosTol || dot2 >= cosTol) && (startSlot === undefined || triangleColors[f] === startSlot)) {
                 triangleColors[f] = activeSlotIndex;
                 facesFilled++;
             }
@@ -1362,12 +1688,10 @@ function eyedropperAtHit(hit) {
         : `Color picked: Slot #${slot + 1} (${slotName})`);
 }
 
+// Magic Wand: Geometric Crease-Bounded Panel Fill (recolors entire curved geometric feature cleanly, ignoring stray brush dots!)
 function smartWandAtHit(hit) {
     if (!hit || hit.faceIndex === undefined || !currentMesh || !triangleColors) return;
-    if (triangleColors[hit.faceIndex] === activeSlotIndex) {
-        showToast(currentLang === 'fr' ? "Cette zone utilise déjà cette couleur." : "This zone already uses this color.");
-        return;
-    }
+    _clearActiveOverlaysForPaint();
 
     const geom = currentMesh.geometry;
     const faceCount = (geom.attributes.position.count / 3) | 0;
@@ -1381,18 +1705,18 @@ function smartWandAtHit(hit) {
     const visited = new Uint8Array(meshTopology.faceCount);
     let facesFilled = 0;
 
-    // Magic Wand always uses Crease-Bounded flood (follows smooth curves across cylinders/heads!)
     function floodFromFace(seedFace) {
         if (seedFace < 0 || seedFace >= meshTopology.faceCount || visited[seedFace]) return;
         const queue = [seedFace];
         visited[seedFace] = 1;
-        const seedSlot = triangleColors[seedFace];
 
         let head = 0;
         while (head < queue.length) {
             const f = queue[head++];
-            triangleColors[f] = activeSlotIndex;
-            facesFilled++;
+            if (triangleColors[f] !== activeSlotIndex) {
+                triangleColors[f] = activeSlotIndex;
+                facesFilled++;
+            }
 
             const curNx = meshTopology.faceNormals[f * 3];
             const curNy = meshTopology.faceNormals[f * 3 + 1];
@@ -1404,7 +1728,6 @@ function smartWandAtHit(hit) {
                 if (visited[nb]) continue;
                 const nb3 = nb * 3;
                 if (curNx * meshTopology.faceNormals[nb3] + curNy * meshTopology.faceNormals[nb3 + 1] + curNz * meshTopology.faceNormals[nb3 + 2] < cosTol) continue;
-                if (seedSlot !== undefined && triangleColors[nb] !== seedSlot) continue;
                 visited[nb] = 1;
                 queue.push(nb);
             }
@@ -1422,12 +1745,8 @@ function smartWandAtHit(hit) {
         else if (symmetryAxis === 'y') { sy = 2 * mCenter.y - sy; sny = -sny; }
         else if (symmetryAxis === 'z') { sz = 2 * mCenter.z - sz; snz = -snz; }
 
+        const searchRad = _getDynamicMirrorSearchRadius(geom);
         let bestFace = -1, bestDistSq = Infinity;
-        const geomBox = geom.boundingBox || (geom.computeBoundingBox(), geom.boundingBox);
-        const bSize = new THREE.Vector3();
-        geomBox.getSize(bSize);
-        const searchRad = Math.max(2.5, Math.max(bSize.x, bSize.y, bSize.z) * 0.12);
-
         spatialGrid.querySphere(sx, sy, sz, searchRad, (candFace) => {
             if (candFace === hit.faceIndex || visited[candFace]) return;
             const c3 = candFace * 3;
@@ -1438,12 +1757,83 @@ function smartWandAtHit(hit) {
         if (bestFace !== -1) floodFromFace(bestFace);
     }
 
-    if (facesFilled > 0) {
-        updateMeshVisualColors();
-        commitHistory(false);
+    if (facesFilled === 0) {
+        showToast(currentLang === 'fr' ? "Ce panneau géométrique utilise déjà cette couleur." : "This geometric panel already uses this color.");
+        return;
     }
+    updateMeshVisualColors();
+    commitHistory(false);
     const template = translations[currentLang].toastWandApplied || "Magic Wand filled {faces} faces!";
     showToast(template.replace('{faces}', facesFilled.toLocaleString()));
+}
+
+// ==========================================
+// 🌑 v4.0 1-CLICK BVH AMBIENT OCCLUSION CREVICE WASH (MINIATURE / MECH PANEL LINING!)
+// ==========================================
+function applyAOCreviceWash(threshold = null, explicitSlotIdx = null) {
+    if (!currentMesh || !currentMesh.geometry || !triangleColors) {
+        showToast(currentLang === 'fr' ? "Veuillez charger un modèle 3D d'abord." : "Please load a 3D model first.");
+        return;
+    }
+    _clearActiveOverlaysForPaint();
+
+    const threshSlider = document.getElementById('slider-ao-wash-threshold');
+    const thresh = (typeof threshold === 'number' && !isNaN(threshold))
+        ? threshold
+        : (threshSlider ? (parseFloat(threshSlider.value) || 0.35) : 0.35);
+
+    const slotSel = document.getElementById('ao-wash-slot-select');
+    let washSlot = (typeof explicitSlotIdx === 'number' && !isNaN(explicitSlotIdx))
+        ? explicitSlotIdx
+        : (slotSel ? parseInt(slotSel.value, 10) : -1);
+
+    if (isNaN(washSlot) || washSlot < 0 || washSlot >= filamentSlots.length) {
+        // Default to darkest loaded filament (classic miniature wash!)
+        washSlot = 0;
+        let minL = Infinity;
+        for (let i = 0; i < filamentSlots.length; i++) {
+            const lum = typeof getSlotLuminance01 === 'function' ? getSlotLuminance01(i) : 0.5;
+            if (lum < minL) { minL = lum; washSlot = i; }
+        }
+    }
+
+    const faceCount = triangleColors.length;
+    if (!aoScores || aoScores.length !== faceCount) {
+        if (typeof computeFastBVHAmbientOcclusion === 'function') {
+            computeFastBVHAmbientOcclusion(8);
+        }
+    }
+    if (!aoScores || aoScores.length !== faceCount) {
+        showToast(currentLang === 'fr' ? "Calcul d'occlusion ambiante indisponible." : "Ambient occlusion calculation unavailable.");
+        return;
+    }
+
+    let painted = 0;
+    for (let f = 0; f < faceCount; f++) {
+        const ao = aoScores[f] || 0;
+        const curv = (curvatureScores && f < curvatureScores.length && curvatureScores[f] < 0)
+            ? Math.min(1, -curvatureScores[f] * 0.85) : 0;
+        // Combine BVH ray-traced occlusion with concave groove curvature
+        const washScore = ao * 0.72 + curv * 0.45;
+        if (washScore >= thresh) {
+            if (triangleColors[f] !== washSlot) {
+                triangleColors[f] = washSlot;
+                painted++;
+            }
+        }
+    }
+
+    if (painted === 0) {
+        showToast(currentLang === 'fr'
+            ? "Aucun creux détecté à ce seuil — réduisez le seuil AO."
+            : "No crevices detected at this threshold — lower the AO threshold.");
+        return;
+    }
+    updateMeshVisualColors();
+    commitHistory(false);
+    showToast(currentLang === 'fr'
+        ? `🌑 Lavis AO Crevasses appliqué (${painted.toLocaleString()} faces en ${filamentSlots[washSlot]?.name}) !`
+        : `🌑 AO Crevice Wash applied (${painted.toLocaleString()} faces in ${filamentSlots[washSlot]?.name})!`);
 }
 
 // ==========================================
@@ -1540,6 +1930,7 @@ function togglePatternInvert() {
 function resetPatternSettings() {
     brushTextureScale = 14.0;
     brushTextureAngle = 0;
+    brushPatternReliefMm = 0;
     isPatternInverted = false;
     const sliderScale = document.getElementById('slider-texture-scale');
     if (sliderScale) sliderScale.value = 14.0;
@@ -1549,6 +1940,10 @@ function resetPatternSettings() {
     if (sliderAngle) sliderAngle.value = 0;
     const lblAngle = document.getElementById('val-texture-angle');
     if (lblAngle) lblAngle.innerText = '0°';
+    const sliderRelief = document.getElementById('slider-pattern-relief');
+    if (sliderRelief) sliderRelief.value = 0;
+    const lblRelief = document.getElementById('val-pattern-relief');
+    if (lblRelief) lblRelief.innerText = '0 mm (Flat)';
     const btn = document.getElementById('btn-pattern-invert');
     if (btn) btn.classList.remove('active');
     drawPatternPreview();
@@ -1672,7 +2067,7 @@ function evaluatePatternSDF(pattern, u, v, scale, angleDeg, invert, isSingleStam
                 if (r > 0.48) isHit = false;
                 else {
                     const gearR = 0.38 + 0.09 * Math.cos(8 * Math.atan2(ly, lx));
-                    const axleHole = (r < 0.11 && r > 0.04);
+                    const axleHole = (r < 0.13);
                     isHit = (r <= gearR && !axleHole);
                 }
                 return invert ? !isHit : isHit;
@@ -1866,7 +2261,10 @@ function evaluatePatternSDF(pattern, u, v, scale, angleDeg, invert, isSingleStam
             break;
         }
         case 'dither': {
-            const hash = Math.abs(Math.sin(rotU * 12.9898 + rotV * 78.233) * 43758.5453);
+            const cell = Math.max(0.4, s * 0.12);
+            const gx = Math.floor(rotU / cell);
+            const gy = Math.floor(rotV / cell);
+            const hash = Math.abs(Math.sin(gx * 12.9898 + gy * 78.233) * 43758.5453);
             isHit = (hash - Math.floor(hash)) > 0.45;
             break;
         }
@@ -1914,6 +2312,7 @@ function applyTexturePatternToModel(scope) {
         showToast(currentLang === 'fr' ? "Sélectionnez un motif d'abord !" : "Select a pattern first!");
         return;
     }
+    _clearActiveOverlaysForPaint();
 
     // Auto-refine very coarse models once so whole-model pattern is crisp!
     let geom = currentMesh.geometry;
@@ -1934,20 +2333,22 @@ function applyTexturePatternToModel(scope) {
     }
 
     const targetColorSlot = activeSlotIndex;
-    // Scope: false/'all' = whole model; true/'active-target' = paint onto selected mask slot (default Base Slot 0 or dropdown)!
     let maskSlot = null;
     if (scope === true || scope === 'active-color' || scope === 'mask') {
         const sel = document.getElementById('pattern-target-slot');
         if (sel && sel.value !== 'all') {
             maskSlot = parseInt(sel.value, 10);
         } else {
-            // Paint pattern onto non-active base slot (typically slot 0, or slot 1 if active is 0)
             maskSlot = (targetColorSlot === 0) ? 1 : 0;
         }
     }
 
+    if (brushPatternReliefMm < 0 && (!wallThicknessScores || wallThicknessScores.length !== totalFaces) && typeof computeFastBVHAmbientOcclusion === 'function') {
+        computeFastBVHAmbientOcclusion(6);
+    }
+
     let count = 0;
-    const hitVids = new Set();
+    const hitVidDepth = new Map();
 
     for (let f = 0; f < totalFaces; f++) {
         if (maskSlot !== null && triangleColors[f] !== maskSlot) continue;
@@ -1955,22 +2356,29 @@ function applyTexturePatternToModel(scope) {
             triangleColors[f] = targetColorSlot;
             count++;
             if (brushPatternReliefMm !== 0 && meshTopology.vertIds) {
-                hitVids.add(meshTopology.vertIds[f * 3]);
-                hitVids.add(meshTopology.vertIds[f * 3 + 1]);
-                hitVids.add(meshTopology.vertIds[f * 3 + 2]);
+                let dMm = brushPatternReliefMm;
+                if (dMm < 0 && wallThicknessScores && f < wallThicknessScores.length) {
+                    const maxSafe = -Math.max(0.05, wallThicknessScores[f] * 0.35);
+                    if (dMm < maxSafe) dMm = maxSafe;
+                }
+                for (let k = 0; k < 3; k++) {
+                    const vid = meshTopology.vertIds[f * 3 + k];
+                    const prev = hitVidDepth.get(vid);
+                    if (prev === undefined || Math.abs(dMm) < Math.abs(prev)) hitVidDepth.set(vid, dMm);
+                }
             }
         }
     }
 
-    // #10 Optional Tactile 3D Relief displacement (watertight welded displacement!)
-    if (brushPatternReliefMm !== 0 && hitVids.size > 0 && meshTopology.weldedVertIndices) {
+    // #10 Optional Tactile 3D Relief displacement (watertight welded + SDF thin-wall capped!)
+    if (brushPatternReliefMm !== 0 && hitVidDepth.size > 0 && meshTopology.weldedVertIndices) {
         const posAttr = geom.attributes.position;
         const pos = posAttr.array;
         const wn = meshTopology.weldedVertNormals;
-        for (const vid of hitVids) {
-            const dx = wn[vid * 3] * brushPatternReliefMm;
-            const dy = wn[vid * 3 + 1] * brushPatternReliefMm;
-            const dz = wn[vid * 3 + 2] * brushPatternReliefMm;
+        for (const [vid, dMm] of hitVidDepth.entries()) {
+            const dx = wn[vid * 3] * dMm;
+            const dy = wn[vid * 3 + 1] * dMm;
+            const dz = wn[vid * 3 + 2] * dMm;
             const copies = meshTopology.weldedVertIndices[vid];
             for (let c = 0; c < copies.length; c++) {
                 const vi = copies[c] * 3;
@@ -1984,6 +2392,8 @@ function applyTexturePatternToModel(scope) {
         spatialGrid = new SpatialGrid(geom, 32);
         meshTopology = buildMeshTopology(geom);
         precomputeGeometryMetrics(geom);
+        aoScores = null;
+        wallThicknessScores = null;
         currentGeoGen++;
         didGeoChange = true;
     } else if (didGeoChange) {
@@ -1991,6 +2401,7 @@ function applyTexturePatternToModel(scope) {
     }
 
     updateMeshVisualColors();
+    if (typeof rebuildMultiCopyClones === 'function' && didGeoChange) rebuildMultiCopyClones();
     commitHistory(didGeoChange);
     const tmpl = translations[currentLang].toastPatternApplied;
     showToast(tmpl.replace('{faces}', count.toLocaleString()));

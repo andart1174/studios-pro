@@ -403,7 +403,7 @@ const translations = {
         btnClear: "Clear",
         btnSimplify: "Simplify",
         btnSaveSession: "Save Session",
-        btnMySpoolRack: "My Spool Rack (256)",
+        btnMySpoolRack: "My Spool Rack (266)",
         optPBRAuto: "PBR: Auto",
         optPBRStandard: "PLA Basic",
         optPBRMatte: "PLA Matte",
@@ -427,8 +427,10 @@ const translations = {
         btnFlushMatrix: "AMS Flush Matrix (mm³) & Order",
         btnCostCalc: "Etsy / MakerWorld Cost & Profit Calc",
         btn4KMockups: "4K Studio Gallery Mockups",
-        optHTML3DTitle: "🌐 Interactive 3D Client Proof (Offline .HTML)",
-        optHTML3DDesc: "Self-contained rotatable 3D web viewer with filament list for clients (zero dependencies)",
+        optGLBTitle: "🧊 Colored PBR 3D Model (.GLB — Blender / AR)",
+        optGLBDesc: "Compact indexed glTF 2.0 binary preserving Silk, Matte & Metallic finishes per filament",
+        optHTML3DTitle: "🌐 Interactive WebGL 3D Client Proof (Offline .HTML)",
+        optHTML3DDesc: "Self-contained WebGL rotatable 3D viewer with filament list for clients (zero dependencies)",
         opt4KMockupTitle: "📸 4K Studio Gallery & Etsy Mockups (3840×2160)",
         opt4KMockupDesc: "Ultra-HD product renders for Etsy, MakerWorld & Printables listings",
         aiStyleAnatomy: "Smart Anatomy",
@@ -436,6 +438,7 @@ const translations = {
         aiStyleGradient: "Z-Band Strata",
         aiStyleCamo: "Organic Camo",
         aiStyleDuotone: "Duotone",
+        labelUseMySpools: "Use my loaded spools only",
         labelLayerHeight: "Layer Height:",
         labelBottomColor: "Bottom Layer Color:",
         labelTopColor: "Top Layer Color:",
@@ -458,7 +461,14 @@ const translations = {
         optWrapConformal: "Conformal Curved (Safe Clip)",
         optWrapFlat: "Flat Planar (Badges / Tags)",
         optWrapCylindrical: "Cylindrical 360° Wrap (Mugs / Tubes)",
+        optWrapFlatShort: "Flat Planar",
+        optWrapCylShort: "Cylindrical 360° Wrap",
         labelRotation: "Rotation:",
+        lblAngleShort: "Angle:",
+        hintTextMultiLine: "Use | for multi-line",
+        lblStencilThreshold: "Threshold:",
+        lblStencilInvert: "Invert",
+        lblSvgAutoSlots: "Auto-add Multi-Color SVG fills to AMS slots",
         tabQRStamper: "📱 3D QR Code Stamper",
         tabBatchNames: "🏷️ Batch Names (.3MF ZIP)",
         lblQRContent: "URL / Wi-Fi / Maker Handle / Text:",
@@ -493,7 +503,7 @@ const translations = {
         checkFlushInfill: "Flush into Infill (-35% purge)",
         btnFlushAutoCalc: "Auto-Calculate Bambu Defaults",
         btnSortLightDark: "Sort Slots Light ➔ Dark",
-        modalSpoolRackTitle: "My Spool Rack (256 Verified Commercial Spools)",
+        modalSpoolRackTitle: "My Spool Rack (266 Verified Commercial Spools)",
         modalSpoolRackDesc: "Shared across Studios-Pro apps! Star (★) spools you own, load any spool into your active AMS slot (+), or 1-click match your whole 3D model to your owned spools!",
         checkOwnedOnly: "Owned ★ only",
         btnMatchOwnedSpools: "🎯 Match Model to My Owned Spools",
@@ -518,7 +528,32 @@ const translations = {
         mockupDeskTitle: "🪵 Warm Oak Creator Desk (4K)",
         mockupDeskDesc: "Bright daylight lifestyle aesthetic on warm wood surface",
         mockupSpotTitle: "✨ LED Collector Spotlight (4K)",
-        mockupSpotDesc: "Dramatic cobalt & neon collector display backdrop"
+        mockupSpotDesc: "Dramatic cobalt & neon collector display backdrop",
+        // V4.0 Studio UI, Precision, AO Wash, ViewCube & Shortcuts
+        tabPaint: "Paint",
+        tabStampsAI: "Stamps & AI",
+        tabPlateAMS: "Plate & AMS",
+        tabDemos: "Demos",
+        btnSmoothBoundary: "Smooth Edges",
+        btnMultiShell: "Multi-Shell",
+        btnStylusOnly: "Stylus Only",
+        aoWashTitle: "🖌️ 1-Click AO Crevice Wash (Miniatures)",
+        labelAOWashSlot: "Wash / Shade Filament:",
+        labelAOWashStrength: "Crevice Depth Sensitivity:",
+        btnApplyAOWash: "Apply AO Crevice Wash",
+        modalShortcutsTitle: "Keyboard & Tablet Shortcuts",
+        modalShortcutsDesc: "Speed up multi-color 3D painting with pro shortcuts & AZERTY-safe keys.",
+        btnShortcuts: "Shortcuts",
+        vcFront: "Front",
+        vcBack: "Back",
+        vcTop: "Top",
+        vcBottom: "Bottom",
+        vcLeft: "Left",
+        vcRight: "Right",
+        vcIso: "Iso",
+        confirmLoadDemo: "Replace your current painted model with this demo? (Unsaved edits will be cleared)",
+        phAIPrompt: "e.g. Iron Man, Volcanic Dragon, Cyber Neon, Forest...",
+        phRackSearch: "Search Bambu, Polymaker, Sunlu, eSUN..."
     },
     fr: {
         headerSubtitle: "Colorateur 3D Multi-Matériaux",
@@ -819,16 +854,16 @@ const translations = {
         toastMeshSubdivided: "Maillage subdivisé : {count} triangles pour une peinture ultra-nette !",
         toastPatternApplied: "Motif appliqué sur le modèle ({faces} triangles) !",
         toastPatternInverted: "Motif inversé (premier plan ⇄ arrière-plan) !",
-        hintRotate: "Clic Droit: Pivoter",
-        hintZoom: "Molette: Zoomer",
-        hintPan: "Milieu / Shift: Déplacer",
-        hintPaint: "Clic Gauche: Peindre",
+        hintRotate: "Clic Droit : Pivoter",
+        hintZoom: "Molette : Zoomer",
+        hintPan: "Milieu / Maj : Déplacer",
+        hintPaint: "Clic Gauche : Peindre",
         btnAutoPaintAI: "Peinture IA",
         tooltipAutoPaintAI: "Peintre 3D Intelligent IA (A)",
         modalAIPaintTitle: "Peintre 3D Intelligent IA",
         modalAIPaintSub: "Segmente la géométrie 3D (arêtes, parties, visière, membres, socle) et applique des schémas AMS",
         aiPromptTitle: "Peindre d'après une Idée ou un Concept :",
-        aiPromptHint: "ex. Héros Mécha, Bourdon, Tigre Cyber, Panda...",
+        aiPromptHint: "ex. Iron Man, Bourdon, Tigre Cyber, Panda...",
         btnAIPaintIdea: "Colorier",
         labelAMSMode: "Emplacements AMS :",
         btnAISurprise: "🎲 Surprenez-moi !",
@@ -840,7 +875,7 @@ const translations = {
         planFreeTitle: "Formule Gratuite",
         planFreeSub: "5 Exports inclus pour démarrer",
         feat1: "5 Exports complets offerts (STL, OBJ, DXF, G-Code)",
-        feat2: "Accès direct aux 15+ studios 3D et CAD",
+        feat2: "Accès direct aux 15+ studios 3D et CAO",
         feat3: "Visualisation 3D & projection AR sur mobile",
         feat4: "Sans carte bancaire ni engagement",
         btnStartFree: "Commencer Gratuitement",
@@ -863,7 +898,7 @@ const translations = {
         toastLinkCopied: "Lien copié dans le presse-papiers !",
         toastSnapshotSaved: "Photo HD enregistrée avec succès !",
         tipShareTitle: "Astuce pour Reddit & Groupes 3D :",
-        tipShareDesc: " Cliquez sur 'Enregistrer Photo (PNG)' pour télécharger l'image exacte de votre modèle, puis uploadez-la dans l'onglet 'Images & Video' sur Reddit pour un maximum de visibilité !",
+        tipShareDesc: " Cliquez sur 'Enregistrer Photo (PNG)' pour télécharger l'image exacte de votre modèle, puis importez-la dans l'onglet 'Images & Video' sur Reddit pour un maximum de visibilité !",
         // Clés précédemment manquantes
         aiNoModel: "Chargez d'abord un modèle 3D.",
         exportingBambu3MF: "Génération du 3MF natif Bambu/Orca...",
@@ -908,7 +943,7 @@ const translations = {
         labelDowelPins: "Pions Mécaniques d'Alignement :",
         labelRespectSlots: "Limiter au nombre actuel de bobines AMS",
         btnAddAsSlot: "+ Ajouter comme Slot AMS",
-        // Suite V3 Pro & Traduction FR 100% complète
+        // Suite V3/V4 Pro & Traduction FR 100% complète
         btnTimelapseShort: "Time-Lapse",
         btnTimelapseFull: "Vidéo Time-Lapse AMS Couche par Couche",
         tooltipTimelapse: "Vidéo Time-Lapse Construction AMS",
@@ -921,7 +956,7 @@ const translations = {
         btnClear: "Effacer",
         btnSimplify: "Simplifier",
         btnSaveSession: "Sauver Session",
-        btnMySpoolRack: "Mes Bobines (256)",
+        btnMySpoolRack: "Mes Bobines (266)",
         optPBRAuto: "PBR : Auto",
         optPBRStandard: "PLA Standard",
         optPBRMatte: "PLA Mat",
@@ -945,8 +980,10 @@ const translations = {
         btnFlushMatrix: "Matrice de Purge AMS (mm³) & Tri",
         btnCostCalc: "Calculateur Coût & Profit Etsy / MakerWorld",
         btn4KMockups: "Mockups Studio Galerie 4K",
-        optHTML3DTitle: "🌐 Preuve Client 3D Interactive (.HTML Hors-Ligne)",
-        optHTML3DDesc: "Visionneuse Web 3D autonome pivotable avec liste des bobines (zéro dépendance)",
+        optGLBTitle: "🧊 Modèle 3D PBR Couleur (.GLB — Blender / AR)",
+        optGLBDesc: "Binaire glTF 2.0 compact préservant les finitions Soie, Mat et Métallique par bobine",
+        optHTML3DTitle: "🌐 Aperçu Client 3D WebGL Interactif (.HTML Hors-Ligne)",
+        optHTML3DDesc: "Visionneuse WebGL 3D autonome pivotable avec liste des bobines (zéro dépendance)",
         opt4KMockupTitle: "📸 Mockups Galerie Studio & Etsy 4K (3840×2160)",
         opt4KMockupDesc: "Rendus produit Ultra-HD prêts pour Etsy, MakerWorld & Printables",
         aiStyleAnatomy: "Anatomie IA",
@@ -954,6 +991,7 @@ const translations = {
         aiStyleGradient: "Strates Z",
         aiStyleCamo: "Camo Organique",
         aiStyleDuotone: "Bicolore",
+        labelUseMySpools: "Utiliser uniquement mes bobines chargées",
         labelLayerHeight: "Hauteur de Couche :",
         labelBottomColor: "Couleur Couche Basse :",
         labelTopColor: "Couleur Couche Haute :",
@@ -976,7 +1014,14 @@ const translations = {
         optWrapConformal: "Courbe Conforme (Sécurisé)",
         optWrapFlat: "Plan Plat (Badges / Étiquettes)",
         optWrapCylindrical: "Cylindrique 360° (Mugs / Tubes)",
+        optWrapFlatShort: "Plan Plat",
+        optWrapCylShort: "Cylindrique 360°",
         labelRotation: "Rotation :",
+        lblAngleShort: "Angle :",
+        hintTextMultiLine: "Utilisez | pour multi-lignes",
+        lblStencilThreshold: "Seuil :",
+        lblStencilInvert: "Inverser",
+        lblSvgAutoSlots: "Ajouter auto. les couleurs SVG aux slots AMS",
         tabQRStamper: "📱 Tampon QR Code 3D",
         tabBatchNames: "🏷️ Prénoms en Lot (.3MF ZIP)",
         lblQRContent: "URL / Wi-Fi / Pseudo / Texte :",
@@ -1011,7 +1056,7 @@ const translations = {
         checkFlushInfill: "Purger dans le remplissage (-35%)",
         btnFlushAutoCalc: "Recalculer Défauts Bambu",
         btnSortLightDark: "Trier Bobines Clair ➔ Sombre",
-        modalSpoolRackTitle: "Mon Rack de Bobines (256 Références Commerciales)",
+        modalSpoolRackTitle: "Mon Rack de Bobines (266 Références Commerciales)",
         modalSpoolRackDesc: "Partagé entre les studios Studios-Pro ! Marquez vos bobines (★), chargez-en une dans le slot actif (+), ou adaptez tout le modèle à vos bobines réelles !",
         checkOwnedOnly: "Mes bobines ★",
         btnMatchOwnedSpools: "🎯 Adapter aux Bobines Possédées",
@@ -1030,19 +1075,51 @@ const translations = {
         modalMockupTitle: "Mockups Galerie Studio 4K (3840×2160)",
         modalMockupDesc: "Exportez des rendus commerciaux 4K ultra-nets prêts pour Etsy, MakerWorld, Printables & Instagram !",
         mockupEtsyTitle: "🛍️ Fiche Produit Etsy / MakerWorld (4K)",
-        mockupEtsyDesc: "Rendu 3D héroïque + pastilles de filaments AMS, dimensions & specs",
+        mockupEtsyDesc: "Rendu 3D principal + pastilles de filaments AMS, dimensions & specs",
         mockupGalleryTitle: "🏛️ Galerie Studio Sombre Moderne (4K)",
         mockupGalleryDesc: "Fond studio profond avec ombre douce sur piédestal",
         mockupDeskTitle: "🪵 Bureau Créateur Chêne Chaud (4K)",
         mockupDeskDesc: "Esthétique lumineuse naturelle sur surface en bois chaleureux",
         mockupSpotTitle: "✨ Projecteur LED Collectionneur (4K)",
-        mockupSpotDesc: "Éclairage dramatique cobalt & néon pour vitrine"
+        mockupSpotDesc: "Éclairage dramatique cobalt & néon pour vitrine",
+        // V4.0 Interface Studio, Précision, Lavis AO, ViewCube & Raccourcis
+        tabPaint: "Peinture",
+        tabStampsAI: "Tampons & IA",
+        tabPlateAMS: "Plateau & AMS",
+        tabDemos: "Démos",
+        btnSmoothBoundary: "Bords Lisses",
+        btnMultiShell: "Multi-Coques",
+        btnStylusOnly: "Stylet Seul",
+        aoWashTitle: "🖌️ Lavis AO Creux 1-Clic (Figurines)",
+        labelAOWashSlot: "Filament Lavis / Ombre :",
+        labelAOWashStrength: "Sensibilité des Creux :",
+        btnApplyAOWash: "Appliquer Lavis AO Creux",
+        modalShortcutsTitle: "Raccourcis Clavier & Tablette",
+        modalShortcutsDesc: "Accélérez votre peinture 3D multicouleur avec nos raccourcis pro (compatibles AZERTY).",
+        btnShortcuts: "Raccourcis",
+        vcFront: "Face",
+        vcBack: "Dos",
+        vcTop: "Dessus",
+        vcBottom: "Dessous",
+        vcLeft: "Gauche",
+        vcRight: "Droite",
+        vcIso: "Iso",
+        confirmLoadDemo: "Remplacer le modèle peint actuel par cette démo ? (Les modifications non enregistrées seront effacées)",
+        phAIPrompt: "ex. Iron Man, Dragon Volcanique, Cyber Néon, Forêt...",
+        phRackSearch: "Chercher Bambu, Polymaker, Sunlu, eSUN..."
     }
 };
 
 let currentLang = 'en';
 try {
-    currentLang = localStorage.getItem('sp_lang') || (typeof navigator !== 'undefined' && navigator.language && navigator.language.startsWith('fr') ? 'fr' : 'en');
+    const _urlLang = (typeof window !== 'undefined' && window.location && window.location.search)
+        ? new URLSearchParams(window.location.search).get('lang')
+        : null;
+    if (_urlLang === 'en' || _urlLang === 'fr') {
+        currentLang = _urlLang;
+    } else {
+        currentLang = localStorage.getItem('sp_lang') || (typeof navigator !== 'undefined' && navigator.language && navigator.language.startsWith('fr') ? 'fr' : 'en');
+    }
 } catch (_) {
     currentLang = (typeof navigator !== 'undefined' && navigator.language && navigator.language.startsWith('fr')) ? 'fr' : 'en';
 }
@@ -1088,6 +1165,20 @@ function setLang(lang) {
         }
     });
 
+    document.querySelectorAll('[data-i18n-title]').forEach(el => {
+        const key = el.getAttribute('data-i18n-title');
+        if (translations[currentLang] && translations[currentLang][key]) {
+            el.setAttribute('title', translations[currentLang][key]);
+        }
+    });
+
+    document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+        const key = el.getAttribute('data-i18n-placeholder');
+        if (translations[currentLang] && translations[currentLang][key]) {
+            el.setAttribute('placeholder', translations[currentLang][key]);
+        }
+    });
+
     document.querySelectorAll('[data-i18n-label]').forEach(el => {
         const key = el.getAttribute('data-i18n-label');
         if (translations[currentLang] && translations[currentLang][key]) {
@@ -1095,10 +1186,31 @@ function setLang(lang) {
         }
     });
 
+    if (typeof renderFilamentGrid === 'function') renderFilamentGrid();
+    if (typeof drawPatternPreview === 'function') drawPatternPreview();
+    if (typeof updateStampHudLabel === 'function') updateStampHudLabel();
     if (typeof updateHUDLabels === 'function') updateHUDLabels();
+    if (typeof updateContextToolbar === 'function') updateContextToolbar();
     if (typeof updateLayerScrubberBounds === 'function') updateLayerScrubberBounds();
     if (typeof updateVirtualPrintBedVisual === 'function') updateVirtualPrintBedVisual();
     if (typeof updateStats === 'function') updateStats();
+    // Refresh open dynamic modals live when switching EN <-> FR
+    const purgeMod = document.getElementById('purge-optimizer-modal');
+    if (purgeMod && purgeMod.classList.contains('open') && typeof refreshPurgeOptimizerReport === 'function') {
+        refreshPurgeOptimizerReport();
+    }
+    const costMod = document.getElementById('cost-calc-modal');
+    if (costMod && costMod.classList.contains('open') && typeof updateCostCalculatorUI === 'function') {
+        updateCostCalculatorUI();
+    }
+    const rackMod = document.getElementById('spool-rack-modal');
+    if (rackMod && rackMod.classList.contains('open') && typeof renderSpoolRackList === 'function') {
+        renderSpoolRackList();
+    }
+    const flushMod = document.getElementById('flush-matrix-modal');
+    if (flushMod && flushMod.classList.contains('open') && typeof renderFlushMatrixTable === 'function') {
+        renderFlushMatrixTable();
+    }
     refreshIcons();
     if (typeof updateMobileFilamentBar === 'function') updateMobileFilamentBar();
 }

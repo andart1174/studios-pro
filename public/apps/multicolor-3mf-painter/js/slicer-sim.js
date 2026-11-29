@@ -4,11 +4,130 @@
 
 let isShowingPurgeHeatmap = false;
 let isColorByNumbersActive = false;
-let cbnLabelsGroup = null;
 let loadedSpoolsIndices = null; // null = all slots allowed, Set = loaded AMS spools
 let layerSlicePlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 10000);
 let isLayerScrubberActive = false;
 let layerSliceRatio = 1.0;
+
+// Web Worker Bridge for off-thread 26-axis orientation & slicer analysis (zero UI freeze!)
+let _slicerWorker = null;
+let _slicerWorkerSeq = 0;
+const _slicerWorkerPending = new Map();
+
+function _getSlicerWorker() {
+    if (typeof Worker === 'undefined') return null;
+    if (_slicerWorker) return _slicerWorker;
+    try {
+        _slicerWorker = new Worker('js/slicer-worker.js');
+        _slicerWorker.onmessage = (e) => {
+            const msg = e.data || {};
+            const entry = _slicerWorkerPending.get(msg.id);
+            if (!entry) return;
+            if (msg.type === 'progress') {
+                if (entry.onProgress) entry.onProgress(msg.completed, msg.total);
+                return;
+            }
+            _slicerWorkerPending.delete(msg.id);
+            if (msg.type === 'error') entry.reject(new Error(msg.error || 'Worker error'));
+            else entry.resolve(msg.result);
+        };
+        _slicerWorker.onerror = (err) => {
+            for (const [, entry] of _slicerWorkerPending.entries()) entry.reject(err);
+            _slicerWorkerPending.clear();
+            try { _slicerWorker.terminate(); } catch (_) {}
+            _slicerWorker = null;
+        };
+        return _slicerWorker;
+    } catch (_) {
+        return null;
+    }
+}
+
+function runSlicerWorkerTask(payload, onProgress = null) {
+    const worker = _getSlicerWorker();
+    if (!worker) return Promise.resolve(null);
+    return new Promise((resolve, reject) => {
+        const id = ++_slicerWorkerSeq;
+        _slicerWorkerPending.set(id, { resolve, reject, onProgress });
+        try {
+            worker.postMessage({ ...payload, id });
+        } catch (err) {
+            _slicerWorkerPending.delete(id);
+            reject(err);
+        }
+    });
+}
+
+function _getActiveFilamentKgPrice() {
+    const el = document.getElementById('cost-filament-kg');
+    const val = el ? parseFloat(el.value) : 24;
+    return (!isNaN(val) && val > 0) ? val : 24;
+}
+
+// Held-Karp exact TSP per-layer minimum-flush sequencing (exact for k <= 8, greedy for k > 8)
+function _orderLayerSlotsMinFlush(activeSlots, prevSlot, costFn) {
+    const k = activeSlots.length;
+    if (k <= 1) return activeSlots;
+    if (k <= 8) {
+        const fullMask = (1 << k) - 1;
+        const size = (1 << k) * k;
+        const dp = new Float64Array(size).fill(Infinity);
+        const parent = new Int8Array(size).fill(-1);
+        for (let i = 0; i < k; i++) {
+            const initCost = (prevSlot === -1 || prevSlot === activeSlots[i]) ? 0 : costFn(prevSlot, activeSlots[i]);
+            dp[((1 << i) * k) + i] = initCost;
+        }
+        for (let mask = 1; mask <= fullMask; mask++) {
+            for (let last = 0; last < k; last++) {
+                if ((mask & (1 << last)) === 0) continue;
+                const cur = dp[mask * k + last];
+                if (!isFinite(cur)) continue;
+                const rem = fullMask ^ mask;
+                for (let nxt = 0; nxt < k; nxt++) {
+                    if ((rem & (1 << nxt)) === 0) continue;
+                    const nm = mask | (1 << nxt);
+                    const cand = cur + costFn(activeSlots[last], activeSlots[nxt]);
+                    const idx = nm * k + nxt;
+                    if (cand < dp[idx]) {
+                        dp[idx] = cand;
+                        parent[idx] = last;
+                    }
+                }
+            }
+        }
+        let bestEnd = 0, bestCost = Infinity;
+        for (let i = 0; i < k; i++) {
+            const c = dp[fullMask * k + i];
+            if (c < bestCost) { bestCost = c; bestEnd = i; }
+        }
+        const seq = new Array(k);
+        let mask = fullMask, cur = bestEnd;
+        for (let pos = k - 1; pos >= 0; pos--) {
+            seq[pos] = activeSlots[cur];
+            const prev = parent[mask * k + cur];
+            mask ^= (1 << cur);
+            cur = prev;
+        }
+        return seq;
+    }
+    const rem = activeSlots.slice();
+    const seq = [];
+    let curSlot = prevSlot;
+    if (curSlot !== -1) {
+        const idx = rem.indexOf(curSlot);
+        if (idx >= 0) { seq.push(rem.splice(idx, 1)[0]); }
+    }
+    while (rem.length > 0) {
+        let bestI = 0, bestC = Infinity;
+        for (let i = 0; i < rem.length; i++) {
+            const c = (curSlot === -1) ? 0 : costFn(curSlot, rem[i]);
+            if (c < bestC) { bestC = c; bestI = i; }
+        }
+        curSlot = rem.splice(bestI, 1)[0];
+        seq.push(curSlot);
+    }
+    return seq;
+}
 
 function _escHtml(str) {
     return String(str ?? '')
@@ -38,8 +157,9 @@ function getSlotLum(slotIdx) {
 }
 
 /**
- * Analyze current currentMesh across 0.2mm horizontal layers (along viewport upright Y)
- * or evaluate any orthogonal normal vector (dx, dy, dz) for instant 6-way orientation scoring.
+ * Analyze current currentMesh across exact midpoint-plane layers (along viewport upright Y or arbitrary axis),
+ * with Held-Karp exact TSP per-layer minimum-flush sequencing, TD-aware purge mass, real Prime Tower,
+ * layer-height-scaled print time, and exact per-layer cumulative swap tracking!
  */
 function analyzePrintForAxis(nx, ny, nz, layerHeightMm = 0.2) {
     if (!currentMesh || !currentMesh.geometry || !triangleColors) return null;
@@ -50,7 +170,6 @@ function analyzePrintForAxis(nx, ny, nz, layerHeightMm = 0.2) {
     const triCount = Math.floor(pos.count / 3);
     const triProjMin = new Float32Array(triCount);
     const triProjMax = new Float32Array(triCount);
-    const triArea = new Float32Array(triCount);
     let minH = Infinity, maxH = -Infinity;
 
     const pA = new THREE.Vector3(), pB = new THREE.Vector3(), pC = new THREE.Vector3();
@@ -81,10 +200,8 @@ function analyzePrintForAxis(nx, ny, nz, layerHeightMm = 0.2) {
         ac.subVectors(pC, pA);
         cr.crossVectors(ab, ac);
         const a = 0.5 * cr.length();
-        triArea[t] = a;
         totalArea += a;
 
-        // Exact signed tetrahedron volume contribution: pA · (pB × pC) = 6 * V_tet
         signedVol6 += pA.x * (pB.y * pC.z - pB.z * pC.y)
                     + pA.y * (pB.z * pC.x - pB.x * pC.z)
                     + pA.z * (pB.x * pC.y - pB.y * pC.x);
@@ -101,65 +218,78 @@ function analyzePrintForAxis(nx, ny, nz, layerHeightMm = 0.2) {
 
     const layerSlotMasks = new Int32Array(layerCount);
     const layerUniqueColors = new Uint8Array(layerCount);
+    const cumulativeSwaps = new Uint32Array(layerCount);
 
+    // Exact midpoint-plane slicing (z_l = minH + (l + 0.5) * actualLayerH) — eliminates false adjacent-layer boundary swaps!
     for (let t = 0; t < triCount; t++) {
         const s = Math.max(0, Math.min(filamentSlots.length - 1, triangleColors[t] || 0));
         const bit = 1 << Math.min(30, s);
-        const l0 = Math.max(0, Math.min(layerCount - 1, Math.floor((triProjMin[t] - minH) / actualLayerH)));
-        const l1 = Math.max(l0, Math.min(layerCount - 1, Math.floor((triProjMax[t] - minH - 1e-5) / actualLayerH)));
-        for (let l = l0; l <= l1; l++) {
-            layerSlotMasks[l] |= bit;
+        const l0 = Math.max(0, Math.min(layerCount - 1, Math.ceil((triProjMin[t] - minH) / actualLayerH - 0.5)));
+        const l1 = Math.max(0, Math.min(layerCount - 1, Math.floor((triProjMax[t] - minH) / actualLayerH - 0.5)));
+        if (l0 <= l1) {
+            for (let l = l0; l <= l1; l++) layerSlotMasks[l] |= bit;
+        } else {
+            const midL = Math.max(0, Math.min(layerCount - 1, Math.floor(((triProjMin[t] + triProjMax[t]) * 0.5 - minH) / actualLayerH)));
+            layerSlotMasks[midL] |= bit;
         }
     }
+
+    // Precompute flush-gram lookup table for instant TSP inner loop
+    const nSlots = filamentSlots.length;
+    const flushCostMatrix = new Float32Array(nSlots * nSlots);
+    for (let a = 0; a < nSlots; a++) {
+        for (let b = 0; b < nSlots; b++) {
+            flushCostMatrix[a * nSlots + b] = (a === b) ? 0 : getSwapFlushGrams(a, b);
+        }
+    }
+    const costFn = (a, b) => flushCostMatrix[a * nSlots + b] || 0;
 
     let totalSwaps = 0;
     let purgeGrams = 0;
     let prevActiveSlot = -1;
     let multiColorLayers = 0;
-
-    // Track Dark -> Light high-purge transitions across shared layers
+    let lastMultiColorLayer = -1;
     const highContrastPairs = new Map();
+    const slotOrderVotes = new Float32Array(nSlots);
 
     for (let l = 0; l < layerCount; l++) {
         const mask = layerSlotMasks[l];
-        if (mask === 0) continue;
+        if (mask === 0) {
+            cumulativeSwaps[l] = totalSwaps;
+            continue;
+        }
 
         const activeSlots = [];
-        for (let s = 0; s < Math.min(31, filamentSlots.length); s++) {
+        for (let s = 0; s < Math.min(31, nSlots); s++) {
             if ((mask & (1 << s)) !== 0) activeSlots.push(s);
         }
         layerUniqueColors[l] = activeSlots.length;
-        if (activeSlots.length > 1) multiColorLayers++;
+        if (activeSlots.length > 1) {
+            multiColorLayers++;
+            lastMultiColorLayer = l;
+        }
 
-        // Smart slicer ordering keeps prevActiveSlot first if present in this layer
         let swapsThisLayer = 0;
         if (activeSlots.length === 1) {
             if (prevActiveSlot !== -1 && prevActiveSlot !== activeSlots[0]) {
                 swapsThisLayer = 1;
-                purgeGrams += getSwapFlushGrams(prevActiveSlot, activeSlots[0]);
+                purgeGrams += costFn(prevActiveSlot, activeSlots[0]);
             }
             prevActiveSlot = activeSlots[0];
         } else if (activeSlots.length > 1) {
-            // Reorder so prevActiveSlot starts the layer to eliminate 1 swap per layer
-            const ordered = [...activeSlots];
-            if (prevActiveSlot !== -1) {
-                const idx = ordered.indexOf(prevActiveSlot);
-                if (idx > 0) {
-                    ordered.splice(idx, 1);
-                    ordered.unshift(prevActiveSlot);
-                } else if (idx === -1) {
-                    swapsThisLayer += 1;
-                    purgeGrams += getSwapFlushGrams(prevActiveSlot, ordered[0]);
-                }
+            // Held-Karp exact TSP per-layer minimum-flush sequencing!
+            const ordered = _orderLayerSlotsMinFlush(activeSlots, prevActiveSlot, costFn);
+            if (prevActiveSlot !== -1 && prevActiveSlot !== ordered[0]) {
+                swapsThisLayer += 1;
+                purgeGrams += costFn(prevActiveSlot, ordered[0]);
             }
             for (let k = 0; k < ordered.length - 1; k++) {
                 swapsThisLayer += 1;
-                const a = ordered[k], b = ordered[k + 1];
-                purgeGrams += getSwapFlushGrams(a, b);
+                purgeGrams += costFn(ordered[k], ordered[k + 1]);
+                slotOrderVotes[ordered[k]] += (ordered.length - k);
             }
             prevActiveSlot = ordered[ordered.length - 1];
 
-            // Record dark <-> light pairs appearing on this layer
             for (let i = 0; i < activeSlots.length; i++) {
                 for (let j = i + 1; j < activeSlots.length; j++) {
                     const a = activeSlots[i], b = activeSlots[j];
@@ -174,27 +304,25 @@ function analyzePrintForAxis(nx, ny, nz, layerHeightMm = 0.2) {
             }
         }
         totalSwaps += swapsThisLayer;
+        cumulativeSwaps[l] = totalSwaps;
     }
 
-    // True closed signed mesh volume (mm³) -> realistic 2-wall shell + 15% gyroid infill + per-material density!
     geom.computeBoundingBox();
     const closedVolMm3 = Math.abs(signedVol6) / 6.0;
-    const shellVolMm3 = totalArea * 0.96; // ~2.4 perimeter lines * 0.4mm nozzle
+    const shellVolMm3 = totalArea * 0.96;
     let printedVolCm3;
     if (closedVolMm3 > totalArea * 0.15) {
         const effectiveShell = Math.min(closedVolMm3, shellVolMm3);
         const effectiveInfill = Math.max(0, closedVolMm3 - effectiveShell) * 0.15;
         printedVolCm3 = (effectiveShell + effectiveInfill) / 1000.0;
     } else {
-        // Fallback for non-manifold open shells
         printedVolCm3 = (totalArea * 0.85) / 1000.0;
     }
 
-    // Area-weighted average filament density across active slots
     let weightedDensity = 1.24;
     if (totalArea > 1e-4) {
         let densSum = 0;
-        for (let s = 0; s < filamentSlots.length; s++) {
+        for (let s = 0; s < nSlots; s++) {
             if (slotArea[s] > 0) densSum += (slotArea[s] / totalArea) * getFilamentDensityGcm3(filamentSlots[s]?.type);
         }
         if (densSum > 0.5) weightedDensity = densSum;
@@ -202,9 +330,16 @@ function analyzePrintForAxis(nx, ny, nz, layerHeightMm = 0.2) {
     const partGrams = Math.max(0.2, printedVolCm3 * weightedDensity);
 
     const usedSlots = [];
-    for (let s = 0; s < filamentSlots.length; s++) {
+    for (let s = 0; s < nSlots; s++) {
         if (slotTris[s] > 0) usedSlots.push(s);
     }
+
+    // Real Prime Tower mass: Bambu/Orca stops building Prime Tower right after lastMultiColorLayer!
+    const primeTowerHeightMm = (usedSlots.length > 1 && lastMultiColorLayer >= 0)
+        ? (lastMultiColorLayer + 1) * actualLayerH : 0;
+    const primeTowerGrams = primeTowerHeightMm > 0
+        ? +(Math.max(1.2, primeTowerHeightMm * 0.24 * (weightedDensity / 1.24))).toFixed(1)
+        : 0;
 
     const warnings = [];
     highContrastPairs.forEach((sharedLayers, key) => {
@@ -214,33 +349,46 @@ function analyzePrintForAxis(nx, ny, nz, layerHeightMm = 0.2) {
                 darkSlot: dIdx,
                 lightSlot: lIdx,
                 sharedLayers,
-                extraWasteG: +(sharedLayers * 0.42).toFixed(1)
+                extraWasteG: +(sharedLayers * Math.max(0.2, costFn(dIdx, lIdx) - 0.30)).toFixed(1)
             });
         }
     });
     warnings.sort((a, b) => b.sharedLayers - a.sharedLayers);
 
-    const swapTimeMin = totalSwaps * 1.35; // ~81s per AMS cut/retract/purge/prime cycle
-    const basePrintMin = partGrams * 1.8;
-    const totalMinutes = Math.round(basePrintMin + swapTimeMin);
+    // Layer-height-scaled print time (finer 0.08mm layers take proportionally longer than 0.28mm!)
+    const lhTimeScale = Math.pow(0.2 / safeLayerH, 0.65);
+    const swapTimeMin = totalSwaps * 1.35;
+    const primeTowerMin = primeTowerGrams * 1.2;
+    const basePrintMin = partGrams * 1.8 * lhTimeScale;
+    const totalMinutes = Math.round(basePrintMin + swapTimeMin + primeTowerMin);
+
+    // Global optimal filament sequence (lightest/most-early voted -> darkest) for Bambu project_settings.config
+    const filamentSequence = usedSlots.slice().sort((a, b) => {
+        const lumDiff = getSlotLum(b) - getSlotLum(a);
+        return Math.abs(lumDiff) > 0.08 ? lumDiff : (slotOrderVotes[b] - slotOrderVotes[a]);
+    });
 
     return {
         spanMm,
         layerCount,
         actualLayerH,
         multiColorLayers,
+        lastMultiColorLayer,
         totalSwaps,
         purgeGrams: +purgeGrams.toFixed(1),
+        primeTowerGrams,
         partGrams: +partGrams.toFixed(1),
-        totalGrams: +(partGrams + purgeGrams).toFixed(1),
+        totalGrams: +(partGrams + purgeGrams + primeTowerGrams).toFixed(1),
         volumeCm3: +(closedVolMm3 / 1000.0).toFixed(2),
         totalMinutes,
         usedSlots,
+        filamentSequence,
         slotTris,
         slotArea,
         totalArea,
         layerSlotMasks,
         layerUniqueColors,
+        cumulativeSwaps,
         minH,
         maxH,
         warnings
@@ -255,7 +403,6 @@ function getSwapFlushGrams(fromSlot, toSlot) {
     }
     const lumFrom = getSlotLum(fromSlot);
     const lumTo = getSlotLum(toSlot);
-    // Dark -> Light requires significantly more flushing to avoid bleeding
     if (lumFrom < 0.25 && lumTo > 0.65) return 0.92;
     if (lumFrom < lumTo - 0.35) return 0.72;
     if (Math.abs(lumFrom - lumTo) < 0.15) return 0.34;
@@ -287,12 +434,14 @@ function updateStats() {
     if (elDims) elDims.textContent = `${size.x.toFixed(1)}×${size.y.toFixed(1)}×${size.z.toFixed(1)} mm`;
 
     const elSwaps = document.getElementById('stat-swaps');
-    const analysis = analyzePrintForAxis(0, 1, 0, 0.2);
+    const layerH = parseFloat(document.getElementById('purge-layer-height')?.value || '0.2') || 0.2;
+    const analysis = analyzePrintForAxis(0, 1, 0, layerH);
+    const kgPrice = _getActiveFilamentKgPrice();
     if (analysis) {
         if (elSwaps) {
-            elSwaps.textContent = `${analysis.totalSwaps} swaps (~${analysis.purgeGrams}g)`;
+            const wasteG = +(analysis.purgeGrams + (analysis.primeTowerGrams || 0)).toFixed(1);
+            elSwaps.textContent = `${analysis.totalSwaps} swaps (~${wasteG}g)`;
         }
-        // #5 Populate per-slot Grams, Cost & exact Largest-Remainder 100% Area stats!
         if (typeof slotUsageStats !== 'undefined') {
             const totalA = Math.max(1e-4, analysis.totalArea || 1);
             const rawPcts = filamentSlots.map((_, s) => ((analysis.slotArea[s] || 0) / totalA) * 100);
@@ -308,12 +457,11 @@ function updateStats() {
             slotUsageStats = filamentSlots.map((_, s) => {
                 const areaFrac = (analysis.slotArea[s] || 0) / totalA;
                 const grams = +(analysis.partGrams * areaFrac).toFixed(1);
-                const costUsd = +((grams / 1000) * 24).toFixed(2);
+                const costUsd = +((grams / 1000) * kgPrice).toFixed(2);
                 const pct = (analysis.slotTris[s] || 0) > 0 ? Math.max(0, floorPcts[s]) : 0;
                 return { grams, costUsd, pct, tris: analysis.slotTris[s] || 0 };
             });
             if (typeof renderSlotUsageBar === 'function') renderSlotUsageBar();
-            // Update slot usage pills in-place without rebuilding entire grid DOM
             const cards = document.querySelectorAll('#filament-grid .filament-slot');
             cards.forEach((card, idx) => {
                 const u = slotUsageStats[idx];
@@ -376,7 +524,12 @@ function scaleModel(factor) {
     if (typeof SpatialGrid === 'function') spatialGrid = new SpatialGrid(geom, 32);
     if (typeof precomputeGeometryMetrics === 'function') precomputeGeometryMetrics(geom);
     if (typeof currentGeoGen !== 'undefined') currentGeoGen++;
+    if (typeof aoScores !== 'undefined') aoScores = null;
+    if (typeof wallThicknessScores !== 'undefined') wallThicknessScores = null;
     if (typeof updateMirrorPlaneHelper === 'function') updateMirrorPlaneHelper();
+    if (typeof updateShadowCameraForMesh === 'function') updateShadowCameraForMesh(geom);
+    if (typeof updateVirtualPrintBedVisual === 'function') updateVirtualPrintBedVisual();
+    if (typeof rebuildMultiCopyClones === 'function') rebuildMultiCopyClones();
 
     const size = new THREE.Vector3();
     geom.boundingBox.getSize(size);
@@ -433,17 +586,19 @@ function refreshPurgeOptimizerReport() {
     if (!report) return;
 
     const isFr = (typeof currentLang !== 'undefined' && currentLang === 'fr');
-    const costUsd = ((report.totalGrams / 1000) * 24).toFixed(2);
+    const kgPrice = _getActiveFilamentKgPrice();
+    const costUsd = ((report.totalGrams / 1000) * kgPrice).toFixed(2);
+    const totalWasteG = +(report.purgeGrams + (report.primeTowerGrams || 0)).toFixed(1);
 
     if (statsGrid) {
         statsGrid.innerHTML = `
             <div class="stat-card">
-                <div class="stat-card-label">${isFr ? 'Changements AMS' : 'AMS Color Swaps'}</div>
+                <div class="stat-card-label">${isFr ? 'Changements AMS (TSP)' : 'AMS Color Swaps (TSP)'}</div>
                 <div class="stat-card-value" style="color:${report.totalSwaps > 150 ? '#F97316' : '#38BDF8'}">${report.totalSwaps}</div>
             </div>
             <div class="stat-card">
-                <div class="stat-card-label">${isFr ? 'Purge Perdue' : 'Purge Waste'}</div>
-                <div class="stat-card-value" style="color:${report.purgeGrams > report.partGrams ? '#EF4444' : '#10B981'}">${report.purgeGrams} g</div>
+                <div class="stat-card-label">${isFr ? 'Purge + Tour' : 'Purge + Tower'}</div>
+                <div class="stat-card-value" style="color:${totalWasteG > report.partGrams ? '#EF4444' : '#10B981'}">${report.purgeGrams}g <small style="opacity:0.7">+${report.primeTowerGrams || 0}g</small></div>
             </div>
             <div class="stat-card">
                 <div class="stat-card-label">${isFr ? 'Durée Estimée' : 'Est. Print Time'}</div>
@@ -539,8 +694,14 @@ function applyBestMinPurgeOrientation() {
     if (typeof buildMeshTopology === 'function') meshTopology = buildMeshTopology(geom);
     if (typeof SpatialGrid === 'function') spatialGrid = new SpatialGrid(geom, 32);
     if (typeof precomputeGeometryMetrics === 'function') precomputeGeometryMetrics(geom);
+    if (typeof aoScores !== 'undefined') aoScores = null;
+    if (typeof wallThicknessScores !== 'undefined') wallThicknessScores = null;
     if (typeof currentGeoGen !== 'undefined') currentGeoGen++;
+    if (typeof updateShadowCameraForMesh === 'function') updateShadowCameraForMesh(geom);
+    if (typeof updateVirtualPrintBedVisual === 'function') updateVirtualPrintBedVisual();
+    if (typeof rebuildMultiCopyClones === 'function') rebuildMultiCopyClones();
     if (typeof updateMirrorPlaneHelper === 'function') updateMirrorPlaneHelper();
+    if (typeof updateLayerScrubberBounds === 'function') updateLayerScrubberBounds();
 
     updateStats();
     if (typeof commitHistory === 'function') commitHistory(true);
@@ -852,7 +1013,12 @@ function togglePurgeHeatmap() {
         return;
     }
 
-    const report = analyzePrintForAxis(0, 1, 0, 0.25);
+    if (typeof activePreflightMode !== 'undefined' && activePreflightMode !== 'none' && typeof setPreflightMode === 'function') {
+        setPreflightMode('none', true);
+    }
+
+    const layerH = Math.max(0.08, Math.min(1.0, parseFloat(document.getElementById('purge-layer-height')?.value || '0.2') || 0.2));
+    const report = analyzePrintForAxis(0, 1, 0, layerH);
     if (!report) return;
 
     const geom = currentMesh.geometry;
@@ -903,6 +1069,16 @@ function updateLayerScrubberBounds() {
     }
 }
 
+function _applyClippingToMultiCopies(planes) {
+    if (typeof multiCopyGroup === 'undefined' || !multiCopyGroup) return;
+    multiCopyGroup.traverse((o) => {
+        if (o && o.isMesh && o.material) {
+            o.material.clippingPlanes = planes;
+            o.material.needsUpdate = true;
+        }
+    });
+}
+
 function setLayerSliceRatio(val) {
     const parsed = parseFloat(val);
     if (isNaN(parsed)) return;
@@ -914,9 +1090,11 @@ function setLayerSliceRatio(val) {
     if (renderer) renderer.localClippingEnabled = true;
 
     updateLayerScrubberBounds();
-    currentMesh.material.clippingPlanes = enableClip ? [layerSlicePlane] : null;
+    const planes = enableClip ? [layerSlicePlane] : null;
+    currentMesh.material.clippingPlanes = planes;
     currentMesh.material.side = THREE.DoubleSide;
     currentMesh.material.needsUpdate = true;
+    _applyClippingToMultiCopies(planes);
 }
 
 function layerScrubberReset() {
@@ -929,6 +1107,7 @@ function layerScrubberReset() {
         currentMesh.material.side = THREE.DoubleSide;
         currentMesh.material.needsUpdate = true;
     }
+    _applyClippingToMultiCopies(null);
     updateLayerScrubberBounds();
 }
 
@@ -962,10 +1141,6 @@ function renderColorByNumbersBar() {
 }
 
 function clearColorByNumbers() {
-    if (cbnLabelsGroup && scene) {
-        scene.remove(cbnLabelsGroup);
-        cbnLabelsGroup = null;
-    }
     cbnCachedMarkers = [];
     lastCbnCamKey = '';
     const container = document.getElementById('cbn-overlay-container');
