@@ -3,110 +3,32 @@
 // ==========================================
 
 let _uploadRequestSeq = 0;
+let _preserveSharedParamsOnInit = false;
+let _cachedOriented = { img: null, rot: -1, flipX: null, flipY: null, canvas: null };
+let _imgPipelineRafId = 0;
+let _cropPipelineRafId = 0;
+let _cutoutPipelineRafId = 0;
 
-// Precomputed sRGB [0..255] -> Linear [0..1] lookup table (IEC 61966-2-1)
-const SRGB_TO_LIN_LUT = new Float32Array(256);
-for (let i = 0; i < 256; i++) {
-    const s = i / 255;
-    SRGB_TO_LIN_LUT[i] = s <= 0.04045 ? (s / 12.92) : Math.pow((s + 0.055) / 1.055, 2.4);
-}
+// Dual-Image Day/Night Reveal secondary image state (WORLD-FIRST feature!)
+let nightRevealImage = null;
+let nightRevealLumBuffer = null;
 
-function srgbToLinear(c255) {
-    return SRGB_TO_LIN_LUT[Math.max(0, Math.min(255, c255 | 0))];
-}
-
-function linearToSrgb255(lin) {
-    const v = Math.max(0, Math.min(1, lin));
-    const s = v <= 0.0031308 ? (v * 12.92) : (1.055 * Math.pow(v, 1 / 2.4) - 0.055);
-    return Math.round(Math.max(0, Math.min(1, s)) * 255);
-}
-
-function hexToRgb(hex) {
-    let clean = String(hex || '#000000').replace('#', '').trim();
-    if (clean.length === 3) {
-        clean = clean[0] + clean[0] + clean[1] + clean[1] + clean[2] + clean[2];
+// Single Source of Truth delegation to window.OpticalCore (js/optical-core.js)
+const SRGB_TO_LIN_LUT = (typeof OpticalCore !== 'undefined') ? OpticalCore.SRGB_TO_LIN_LUT : (() => {
+    const t = new Float32Array(256);
+    for (let i = 0; i < 256; i++) {
+        const s = i / 255;
+        t[i] = s <= 0.04045 ? (s / 12.92) : Math.pow((s + 0.055) / 1.055, 2.4);
     }
-    const v = parseInt(clean, 16);
-    if (!isFinite(v)) return [0, 0, 0];
-    return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
-}
+    return t;
+})();
 
-function rgbToHex(r, g, b) {
-    const cr = Math.max(0, Math.min(255, Math.round(r)));
-    const cg = Math.max(0, Math.min(255, Math.round(g)));
-    const cb = Math.max(0, Math.min(255, Math.round(b)));
-    return '#' + ((1 << 24) | (cr << 16) | (cg << 8) | cb).toString(16).slice(1);
-}
-
-// Perceptual CIELAB & CIEDE2000 (ΔE2000) Color Science
-function rgbToLab(r, g, b) {
-    const lr = SRGB_TO_LIN_LUT[Math.max(0, Math.min(255, r | 0))];
-    const lg = SRGB_TO_LIN_LUT[Math.max(0, Math.min(255, g | 0))];
-    const lb = SRGB_TO_LIN_LUT[Math.max(0, Math.min(255, b | 0))];
-    const x = (lr * 0.4124564 + lg * 0.3575761 + lb * 0.1804375) / 0.95047;
-    const y = (lr * 0.2126729 + lg * 0.7151522 + lb * 0.0721750);
-    const z = (lr * 0.0193339 + lg * 0.1191920 + lb * 0.9503041) / 1.08883;
-    const f = (t) => (t > 0.008856 ? Math.cbrt(t) : (7.787 * t + 16 / 116));
-    const fx = f(x), fy = f(y), fz = f(z);
-    return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
-}
-
-function deltaE2000(lab1, lab2) {
-    const L1 = lab1[0], a1 = lab1[1], b1 = lab1[2];
-    const L2 = lab2[0], a2 = lab2[1], b2 = lab2[2];
-    const C1 = Math.sqrt(a1 * a1 + b1 * b1);
-    const C2 = Math.sqrt(a2 * a2 + b2 * b2);
-    const Cbar = (C1 + C2) * 0.5;
-    const Cbar7 = Math.pow(Cbar, 7);
-    const G = 0.5 * (1 - Math.sqrt(Cbar7 / (Cbar7 + 6103515625)));
-    const a1p = (1 + G) * a1;
-    const a2p = (1 + G) * a2;
-    const C1p = Math.sqrt(a1p * a1p + b1 * b1);
-    const C2p = Math.sqrt(a2p * a2p + b2 * b2);
-    const h1p = (C1p === 0) ? 0 : ((Math.atan2(b1, a1p) * 180 / Math.PI) + 360) % 360;
-    const h2p = (C2p === 0) ? 0 : ((Math.atan2(b2, a2p) * 180 / Math.PI) + 360) % 360;
-
-    const dLp = L2 - L1;
-    const dCp = C2p - C1p;
-    let dhp = 0;
-    if (C1p * C2p !== 0) {
-        const diff = h2p - h1p;
-        if (Math.abs(diff) <= 180) dhp = diff;
-        else if (diff > 180) dhp = diff - 360;
-        else dhp = diff + 360;
-    }
-    const dHp = 2 * Math.sqrt(C1p * C2p) * Math.sin((dhp * Math.PI / 180) * 0.5);
-
-    const Lpbar = (L1 + L2) * 0.5;
-    const Cpbar = (C1p + C2p) * 0.5;
-    let Hpbar = h1p + h2p;
-    if (C1p * C2p !== 0) {
-        if (Math.abs(h1p - h2p) <= 180) Hpbar = (h1p + h2p) * 0.5;
-        else if (h1p + h2p < 360) Hpbar = (h1p + h2p + 360) * 0.5;
-        else Hpbar = (h1p + h2p - 360) * 0.5;
-    }
-
-    const rad = Math.PI / 180;
-    const T = 1
-        - 0.17 * Math.cos((Hpbar - 30) * rad)
-        + 0.24 * Math.cos((2 * Hpbar) * rad)
-        + 0.32 * Math.cos((3 * Hpbar + 6) * rad)
-        - 0.20 * Math.cos((4 * Hpbar - 63) * rad);
-
-    const dTheta = 30 * Math.exp(-Math.pow((Hpbar - 275) / 25, 2));
-    const Cpbar7 = Math.pow(Cpbar, 7);
-    const RC = 2 * Math.sqrt(Cpbar7 / (Cpbar7 + 6103515625));
-    const Lp50sq = (Lpbar - 50) * (Lpbar - 50);
-    const SL = 1 + (0.015 * Lp50sq) / Math.sqrt(20 + Lp50sq);
-    const SC = 1 + 0.045 * Cpbar;
-    const SH = 1 + 0.015 * Cpbar * T;
-    const RT = -Math.sin(2 * dTheta * rad) * RC;
-
-    const termL = dLp / SL;
-    const termC = dCp / SC;
-    const termH = dHp / SH;
-    return Math.sqrt(termL * termL + termC * termC + termH * termH + RT * termC * termH);
-}
+function srgbToLinear(c255) { return OpticalCore.srgbToLinear(c255); }
+function linearToSrgb255(lin) { return OpticalCore.linearToSrgb255(lin); }
+function hexToRgb(hex) { return OpticalCore.hexToRgb(hex); }
+function rgbToHex(r, g, b) { return OpticalCore.rgbToHex(r, g, b); }
+function rgbToLab(r, g, b) { return OpticalCore.rgbToLab(r, g, b); }
+function deltaE2000(lab1, lab2) { return OpticalCore.deltaE2000(lab1, lab2); }
 
 // ==========================================
 // UPLOAD & SMART CROP / ASPECT PRESETS
@@ -155,9 +77,9 @@ const ASPECT_PRESETS_MAP = {
     '16:9': { w: 200, h: 112 },
     'a5': { w: 148, h: 210 },
     'a4': { w: 210, h: 297 },
-    'a1mini': { w: 170, h: 170 },
+    'a1mini': { w: 172, h: 172 },
     'x1c': { w: 240, h: 240 },
-    'polaroid': { w: 100, h: 120 }
+    'polaroid': { w: 110, h: 132 }
 };
 
 function applyAspectCropPreset(preset, skipRefresh = false) {
@@ -242,9 +164,13 @@ function updateCropTransform() {
     if (capEl) config.polaroidCaption = capEl.value || '';
 
     if (!isDrawingTemplateActive && sourceImage) {
-        processSourceImage(false, true);
-        requestMeshUpdate();
-        if (typeof renderSplitCompareSource === 'function' && isSplitCompareMode) renderSplitCompareSource();
+        if (_cropPipelineRafId) cancelAnimationFrame(_cropPipelineRafId);
+        _cropPipelineRafId = requestAnimationFrame(() => {
+            _cropPipelineRafId = 0;
+            processSourceImage(false, true);
+            requestMeshUpdate();
+            if (typeof renderSplitCompareSource === 'function' && isSplitCompareMode) renderSplitCompareSource();
+        });
     }
 }
 
@@ -260,6 +186,70 @@ function resetCropTransform() {
     }
 }
 
+// WORLD-FIRST: Dual-Image Day/Night LED Reveal — loads secondary hidden Backlight Photo B
+function loadNightRevealFile(file) {
+    if (!file || !file.type || !file.type.startsWith('image/')) {
+        showToast(translations[currentLang]?.toastInvalidImg || 'Please upload a valid PNG/JPG/WebP image.');
+        return;
+    }
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+            nightRevealImage = img;
+            config.dualRevealEnabled = true;
+            rebuildNightRevealBuffer(bufferWidth || processedCanvas.width || 360, bufferHeight || processedCanvas.height || 360);
+            const badge = document.getElementById('dual-reveal-status');
+            if (badge) {
+                badge.style.display = 'inline-flex';
+                badge.innerText = currentLang === 'fr' ? '🌙 Révélation Nuit Active' : '🌙 Night Reveal Active';
+            }
+            const clrBtn = document.getElementById('btn-clear-dual-reveal');
+            if (clrBtn) clrBtn.style.display = 'inline-flex';
+            requestMeshUpdate(true);
+            showToast(currentLang === 'fr'
+                ? '🌙 Photo secrète Nuit chargée ! Activez Lightbox LED pour la voir apparaître.'
+                : '🌙 Hidden Night Photo loaded! Toggle LED Lightbox to preview the secret reveal.');
+        };
+        img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+}
+
+function rebuildNightRevealBuffer(w, h) {
+    if (!nightRevealImage || !config.dualRevealEnabled || !w || !h) {
+        nightRevealLumBuffer = null;
+        return;
+    }
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(nightRevealImage, 0, 0, w, h);
+    const px = ctx.getImageData(0, 0, w, h).data;
+    const out = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) {
+        const i4 = i * 4;
+        // High-contrast perceptual luminance for crisp backlit hidden reveal
+        const raw = (0.299 * px[i4] + 0.587 * px[i4 + 1] + 0.114 * px[i4 + 2]) / 255.0;
+        out[i] = Math.max(0, Math.min(1, (raw - 0.12) / 0.78));
+    }
+    c.width = 0; c.height = 0;
+    nightRevealLumBuffer = out;
+}
+
+function clearNightRevealImage() {
+    nightRevealImage = null;
+    nightRevealLumBuffer = null;
+    config.dualRevealEnabled = false;
+    const badge = document.getElementById('dual-reveal-status');
+    if (badge) badge.style.display = 'none';
+    const clrBtn = document.getElementById('btn-clear-dual-reveal');
+    if (clrBtn) clrBtn.style.display = 'none';
+    requestMeshUpdate(true);
+    showToast(currentLang === 'fr' ? 'Révélation Nuit désactivée.' : 'Dual-Reveal Night photo cleared.');
+}
+
 function loadUploadedFile(file) {
     if (!file || !file.type || !file.type.startsWith('image/')) {
         showToast(translations[currentLang]?.toastInvalidImg || 'Please upload a valid PNG/JPG/WebP image.');
@@ -273,6 +263,7 @@ function loadUploadedFile(file) {
         img.onload = () => {
             if (reqSeq !== _uploadRequestSeq) return;
             sourceImage = img;
+            _cachedOriented.img = null;
             syncSourceCanvasFromImage(img);
             isDrawingTemplateActive = false;
             studioMode = 'photo';
@@ -305,7 +296,10 @@ function loadUploadedFile(file) {
             if (qr3DMesh && scene) {
                 scene.remove(qr3DMesh);
                 if (qr3DMesh.geometry) qr3DMesh.geometry.dispose();
-                if (qr3DMesh.material) qr3DMesh.material.dispose();
+                if (qr3DMesh.material) {
+                    if (qr3DMesh.material.map) qr3DMesh.material.map.dispose();
+                    qr3DMesh.material.dispose();
+                }
                 qr3DMesh = null;
             }
 
@@ -337,11 +331,7 @@ function loadUploadedFile(file) {
 // ==========================================
 
 function colorDistSq(r1, g1, b1, r2, g2, b2) {
-    const rmean = (r1 + r2) * 0.5;
-    const dr = r1 - r2;
-    const dg = g1 - g2;
-    const db = b1 - b2;
-    return (((512 + rmean) * dr * dr) / 256) + 4 * dg * dg + (((767 - rmean) * db * db) / 256);
+    return OpticalCore.colorDistSq(r1, g1, b1, r2, g2, b2);
 }
 
 function findClosestFilamentIndex(r, g, b, parsedFilaments) {
@@ -349,7 +339,7 @@ function findClosestFilamentIndex(r, g, b, parsedFilaments) {
     let minD = Infinity;
     for (let i = 0; i < parsedFilaments.length; i++) {
         const f = parsedFilaments[i].rgb;
-        const d = colorDistSq(r, g, b, f[0], f[1], f[2]);
+        const d = OpticalCore.colorDistSq(r, g, b, f[0], f[1], f[2]);
         if (d < minD) {
             minD = d;
             bestIdx = i;
@@ -369,8 +359,8 @@ const BAYER_8X8 = [
     63, 31, 55, 23, 61, 29, 53, 21
 ];
 
-// True Chromatic 2-Spool Vector Bayer Dithering (handles iso-luminant hue transitions cleanly!)
-function findClosestFilamentWithDither(r, g, b, x, y, parsedFilaments, ditherPct) {
+// True Chromatic 2-Spool Vector Bayer Dithering (supports nozzle-aware block size to avoid unprintable 1px dots!)
+function findClosestFilamentWithDither(r, g, b, x, y, parsedFilaments, ditherPct, blockPx = 1) {
     const n = parsedFilaments.length;
     if (n <= 1) return 0;
     if (!ditherPct || ditherPct <= 0) {
@@ -381,7 +371,7 @@ function findClosestFilamentWithDither(r, g, b, x, y, parsedFilaments, ditherPct
     let d1 = Infinity, d2 = Infinity;
     for (let i = 0; i < n; i++) {
         const f = parsedFilaments[i].rgb;
-        const d = colorDistSq(r, g, b, f[0], f[1], f[2]);
+        const d = OpticalCore.colorDistSq(r, g, b, f[0], f[1], f[2]);
         if (d < d1) {
             d2 = d1; secondIdx = bestIdx;
             d1 = d; bestIdx = i;
@@ -395,188 +385,92 @@ function findClosestFilamentWithDither(r, g, b, x, y, parsedFilaments, ditherPct
     const sumD = dist1 + dist2;
     if (sumD < 1e-4) return bestIdx;
 
-    // Relative proximity ratio [0..0.5] toward the second-best spool
     const ratio = dist1 / sumD;
     const strength = Math.min(1.0, ditherPct / 100);
-    // Only dither pixels inside the blend transition band between the 2 nearest spools
-    const threshold = (BAYER_8X8[((y & 7) << 3) | (x & 7)] + 0.5) / 64.0;
+    const bx = blockPx > 1 ? Math.floor(x / blockPx) : x;
+    const by = blockPx > 1 ? Math.floor(y / blockPx) : y;
+    const threshold = (BAYER_8X8[((by & 7) << 3) | (bx & 7)] + 0.5) / 64.0;
     const mixProb = Math.max(0, Math.min(0.5, (ratio - (0.5 - 0.38 * strength)) / Math.max(0.05, 0.76 * strength)));
     return (threshold < mixProb) ? secondIdx : bestIdx;
 }
 
-// Pre-parse and pre-sort filaments ONCE per frame (eliminates 262,144 sorts/rebuild!)
+// Single Source of Truth delegation to OpticalCore
 function prepareSortedFilamentsForTD(filList) {
-    const src = filList || filaments || [];
-    const parsed = new Array(src.length);
-    for (let i = 0; i < src.length; i++) {
-        const f = src[i];
-        const rgb = Array.isArray(f.rgb) ? f.rgb : hexToRgb(f.color || f.hex);
-        const lin = Array.isArray(f.lin) ? f.lin : [SRGB_TO_LIN_LUT[rgb[0]], SRGB_TO_LIN_LUT[rgb[1]], SRGB_TO_LIN_LUT[rgb[2]]];
-        parsed[i] = {
-            origIdx: i,
-            name: f.name || `Slot ${i + 1}`,
-            color: f.color || f.hex || '#000000',
-            rgb,
-            lin,
-            lab: Array.isArray(f.lab) ? f.lab : rgbToLab(rgb[0], rgb[1], rgb[2]),
-            td: Math.max(0.2, parseFloat(f.td) || 1.5),
-            startPct: i === 0 ? 0.0 : (typeof f.startPct === 'number' ? f.startPct : 0.0)
-        };
-    }
-    parsed.sort((a, b) => a.startPct - b.startPct);
-    parsed._isPreSorted = true;
-    return parsed;
+    return OpticalCore.prepareSortedSpools(filList || filaments || []);
 }
 
-// Physically Accurate Linear-RGB Kubelka-Munk / Beer-Lambert / TD-Cubic Optical Engine
-// - Respects actual sculpted zVal (Z-Chisel, Sculptural Dome, Subject Pop, Quantization)
-// - Zero phantom +0.35mm thickness inflation
-// - Zero discontinuous 35% opacity jump at dz -> 0
-// - Zero per-pixel sorting when passed prepareSortedFilamentsForTD()
 function computeBeerLambertTDColor(lum, zVal, baseZ, maxReliefZ, parsedFilaments, blendStrength, alreadySorted = false) {
     if (!parsedFilaments || parsedFilaments.length === 0) return [0, 0, 0];
-
-    let sorted;
-    if (alreadySorted || parsedFilaments._isPreSorted) {
-        sorted = parsedFilaments;
-    } else {
-        sorted = prepareSortedFilamentsForTD(parsedFilaments);
-    }
-
+    const sorted = (alreadySorted || parsedFilaments._isPreSorted)
+        ? parsedFilaments
+        : OpticalCore.prepareSortedSpools(parsedFilaments);
     const span = Math.max(0.08, maxReliefZ - baseZ);
-    const effZ = (typeof zVal === 'number' && isFinite(zVal))
-        ? Math.max(baseZ, Math.min(maxReliefZ, zVal))
+    const effZ = (typeof zVal === 'number' && Number.isFinite(zVal))
+        ? Math.max(baseZ, zVal)
         : (baseZ + Math.max(0, Math.min(1, lum)) * span);
-
-    const b0 = sorted[0];
-    let accR = b0.lin ? b0.lin[0] : SRGB_TO_LIN_LUT[b0.rgb[0]];
-    let accG = b0.lin ? b0.lin[1] : SRGB_TO_LIN_LUT[b0.rgb[1]];
-    let accB = b0.lin ? b0.lin[2] : SRGB_TO_LIN_LUT[b0.rgb[2]];
-
-    const bStrength = Math.max(0, Math.min(1, typeof blendStrength === 'number' ? blendStrength : ((config.tdOpticalBlend !== undefined ? config.tdOpticalBlend : 65) / 100)));
-    const model = config.opticalModel || 'kubelka_munk';
-    const n = sorted.length;
-
-    for (let i = 1; i < n; i++) {
-        const curr = sorted[i];
-        const layerStartZ = baseZ + curr.startPct * span;
-        if (effZ <= layerStartZ) break;
-
-        const nextStartZ = (i + 1 < n) ? (baseZ + sorted[i + 1].startPct * span) : maxReliefZ;
-        const bandTopZ = Math.min(effZ, Math.max(layerStartZ, nextStartZ));
-        const dz = bandTopZ - layerStartZ;
-        if (dz <= 1e-5) continue;
-
-        const currR = curr.lin ? curr.lin[0] : SRGB_TO_LIN_LUT[curr.rgb[0]];
-        const currG = curr.lin ? curr.lin[1] : SRGB_TO_LIN_LUT[curr.rgb[1]];
-        const currB = curr.lin ? curr.lin[2] : SRGB_TO_LIN_LUT[curr.rgb[2]];
-
-        // When blendStrength = 0, effective TD collapses to ~0.08mm (hard crisp step);
-        // at 0.65..1.0, uses real physical filament TD (mm where transmission drops to ~1%).
-        const effTd = Math.max(0.06, Math.max(0.2, curr.td || 1.5) * (0.12 + bStrength * 1.15));
-
-        if (model === 'cubic') {
-            const u = Math.min(1.0, dz / Math.max(0.12, effTd));
-            const alpha = u * u * (3.0 - 2.0 * u);
-            accR += (currR - accR) * alpha;
-            accG += (currG - accG) * alpha;
-            accB += (currB - accB) * alpha;
-        } else if (model === 'beer_lambert') {
-            // Standard physical Beer-Lambert: T = exp(-ln(100) * dz / TD) => 1% transmission at dz = TD
-            const alpha = 1.0 - Math.exp(-4.60517 * dz / effTd);
-            accR += (currR - accR) * alpha;
-            accG += (currG - accG) * alpha;
-            accB += (currB - accB) * alpha;
-        } else {
-            // Two-Flux Kubelka-Munk Subsurface Reflectance in Linear RGB
-            const tau = 3.45 * dz / effTd;
-            const T = Math.exp(-tau);
-            const oneMinusT = 1.0 - T;
-            const bounceR = 1.0 / Math.max(0.65, 1.0 - accR * (1.0 - currR) * 0.16 * oneMinusT);
-            const bounceG = 1.0 / Math.max(0.65, 1.0 - accG * (1.0 - currG) * 0.16 * oneMinusT);
-            const bounceB = 1.0 / Math.max(0.65, 1.0 - accB * (1.0 - currB) * 0.16 * oneMinusT);
-            accR = Math.min(1.0, currR * oneMinusT + accR * T * bounceR);
-            accG = Math.min(1.0, currG * oneMinusT + accG * T * bounceG);
-            accB = Math.min(1.0, currB * oneMinusT + accB * T * bounceB);
-        }
-    }
-
-    return [linearToSrgb255(accR), linearToSrgb255(accG), linearToSrgb255(accB)];
+    const bStrength = (typeof blendStrength === 'number' && Number.isFinite(blendStrength))
+        ? blendStrength
+        : ((config.tdOpticalBlend !== undefined ? config.tdOpticalBlend : 65) / 100);
+    return OpticalCore.simulateOpticalStack(effZ, baseZ, maxReliefZ, sorted, bStrength, config.opticalModel || 'kubelka_munk', {
+        quantizePlanes: !!(config.quantizeOpticalPlanes !== false),
+        firstLayerHeight: config.firstLayerHeight || 0.20,
+        layerHeight: config.layerHeight || 0.08
+    });
 }
 
-// ==========================================
-// CMYW 4-SPOOL FULL-COLOR LITHOPHANE ENGINE (Bambu CMYK Lithophane Bundle)
-// ==========================================
 function computeCMYWChannels(r, g, b) {
-    const lr = SRGB_TO_LIN_LUT[Math.max(0, Math.min(255, r | 0))];
-    const lg = SRGB_TO_LIN_LUT[Math.max(0, Math.min(255, g | 0))];
-    const lb = SRGB_TO_LIN_LUT[Math.max(0, Math.min(255, b | 0))];
-    // Subtractive CMY optical densities [0..1] + luminance thickness for white detail relief
-    const c = Math.max(0, Math.min(1, 1.0 - lr));
-    const m = Math.max(0, Math.min(1, 1.0 - lg));
-    const y = Math.max(0, Math.min(1, 1.0 - lb));
-    const k = Math.min(c, m, y);
-    const lum = 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
-    return { c, m, y, k, lum };
+    return OpticalCore.computeCMYWChannels(r, g, b);
 }
 
 function computeCMYWBacklitColor(r, g, b, thicknessMm = 1.2, maxReliefZ = 2.4, kelvinHex = 0xfff4e0) {
-    const safeThick = Number.isFinite(thicknessMm) ? thicknessMm : 1.2;
-    const safeMaxZ = Number.isFinite(maxReliefZ) && maxReliefZ > 0 ? maxReliefZ : 2.4;
-    const kr = ((kelvinHex >> 16) & 255) / 255;
-    const kg = ((kelvinHex >> 8) & 255) / 255;
-    const kb = (kelvinHex & 255) / 255;
-    const ch = computeCMYWChannels(r, g, b);
-    // White filament lithophane transmission attenuated by subtractive CMY filter layers
-    const normThick = Math.max(0.05, Math.min(1.0, safeThick / Math.max(0.5, safeMaxZ)));
-    const whiteTrans = Math.exp(-2.15 * normThick);
-    const cTrans = Math.exp(-2.4 * ch.c * 0.85);
-    const mTrans = Math.exp(-2.4 * ch.m * 0.85);
-    const yTrans = Math.exp(-2.4 * ch.y * 0.85);
-
-    const outLinR = Math.min(1, kr * whiteTrans * cTrans * 1.45);
-    const outLinG = Math.min(1, kg * whiteTrans * mTrans * 1.45);
-    const outLinB = Math.min(1, kb * whiteTrans * yTrans * 1.45);
-    return [linearToSrgb255(outLinR), linearToSrgb255(outLinG), linearToSrgb255(outLinB)];
+    return OpticalCore.computeCMYWBacklitColor(r, g, b, thicknessMm, maxReliefZ, kelvinHex, filaments);
 }
 
 // ==========================================
-// CAMERA TD AUTO-CALIBRATOR REGRESSION FITTER ("SNAP & MEASURE TD")
-// Fits Beer-Lambert curve I(z) = I_inf + (I_0 - I_inf) * exp(-k * z) on 15 step-wedge samples
-// Returns exact physical TD (mm) where light transmission drops to 1% (ln(100)/k) + R^2 fit quality
+// CAMERA TD AUTO-CALIBRATOR REGRESSION FITTER v2 ("SNAP & MEASURE TD")
+// - Auto-detects reversed click order (thick -> thin) so users never get silent R²=0%
+// - Supports optional bare-screen 0.00mm reference (undoes phone HDR tone curve!)
+// - Fits exact Beer-Lambert decay I(z) = I_inf + (I_0 - I_inf) * exp(-k * z)
 // ==========================================
-function computeCameraTDFromSamples(stepLuminances, stepThicknessesMm) {
+function computeCameraTDFromSamples(stepLuminances, stepThicknessesMm, bareScreenRefLum = null) {
     if (!Array.isArray(stepLuminances) || stepLuminances.length < 4) {
-        return { td: 2.0, r2: 0, error: 'Insufficient samples' };
+        return { td: 2.0, r2: 0, reversed: false, error: 'Insufficient samples' };
     }
     const n = stepLuminances.length;
     const zs = stepThicknessesMm || stepLuminances.map((_, i) => 0.20 * (i + 1));
 
-    // Normalize relative to thinnest/brightest reference and thickest/opaque asymptote
-    const iMax = Math.max(...stepLuminances);
-    const iMin = Math.min(...stepLuminances);
-    const range = Math.max(1e-4, iMax - iMin);
+    // Auto-detect reversed click order (when first quarter is darker than last quarter)
+    let reversed = false;
+    let lums = stepLuminances.slice();
+    const headAvg = (lums[0] + lums[1]) * 0.5;
+    const tailAvg = (lums[n - 1] + lums[n - 2]) * 0.5;
+    if (headAvg < tailAvg - 0.015) {
+        lums.reverse();
+        reversed = true;
+    }
 
-    // Grid-search + golden-section refinement for extinction coefficient k in [0.25 .. 22.0] mm^-1
-    // (corresponds to TD = ln(100)/k in [0.21 .. 18.4] mm)
+    // Undo smartphone JPEG gamma/HDR compression using linear scale (+ optional bare-screen 0.00mm reference)
+    const refTop = (typeof bareScreenRefLum === 'number' && bareScreenRefLum > 0.05) ? bareScreenRefLum : Math.max(...lums);
+    const iMin = Math.min(...lums);
+    const range = Math.max(1e-4, refTop - iMin);
+    const normY = lums.map(v => Math.max(0, Math.min(1.2, (v - iMin) / range)));
+
     const evalSSE = (k) => {
-        // Closed-form linear least squares for a, b in y_i ≈ a + b * exp(-k * z_i)
         let s1 = 0, sx = 0, sxx = 0, sy = 0, sxy = 0;
         for (let i = 0; i < n; i++) {
             const x = Math.exp(-k * zs[i]);
-            const y = (stepLuminances[i] - iMin) / range;
+            const y = normY[i];
             s1 += 1; sx += x; sxx += x * x; sy += y; sxy += x * y;
         }
         const det = s1 * sxx - sx * sx;
         if (Math.abs(det) < 1e-10) return { sse: 1e9, a: 0, b: 1 };
         const a = (sxx * sy - sx * sxy) / det;
         const b = (s1 * sxy - sx * sy) / det;
-        if (b < 0.05) return { sse: 1e9, a, b }; // Physically, transmission must decay with thickness
+        if (b < 0.05) return { sse: 1e9, a, b };
         let sse = 0;
         for (let i = 0; i < n; i++) {
             const pred = a + b * Math.exp(-k * zs[i]);
-            const y = (stepLuminances[i] - iMin) / range;
-            const d = y - pred;
+            const d = normY[i] - pred;
             sse += d * d;
         }
         return { sse, a, b };
@@ -584,16 +478,12 @@ function computeCameraTDFromSamples(stepLuminances, stepThicknessesMm) {
 
     let bestK = 2.3;
     let bestFit = { sse: Infinity, a: 0, b: 1 };
-    for (let k = 0.25; k <= 22.0; k += 0.15) {
+    for (let k = 0.22; k <= 23.0; k += 0.14) {
         const fit = evalSSE(k);
-        if (fit.sse < bestFit.sse) {
-            bestFit = fit;
-            bestK = k;
-        }
+        if (fit.sse < bestFit.sse) { bestFit = fit; bestK = k; }
     }
-    // Fine local refinement around bestK
-    let lo = Math.max(0.22, bestK - 0.2), hi = Math.min(23.0, bestK + 0.2);
-    for (let iter = 0; iter < 24; iter++) {
+    let lo = Math.max(0.20, bestK - 0.2), hi = Math.min(24.0, bestK + 0.2);
+    for (let iter = 0; iter < 26; iter++) {
         const m1 = lo + (hi - lo) * 0.382;
         const m2 = lo + (hi - lo) * 0.618;
         if (evalSSE(m1).sse < evalSSE(m2).sse) hi = m2;
@@ -602,23 +492,24 @@ function computeCameraTDFromSamples(stepLuminances, stepThicknessesMm) {
     bestK = (lo + hi) * 0.5;
     bestFit = evalSSE(bestK);
 
-    // Compute R^2 goodness of fit
     let meanY = 0;
-    for (let i = 0; i < n; i++) meanY += (stepLuminances[i] - iMin) / range;
+    for (let i = 0; i < n; i++) meanY += normY[i];
     meanY /= n;
     let sst = 0;
     for (let i = 0; i < n; i++) {
-        const d = ((stepLuminances[i] - iMin) / range) - meanY;
+        const d = normY[i] - meanY;
         sst += d * d;
     }
     const r2 = sst > 1e-6 ? Math.max(0, Math.min(1, 1 - bestFit.sse / sst)) : 0;
-    const rawTd = Math.log(100) / bestK; // 4.60517 / k
+    const rawTd = Math.log(100) / bestK;
     const td = Math.round(Math.max(0.2, Math.min(16.0, rawTd)) * 10) / 10;
 
     return {
         td,
         k: Math.round(bestK * 1000) / 1000,
         r2: Math.round(r2 * 1000) / 1000,
+        reversed,
+        measuredNorm: normY,
         predictedCurve: zs.map(z => Math.max(0, Math.min(1, bestFit.a + bestFit.b * Math.exp(-bestK * z))))
     };
 }
@@ -667,57 +558,53 @@ function applyBilateralFilterRGB(data, w, h, radius = 1, sigmaColor = 34) {
     }
 }
 
-// Dual-Polarity Fine-Line Enhancer: reinforces BOTH bright lines on dark AND dark lines (eyelashes/stripes/ink) on bright!
+// Dual-Polarity Fine-Line Enhancer (zero per-pixel allocations + hue-preserving channel boost!)
 function applyFineLineBoosterRGB(data, w, h) {
     const src = new Uint8ClampedArray(data);
     for (let y = 1; y < h - 1; y++) {
+        const rowOff = y * w;
         for (let x = 1; x < w - 1; x++) {
-            const idx = (y * w + x) * 4;
+            const idx = (rowOff + x) * 4;
             const cR = src[idx], cG = src[idx + 1], cB = src[idx + 2];
             const cLum = 0.299 * cR + 0.587 * cG + 0.114 * cB;
 
-            const n1 = ((y - 1) * w + x) * 4;
-            const n2 = ((y + 1) * w + x) * 4;
-            const n3 = (y * w + (x - 1)) * 4;
-            const n4 = (y * w + (x + 1)) * 4;
-            const nIdxs = [n1, n2, n3, n4];
+            const n1 = (rowOff - w + x) * 4;
+            const n2 = (rowOff + w + x) * 4;
+            const n3 = idx - 4;
+            const n4 = idx + 4;
 
-            let avgLum = 0;
-            let brightestLum = -1, darkestLum = 999;
-            let brightIdx = idx, darkIdx = idx;
+            const l1 = 0.299 * src[n1] + 0.587 * src[n1 + 1] + 0.114 * src[n1 + 2];
+            const l2 = 0.299 * src[n2] + 0.587 * src[n2 + 1] + 0.114 * src[n2 + 2];
+            const l3 = 0.299 * src[n3] + 0.587 * src[n3 + 1] + 0.114 * src[n3 + 2];
+            const l4 = 0.299 * src[n4] + 0.587 * src[n4 + 1] + 0.114 * src[n4 + 2];
 
-            for (let k = 0; k < 4; k++) {
-                const ni = nIdxs[k];
-                const nl = 0.299 * src[ni] + 0.587 * src[ni + 1] + 0.114 * src[ni + 2];
-                avgLum += nl;
-                if (nl > brightestLum) { brightestLum = nl; brightIdx = ni; }
-                if (nl < darkestLum) { darkestLum = nl; darkIdx = ni; }
-            }
-            avgLum *= 0.25;
+            const avgLum = (l1 + l2 + l3 + l4) * 0.25;
+            const avgR = (src[n1] + src[n2] + src[n3] + src[n4]) * 0.25;
+            const avgG = (src[n1 + 1] + src[n2 + 1] + src[n3 + 1] + src[n4 + 1]) * 0.25;
+            const avgB = (src[n1 + 2] + src[n2 + 2] + src[n3 + 2] + src[n4 + 2]) * 0.25;
+
+            let brightestLum = l1, brightIdx = n1, darkestLum = l1, darkIdx = n1;
+            if (l2 > brightestLum) { brightestLum = l2; brightIdx = n2; } else if (l2 < darkestLum) { darkestLum = l2; darkIdx = n2; }
+            if (l3 > brightestLum) { brightestLum = l3; brightIdx = n3; } else if (l3 < darkestLum) { darkestLum = l3; darkIdx = n3; }
+            if (l4 > brightestLum) { brightestLum = l4; brightIdx = n4; } else if (l4 < darkestLum) { darkestLum = l4; darkIdx = n4; }
+
             const contrast = cLum - avgLum;
-
-            // 1. Center pixel IS a crisp fine bright ridge (e.g., white whisker/highlight) -> gently boost contrast
             if (contrast > 24 && (brightestLum - darkestLum) > 28) {
+                // Boost around chromatic neighbor average (preserves hue on colored fine lines!)
                 const boost = 1.16;
-                data[idx] = Math.min(255, Math.round(avgLum + (cR - avgLum) * boost));
-                data[idx + 1] = Math.min(255, Math.round(avgLum + (cG - avgLum) * boost));
-                data[idx + 2] = Math.min(255, Math.round(avgLum + (cB - avgLum) * boost));
-            }
-            // 2. Center pixel IS a crisp fine dark ink/eyelash/stripe line -> gently deepen instead of washing out!
-            else if (contrast < -24 && (brightestLum - darkestLum) > 28) {
+                data[idx] = Math.max(0, Math.min(255, Math.round(avgR + (cR - avgR) * boost)));
+                data[idx + 1] = Math.max(0, Math.min(255, Math.round(avgG + (cG - avgG) * boost)));
+                data[idx + 2] = Math.max(0, Math.min(255, Math.round(avgB + (cB - avgB) * boost)));
+            } else if (contrast < -24 && (brightestLum - darkestLum) > 28) {
                 const deepen = 0.86;
                 data[idx] = Math.max(0, Math.round(cR * deepen));
                 data[idx + 1] = Math.max(0, Math.round(cG * deepen));
                 data[idx + 2] = Math.max(0, Math.round(cB * deepen));
-            }
-            // 3. Adjacent to an extreme high-contrast thin bright whisker on very dark background -> anti-alias reinforce
-            else if (cLum < 40 && brightestLum - cLum > 95 && darkestLum < 45) {
+            } else if (cLum < 40 && brightestLum - cLum > 95 && darkestLum < 45) {
                 data[idx] = Math.min(255, Math.round(cR + (src[brightIdx] - cR) * 0.24));
                 data[idx + 1] = Math.min(255, Math.round(cG + (src[brightIdx + 1] - cG) * 0.24));
                 data[idx + 2] = Math.min(255, Math.round(cB + (src[brightIdx + 2] - cB) * 0.24));
-            }
-            // 4. Adjacent to an extreme dark ink line on bright paper -> crisp edge reinforce
-            else if (cLum > 210 && cLum - darkestLum > 95 && brightestLum > 205) {
+            } else if (cLum > 210 && cLum - darkestLum > 95 && brightestLum > 205) {
                 data[idx] = Math.max(0, Math.round(cR + (src[darkIdx] - cR) * 0.22));
                 data[idx + 1] = Math.max(0, Math.round(cG + (src[darkIdx + 1] - cG) * 0.22));
                 data[idx + 2] = Math.max(0, Math.round(cB + (src[darkIdx + 2] - cB) * 0.22));
@@ -726,12 +613,16 @@ function applyFineLineBoosterRGB(data, w, h) {
     }
 }
 
-// Edge-Preserving Vector-Median Despeckle Filter (Eliminates sub-nozzle specks without averaging across color edges!)
+// Edge-Preserving Vector-Median Despeckle Filter (Level 1/2/3 distinct + zero per-pixel array churn!)
 function applyDespeckleFilterRGB(data, w, h, level = 1) {
     if (!level || level <= 0) return;
-    const passes = level >= 2 ? 2 : 1;
+    const passes = level >= 3 ? 3 : (level === 2 ? 2 : 1);
     const radius = level >= 2 ? 2 : 1;
-    const colorThreshSq = level >= 2 ? (46 * 46) : (36 * 36);
+    const colorThreshSq = level >= 3 ? (56 * 56) : (level === 2 ? (46 * 46) : (36 * 36));
+    const maxK = (2 * radius + 1) * (2 * radius + 1);
+    const nR = new Uint8Array(maxK);
+    const nG = new Uint8Array(maxK);
+    const nB = new Uint8Array(maxK);
 
     for (let pass = 0; pass < passes; pass++) {
         const src = new Uint8ClampedArray(data);
@@ -741,28 +632,27 @@ function applyDespeckleFilterRGB(data, w, h, level = 1) {
                 const cR = src[idx], cG = src[idx + 1], cB = src[idx + 2];
 
                 let similarCount = 0;
-                let totalNeighbors = 0;
-                const nR = [], nG = [], nB = [];
-
+                let count = 0;
                 for (let dy = -radius; dy <= radius; dy++) {
+                    const nyOff = (y + dy) * w;
                     for (let dx = -radius; dx <= radius; dx++) {
                         if (dx === 0 && dy === 0) continue;
-                        const nIdx = ((y + dy) * w + (x + dx)) * 4;
+                        const nIdx = (nyOff + x + dx) * 4;
                         const r = src[nIdx], g = src[nIdx + 1], b = src[nIdx + 2];
                         const dSq = (r - cR) * (r - cR) + (g - cG) * (g - cG) + (b - cB) * (b - cB);
                         if (dSq < colorThreshSq) similarCount++;
-                        nR.push(r); nG.push(g); nB.push(b);
-                        totalNeighbors++;
+                        nR[count] = r; nG[count] = g; nB[count] = b;
+                        count++;
                     }
                 }
 
-                // Only replace isolated specks with the true chromatic medoid neighbor (preserves crisp edges!)
-                if (similarCount < Math.ceil(totalNeighbors * 0.28)) {
+                if (similarCount < Math.ceil(count * 0.28)) {
                     let bestK = 0, bestSum = Infinity;
-                    for (let a = 0; a < nR.length; a++) {
+                    for (let a = 0; a < count; a++) {
                         let s = 0;
-                        for (let b = 0; b < nR.length; b++) {
-                            s += Math.abs(nR[a] - nR[b]) + Math.abs(nG[a] - nG[b]) + Math.abs(nB[a] - nB[b]);
+                        const ra = nR[a], ga = nG[a], ba = nB[a];
+                        for (let b = 0; b < count; b++) {
+                            s += Math.abs(ra - nR[b]) + Math.abs(ga - nG[b]) + Math.abs(ba - nB[b]);
                         }
                         if (s < bestSum) { bestSum = s; bestK = a; }
                     }
@@ -770,6 +660,115 @@ function applyDespeckleFilterRGB(data, w, h, level = 1) {
                     data[idx + 1] = nG[bestK];
                     data[idx + 2] = nB[bestK];
                 }
+            }
+        }
+    }
+}
+
+// REAL Tile-Interpolated Luminance CLAHE (Reveals shadow & highlight texture without shifting hues!)
+function applyClaheLuminanceRGB(data, w, h, clipLimit = 2.4, strength = 0.45) {
+    if (!data || w < 16 || h < 16 || strength <= 0.01) return;
+    const tilesX = 4, tilesY = 4;
+    const bins = 64;
+    const cdfs = new Array(tilesX * tilesY);
+
+    for (let ty = 0; ty < tilesY; ty++) {
+        const y0 = Math.floor((ty * h) / tilesY);
+        const y1 = Math.floor(((ty + 1) * h) / tilesY);
+        for (let tx = 0; tx < tilesX; tx++) {
+            const x0 = Math.floor((tx * w) / tilesX);
+            const x1 = Math.floor(((tx + 1) * w) / tilesX);
+            const hist = new Uint32Array(bins);
+            let total = 0;
+            for (let y = y0; y < y1; y++) {
+                for (let x = x0; x < x1; x++) {
+                    const i4 = (y * w + x) * 4;
+                    const lum = (0.299 * data[i4] + 0.587 * data[i4 + 1] + 0.114 * data[i4 + 2]) / 255;
+                    const b = Math.max(0, Math.min(bins - 1, Math.floor(lum * bins)));
+                    hist[b]++;
+                    total++;
+                }
+            }
+            const limit = Math.max(1, Math.floor((total / bins) * clipLimit));
+            let excess = 0;
+            for (let b = 0; b < bins; b++) {
+                if (hist[b] > limit) { excess += hist[b] - limit; hist[b] = limit; }
+            }
+            const addPerBin = Math.floor(excess / bins);
+            for (let b = 0; b < bins; b++) hist[b] += addPerBin;
+
+            const cdf = new Float32Array(bins);
+            let acc = 0;
+            const normTotal = Math.max(1, total);
+            for (let b = 0; b < bins; b++) {
+                acc += hist[b];
+                cdf[b] = acc / normTotal;
+            }
+            cdfs[ty * tilesX + tx] = cdf;
+        }
+    }
+
+    for (let y = 0; y < h; y++) {
+        const fy = ((y + 0.5) / h) * tilesY - 0.5;
+        const ty0 = Math.max(0, Math.min(tilesY - 1, Math.floor(fy)));
+        const ty1 = Math.max(0, Math.min(tilesY - 1, ty0 + 1));
+        const wy = Math.max(0, Math.min(1, fy - ty0));
+        for (let x = 0; x < w; x++) {
+            const fx = ((x + 0.5) / w) * tilesX - 0.5;
+            const tx0 = Math.max(0, Math.min(tilesX - 1, Math.floor(fx)));
+            const tx1 = Math.max(0, Math.min(tilesX - 1, tx0 + 1));
+            const wx = Math.max(0, Math.min(1, fx - tx0));
+
+            const i4 = (y * w + x) * 4;
+            const r = data[i4], g = data[i4 + 1], b = data[i4 + 2];
+            const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+            const bin = Math.max(0, Math.min(bins - 1, Math.floor(lum * bins)));
+
+            const c00 = cdfs[ty0 * tilesX + tx0][bin];
+            const c10 = cdfs[ty0 * tilesX + tx1][bin];
+            const c01 = cdfs[ty1 * tilesX + tx0][bin];
+            const c11 = cdfs[ty1 * tilesX + tx1][bin];
+            const eqLum = (c00 * (1 - wx) + c10 * wx) * (1 - wy) + (c01 * (1 - wx) + c11 * wx) * wy;
+            const targetLum = lum * (1 - strength) + eqLum * strength;
+            const ratio = lum > 0.015 ? Math.max(0.45, Math.min(2.1, targetLum / lum)) : 1.0;
+
+            data[i4] = Math.max(0, Math.min(255, Math.round(r * ratio)));
+            data[i4 + 1] = Math.max(0, Math.min(255, Math.round(g * ratio)));
+            data[i4 + 2] = Math.max(0, Math.min(255, Math.round(b * ratio)));
+        }
+    }
+}
+
+// REAL Preserve Eyes / Portrait Feature Protection (fixes dead config.preserveEyes checkbox!)
+// Protects high-contrast dark pupils + bright specular catchlights from being smoothed/washed out
+function applyPreserveEyesProtection(data, origUnfilteredData, w, h) {
+    if (!data || !origUnfilteredData || w < 16 || h < 16) return;
+    for (let y = 2; y < h - 2; y++) {
+        const ny = (y / (h - 1)) * 2 - 1;
+        // Portrait & wildlife eyes concentrate in upper-mid central zone [-0.75..+0.45]
+        if (ny < -0.82 || ny > 0.55) continue;
+        const row = y * w;
+        for (let x = 2; x < w - 2; x++) {
+            const nx = (x / (w - 1)) * 2 - 1;
+            if (Math.abs(nx) > 0.72) continue;
+            const idx = (row + x) * 4;
+            const oR = origUnfilteredData[idx], oG = origUnfilteredData[idx + 1], oB = origUnfilteredData[idx + 2];
+            const oLum = 0.299 * oR + 0.587 * oG + 0.114 * oB;
+            // Measure local 5x5 dynamic range (eyes have extreme dark pupil + bright catchlight/sclera contrast!)
+            let minL = 255, maxL = 0;
+            for (let dy = -2; dy <= 2; dy += 2) {
+                for (let dx = -2; dx <= 2; dx += 2) {
+                    const ni = ((y + dy) * w + (x + dx)) * 4;
+                    const nl = 0.299 * origUnfilteredData[ni] + 0.587 * origUnfilteredData[ni + 1] + 0.114 * origUnfilteredData[ni + 2];
+                    if (nl < minL) minL = nl;
+                    if (nl > maxL) maxL = nl;
+                }
+            }
+            if ((maxL - minL) > 125 && (oLum < 45 || oLum > 205)) {
+                // Blend 75% crisp unfiltered original pixel back to keep pupils & catchlights razor-sharp!
+                data[idx] = Math.round(data[idx] * 0.25 + oR * 0.75);
+                data[idx + 1] = Math.round(data[idx + 1] * 0.25 + oG * 0.75);
+                data[idx + 2] = Math.round(data[idx + 2] * 0.25 + oB * 0.75);
             }
         }
     }
@@ -881,22 +880,37 @@ function processSourceImage(preserveUserEdits = true, forceFromSource = false) {
     const ctx = processedCanvas.getContext('2d', { willReadFrequently: true });
 
     const isRot90 = ((config.rotation || 0) % 180 !== 0);
-    const imgNatW = sourceImage.naturalWidth || sourceImage.width || 1;
-    const imgNatH = sourceImage.naturalHeight || sourceImage.height || 1;
+    // Use capped sourceCanvas (max 1024px) & cache oriented canvas -> eliminates 48MB/tick iOS Safari OOM!
+    const baseSrc = (sourceCanvas && sourceCanvas.width > 0 && sourceCanvas.height > 0) ? sourceCanvas : sourceImage;
+    const imgNatW = baseSrc.naturalWidth || baseSrc.width || 1;
+    const imgNatH = baseSrc.naturalHeight || baseSrc.height || 1;
     const srcW = isRot90 ? imgNatH : imgNatW;
     const srcH = isRot90 ? imgNatW : imgNatH;
 
-    // 3. Draw source image into oriented offscreen canvas first (clean rotation + flip + Polaroid strip)
-    const orientedCanvas = document.createElement('canvas');
-    orientedCanvas.width = srcW;
-    orientedCanvas.height = srcH;
-    const octx = orientedCanvas.getContext('2d');
-    octx.save();
-    octx.translate(srcW / 2, srcH / 2);
-    if (config.flipX || config.flipY) octx.scale(config.flipX ? -1 : 1, config.flipY ? -1 : 1);
-    if (config.rotation) octx.rotate((config.rotation * Math.PI) / 180);
-    octx.drawImage(sourceImage, -imgNatW / 2, -imgNatH / 2, imgNatW, imgNatH);
-    octx.restore();
+    // 3. Cached oriented offscreen canvas (rebuilt ONLY when image/rotation/flip actually change!)
+    if (!_cachedOriented.canvas || _cachedOriented.img !== sourceImage
+        || _cachedOriented.rot !== (config.rotation || 0)
+        || _cachedOriented.flipX !== !!config.flipX
+        || _cachedOriented.flipY !== !!config.flipY
+        || _cachedOriented.canvas.width !== srcW || _cachedOriented.canvas.height !== srcH) {
+        if (!_cachedOriented.canvas) _cachedOriented.canvas = document.createElement('canvas');
+        const oc = _cachedOriented.canvas;
+        oc.width = srcW;
+        oc.height = srcH;
+        const octx = oc.getContext('2d');
+        octx.clearRect(0, 0, srcW, srcH);
+        octx.save();
+        octx.translate(srcW / 2, srcH / 2);
+        if (config.flipX || config.flipY) octx.scale(config.flipX ? -1 : 1, config.flipY ? -1 : 1);
+        if (config.rotation) octx.rotate((config.rotation * Math.PI) / 180);
+        octx.drawImage(baseSrc, -imgNatW / 2, -imgNatH / 2, imgNatW, imgNatH);
+        octx.restore();
+        _cachedOriented.img = sourceImage;
+        _cachedOriented.rot = config.rotation || 0;
+        _cachedOriented.flipX = !!config.flipX;
+        _cachedOriented.flipY = !!config.flipY;
+    }
+    const orientedCanvas = _cachedOriented.canvas;
 
     // 4. Smart Crop & Framing (cover-fit + zoom + pan; Polaroid reserves bottom white caption strip)
     const isPolaroid = config.aspectPreset === 'polaroid';
@@ -945,25 +959,31 @@ function processSourceImage(preserveUserEdits = true, forceFromSource = false) {
         ctx.restore();
     }
 
-    // 5. Read pixels & apply EDGE-PRESERVING BILATERAL FIRST (never blur before bilateral!)
+    // 5. Read pixels & apply EDGE-PRESERVING FILTERS + OPTIONAL CLAHE & REAL PRESERVE EYES
     let imgData = ctx.getImageData(0, 0, targetCols, targetRows);
     let data = imgData.data;
+    const origForEyes = config.preserveEyes ? new Uint8ClampedArray(data) : null;
+
+    if (config.claheStrength && config.claheStrength > 0) {
+        applyClaheLuminanceRGB(data, targetCols, targetRows, 2.4, Math.min(1, config.claheStrength / 100));
+    }
 
     if (config.bilateralEdgeLock && config.smoothing > 0) {
         const bRad = config.smoothing >= 4 ? 2 : 1;
         const bSigma = 22 + config.smoothing * 7;
         applyBilateralFilterRGB(data, targetCols, targetRows, bRad, bSigma);
-    } else if (config.smoothing > 1) {
-        // Safe offscreen Gaussian blur (never draws canvas onto itself!)
+    } else if (config.smoothing > 0) {
+        // Safe offscreen Gaussian blur (handles smoothing = 1 too + frees backing store!)
         const tmpBlur = document.createElement('canvas');
         tmpBlur.width = targetCols;
         tmpBlur.height = targetRows;
         const tbCtx = tmpBlur.getContext('2d');
         tbCtx.putImageData(imgData, 0, 0);
         ctx.save();
-        ctx.filter = `blur(${((config.smoothing - 1) * 0.42).toFixed(2)}px)`;
+        ctx.filter = `blur(${(config.smoothing * 0.38).toFixed(2)}px)`;
         ctx.drawImage(tmpBlur, 0, 0);
         ctx.restore();
+        tmpBlur.width = 0; tmpBlur.height = 0;
         imgData = ctx.getImageData(0, 0, targetCols, targetRows);
         data = imgData.data;
     }
@@ -973,6 +993,9 @@ function processSourceImage(preserveUserEdits = true, forceFromSource = false) {
     }
     if (config.despeckleRadius > 0) {
         applyDespeckleFilterRGB(data, targetCols, targetRows, config.despeckleRadius);
+    }
+    if (config.preserveEyes && origForEyes) {
+        applyPreserveEyesProtection(data, origForEyes, targetCols, targetRows);
     }
 
     bufferWidth = targetCols;
@@ -995,7 +1018,6 @@ function processSourceImage(preserveUserEdits = true, forceFromSource = false) {
     const contrastF = (259 * (config.contrast + 255)) / (255 * (259 - config.contrast));
     const gammaVal = Math.max(0.35, Math.min(2.5, config.gamma || 1.0));
     const invGamma = 1.0 / gammaVal;
-    // Fixed: shadowLift maps 0..40% directly to 0.00..0.40 (matching slider UI label)
     const minNorm = Math.max(0, Math.min(0.45, (config.shadowLift || 0) / 100));
     const maxNorm = Math.max(minNorm + 0.12, Math.min(1.0, (config.highlightCeiling !== undefined ? config.highlightCeiling : 100) / 100));
     const vibranceF = (config.vibrance || 0) / 100;
@@ -1008,7 +1030,6 @@ function processSourceImage(preserveUserEdits = true, forceFromSource = false) {
             const i = pIdx * 4;
             let r = data[i], g = data[i + 1], b = data[i + 2];
 
-            // Universal center/chroma Subject Pop (works on ANY photo & respects negative sign!)
             if (Math.abs(popFactor) > 0.01) {
                 const nx = (x / Math.max(1, targetCols - 1)) * 2 - 1;
                 const centerWeight = Math.max(0, 1.0 - (nx * nx + ny * ny) * 0.65);
@@ -1021,12 +1042,10 @@ function processSourceImage(preserveUserEdits = true, forceFromSource = false) {
                 b = Math.max(0, Math.min(255, b * boost));
             }
 
-            // Brightness & Contrast
             r = Math.max(0, Math.min(255, contrastF * (r - 128) + 128 + brightOff));
             g = Math.max(0, Math.min(255, contrastF * (g - 128) + 128 + brightOff));
             b = Math.max(0, Math.min(255, contrastF * (b - 128) + 128 + brightOff));
 
-            // Vibrance (Boosts muted tones cleanly without clipping saturated channels)
             if (Math.abs(vibranceF) > 0.01) {
                 const maxC = Math.max(r, g, b);
                 const avgC = (r + g + b) / 3.0;
@@ -1037,16 +1056,14 @@ function processSourceImage(preserveUserEdits = true, forceFromSource = false) {
                 b = Math.max(0, Math.min(255, avgC + (b - avgC) * (1 + amt)));
             }
 
-            // Perceptual Luminance + Gamma + Smooth Tone Curve
-            let lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0;
             if (config.invert) {
-                lum = 1.0 - lum;
                 r = 255 - r; g = 255 - g; b = 255 - b;
             }
+            const origLum = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0;
+            let lum = origLum;
             if (Math.abs(gammaVal - 1.0) > 0.01) {
                 lum = Math.pow(Math.max(0, Math.min(1, lum)), invGamma);
             }
-            // Smooth Hermite S-curve shadow lift & highlight ceiling
             if (minNorm > 0.001 || maxNorm < 0.999) {
                 const clamped = Math.max(0, Math.min(1, lum));
                 const soft = clamped * clamped * (3 - 2 * clamped);
@@ -1054,6 +1071,21 @@ function processSourceImage(preserveUserEdits = true, forceFromSource = false) {
                 lum = minNorm + curved * (maxNorm - minNorm);
             }
             lum = Math.max(0, Math.min(1, lum));
+
+            // Apply tone curve consistently to RGB colorDataBuffer too (fixes Gamma/ShadowLift desync in Chromatic & Worker!)
+            if (Math.abs(lum - origLum) > 0.003) {
+                if (origLum > 0.015) {
+                    const scale = Math.max(0.1, Math.min(3.5, lum / origLum));
+                    r = Math.max(0, Math.min(255, r * scale));
+                    g = Math.max(0, Math.min(255, g * scale));
+                    b = Math.max(0, Math.min(255, b * scale));
+                } else {
+                    const lift = lum * 255;
+                    r = Math.max(0, Math.min(255, lift));
+                    g = Math.max(0, Math.min(255, lift));
+                    b = Math.max(0, Math.min(255, lift));
+                }
+            }
 
             heightDataBuffer[pIdx] = lum;
             colorDataBuffer[i] = Math.round(r);
@@ -1096,7 +1128,7 @@ function processSourceImage(preserveUserEdits = true, forceFromSource = false) {
         if (typeof syncProcessedCanvasFromBuffer === 'function') syncProcessedCanvasFromBuffer();
     }
 
-    // 7. Re-apply non-destructive overlays (QR, Soundwave, etc.) cleanly on top!
+    // 7. Re-apply non-destructive overlays (QR, Soundwave) cleanly on top
     if (activeQRStamp && typeof applyActiveQRStampToBuffers === 'function') {
         applyActiveQRStampToBuffers();
     }
@@ -1104,13 +1136,19 @@ function processSourceImage(preserveUserEdits = true, forceFromSource = false) {
         applyActiveSoundwaveToBuffers();
     }
 
-    // 8. Build exterior-connected background mask for safe Photo Mode die-cut removal
-    rebuildBgExteriorVoidMask(targetCols, targetRows);
-    // Recompute Smart AI Subject Cutout mask if active
+    // 8. Only build exterior-connected BG void mask when removeCanvasBg is actually enabled!
+    if (config.removeCanvasBg && !isDrawingTemplateActive) {
+        rebuildBgExteriorVoidMask(targetCols, targetRows);
+    } else {
+        bgExteriorVoidMask = null;
+    }
     if (config.smartCutoutActive && !isDrawingTemplateActive) {
         computeSmartAISubjectMask(targetCols, targetRows);
     } else {
         smartCutoutMask = null;
+    }
+    if (config.dualRevealEnabled && nightRevealImage) {
+        rebuildNightRevealBuffer(targetCols, targetRows);
     }
 
     lastProcessedMeta = {
@@ -1127,7 +1165,7 @@ function processSourceImage(preserveUserEdits = true, forceFromSource = false) {
 }
 
 // ==========================================
-// IMAGE PARAMS & TRANSFORMS
+// IMAGE PARAMS & TRANSFORMS (rAF-THROTTLED — ZERO SLIDER LAG!)
 // ==========================================
 
 function updateImageParams() {
@@ -1135,6 +1173,8 @@ function updateImageParams() {
     const cEl = document.getElementById('slider-contrast');
     const sEl = document.getElementById('slider-smoothing');
     const dEl = document.getElementById('slider-dithering');
+    const prevBright = config.brightness, prevCont = config.contrast, prevSmooth = config.smoothing;
+
     if (bEl) config.brightness = parseInt(bEl.value, 10);
     if (cEl) config.contrast = parseInt(cEl.value, 10);
     if (sEl) config.smoothing = parseInt(sEl.value, 10);
@@ -1144,13 +1184,19 @@ function updateImageParams() {
     const vc = document.getElementById('val-contrast');
     const vs = document.getElementById('val-smoothing');
     const vd = document.getElementById('val-dithering');
-    if (vb) vb.innerText = config.brightness;
-    if (vc) vc.innerText = config.contrast;
+    if (vb) vb.innerText = (config.brightness > 0 ? '+' : '') + config.brightness;
+    if (vc) vc.innerText = (config.contrast > 0 ? '+' : '') + config.contrast;
     if (vs) vs.innerText = config.smoothing;
     if (vd) vd.innerText = config.opticalDithering + '%';
 
-    processSourceImage(true, false);
-    requestMeshUpdate();
+    const needsImageReprocess = (config.brightness !== prevBright || config.contrast !== prevCont || config.smoothing !== prevSmooth);
+    if (_imgPipelineRafId) cancelAnimationFrame(_imgPipelineRafId);
+    _imgPipelineRafId = requestAnimationFrame(() => {
+        _imgPipelineRafId = 0;
+        if (needsImageReprocess) processSourceImage(true, false);
+        else if (typeof render2DEditorPreview === 'function' && centerViewMode === '2d') render2DEditorPreview();
+        requestMeshUpdate();
+    });
 }
 
 function rotateImage() {
@@ -1342,7 +1388,7 @@ function isOutsideOutlineShape(nx, ny, shape, aspectRatio = null) {
     if (shape === 'arch') {
         if (Math.abs(nx) > 0.96 || ny < -0.96) return true;
         if (ny > 0.0) {
-            return (nx * nx + ny * ny) > 0.96;
+            return (nx * nx + ny * ny) > (0.96 * 0.96);
         }
         return false;
     }
@@ -1350,7 +1396,7 @@ function isOutsideOutlineShape(nx, ny, shape, aspectRatio = null) {
 }
 
 // Canonical per-pixel cutout test: (colIdx, rowIdx, w, h, bgRgb, baseRgbCache)
-// Protects active QR/Soundwave areas from die-cut perforation, and uses exterior BFS mask in Photo Mode!
+// Protects active QR/Soundwave areas BEFORE drilled cutouts and Smart AI Cutout!
 function isPixelCutoutVoid(colIdx, rowIdx, w, h, bgRgb, baseRgbCache = null) {
     const pIdx = rowIdx * w + colIdx;
     const u = colIdx / Math.max(1, w - 1);
@@ -1359,25 +1405,19 @@ function isPixelCutoutVoid(colIdx, rowIdx, w, h, bgRgb, baseRgbCache = null) {
     const ny = 1.0 - v * 2.0;
 
     if (isOutsideOutlineShape(nx, ny, config.outlineShape)) return true;
+
+    const inQR = activeQRStamp && u >= activeQRStamp.u0 && u <= activeQRStamp.u1 && v >= activeQRStamp.v0 && v <= activeQRStamp.v1;
+    const inWave = activeSoundwave && u >= activeSoundwave.u0 && u <= activeSoundwave.u1 && v >= activeSoundwave.v0 && v <= activeSoundwave.v1;
+    if (inQR || inWave) return false;
+
     if (cutoutMaskBuffer && cutoutMaskBuffer[pIdx] === 1) return true;
 
     // Smart AI Subject Cutout (Die-Cut Silhouette mode — works even on textured/multi-color backgrounds!)
     if (config.smartCutoutActive && config.smartCutoutMode !== 'flatten' && smartCutoutMask && smartCutoutMask.length > pIdx) {
-        // Protect QR Code & Soundwave zones
-        const inQR = activeQRStamp && u >= activeQRStamp.u0 && u <= activeQRStamp.u1 && v >= activeQRStamp.v0 && v <= activeQRStamp.v1;
-        const inWave = activeSoundwave && u >= activeSoundwave.u0 && u <= activeSoundwave.u1 && v >= activeSoundwave.v0 && v <= activeSoundwave.v1;
-        if (!inQR && !inWave && smartCutoutMask[pIdx] === 1) return true;
+        if (smartCutoutMask[pIdx] === 1) return true;
     }
 
     if (!config.removeCanvasBg) return false;
-
-    // Protect active QR Code & Soundwave zones from being punched out in Model-Only mode
-    if (activeQRStamp && u >= activeQRStamp.u0 && u <= activeQRStamp.u1 && v >= activeQRStamp.v0 && v <= activeQRStamp.v1) {
-        return false;
-    }
-    if (activeSoundwave && u >= activeSoundwave.u0 && u <= activeSoundwave.u1 && v >= activeSoundwave.v0 && v <= activeSoundwave.v1) {
-        return false;
-    }
 
     if (filamentSlotBuffer && filamentSlotBuffer[pIdx] === 0) {
         return true;
@@ -1411,34 +1451,9 @@ function isPixelCutoutVoid(colIdx, rowIdx, w, h, bgRgb, baseRgbCache = null) {
     return false;
 }
 
-// Maps planar (x, y, z) onto Curved Arc / Half-Cylinder / 360° Cylinder.
-// When zUpExport === true (STL / 3MF export), outputs Z-up standing upright with base resting at Z = 0!
+// Single Source of Truth right-handed curved topography transform (det = +1, unmirrored!)
 function applyTopographyVertex(x, y, z, w, h, topo, zUpExport = false) {
-    if (!topo || topo === 'flat') return [x, y, z];
-
-    let angleSpan = Math.PI * 0.44;
-    if (topo === 'half_cyl') angleSpan = Math.PI;
-    else if (topo === 'cylinder') angleSpan = Math.PI * 2.0;
-
-    const R = w / angleSpan;
-    const theta = (x / w) * angleSpan;
-    const rEff = R + z;
-
-    if (zUpExport) {
-        // Standing upright on Z=0 build plate: vertical height y -> Z in [0, h]
-        const outX = rEff * Math.sin(theta);
-        const outY = (topo === 'cylinder')
-            ? (rEff * Math.cos(theta))
-            : (rEff * Math.cos(theta) - R);
-        const outZ = y + h * 0.5;
-        return [outX, outY, outZ];
-    }
-
-    // Three.js viewport preview coordinates (Y-up centered)
-    if (topo === 'cylinder') {
-        return [rEff * Math.sin(theta), y, rEff * Math.cos(theta)];
-    }
-    return [rEff * Math.sin(theta), y, rEff * Math.cos(theta) - R];
+    return OpticalCore.applyTopographyVertex(x, y, z, w, h, topo, zUpExport);
 }
 
 function computeBorderBackgroundRGB(cBuf, w, h) {
@@ -1496,21 +1511,23 @@ function sampleActiveSoundwave(u, v) {
     const centerDist = Math.abs(lv - 0.5) * 2;
 
     if (style === 'heartbeat' || preset === 'heartbeat') {
+        // Exact point-to-segment distance along the piecewise linear ECG waveform (crisp diagonal QRS lines, ZERO blocky pillars!)
         const idxF = innerU * (bars.length - 1);
         const i0 = Math.floor(idxF);
         const i1 = Math.min(bars.length - 1, i0 + 1);
         const t = idxF - i0;
-        const amp = bars[i0] * (1 - t) + bars[i1] * t;
-        // Signed ECG deflection around center line (lv = 0.5)
-        const targetV = 0.5 - (amp - 0.22) * 0.62;
-        if (Math.abs(lv - targetV) < 0.075) return true;
-        // Connect vertical QRS spikes smoothly between adjacent sample points
-        const prevTarget = 0.5 - (bars[i0] - 0.22) * 0.62;
-        const nextTarget = 0.5 - (bars[i1] - 0.22) * 0.62;
-        const minV = Math.min(prevTarget, nextTarget) - 0.045;
-        const maxV = Math.max(prevTarget, nextTarget) + 0.045;
-        if (lv >= minV && lv <= maxV) return true;
-        return false;
+        const v0 = 0.56 - (bars[i0] - 0.16) * 0.58;
+        const v1 = 0.56 - (bars[i1] - 0.16) * 0.58;
+        // Distance from (t, lv) to segment (0, v0)->(1, v1) scaled to uniform aspect ratio
+        const du = 1.0 / Math.max(1, bars.length - 1);
+        const segDx = du * 3.8; // compensate pill width:height (~3.8:1)
+        const segDy = v1 - v0;
+        const px = t * segDx;
+        const py = lv - v0;
+        const lenSq = segDx * segDx + segDy * segDy;
+        const proj = lenSq > 1e-8 ? Math.max(0, Math.min(1, (px * segDx + py * segDy) / lenSq)) : 0;
+        const dist = Math.hypot(px - proj * segDx, py - proj * segDy);
+        return dist <= 0.068;
     }
 
     const barCount = bars.length;
@@ -1721,21 +1738,29 @@ function populateSampleThumbnails() {
     });
 }
 
-function loadSample(type) {
+function loadSample(type, opts = {}) {
+    const reqSeq = ++_uploadRequestSeq;
+    const preserveShared = !!(opts && opts.preserveShared);
+    const savedSharedFilaments = preserveShared ? filaments.map(f => ({ ...f })) : null;
+    const savedSharedW = preserveShared ? config.width : null;
+    const savedSharedH = preserveShared ? config.height : null;
+
     const offCanvas = document.createElement('canvas');
     offCanvas.width = 420;
     offCanvas.height = 420;
     drawSampleGraphic(offCanvas.getContext('2d'), 420, 420, type);
     const dataUrl = offCanvas.toDataURL('image/png');
+    offCanvas.width = 0; offCanvas.height = 0;
     const img = new Image();
     img.onload = () => {
+        if (reqSeq !== _uploadRequestSeq) return;
         sourceImage = img;
+        _cachedOriented.img = null;
         syncSourceCanvasFromImage(img);
         isDrawingTemplateActive = false;
         studioMode = 'photo';
         savedPhotoStateBackup = null;
-    // Re-set rotation cleanly on sample load
-    config.rotation = 0;
+        config.rotation = 0;
         config.flipX = false;
         config.flipY = false;
         config.cropZoom = 1.0;
@@ -1752,14 +1777,17 @@ function loadSample(type) {
         if (typeof resetEditHistory === 'function') resetEditHistory();
         if (typeof syncRemoveCanvasUI === 'function') syncRemoveCanvasUI();
 
-        if (config.aspectPreset === 'auto') {
+        if (preserveShared && savedSharedW && savedSharedH) {
+            config.width = savedSharedW;
+            config.height = savedSharedH;
+        } else if (config.aspectPreset === 'auto') {
             config.width = 140;
             config.height = 140;
-            const inW = document.getElementById('input-width');
-            const inH = document.getElementById('input-height');
-            if (inW) inW.value = 140;
-            if (inH) inH.value = 140;
         }
+        const inW = document.getElementById('input-width');
+        const inH = document.getElementById('input-height');
+        if (inW) inW.value = config.width;
+        if (inH) inH.value = config.height;
 
         const thumb = document.getElementById('source-thumb-preview');
         if (thumb) thumb.src = dataUrl;
@@ -1771,7 +1799,12 @@ function loadSample(type) {
         processSourceImage(false, true);
         if (typeof generateAIPalettesFromImage === 'function') generateAIPalettesFromImage();
 
-        if (type === 'tiger') {
+        if (preserveShared && savedSharedFilaments && savedSharedFilaments.length >= 2) {
+            filaments = savedSharedFilaments;
+            if (typeof renderFilamentStackUI === 'function') renderFilamentStackUI();
+            if (typeof updateFilamentSwatchesUI === 'function') updateFilamentSwatchesUI();
+            requestMeshUpdate(true);
+        } else if (type === 'tiger') {
             filaments = [
                 { name: 'Black (Base)', color: '#111827', td: 0.6, startPct: 0.00 },
                 { name: 'Forest Green', color: '#14532d', td: 1.5, startPct: 0.24 },
@@ -1782,7 +1815,6 @@ function loadSample(type) {
             if (typeof renderFilamentStackUI === 'function') renderFilamentStackUI();
             requestMeshUpdate(true);
         } else if (typeof applyAIPalette === 'function') {
-            // FIXED: non-tiger samples immediately get their optimal extracted palette!
             applyAIPalette(0);
             requestMeshUpdate(true);
         } else {
@@ -1791,6 +1823,7 @@ function loadSample(type) {
 
         if (typeof renderSplitCompareSource === 'function' && isSplitCompareMode) renderSplitCompareSource();
         if (typeof render2DEditorPreview === 'function' && centerViewMode === '2d') render2DEditorPreview();
+        if (typeof opts.onDone === 'function') opts.onDone();
     };
     img.src = dataUrl;
 }
@@ -1873,7 +1906,7 @@ function computeSmartAISubjectMask(w, h) {
 
     // 3. Edge-Aware Multi-Cluster LAB Flood Fill from all 4 outer edges
     const bgMask = new Uint8Array(N);
-    const visited = new Uint8Array(N);
+    const attempts = new Uint8Array(N);
     const queue = new Int32Array(N);
     let qHead = 0, qTail = 0;
 
@@ -1895,9 +1928,9 @@ function computeSmartAISubjectMask(w, h) {
 
     const trySeed = (x, y) => {
         const p = y * w + x;
-        if (visited[p]) return;
+        if (bgMask[p] || attempts[p] >= 2) return;
         if (userEditMaskBuffer && userEditMaskBuffer[p] === 1) return;
-        visited[p] = 1;
+        attempts[p]++;
         const i4 = p * 4;
         if (minDistToBorderClusters(colorDataBuffer[i4], colorDataBuffer[i4 + 1], colorDataBuffer[i4 + 2]) <= baseLabThresh * 1.15) {
             bgMask[p] = 1;
@@ -1909,26 +1942,29 @@ function computeSmartAISubjectMask(w, h) {
     for (let y = 1; y < h - 1; y++) { trySeed(0, y); trySeed(w - 1, y); }
 
     const tryStep = (np, pr, pg, pb) => {
-        if (visited[np]) return;
+        if (bgMask[np] || attempts[np] >= 2) return;
         if (userEditMaskBuffer && userEditMaskBuffer[np] === 1) return;
-        visited[np] = 1;
-        const nx = (np % w) / Math.max(1, w - 1) * 2 - 1;
-        const ny = ((np / w) | 0) / Math.max(1, h - 1) * 2 - 1;
-        // Center-prior protection: require tighter background confidence inside central subject zone
-        const centerDist = Math.hypot(nx, ny);
-        const centerFactor = centerDist < 0.55 ? 0.78 : 1.0;
-
         const i4 = np * 4;
         const r = colorDataBuffer[i4], g = colorDataBuffer[i4 + 1], b = colorDataBuffer[i4 + 2];
         const localDiffSq = (r - pr) ** 2 + (g - pg) ** 2 + (b - pb) ** 2;
-        if (edgeBuf[np] > edgeStopThresh && localDiffSq > localStepThreshSq * 0.45) return;
+        if (edgeBuf[np] > edgeStopThresh && localDiffSq > localStepThreshSq * 0.45) {
+            // Do NOT permanently block from smoother side neighbors (only increment attempt!)
+            attempts[np]++;
+            return;
+        }
+        attempts[np] = 2;
+        const nx = (np % w) / Math.max(1, w - 1) * 2 - 1;
+        const ny = ((np / w) | 0) / Math.max(1, h - 1) * 2 - 1;
+        const centerDist = Math.hypot(nx, ny);
+        const centerFactor = centerDist < 0.55 ? 0.78 : 1.0;
 
         const labDist = minDistToBorderClusters(r, g, b);
         if (labDist <= baseLabThresh * centerFactor || (localDiffSq <= localStepThreshSq * 0.42 && labDist <= baseLabThresh * 1.32 * centerFactor)) {
             bgMask[np] = 1;
-            queue[qTail++] = np;
+            queue[qTail++] = p_safe(np, N);
         }
     };
+    function p_safe(v, maxN) { return v < maxN ? v : 0; }
 
     while (qHead < qTail) {
         const p = queue[qHead++];
@@ -2001,8 +2037,12 @@ function updateSmartCutoutParams() {
     if (sel) config.smartCutoutMode = sel.value || 'diecut';
     syncSmartCutoutUI();
     if (config.smartCutoutActive) {
-        computeSmartAISubjectMask(processedCanvas.width || bufferWidth, processedCanvas.height || bufferHeight);
-        if (typeof render2DEditorPreview === 'function' && centerViewMode === '2d') render2DEditorPreview();
-        requestMeshUpdate();
+        if (_cutoutPipelineRafId) cancelAnimationFrame(_cutoutPipelineRafId);
+        _cutoutPipelineRafId = requestAnimationFrame(() => {
+            _cutoutPipelineRafId = 0;
+            computeSmartAISubjectMask(processedCanvas.width || bufferWidth, processedCanvas.height || bufferHeight);
+            if (typeof render2DEditorPreview === 'function' && centerViewMode === '2d') render2DEditorPreview();
+            requestMeshUpdate();
+        });
     }
 }

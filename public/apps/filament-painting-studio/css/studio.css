@@ -38,6 +38,7 @@ body {
     overflow: hidden;
     width: 100vw;
     height: 100vh;
+    height: 100dvh;
     display: flex;
     flex-direction: column;
 }
@@ -557,8 +558,8 @@ select option,
 /* Viewport HUD Overlays */
 .viewport-hud {
     position: absolute;
-    top: 14px;
-    left: 14px;
+    top: 56px;
+    left: 12px;
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -585,7 +586,7 @@ select option,
 /* Live 3D Virtual Slicer HUD Bar */
 .viewport-slicer-hud {
     position: absolute;
-    bottom: 58px;
+    bottom: 54px;
     left: 50%;
     transform: translateX(-50%);
     background: rgba(15, 23, 42, 0.92);
@@ -622,16 +623,24 @@ select option,
 
 .viewport-controls-hud {
     position: absolute;
-    bottom: 14px;
+    bottom: 10px;
     left: 50%;
     transform: translateX(-50%);
     display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 6px;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: safe center;
+    gap: 5px;
     z-index: 30;
     width: max-content;
-    max-width: 96%;
+    max-width: calc(100% - 20px);
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    padding: 2px 4px;
+}
+.viewport-controls-hud::-webkit-scrollbar {
+    display: none;
 }
 
 .btn-hud {
@@ -639,15 +648,17 @@ select option,
     backdrop-filter: blur(12px);
     border: 1px solid rgba(255, 255, 255, 0.14);
     color: #fff;
-    padding: 6px 11px;
+    padding: 5px 8px;
     border-radius: 8px;
-    font-size: 0.74rem;
+    font-size: 0.71rem;
     font-weight: 600;
     cursor: pointer;
     transition: all 0.2s;
     display: flex;
     align-items: center;
-    gap: 5px;
+    gap: 4px;
+    white-space: nowrap;
+    flex-shrink: 0;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
 }
 
@@ -665,11 +676,14 @@ select option,
     left: 0;
     width: 100vw;
     height: 100vh;
+    height: 100dvh;
     background: rgba(0, 0, 0, 0.8);
     backdrop-filter: blur(8px);
     display: none;
     align-items: center;
     justify-content: center;
+    padding: 12px;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
     z-index: 1200;
 }
 
@@ -803,8 +817,10 @@ select option,
     gap: 9px;
     box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
     transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-    z-index: 1000;
+    z-index: 200000 !important;
     pointer-events: none;
+    max-width: calc(100vw - 24px);
+    text-align: center;
 }
 
 .toast.show {
@@ -855,7 +871,7 @@ select option,
     left: 50%;
     transform: translateX(-50%);
     display: flex;
-    gap: 5px;
+    gap: 4px;
     background: rgba(15, 23, 42, 0.92);
     backdrop-filter: blur(14px);
     padding: 4px;
@@ -863,19 +879,26 @@ select option,
     border: 1px solid var(--border-panel);
     z-index: 65;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    max-width: calc(100% - 20px);
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+.viewport-mode-tabs::-webkit-scrollbar {
+    display: none;
 }
 .viewport-tab-btn {
-    padding: 5px 12px;
+    padding: 4px 10px;
     border-radius: 20px;
     border: 1px solid transparent;
     background: transparent;
     color: var(--text-sub);
-    font-size: 0.73rem;
+    font-size: 0.71rem;
     font-weight: 600;
     cursor: pointer;
     display: flex;
     align-items: center;
-    gap: 5px;
+    gap: 4px;
     white-space: nowrap;
     flex-shrink: 0;
     transition: all 0.2s;
@@ -1252,7 +1275,7 @@ select option,
     z-index: 22;
 }
 #split-compare-overlay .split-badge:first-of-type {
-    top: 136px;
+    top: 184px;
 }
 
 /* Ultra-Quality Suite Card in Section 2 */
@@ -1407,7 +1430,8 @@ select option,
    ═══════════════════════════════════════════════════════════════ */
 header {
     gap: 10px;
-    overflow: hidden;
+    overflow: visible;
+    position: relative;
 }
 .brand {
     min-width: 0;
@@ -1568,35 +1592,40 @@ body.workspace-quick .quick-step-badge {
 .raking-hud-pill {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
     background: rgba(15, 23, 42, 0.92);
     border: 1px solid rgba(251, 191, 36, 0.35);
     border-radius: 8px;
-    padding: 3px 8px;
-    font-size: 0.68rem;
+    padding: 2px 6px;
+    font-size: 0.67rem;
     color: #fde68a;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 .raking-hud-pill input[type="range"] {
-    width: 46px;
+    width: 38px;
     margin: 0;
 }
 
 /* My Spool Rack Modal Grid */
 .spool-rack-grid {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 7px;
     max-height: 310px;
     overflow-y: auto;
-    padding-right: 4px;
+    overflow-x: hidden;
+    padding-right: 8px;
 }
 @media (max-width: 600px) {
-    .spool-rack-grid { grid-template-columns: 1fr; }
+    .spool-rack-grid { grid-template-columns: minmax(0, 1fr); }
 }
 .spool-rack-item {
     display: flex;
     align-items: center;
     gap: 8px;
+    min-width: 0;
+    overflow: hidden;
     background: rgba(255, 255, 255, 0.03);
     border: 1px solid var(--border-panel);
     border-radius: 8px;
@@ -1618,6 +1647,10 @@ body.workspace-quick .quick-step-badge {
     border-radius: 6px;
     border: 1.5px solid rgba(255, 255, 255, 0.35);
     flex-shrink: 0;
+}
+.spool-rack-item > div {
+    min-width: 0;
+    overflow: hidden;
 }
 
 /* 4K Studio Gallery Mockup Scene Cards */
@@ -1795,6 +1828,85 @@ body.workspace-quick .quick-step-badge {
     font-size: 0.66rem;
 }
 
+/* v5.0 Mobile More Menu, Mixing Palette Wheel & Preflight Styles */
+.mobile-more-wrap {
+    display: none;
+    position: relative;
+}
+.mobile-more-menu {
+    display: none;
+    position: fixed;
+    top: 56px;
+    right: 8px;
+    min-width: 204px;
+    max-width: calc(100vw - 16px);
+    max-height: calc(100dvh - 70px);
+    overflow-y: auto;
+    background: rgba(12, 19, 34, 0.98);
+    backdrop-filter: blur(16px);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 12px;
+    padding: 6px;
+    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.85);
+    z-index: 5000;
+    flex-direction: column;
+    gap: 4px;
+}
+.mobile-more-menu.open {
+    display: flex;
+}
+.mobile-more-menu button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    text-align: left;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #f8fafc;
+    border-radius: 8px;
+    padding: 9px 11px;
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.mobile-more-menu button:hover {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: rgba(56, 189, 248, 0.45);
+}
+.mix-wheel-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 6px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.05);
+    color: #e2e8f0;
+    font-size: 0.64rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.12s ease;
+}
+.mix-wheel-chip:hover {
+    transform: translateY(-1px);
+    border-color: #38bdf8;
+}
+.btn-icon-mini {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #cbd5e1;
+    border-radius: 5px;
+    cursor: pointer;
+    line-height: 1.1;
+}
+.btn-icon-mini:hover {
+    background: rgba(56, 189, 248, 0.2);
+    border-color: rgba(56, 189, 248, 0.5);
+    color: #fff;
+}
+
 /* Responsive Laptop Header (ZERO Overflow on 1280px–1536px!) */
 @media (max-width: 1540px) {
     header { padding: 0 12px; }
@@ -1803,7 +1915,7 @@ body.workspace-quick .quick-step-badge {
     .back-to-studios { margin-right: 4px; padding: 6px 10px; }
     .header-actions .btn-top { padding: 6px 8px; font-size: 0.74rem; gap: 4px; }
 }
-@media (max-width: 1260px) {
+@media (max-width: 1360px) {
     .brand-badge { display: none; }
     .header-actions .btn-collapse-label span[data-i18n] { display: none; }
     .panel-left { width: 410px; }
@@ -1814,8 +1926,8 @@ body.workspace-quick .quick-step-badge {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   📱 COMPREHENSIVE MOBILE RESPONSIVE ENGINE (<= 900px)
-   Strictly isolated to mobile screens: desktop is 100% untouched.
+   📱 COMPREHENSIVE MOBILE-FIRST RESPONSIVE ENGINE (<= 900px)
+   Zero header clipping at 375px, zero HUD overlaps, 100dvh & safe-area!
    ═══════════════════════════════════════════════════════════════ */
 .mobile-view-bar { display: none; }
 
@@ -1823,13 +1935,14 @@ body.workspace-quick .quick-step-badge {
     header {
         height: 52px;
         padding: 0 8px;
-        gap: 5px;
+        gap: 6px;
     }
     #back-btn {
-        padding: 5px 7px;
+        padding: 6px 8px;
         font-size: 0.72rem;
         gap: 3px;
         margin-right: 0;
+        min-height: 36px;
     }
     #back-btn span[data-i18n] {
         display: none;
@@ -1841,33 +1954,38 @@ body.workspace-quick .quick-step-badge {
         display: none;
     }
     .brand-title {
-        font-size: 0.86rem;
+        font-size: 0.85rem;
         white-space: nowrap;
-        max-width: 115px;
+        max-width: 145px;
     }
     .brand-sub {
         display: none !important;
     }
     .header-actions {
-        gap: 4px;
+        gap: 5px;
     }
     .lang-switch {
         padding: 2px;
     }
     .lang-btn {
-        padding: 3px 5px;
+        padding: 4px 6px;
         font-size: 0.68rem;
     }
     .header-actions .btn-top {
-        padding: 5px 7px;
+        padding: 6px 8px;
         font-size: 0.72rem;
+        min-height: 36px;
     }
-    /* Hide secondary header button text on mobile */
-    .header-actions .btn-top:not(.btn-export-main) span[data-i18n] {
+    /* Collapse secondary desktop buttons cleanly into the ⋯ Tools drawer on mobile! */
+    .header-actions .btn-top-icon,
+    .header-actions .btn-collapse-label {
         display: none !important;
     }
+    .mobile-more-wrap {
+        display: block;
+    }
     .btn-export-main {
-        padding: 6px 9px !important;
+        padding: 6px 10px !important;
         font-size: 0.74rem !important;
     }
     .btn-export-main span {
@@ -1880,17 +1998,18 @@ body.workspace-quick .quick-step-badge {
     .workspace {
         flex-direction: column;
         height: calc(100vh - 52px);
+        height: calc(100dvh - 52px);
         position: relative;
     }
 
     .mobile-view-bar {
         display: flex !important;
         position: fixed;
-        bottom: 12px;
+        bottom: calc(10px + env(safe-area-inset-bottom, 0px));
         left: 50%;
         transform: translateX(-50%);
         z-index: 999;
-        background: rgba(10, 15, 26, 0.95);
+        background: rgba(10, 15, 26, 0.96);
         backdrop-filter: blur(16px);
         border: 1px solid rgba(56, 189, 248, 0.45);
         border-radius: 30px;
@@ -1902,7 +2021,8 @@ body.workspace-quick .quick-step-badge {
         background: transparent;
         border: none;
         color: #94a3b8;
-        padding: 8px 16px;
+        padding: 9px 16px;
+        min-height: 38px;
         border-radius: 24px;
         font-size: 0.78rem;
         font-weight: 700;
@@ -1927,14 +2047,14 @@ body.workspace-quick .quick-step-badge {
         height: 100% !important;
         overflow-y: auto !important;
         -webkit-overflow-scrolling: touch;
-        padding-bottom: 80px !important;
+        padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px)) !important;
         border-right: none !important;
     }
     body.mobile-view-panel .viewport-container {
         display: none !important;
     }
 
-    /* State 2: 3D Canvas View */
+    /* State 2: 3D / 2D Canvas View */
     body.mobile-view-canvas .panel-left {
         display: none !important;
     }
@@ -1945,7 +2065,7 @@ body.workspace-quick .quick-step-badge {
         position: relative;
     }
 
-    /* Responsive Overlays in 3D Canvas View on Mobile */
+    /* Responsive Overlays in 3D Canvas View on Mobile (Zero collisions!) */
     .viewport-mode-tabs {
         top: 8px !important;
         left: 50% !important;
@@ -1959,49 +2079,109 @@ body.workspace-quick .quick-step-badge {
         box-shadow: 0 4px 16px rgba(0,0,0,0.5) !important;
     }
     .viewport-tab-btn {
-        padding: 4px 10px !important;
+        padding: 5px 10px !important;
         font-size: 0.7rem !important;
     }
+    .viewport-hud {
+        top: 52px !important;
+        left: 8px !important;
+        max-width: calc(100vw - 16px) !important;
+    }
+    .viewport-hud .hud-card {
+        padding: 6px 9px !important;
+        font-size: 0.67rem !important;
+    }
     .viewport-slicer-hud {
-        bottom: 112px !important;
+        bottom: calc(114px + env(safe-area-inset-bottom, 0px)) !important;
         max-width: 95vw !important;
         font-size: 0.7rem !important;
         padding: 4px 10px !important;
     }
     .viewport-controls-hud {
-        bottom: 66px !important;
+        bottom: calc(66px + env(safe-area-inset-bottom, 0px)) !important;
         max-width: 96vw !important;
         gap: 4px !important;
+        flex-wrap: nowrap !important;
+        overflow-x: auto !important;
+        justify-content: flex-start !important;
+        padding: 2px 4px !important;
     }
     .btn-hud {
-        padding: 4px 8px !important;
+        padding: 6px 9px !important;
         font-size: 0.68rem !important;
+        flex-shrink: 0 !important;
     }
 
-    .editor-floating-toolbar {
-        right: 6px !important;
-        top: 56px !important;
-        max-height: calc(100vh - 130px) !important;
-        overflow-y: auto !important;
-        gap: 4px !important;
-        padding: 4px !important;
+    /* 2D Editor Floating Toolbar: clean horizontal scrollable ribbon on mobile! */
+    #editor-2d-wrapper {
+        padding-top: 48px !important;
+        padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+    .editor-top-bars-container {
+        padding: 4px 6px 0 6px !important;
+    }
+    .editor-floating-toolbar,
+    .editor-subbar.active {
+        flex-wrap: nowrap !important;
+        overflow-x: auto !important;
+        scrollbar-width: none !important;
+        -ms-overflow-style: none !important;
+        justify-content: flex-start !important;
+        max-width: 100% !important;
+        width: 100% !important;
+        padding: 5px 8px !important;
+        border-radius: 12px !important;
+        gap: 5px !important;
+    }
+    .editor-floating-toolbar::-webkit-scrollbar,
+    .editor-subbar::-webkit-scrollbar {
+        display: none !important;
     }
     .editor-floating-toolbar .tool-btn {
-        width: 32px !important;
-        height: 32px !important;
-        padding: 4px !important;
+        min-width: 36px !important;
+        height: 36px !important;
+        padding: 5px 7px !important;
         font-size: 0.7rem !important;
+        flex-shrink: 0 !important;
+        justify-content: center !important;
     }
     .editor-floating-toolbar .tool-btn span {
         display: none !important;
     }
 
     .modal-card {
-        width: 95vw !important;
-        max-width: 95vw !important;
-        max-height: 88vh !important;
-        padding: 16px !important;
+        width: 96vw !important;
+        max-width: 96vw !important;
+        max-height: 88dvh !important;
+        padding: 15px !important;
         overflow-y: auto !important;
+    }
+}
+
+/* Extra-Compact Mobile Breakpoints (iPhone SE 375px & narrow phones) */
+@media (max-width: 640px) {
+    .mockup-scene-grid,
+    .cost-kpi-grid {
+        grid-template-columns: 1fr !important;
+    }
+    .cost-inputs-grid {
+        grid-template-columns: repeat(2, 1fr) !important;
+    }
+    .rack-add-grid,
+    .cam-td-save-grid {
+        grid-template-columns: 1fr 1fr !important;
+    }
+}
+@media (max-width: 440px) {
+    .brand-title {
+        display: none !important;
+    }
+    #btn-mobile-more-tools span[data-i18n] {
+        display: none !important;
+    }
+    .btn-export-main {
+        padding: 6px 9px !important;
+        font-size: 0.72rem !important;
     }
 }
 

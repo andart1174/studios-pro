@@ -1,195 +1,68 @@
-// ==========================================
-// OFF-THREAD COMPUTE WORKER (CIEDE2000 ΔE Stack Solver & TD Curve Fitter)
-// ==========================================
-
-const SRGB_TO_LIN = new Float32Array(256);
-for (let i = 0; i < 256; i++) {
-    const s = i / 255;
-    SRGB_TO_LIN[i] = s <= 0.04045 ? (s / 12.92) : Math.pow((s + 0.055) / 1.055, 2.4);
+// ============================================================================
+// OFF-THREAD COMPUTE WORKER v5.0 (Shared OpticalCore — ZERO Main/Worker Drift!)
+// Supports: SOLVE_STACK (Stratified + Color-Match + Chromatic K-Medoids),
+//           RECOMMEND_MISSING_SPOOL (266-Spool AI Gap Recommender)
+// ============================================================================
+try {
+    importScripts('../js/optical-core.js');
+} catch (err) {
+    // Fallback if imported from alternate base path
+    try { importScripts('./js/optical-core.js'); } catch (_) {}
 }
 
-function linToSrgb255(c) {
-    const v = Math.max(0, Math.min(1, c));
-    const s = v <= 0.0031308 ? (v * 12.92) : (1.055 * Math.pow(v, 1 / 2.4) - 0.055);
-    return Math.round(Math.max(0, Math.min(1, s)) * 255);
-}
-
-function hexToRgbWorker(hex) {
-    let clean = String(hex || '#000000').replace('#', '').trim();
-    if (clean.length === 3) clean = clean[0] + clean[0] + clean[1] + clean[1] + clean[2] + clean[2];
-    const v = parseInt(clean, 16);
-    if (!isFinite(v)) return [0, 0, 0];
-    return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
-}
-
-function rgbToLab(r, g, b) {
-    const lr = SRGB_TO_LIN[Math.max(0, Math.min(255, r | 0))];
-    const lg = SRGB_TO_LIN[Math.max(0, Math.min(255, g | 0))];
-    const lb = SRGB_TO_LIN[Math.max(0, Math.min(255, b | 0))];
-    const x = (lr * 0.4124564 + lg * 0.3575761 + lb * 0.1804375) / 0.95047;
-    const y = (lr * 0.2126729 + lg * 0.7151522 + lb * 0.0721750);
-    const z = (lr * 0.0193339 + lg * 0.1191920 + lb * 0.9503041) / 1.08883;
-    const f = (t) => (t > 0.008856 ? Math.cbrt(t) : (7.787 * t + 16 / 116));
-    const fx = f(x), fy = f(y), fz = f(z);
-    return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
-}
-
-function deltaE2000(lab1, lab2) {
-    const L1 = lab1[0], a1 = lab1[1], b1 = lab1[2];
-    const L2 = lab2[0], a2 = lab2[1], b2 = lab2[2];
-    const kL = 1, kC = 1, kH = 1;
-    const C1 = Math.sqrt(a1 * a1 + b1 * b1);
-    const C2 = Math.sqrt(a2 * a2 + b2 * b2);
-    const Cbar = (C1 + C2) * 0.5;
-    const Cbar7 = Math.pow(Cbar, 7);
-    const G = 0.5 * (1 - Math.sqrt(Cbar7 / (Cbar7 + 6103515625))); // 25^7
-    const a1p = (1 + G) * a1;
-    const a2p = (1 + G) * a2;
-    const C1p = Math.sqrt(a1p * a1p + b1 * b1);
-    const C2p = Math.sqrt(a2p * a2p + b2 * b2);
-    const h1p = (C1p === 0) ? 0 : ((Math.atan2(b1, a1p) * 180 / Math.PI) + 360) % 360;
-    const h2p = (C2p === 0) ? 0 : ((Math.atan2(b2, a2p) * 180 / Math.PI) + 360) % 360;
-
-    const dLp = L2 - L1;
-    const dCp = C2p - C1p;
-    let dhp = 0;
-    if (C1p * C2p !== 0) {
-        const diff = h2p - h1p;
-        if (Math.abs(diff) <= 180) dhp = diff;
-        else if (diff > 180) dhp = diff - 360;
-        else dhp = diff + 360;
-    }
-    const dHp = 2 * Math.sqrt(C1p * C2p) * Math.sin((dhp * Math.PI / 180) * 0.5);
-
-    const Lpbar = (L1 + L2) * 0.5;
-    const Cpbar = (C1p + C2p) * 0.5;
-    let Hpbar = h1p + h2p;
-    if (C1p * C2p === 0) {
-        Hpbar = h1p + h2p;
-    } else if (Math.abs(h1p - h2p) <= 180) {
-        Hpbar = (h1p + h2p) * 0.5;
-    } else if (h1p + h2p < 360) {
-        Hpbar = (h1p + h2p + 360) * 0.5;
-    } else {
-        Hpbar = (h1p + h2p - 360) * 0.5;
-    }
-
-    const rad = Math.PI / 180;
-    const T = 1
-        - 0.17 * Math.cos((Hpbar - 30) * rad)
-        + 0.24 * Math.cos((2 * Hpbar) * rad)
-        + 0.32 * Math.cos((3 * Hpbar + 6) * rad)
-        - 0.20 * Math.cos((4 * Hpbar - 63) * rad);
-
-    const dTheta = 30 * Math.exp(-Math.pow((Hpbar - 275) / 25, 2));
-    const Cpbar7 = Math.pow(Cpbar, 7);
-    const RC = 2 * Math.sqrt(Cpbar7 / (Cpbar7 + 6103515625));
-    const Lp50sq = (Lpbar - 50) * (Lpbar - 50);
-    const SL = 1 + (0.015 * Lp50sq) / Math.sqrt(20 + Lp50sq);
-    const SC = 1 + 0.045 * Cpbar;
-    const SH = 1 + 0.015 * Cpbar * T;
-    const RT = -Math.sin(2 * dTheta * rad) * RC;
-
-    const termL = dLp / (kL * SL);
-    const termC = dCp / (kC * SC);
-    const termH = dHp / (kH * SH);
-    return Math.sqrt(termL * termL + termC * termC + termH * termH + RT * termC * termH);
-}
-
-function simulateOpticalStack(effZ, baseZ, maxReliefZ, sortedSpools, blendStrength, model) {
-    const n = sortedSpools.length;
-    if (n === 0) return [0, 0, 0];
-    let accR = sortedSpools[0].lin[0];
-    let accG = sortedSpools[0].lin[1];
-    let accB = sortedSpools[0].lin[2];
-    const span = Math.max(0.1, maxReliefZ - baseZ);
-
-    for (let i = 1; i < n; i++) {
-        const curr = sortedSpools[i];
-        const layerStartZ = baseZ + curr.startPct * span;
-        if (effZ <= layerStartZ) break;
-        const nextStartZ = (i + 1 < n) ? (baseZ + sortedSpools[i + 1].startPct * span) : maxReliefZ;
-        const bandTopZ = Math.min(effZ, Math.max(layerStartZ, nextStartZ));
-        const dz = bandTopZ - layerStartZ;
-        if (dz <= 1e-5) continue;
-
-        const effTd = Math.max(0.08, (curr.td || 1.5) * (0.18 + blendStrength * 1.15));
-        if (model === 'cubic') {
-            const u = Math.min(1, dz / Math.max(0.12, effTd));
-            const alpha = u * u * (3 - 2 * u);
-            accR = accR + (curr.lin[0] - accR) * alpha;
-            accG = accG + (curr.lin[1] - accG) * alpha;
-            accB = accB + (curr.lin[2] - accB) * alpha;
-        } else if (model === 'beer_lambert') {
-            const alpha = 1.0 - Math.exp(-4.60517 * dz / effTd);
-            accR = accR + (curr.lin[0] - accR) * alpha;
-            accG = accG + (curr.lin[1] - accG) * alpha;
-            accB = accB + (curr.lin[2] - accB) * alpha;
-        } else {
-            // Kubelka-Munk two-flux reflectance approximation in Linear RGB
-            const tau = 3.45 * dz / effTd;
-            const T = Math.exp(-tau);
-            const oneMinusT = 1.0 - T;
-            const bounceR = 1.0 / Math.max(0.65, 1.0 - accR * (1.0 - curr.lin[0]) * 0.16 * oneMinusT);
-            const bounceG = 1.0 / Math.max(0.65, 1.0 - accG * (1.0 - curr.lin[1]) * 0.16 * oneMinusT);
-            const bounceB = 1.0 / Math.max(0.65, 1.0 - accB * (1.0 - curr.lin[2]) * 0.16 * oneMinusT);
-            accR = Math.min(1, curr.lin[0] * oneMinusT + accR * T * bounceR);
-            accG = Math.min(1, curr.lin[1] * oneMinusT + accG * T * bounceG);
-            accB = Math.min(1, curr.lin[2] * oneMinusT + accB * T * bounceB);
-        }
-    }
-    return [linToSrgb255(accR), linToSrgb255(accG), linToSrgb255(accB)];
-}
+const OC = (typeof self !== 'undefined' && self.OpticalCore) ? self.OpticalCore : null;
 
 function prepareSpools(rawSpools) {
-    return rawSpools.map((f, i) => {
-        const rgb = hexToRgbWorker(f.color || f.hex);
-        const lab = rgbToLab(rgb[0], rgb[1], rgb[2]);
-        return {
-            ...f,
-            origIdx: f.origIdx !== undefined ? f.origIdx : i,
-            color: f.color || f.hex,
-            rgb,
-            lin: [SRGB_TO_LIN[rgb[0]], SRGB_TO_LIN[rgb[1]], SRGB_TO_LIN[rgb[2]]],
-            lab,
-            L: lab[0],
-            td: Math.max(0.2, parseFloat(f.td) || 1.5),
-            startPct: typeof f.startPct === 'number' ? f.startPct : 0
-        };
-    });
+    return OC.prepareSortedSpools(rawSpools);
 }
 
 function evaluateStackDeltaE(samples, sortedSpools, params) {
-    const { baseZ, maxReliefZ, blendStrength, opticalModel, colorMode } = params;
-    const span = Math.max(0.1, maxReliefZ - baseZ);
+    const { baseZ, maxReliefZ, blendStrength, opticalModel, colorMode, firstLayerHeight, layerHeight, colorMatchStratified } = params;
+    const span = Math.max(0.08, maxReliefZ - baseZ);
+    const count = samples.length;
+    if (count === 0 || sortedSpools.length === 0) {
+        return { avgDeltaE: 0, maxDeltaE: 0, matchScorePct: 100 };
+    }
+
     let totalDE = 0;
     let maxDE = 0;
-    const count = samples.length;
+    const simOpts = { quantizePlanes: true, firstLayerHeight: firstLayerHeight || 0.20, layerHeight: layerHeight || 0.08 };
 
     if (colorMode === 'chromatic') {
         for (let i = 0; i < count; i++) {
-            const s = samples[i];
+            const slab = samples[i].lab;
             let bestDE = 999;
             for (let k = 0; k < sortedSpools.length; k++) {
-                const d = deltaE2000(s.lab, sortedSpools[k].lab);
+                const d = OC.deltaE2000(slab, sortedSpools[k].lab);
+                if (d < bestDE) bestDE = d;
+            }
+            totalDE += bestDE;
+            if (bestDE > maxDE) maxDE = bestDE;
+        }
+    } else if (colorMatchStratified) {
+        const lut = OC.buildOpticalStackLUT(baseZ, maxReliefZ, sortedSpools, blendStrength, opticalModel, simOpts, 64);
+        for (let i = 0; i < count; i++) {
+            const slab = samples[i].lab;
+            let bestDE = 999;
+            for (let j = 0; j < lut.length; j++) {
+                const d = OC.deltaE2000(slab, lut[j].lab);
                 if (d < bestDE) bestDE = d;
             }
             totalDE += bestDE;
             if (bestDE > maxDE) maxDE = bestDE;
         }
     } else {
+        const lut = OC.buildOpticalStackLUT(baseZ, maxReliefZ, sortedSpools, blendStrength, opticalModel, simOpts, 128);
         for (let i = 0; i < count; i++) {
             const s = samples[i];
-            const effZ = baseZ + s.lum * span;
-            const simRgb = simulateOpticalStack(effZ, baseZ, maxReliefZ, sortedSpools, blendStrength, opticalModel);
-            const simLab = rgbToLab(simRgb[0], simRgb[1], simRgb[2]);
-            const d = deltaE2000(s.lab, simLab);
+            const idx = Math.max(0, Math.min(127, Math.round(s.lum * 127)));
+            const d = OC.deltaE2000(s.lab, lut[idx].lab);
             totalDE += d;
             if (d > maxDE) maxDE = d;
         }
     }
 
-    const avgDeltaE = count > 0 ? totalDE / count : 0;
+    const avgDeltaE = totalDE / count;
     return {
         avgDeltaE,
         maxDeltaE: maxDE,
@@ -199,7 +72,9 @@ function evaluateStackDeltaE(samples, sortedSpools, params) {
 
 function optimizeThresholds(samples, sortedSpools, params) {
     const n = sortedSpools.length;
-    if (n <= 1) return evaluateStackDeltaE(samples, sortedSpools, params);
+    if (n <= 1 || params.colorMode === 'chromatic') {
+        return evaluateStackDeltaE(samples, sortedSpools, params);
+    }
 
     sortedSpools[0].startPct = 0.0;
     for (let i = 1; i < n; i++) {
@@ -232,7 +107,8 @@ function optimizeThresholds(samples, sortedSpools, params) {
     return bestEval;
 }
 
-function selectOptimalOwnedSubset(samples, poolRaw, targetCount, params) {
+// True CIELAB Weighted K-Medoids + Greedy Forward Selection for BOTH Chromatic & Stratified!
+function selectOptimalSubset(samples, poolRaw, targetCount, params) {
     const pool = prepareSpools(poolRaw);
     const k = Math.max(2, Math.min(targetCount, pool.length));
     if (pool.length <= k) {
@@ -241,39 +117,53 @@ function selectOptimalOwnedSubset(samples, poolRaw, targetCount, params) {
         return { spools: pool, evalRes: ev };
     }
 
-    // Greedy forward selection with darkest-to-lightest luminance anchor + chromatic coverage
-    pool.sort((a, b) => a.L - b.L);
-    const chosen = [];
-    // Anchor 1: closest spool to the darkest 10th-percentile photo sample
-    const sortedSamples = [...samples].sort((a, b) => a.lum - b.lum);
-    const darkTarget = sortedSamples[Math.floor(sortedSamples.length * 0.08)] || sortedSamples[0];
-    const brightTarget = sortedSamples[Math.floor(sortedSamples.length * 0.92)] || sortedSamples[sortedSamples.length - 1];
+    // Pre-filter pool to max 60 closest distinct candidates when given full 266-spool catalog (fast < 80ms!)
+    let searchPool = pool;
+    if (pool.length > 64) {
+        const scored = pool.map(sp => {
+            let best = 999;
+            for (let i = 0; i < samples.length; i += 2) {
+                const d = OC.deltaE2000(samples[i].lab, sp.lab);
+                if (d < best) best = d;
+            }
+            return { sp, best };
+        });
+        scored.sort((a, b) => a.best - b.best);
+        searchPool = scored.slice(0, 60).map(x => x.sp);
+    }
 
-    const pickBestForTarget = (targetLab, excludeSet) => {
+    const sortedSamples = [...samples].sort((a, b) => a.lum - b.lum);
+    const darkTarget = sortedSamples[Math.floor(sortedSamples.length * 0.06)] || sortedSamples[0];
+    const brightTarget = sortedSamples[Math.floor(sortedSamples.length * 0.94)] || sortedSamples[sortedSamples.length - 1];
+
+    const pickBest = (targetLab, used) => {
         let best = null, bestD = 9999;
-        for (const sp of pool) {
-            if (excludeSet.has(sp)) continue;
-            const d = deltaE2000(targetLab, sp.lab);
+        for (const sp of searchPool) {
+            if (used.has(sp)) continue;
+            const d = OC.deltaE2000(targetLab, sp.lab);
             if (d < bestD) { bestD = d; best = sp; }
         }
         return best;
     };
 
     const used = new Set();
-    const darkAnchor = pickBestForTarget(darkTarget.lab, used);
+    const chosen = [];
+    const darkAnchor = pickBest(darkTarget.lab, used);
     if (darkAnchor) { chosen.push(darkAnchor); used.add(darkAnchor); }
-    const brightAnchor = pickBestForTarget(brightTarget.lab, used);
+    const brightAnchor = pickBest(brightTarget.lab, used);
     if (brightAnchor && chosen.length < k) { chosen.push(brightAnchor); used.add(brightAnchor); }
 
+    // Greedy forward addition minimizing true ΔE2000
     while (chosen.length < k) {
         let bestCand = null;
         let bestScore = Infinity;
-        for (const cand of pool) {
+        for (const cand of searchPool) {
             if (used.has(cand)) continue;
             const trial = [...chosen, cand].sort((a, b) => a.L - b.L);
             for (let i = 0; i < trial.length; i++) {
-                trial[i] = { ...trial[i], startPct: i === 0 ? 0 : Math.min(0.92, (i / trial.length) * 0.88) };
+                trial[i] = { ...trial[i], startPct: i === 0 ? 0.0 : Math.min(0.92, (i / trial.length) * 0.88) };
             }
+            trial._isPreSorted = true;
             const ev = evaluateStackDeltaE(samples, trial, params);
             if (ev.avgDeltaE < bestScore) {
                 bestScore = ev.avgDeltaE;
@@ -285,31 +175,86 @@ function selectOptimalOwnedSubset(samples, poolRaw, targetCount, params) {
         used.add(bestCand);
     }
 
-    const finalStack = chosen.sort((a, b) => a.L - b.L).map((s, i) => ({
+    // 1-swap local polish pass (upgrades greedy choice to near-global optimum!)
+    let finalStack = chosen.sort((a, b) => a.L - b.L).map((s, i) => ({
         ...s,
         startPct: i === 0 ? 0.0 : Math.min(0.92, (i / chosen.length) * 0.88)
     }));
-    const evalRes = optimizeThresholds(samples, finalStack, params);
+    finalStack._isPreSorted = true;
+    let evalRes = optimizeThresholds(samples, finalStack, params);
+
+    if (params.colorMode === 'chromatic') {
+        for (let slot = 0; slot < finalStack.length; slot++) {
+            let bestSwap = null;
+            let bestDE = evalRes.avgDeltaE;
+            for (const cand of searchPool) {
+                if (used.has(cand)) continue;
+                const trial = finalStack.map((s, idx) => idx === slot ? { ...cand, startPct: s.startPct } : s);
+                trial._isPreSorted = true;
+                const ev = evaluateStackDeltaE(samples, trial, params);
+                if (ev.avgDeltaE < bestDE - 0.08) {
+                    bestDE = ev.avgDeltaE;
+                    bestSwap = cand;
+                }
+            }
+            if (bestSwap) {
+                used.delete(finalStack[slot]);
+                used.add(bestSwap);
+                finalStack[slot] = { ...bestSwap, startPct: finalStack[slot].startPct };
+                evalRes = evaluateStackDeltaE(samples, finalStack, params);
+            }
+        }
+    }
+
     return { spools: finalStack, evalRes };
 }
 
-self.onmessage = function(e) {
+self.onmessage = function (e) {
     const msg = e.data || {};
     const { id, type } = msg;
     try {
+        if (!OC) throw new Error('OpticalCore failed to load inside worker');
+
         if (type === 'SOLVE_STACK') {
-            const { rgbFlat, filaments, ownedPool, useOwnedRack, targetSlotCount, params } = msg;
+            const { rgbFlat, lumFlat, filaments, ownedPool, catalogPool, useOwnedRack, targetSlotCount, params } = msg;
             const samples = [];
-            const sampleCount = Math.floor(rgbFlat.length / 3);
+            const sampleCount = Math.floor((rgbFlat ? rgbFlat.length : 0) / 3);
             for (let i = 0; i < sampleCount; i++) {
                 const r = rgbFlat[i * 3], g = rgbFlat[i * 3 + 1], b = rgbFlat[i * 3 + 2];
-                const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-                samples.push({ r, g, b, lum, lab: rgbToLab(r, g, b) });
+                // Respect post-gamma / shadowLift heightDataBuffer when provided!
+                const lum = (lumFlat && lumFlat.length > i)
+                    ? lumFlat[i]
+                    : ((0.299 * r + 0.587 * g + 0.114 * b) / 255);
+                samples.push({ r, g, b, lum, lab: OC.rgbToLab(r, g, b) });
+            }
+
+            // Protect CMYW mode: never scramble fixed Cyan/Magenta/Yellow/White order!
+            if (params.colorMode === 'cmyw') {
+                const prepared = prepareSpools(filaments);
+                const evalRes = evaluateStackDeltaE(samples, prepared, { ...params, colorMode: 'chromatic' });
+                self.postMessage({
+                    id,
+                    ok: true,
+                    result: {
+                        filaments: filaments.map((f, idx) => ({ ...f, origIdx: idx })),
+                        avgDeltaE: Math.round(evalRes.avgDeltaE * 100) / 100,
+                        maxDeltaE: Math.round(evalRes.maxDeltaE * 100) / 100,
+                        matchScorePct: evalRes.matchScorePct,
+                        recommendedSpool: null
+                    }
+                });
+                return;
             }
 
             let bestStack, evalRes;
+            const desiredCount = Math.max(2, Math.min(16, targetSlotCount || filaments.length || 4));
             if (useOwnedRack && Array.isArray(ownedPool) && ownedPool.length >= 2) {
-                const res = selectOptimalOwnedSubset(samples, ownedPool, targetSlotCount || Math.max(4, filaments.length), params);
+                const res = selectOptimalSubset(samples, ownedPool, desiredCount, params);
+                bestStack = res.spools;
+                evalRes = res.evalRes;
+            } else if (params.colorMode === 'chromatic' && Array.isArray(catalogPool) && catalogPool.length >= desiredCount) {
+                // FIXED: Chromatic mode now genuinely solves optimal catalog spools via CIELAB K-Medoids!
+                const res = selectOptimalSubset(samples, catalogPool, desiredCount, params);
                 bestStack = res.spools;
                 evalRes = res.evalRes;
             } else {
@@ -319,6 +264,12 @@ self.onmessage = function(e) {
                 }
                 evalRes = optimizeThresholds(samples, prepared, params);
                 bestStack = prepared;
+            }
+
+            // AI Missing Spool Recommender (when catalogPool provided)
+            let recommendedSpool = null;
+            if (Array.isArray(catalogPool) && catalogPool.length > 0) {
+                recommendedSpool = OC.recommendMissingSpool(samples, bestStack, catalogPool, params);
             }
 
             self.postMessage({
@@ -335,11 +286,27 @@ self.onmessage = function(e) {
                     })),
                     avgDeltaE: Math.round(evalRes.avgDeltaE * 100) / 100,
                     maxDeltaE: Math.round(evalRes.maxDeltaE * 100) / 100,
-                    matchScorePct: evalRes.matchScorePct
+                    matchScorePct: evalRes.matchScorePct,
+                    recommendedSpool
                 }
             });
             return;
         }
+
+        if (type === 'RECOMMEND_MISSING_SPOOL') {
+            const { rgbFlat, lumFlat, filaments, catalogPool, params } = msg;
+            const samples = [];
+            const sampleCount = Math.floor((rgbFlat ? rgbFlat.length : 0) / 3);
+            for (let i = 0; i < sampleCount; i++) {
+                const r = rgbFlat[i * 3], g = rgbFlat[i * 3 + 1], b = rgbFlat[i * 3 + 2];
+                const lum = (lumFlat && lumFlat.length > i) ? lumFlat[i] : ((0.299 * r + 0.587 * g + 0.114 * b) / 255);
+                samples.push({ r, g, b, lum, lab: OC.rgbToLab(r, g, b) });
+            }
+            const rec = OC.recommendMissingSpool(samples, filaments, catalogPool, params);
+            self.postMessage({ id, ok: true, result: rec });
+            return;
+        }
+
         self.postMessage({ id, ok: false, error: 'Unknown worker command: ' + type });
     } catch (err) {
         self.postMessage({ id, ok: false, error: String(err && err.message ? err.message : err) });

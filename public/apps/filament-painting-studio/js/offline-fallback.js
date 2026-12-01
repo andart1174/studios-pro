@@ -1,10 +1,10 @@
-(function() {
+(function () {
     if (typeof window.lucide === 'undefined') {
-        window.lucide = { createIcons: function() {} };
+        window.lucide = { createIcons: function () {} };
     }
 
     // Safe HTML escaper to prevent DOM XSS across all dynamic panels (filament names, URL params, etc.)
-    window.safeEscapeHtml = function(str) {
+    window.safeEscapeHtml = function (str) {
         return String(str == null ? '' : str)
             .replace(/&/g, '&amp;')
             .replace(/</g, '&lt;')
@@ -13,7 +13,41 @@
             .replace(/'/g, '&#39;');
     };
 
-    const _crcTable = (function() {
+    // Safe JS string attribute escaper (prevents single-quote breakout inside inline onclick handlers)
+    window.safeEscapeJsAttr = function (str) {
+        return String(str == null ? '' : str)
+            .replace(/\\/g, '\\\\')
+            .replace(/'/g, "\\'")
+            .replace(/"/g, '&quot;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+    };
+
+    // Offline OrbitControls fallback guard: if cdnjs loaded THREE but jsdelivr failed, don't crash init3D!
+    if (typeof window.THREE !== 'undefined' && typeof window.THREE.OrbitControls === 'undefined') {
+        window.THREE.OrbitControls = function FallbackOrbitControls(camera, domElement) {
+            this.object = camera;
+            this.domElement = domElement;
+            this.enabled = true;
+            this.enableDamping = false;
+            this.dampingFactor = 0.08;
+            this.maxDistance = 1200;
+            this.minDistance = 40;
+            this.target = new window.THREE.Vector3(0, 0, 0);
+            const listeners = {};
+            this.addEventListener = (type, fn) => {
+                if (!listeners[type]) listeners[type] = [];
+                listeners[type].push(fn);
+            };
+            this.dispatchEvent = (ev) => {
+                (listeners[ev.type] || []).forEach(fn => { try { fn(ev); } catch (_) {} });
+            };
+            this.update = () => { if (camera && camera.lookAt) camera.lookAt(this.target); };
+            this.reset = () => this.update();
+        };
+    }
+
+    const _crcTable = (function () {
         const t = new Uint32Array(256);
         for (let n = 0; n < 256; n++) {
             let c = n;
@@ -27,6 +61,13 @@
         let c = 0xFFFFFFFF;
         for (let i = 0; i < bytes.length; i++) c = _crcTable[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
         return (c ^ 0xFFFFFFFF) >>> 0;
+    }
+
+    function _dosDateTime() {
+        const d = new Date();
+        const dosTime = ((d.getHours() & 31) << 11) | ((d.getMinutes() & 63) << 5) | ((d.getSeconds() >> 1) & 31);
+        const dosDate = (((Math.max(1980, d.getFullYear()) - 1980) & 127) << 9) | (((d.getMonth() + 1) & 15) << 5) | (d.getDate() & 31);
+        return { dosTime, dosDate };
     }
 
     function _toBytes(data, opts) {
@@ -52,9 +93,10 @@
         try {
             const cs = new CompressionStream('deflate-raw');
             const writer = cs.writable.getWriter();
-            writer.write(bytes);
-            writer.close();
-            const compressed = new Uint8Array(await new Response(cs.readable).arrayBuffer());
+            const readPromise = new Response(cs.readable).arrayBuffer();
+            await writer.write(bytes);
+            await writer.close();
+            const compressed = new Uint8Array(await readPromise);
             if (compressed.length < bytes.length) {
                 return { method: 8, payload: compressed };
             }
@@ -66,21 +108,23 @@
         constructor(prefix = '', root = null) {
             this._prefix = prefix;
             this._root = root || this;
-            if (!root) this._entries = [];
+            if (!root) this._entriesMap = new Map();
         }
         folder(name) {
             const clean = String(name || '').replace(/^\/+|\/+$/g, '');
             return new MinimalStoreZip(clean ? `${this._prefix}${clean}/` : this._prefix, this._root);
         }
         file(name, data, opts) {
-            const fullPath = `${this._prefix}${String(name || '')}`;
+            const fullPath = `${this._prefix}${String(name || '').replace(/^\/+/, '')}`;
             const raw = _toBytes(data, opts);
-            this._root._entries.push({ pathBytes: new TextEncoder().encode(fullPath), raw });
+            // Deduplicate entries by path (overwrites matching path cleanly like JSZip!)
+            this._root._entriesMap.set(fullPath, { pathBytes: new TextEncoder().encode(fullPath), raw });
             return this;
         }
         async generateAsync(options) {
-            const entries = this._root._entries || [];
+            const entries = Array.from(this._root._entriesMap.values());
             const wantDeflate = !!(options && String(options.compression || '').toUpperCase() === 'DEFLATE');
+            const { dosTime, dosDate } = _dosDateTime();
             const localParts = [];
             const centralParts = [];
             let offset = 0;
@@ -103,6 +147,8 @@
                 lv.setUint16(4, 20, true);
                 lv.setUint16(6, 0x0800, true);
                 lv.setUint16(8, method, true);
+                lv.setUint16(10, dosTime, true);
+                lv.setUint16(12, dosDate, true);
                 lv.setUint32(14, crc, true);
                 lv.setUint32(18, compressedLen, true);
                 lv.setUint32(22, uncompressedLen, true);
@@ -117,6 +163,8 @@
                 cv.setUint16(6, 20, true);
                 cv.setUint16(8, 0x0800, true);
                 cv.setUint16(10, method, true);
+                cv.setUint16(12, dosTime, true);
+                cv.setUint16(14, dosDate, true);
                 cv.setUint32(16, crc, true);
                 cv.setUint32(20, compressedLen, true);
                 cv.setUint32(24, uncompressedLen, true);

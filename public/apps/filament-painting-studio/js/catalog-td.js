@@ -90,8 +90,23 @@ let config = {
     electricityRateKwh: 0.18,
     printerWatts: 120,
     packagingCost: 2.50,
-    etsyFeePct: 12,
-    profitMarginPct: 180
+    etsyFeePct: 9.5,
+    etsyFixedFee: 0.45,
+    etsyOffsiteAds: false,
+    printerWearPerHr: 0.45,
+    hardwareCost: 0.00,
+    scrapRatePct: 5,
+    currency: 'USD',              // 'USD', 'EUR', 'GBP', 'CAD'
+    profitMarginPct: 180,
+
+    // Optical Forge Studio v5.0 Innovations
+    colorMatchStratified: false,  // O(1) Z->CIELAB Color-Match solver for Stratified mode
+    claheStrength: 0,             // 0..100% Real Tile-Interpolated CIELAB CLAHE
+    dualRevealEnabled: false,     // WORLD-FIRST Dual-Image Day/Night LED Reveal
+    autoSilkBevel: false,         // WORLD-FIRST Auto Silk/Gold Accent Bevel Top Layer
+    quantizeOpticalPlanes: true,  // WYSIWYG preview snapped to physical slicer swap planes
+    lightingPreset: 'gallery',    // 'gallery', 'museum', 'raking', 'lightbox', 'darkroom'
+    savePoopMode: true            // Solid Slot-0 baseplate & nozzle-aware island cleanup in Chromatic AMS
 };
 
 // ==========================================
@@ -125,26 +140,26 @@ const _CATALOG_RAW = [
     ['Bambu Lab', 'PLA Basic Bright Green', '#86efac', 5.0],
     ['Bambu Lab', 'PLA Basic Turquoise', '#00b1b7', 4.5],
     ['Bambu Lab', 'PLA Basic Cyan', '#0086d6', 4.0],
-    ['Bambu Lab', 'PLA Basic Blue', '#0a2989', 4.0],
-    ['Bambu Lab', 'PLA Basic Cobalt Blue', '#0056b8', 3.6],
+    ['Bambu Lab', 'PLA Basic Blue', '#0a2989', 2.6],
+    ['Bambu Lab', 'PLA Basic Cobalt Blue', '#0056b8', 3.4],
     ['Bambu Lab', 'PLA Basic Indigo Purple', '#482960', 1.8],
     ['Bambu Lab', 'PLA Basic Purple', '#5e43b7', 2.5],
     ['Bambu Lab', 'PLA Basic Lavender', '#b497d6', 4.8],
 
     // --- BAMBU LAB PLA MATTE (24) ---
     ['Bambu Matte', 'Matte Charcoal', '#0e1116', 0.6],
-    ['Bambu Matte', 'Matte Ivory White', '#ffffff', 4.0],
+    ['Bambu Matte', 'Matte Ivory White', '#ffffff', 2.4],
     ['Bambu Matte', 'Matte Ash Gray', '#9b9ea0', 1.5],
     ['Bambu Matte', 'Matte Nardo Gray', '#757575', 1.2],
-    ['Bambu Matte', 'Matte Scarlet Red', '#de4343', 3.0],
-    ['Bambu Matte', 'Matte Dark Red', '#992222', 1.6],
-    ['Bambu Matte', 'Matte Sakura Pink', '#e8afc2', 3.5],
-    ['Bambu Matte', 'Matte Mandarin Orange', '#f99963', 3.0],
+    ['Bambu Matte', 'Matte Scarlet Red', '#de4343', 2.6],
+    ['Bambu Matte', 'Matte Dark Red', '#992222', 1.5],
+    ['Bambu Matte', 'Matte Sakura Pink', '#e8afc2', 3.0],
+    ['Bambu Matte', 'Matte Mandarin Orange', '#f99963', 2.8],
     ['Bambu Matte', 'Matte Terracotta', '#b15533', 1.8],
-    ['Bambu Matte', 'Matte Desert Tan', '#e8dbb7', 3.5],
-    ['Bambu Matte', 'Matte Latte Brown', '#d3b7a7', 2.2],
+    ['Bambu Matte', 'Matte Desert Tan', '#e8dbb7', 2.8],
+    ['Bambu Matte', 'Matte Latte Brown', '#d3b7a7', 2.0],
     ['Bambu Matte', 'Matte Dark Brown', '#4d3324', 0.9],
-    ['Bambu Matte', 'Matte Lemon Yellow', '#f7d959', 4.0],
+    ['Bambu Matte', 'Matte Lemon Yellow', '#f7d959', 2.8],
     ['Bambu Matte', 'Matte Apple Green', '#c2e189', 3.5],
     ['Bambu Matte', 'Matte Grass Green', '#61c680', 3.0],
     ['Bambu Matte', 'Matte Dark Green', '#2e5d40', 1.2],
@@ -204,10 +219,10 @@ const _CATALOG_RAW = [
     ['Polymaker', 'PolyLite Blue', '#1d4ed8', 3.5],
     ['Polymaker', 'PolyLite Starlight Mercury', '#4b5563', 1.2],
     ['Polymaker', 'PolyLite Purple', '#7c3aed', 2.8],
-    ['Polymaker', 'PolyLite Silk Gold', '#eab308', 3.5],
-    ['Polymaker', 'PolyLite Silk Silver', '#d1d5db', 2.6],
+    ['Polymaker', 'PolyLite Silk Gold', '#d9a426', 2.8],
+    ['Polymaker', 'PolyLite Silk Silver', '#d1d5db', 2.4],
     ['Polymaker', 'PolyTerra Charcoal Black', '#14171a', 0.4],
-    ['Polymaker', 'PolyTerra Cotton White', '#f3f4f6', 3.5],
+    ['Polymaker', 'PolyTerra Cotton White', '#f3f4f6', 2.3],
     ['Polymaker', 'PolyTerra Fossil Grey', '#8d9299', 1.8],
     ['Polymaker', 'PolyTerra Army Red', '#a1302e', 1.5],
     ['Polymaker', 'PolyTerra Lava Red', '#d93829', 2.8],
@@ -315,7 +330,7 @@ const _CATALOG_RAW = [
 
     // --- OVERTURE MATTE / PLA PRO / SILK (22) ---
     ['Overture', 'Matte PLA Black', '#131518', 0.4],
-    ['Overture', 'Matte PLA White', '#f5f5f2', 3.5],
+    ['Overture', 'Matte PLA White', '#f5f5f2', 2.3],
     ['Overture', 'Matte PLA Light Gray', '#b8bcc2', 2.2],
     ['Overture', 'Matte PLA Cement Gray', '#7a7e85', 1.5],
     ['Overture', 'Matte PLA Red', '#c93434', 2.6],
@@ -386,18 +401,68 @@ const _CATALOG_RAW = [
     ['VoxelPLA', 'PLA Pro Blue', '#1c4ed8', 3.5]
 ];
 
-const COMMERCIAL_FILAMENT_CATALOG = _CATALOG_RAW.map((item, idx) => ({
-    id: `cat_${idx}_${item[0].toLowerCase().replace(/[^a-z0-9]+/g, '_')}_${item[1].toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
-    brand: item[0],
-    name: `${item[0]} ${item[1]}`,
-    shortName: item[1],
-    color: item[2],
-    hex: item[2],
-    td: item[3]
-}));
+// Stable slug IDs (never break when new commercial spools are inserted!) + legacy cat_{idx}_ lookup
+const _LEGACY_ID_MAP = new Map();
+const COMMERCIAL_FILAMENT_CATALOG = _CATALOG_RAW.map((item, idx) => {
+    const slugBrand = item[0].toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+    const slugName = item[1].toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+    const stableId = `sp_${slugBrand}_${slugName}`;
+    const legacyId = `cat_${idx}_${slugBrand}_${slugName}`;
+    _LEGACY_ID_MAP.set(legacyId, stableId);
+    return {
+        id: stableId,
+        legacyId,
+        brand: item[0],
+        name: `${item[0]} ${item[1]}`,
+        shortName: item[1],
+        color: item[2],
+        hex: item[2],
+        td: item[3]
+    };
+});
 
 // Canonical alias preserved for full backward compatibility
 const REAL_FILAMENT_CATALOG = COMMERCIAL_FILAMENT_CATALOG;
+
+// 1-Click Community Starter Spool Packs (instant Spool Rack setup for new makers!)
+const SPOOL_STARTER_PACKS = {
+    bambu_basic: {
+        label: 'Bambu Lab Basic 8-Pack',
+        matches: ['PLA Basic Black', 'PLA Basic Jade White', 'PLA Basic Gray', 'PLA Basic Red', 'PLA Basic Orange', 'PLA Basic Yellow', 'PLA Basic Bambu Green', 'PLA Basic Blue']
+    },
+    bambu_matte: {
+        label: 'Bambu Matte 8-Pack',
+        matches: ['Matte Charcoal', 'Matte Ivory White', 'Matte Ash Gray', 'Matte Scarlet Red', 'Matte Mandarin Orange', 'Matte Lemon Yellow', 'Matte Grass Green', 'Matte Marine Blue']
+    },
+    bambu_cmyk: {
+        label: 'Bambu CMYK Lithophane Bundle',
+        matches: ['CMYK Lithophane Cyan', 'CMYK Lithophane Magenta', 'CMYK Lithophane Yellow', 'CMYK Lithophane White']
+    },
+    polyterra: {
+        label: 'Polymaker PolyTerra 8-Pack',
+        matches: ['PolyTerra Charcoal Black', 'PolyTerra Cotton White', 'PolyTerra Fossil Grey', 'PolyTerra Lava Red', 'PolyTerra Sunrise Orange', 'PolyTerra Savanna Yellow', 'PolyTerra Forest Green', 'PolyTerra Sapphire Blue']
+    },
+    sunlu_meta: {
+        label: 'Sunlu PLA+ / Meta 6-Pack',
+        matches: ['PLA+ Black', 'PLA+ White', 'PLA+ Red', 'PLA+ Orange', 'PLA+ Yellow', 'PLA+ Blue']
+    }
+};
+
+function applySpoolStarterPack(packId) {
+    const pack = SPOOL_STARTER_PACKS[packId];
+    if (!pack) return 0;
+    let added = 0;
+    COMMERCIAL_FILAMENT_CATALOG.forEach(sp => {
+        if (pack.matches.some(m => sp.shortName.toLowerCase() === m.toLowerCase() || sp.name.toLowerCase().includes(m.toLowerCase()))) {
+            if (!ownedSpoolIds.has(sp.id)) {
+                ownedSpoolIds.add(sp.id);
+                added++;
+            }
+        }
+    });
+    saveMySpoolRackToStorage();
+    return added;
+}
 
 // ==========================================
 // MY SPOOL RACK (OWNED INVENTORY + CUSTOM SPOOLS + HUEFORGE .HFP IMPORT)
@@ -406,6 +471,24 @@ const MY_SPOOL_RACK_STORAGE_KEY = 'studios_pro_my_spool_rack_v1';
 let ownedSpoolIds = new Set();
 let userCustomSpools = [];
 
+function normalizeSpoolHex(raw) {
+    let clean = String(raw || '').trim().replace(/^#/, '');
+    if (clean.length === 8 && /^[0-9a-f]{8}$/i.test(clean)) clean = clean.slice(2); // Qt #AARRGGBB
+    if (clean.length === 3 && /^[0-9a-f]{3}$/i.test(clean)) {
+        clean = clean[0] + clean[0] + clean[1] + clean[1] + clean[2] + clean[2];
+    }
+    if (!/^[0-9a-f]{6}$/i.test(clean)) return null;
+    return '#' + clean.toLowerCase();
+}
+
+function normalizeSpoolTD(rawTd) {
+    let val = parseFloat(rawTd);
+    if (!Number.isFinite(val) || val <= 0) return 2.0;
+    // Legacy HueForge 0.1mm Transmissivity scale (> 20 -> divide by 10!)
+    if (val > 20) val = val / 10.0;
+    return Math.round(Math.max(0.2, Math.min(16.0, val)) * 10) / 10;
+}
+
 function loadMySpoolRackFromStorage() {
     try {
         if (typeof localStorage === 'undefined') return;
@@ -413,20 +496,20 @@ function loadMySpoolRackFromStorage() {
         if (!raw) return;
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed.ownedIds)) {
-            ownedSpoolIds = new Set(parsed.ownedIds.map(String));
+            ownedSpoolIds = new Set(parsed.ownedIds.map(id => _LEGACY_ID_MAP.get(String(id)) || String(id)));
         }
         if (Array.isArray(parsed.customSpools)) {
             userCustomSpools = parsed.customSpools.filter(s => s && (s.hex || s.color)).map((s, idx) => {
-                const rawHex = String(s.hex || s.color);
-                const validHex = /^#[0-9a-f]{6}$/i.test(rawHex) ? rawHex : '#38bdf8';
+                const validHex = normalizeSpoolHex(s.hex || s.color) || '#38bdf8';
+                const safeId = String(s.id || `custom_${Date.now()}_${idx}`).replace(/[^a-zA-Z0-9_-]/g, '_');
                 return {
-                    id: s.id || `custom_${Date.now()}_${idx}`,
+                    id: safeId,
                     brand: String(s.brand || 'Custom'),
                     name: String(s.name || 'Custom Spool'),
                     shortName: String(s.shortName || s.name || 'Custom Spool'),
                     color: validHex,
                     hex: validHex,
-                    td: Math.max(0.2, Math.min(20, parseFloat(s.td) || 2.0)),
+                    td: normalizeSpoolTD(s.td),
                     isCustom: true
                 };
             });
@@ -449,11 +532,12 @@ function getAllAvailableSpools() {
 }
 
 function isSpoolOwned(spoolId) {
-    return ownedSpoolIds.has(String(spoolId));
+    const id = String(spoolId);
+    return ownedSpoolIds.has(id) || ownedSpoolIds.has(_LEGACY_ID_MAP.get(id) || '');
 }
 
 function toggleOwnedSpool(spoolId) {
-    const id = String(spoolId);
+    const id = _LEGACY_ID_MAP.get(String(spoolId)) || String(spoolId);
     if (ownedSpoolIds.has(id)) ownedSpoolIds.delete(id);
     else ownedSpoolIds.add(id);
     saveMySpoolRackToStorage();
@@ -461,11 +545,21 @@ function toggleOwnedSpool(spoolId) {
 }
 
 function addCustomSpoolToRack({ brand, name, hex, td, markOwned = true }) {
-    const cleanHex = /^#[0-9a-f]{6}$/i.test(String(hex || '').trim()) ? String(hex).trim().toLowerCase() : '#38bdf8';
+    const cleanHex = normalizeSpoolHex(hex) || '#38bdf8';
     const cleanBrand = String(brand || 'Custom').trim() || 'Custom';
     const cleanName = String(name || 'Calibrated Spool').trim() || 'Calibrated Spool';
     const fullName = cleanName.toLowerCase().startsWith(cleanBrand.toLowerCase()) ? cleanName : `${cleanBrand} ${cleanName}`;
-    const cleanTd = Math.round(Math.max(0.2, Math.min(20, parseFloat(td) || 2.0)) * 10) / 10;
+    const cleanTd = normalizeSpoolTD(td);
+
+    // Deduplicate against existing custom spools (brand+name+hex)
+    const existing = userCustomSpools.find(s => s.name.toLowerCase() === fullName.toLowerCase() && s.hex.toLowerCase() === cleanHex);
+    if (existing) {
+        existing.td = cleanTd;
+        if (markOwned) ownedSpoolIds.add(existing.id);
+        saveMySpoolRackToStorage();
+        return existing;
+    }
+
     const entry = {
         id: `custom_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         brand: cleanBrand,
@@ -482,6 +576,25 @@ function addCustomSpoolToRack({ brand, name, hex, td, markOwned = true }) {
     return entry;
 }
 
+function updateCustomSpool(spoolId, patch) {
+    const id = String(spoolId);
+    const sp = userCustomSpools.find(s => s.id === id);
+    if (!sp) return null;
+    if (patch.brand !== undefined) sp.brand = String(patch.brand).trim() || sp.brand;
+    if (patch.name !== undefined) {
+        const cn = String(patch.name).trim() || sp.shortName;
+        sp.shortName = cn;
+        sp.name = cn.toLowerCase().startsWith(sp.brand.toLowerCase()) ? cn : `${sp.brand} ${cn}`;
+    }
+    if (patch.hex !== undefined) {
+        const ch = normalizeSpoolHex(patch.hex);
+        if (ch) { sp.hex = ch; sp.color = ch; }
+    }
+    if (patch.td !== undefined) sp.td = normalizeSpoolTD(patch.td);
+    saveMySpoolRackToStorage();
+    return sp;
+}
+
 function removeCustomSpool(spoolId) {
     const id = String(spoolId);
     userCustomSpools = userCustomSpools.filter(s => s.id !== id);
@@ -496,58 +609,108 @@ function getOwnedSpools() {
 
 function exportSpoolRackJSON() {
     return JSON.stringify({
-        format: 'studios-pro-spool-rack-v1',
+        format: 'studios-pro-spool-rack-v2',
         exportedAt: new Date().toISOString(),
+        ownedIds: Array.from(ownedSpoolIds),
         ownedSpools: getOwnedSpools(),
         customSpools: userCustomSpools
     }, null, 2);
 }
 
-// Imports JSON (Studios-Pro / FilamentColors.xyz / HueForge .hfp), or CSV (brand,name,hex,td)
+// RFC-4180 aware CSV line splitter (preserves quoted commas!)
+function splitCsvRowSafe(line) {
+    const out = [];
+    let cur = '', inQ = false;
+    const delim = (line.includes(';') && !line.includes(',')) ? ';' : ',';
+    for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+            if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
+            else inQ = !inQ;
+        } else if (ch === delim && !inQ) {
+            out.push(cur.trim()); cur = '';
+        } else {
+            cur += ch;
+        }
+    }
+    out.push(cur.trim());
+    return out;
+}
+
+// Imports JSON (Studios-Pro v1/v2 / FilamentColors.xyz / HueForge .hfp), or CSV (brand,name,hex,td)
+// Zero-duplication roundtrip: matches existing commercial spools instead of cloning them!
 function importSpoolRackFromText(text) {
     const raw = String(text || '').trim();
-    if (!raw) return { imported: 0, appliedToStack: false };
+    if (!raw) return { imported: 0, spools: [], appliedToStack: false };
     let imported = 0;
-    let importedList = [];
+    const importedList = [];
+
+    const matchCommercial = (brand, name, hex) => {
+        const lHex = (hex || '').toLowerCase();
+        const lName = String(name || '').toLowerCase();
+        const lBrand = String(brand || '').toLowerCase();
+        return COMMERCIAL_FILAMENT_CATALOG.find(c =>
+            c.hex.toLowerCase() === lHex && (
+                c.name.toLowerCase() === lName ||
+                c.shortName.toLowerCase() === lName ||
+                (lBrand && c.brand.toLowerCase() === lBrand && c.name.toLowerCase().includes(lName))
+            )
+        ) || null;
+    };
+
+    const ingestItem = (item, idx, markOwned = true) => {
+        if (!item || typeof item !== 'object') return;
+        const hex = normalizeSpoolHex(item.Color || item.color || item.hex || item.Hex || item.hex_color);
+        if (!hex) return;
+        const td = normalizeSpoolTD(item.Transmissivity ?? item.transmissivity ?? item.td ?? item.TD ?? item.td_value ?? 2.0);
+        const brand = item.Brand || item.brand || item.manufacturer || 'Imported';
+        const name = item.Name || item.name || item.color_name || `Spool ${idx + 1}`;
+
+        // Match existing commercial catalog spool by ID or (brand/name/hex) to prevent duplicate clones!
+        const directId = item.id ? (_LEGACY_ID_MAP.get(String(item.id)) || String(item.id)) : null;
+        const comm = (directId && COMMERCIAL_FILAMENT_CATALOG.find(c => c.id === directId)) || matchCommercial(brand, name, hex);
+        if (comm) {
+            if (markOwned) ownedSpoolIds.add(comm.id);
+            importedList.push({ ...comm, startPct: typeof item.startPct === 'number' ? item.startPct : null });
+            imported++;
+            return;
+        }
+        const added = addCustomSpoolToRack({ brand, name, hex, td, markOwned });
+        importedList.push({ ...added, startPct: typeof item.startPct === 'number' ? item.startPct : null });
+        imported++;
+    };
 
     if (raw.startsWith('{') || raw.startsWith('[')) {
         const obj = JSON.parse(raw);
-        // HueForge .hfp format detection (filament_set / sliders / filament_sliders)
-        const hfList = obj.filament_set || obj.filaments || obj.ownedSpools || obj.spools || (Array.isArray(obj) ? obj : null);
-        if (Array.isArray(hfList)) {
-            hfList.forEach((item, idx) => {
-                if (!item || typeof item !== 'object') return;
-                let hex = item.Color || item.color || item.hex || item.Hex || item.hex_color;
-                if (hex && !String(hex).startsWith('#')) hex = '#' + hex;
-                if (!hex || !/^#[0-9a-f]{6}$/i.test(hex)) return;
-                const td = parseFloat(item.Transmissivity ?? item.transmissivity ?? item.td ?? item.TD ?? item.td_value ?? 2.0);
-                const brand = item.Brand || item.brand || item.manufacturer || 'Imported';
-                const name = item.Name || item.name || item.color_name || `Spool ${idx + 1}`;
-                const added = addCustomSpoolToRack({ brand, name, hex, td: isFinite(td) ? td : 2.0, markOwned: true });
-                importedList.push({ ...added, startPct: typeof item.startPct === 'number' ? item.startPct : null });
-                imported++;
+        if (Array.isArray(obj.ownedIds)) {
+            obj.ownedIds.forEach(id => {
+                const normId = _LEGACY_ID_MAP.get(String(id)) || String(id);
+                if (COMMERCIAL_FILAMENT_CATALOG.some(c => c.id === normId)) ownedSpoolIds.add(normId);
             });
         }
+        if (Array.isArray(obj.customSpools)) {
+            obj.customSpools.forEach((item, idx) => {
+                const wasOwned = !Array.isArray(obj.ownedIds) || obj.ownedIds.includes(item.id);
+                ingestItem(item, idx, wasOwned);
+            });
+        }
+        const hfList = obj.filament_set || obj.filaments || obj.ownedSpools || obj.spools || (Array.isArray(obj) ? obj : null);
+        if (Array.isArray(hfList)) {
+            hfList.forEach((item, idx) => ingestItem(item, idx, true));
+        }
+        saveMySpoolRackToStorage();
     } else {
-        // CSV parser: brand,name,hex,td (or name,hex,td)
         const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
         lines.forEach((line, idx) => {
             if (idx === 0 && /brand|name|hex|td/i.test(line)) return;
-            const cols = line.split(/[;,]/).map(c => c.trim().replace(/^"|"$/g, ''));
-            let brand = 'Imported', name = '', hex = '', td = 2.0;
-            if (cols.length >= 4) {
-                [brand, name, hex, td] = cols;
-            } else if (cols.length === 3) {
-                [name, hex, td] = cols;
-            } else {
-                return;
-            }
-            if (hex && !hex.startsWith('#')) hex = '#' + hex;
-            if (!/^#[0-9a-f]{6}$/i.test(hex)) return;
-            const added = addCustomSpoolToRack({ brand, name, hex, td: parseFloat(td) || 2.0, markOwned: true });
-            importedList.push(added);
-            imported++;
+            const cols = splitCsvRowSafe(line);
+            let brand = 'Imported', name = '', hexRaw = '', tdRaw = 2.0;
+            if (cols.length >= 4) { [brand, name, hexRaw, tdRaw] = cols; }
+            else if (cols.length === 3) { [name, hexRaw, tdRaw] = cols; }
+            else return;
+            ingestItem({ brand, name, hex: hexRaw, td: tdRaw }, idx, true);
         });
+        saveMySpoolRackToStorage();
     }
 
     return { imported, spools: importedList };

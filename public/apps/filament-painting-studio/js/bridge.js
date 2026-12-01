@@ -1,8 +1,13 @@
 (function() {
     const STUDIO_REF = 'filament-painting-studio';
     const channel = new BroadcastChannel('studios_pro_channel');
+    const urlParams = new URLSearchParams(window.location.search);
+    const isEmbedMode = urlParams.get('embed') === 'true';
+
     let isAllowed = false;
     let isPremiumUser = false;
+    let hasFirstPartyHost = false;
+    let hostProbeDone = (window.self === window.top);
     let pendingAction = null;
     let msgSeq = 0;
     let _exportInFlight = false;
@@ -26,20 +31,34 @@
     }
     window.studiosProPostToHost = postToHost;
 
-    // Request status from parent Studios-Pro site
+    // Request status from parent Studios-Pro site; if third-party iframe doesn't reply in 600ms, fall back to standalone mode
     postToHost({ type: 'GET_USER_STATUS' });
+    if (window.self !== window.top) {
+        setTimeout(() => { hostProbeDone = true; }, 600);
+    }
 
-    function runExportWithConsumption(act) {
+    function runExportWithConsumption(act, isStandaloneFree = false) {
         if (typeof act !== 'function') return;
         if (_exportInFlight) return;
         _exportInFlight = true;
         Promise.resolve()
             .then(() => act())
             .then((result) => {
-                // Only consume an export credit if the export succeeded (didn't return false)
+                // Only consume an export credit AFTER the export actually succeeds (result !== false)
                 if (result !== false && !isPremiumUser && !window.isPremiumUser) {
+                    if (isStandaloneFree) {
+                        const used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) + 1;
+                        localStorage.setItem('freeExportsUsed', String(used));
+                        const remaining = Math.max(0, 5 - used);
+                        if (typeof showToast === 'function') {
+                            showToast((typeof currentLang !== 'undefined' && currentLang === 'fr')
+                                ? `Export réussi ! (${remaining} export(s) gratuit(s) restant(s))`
+                                : `Export complete! (${remaining} free export(s) remaining)`);
+                        }
+                    } else {
+                        postToHost({ type: 'EXPORT_COMPLETED' });
+                    }
                     isAllowed = false;
-                    postToHost({ type: 'EXPORT_COMPLETED' });
                 }
             })
             .catch((err) => {
@@ -53,6 +72,8 @@
     function handleHostMessage(msg) {
         if (!msg || typeof msg !== 'object') return;
         if (msg.type === 'EXPORT_ALLOWED') {
+            hasFirstPartyHost = true;
+            hostProbeDone = true;
             isAllowed = true;
             isPremiumUser = !!(msg.payload && msg.payload.isPremium);
             window.isPremiumUser = isPremiumUser;
@@ -62,11 +83,16 @@
             if (typeof pendingAction === 'function') {
                 const act = pendingAction;
                 pendingAction = null;
-                runExportWithConsumption(act);
+                runExportWithConsumption(act, false);
             }
         } else if (msg.type === 'USER_STATUS_RESPONSE' || msg.type === 'USER_STATUS_CHANGED') {
+            hasFirstPartyHost = true;
+            hostProbeDone = true;
             isPremiumUser = !!(msg.payload && msg.payload.isPremium);
             window.isPremiumUser = isPremiumUser;
+        } else if (msg.type === 'SET_LANGUAGE' && msg.payload && (msg.payload.lang === 'fr' || msg.payload.lang === 'en')) {
+            hasFirstPartyHost = true;
+            if (typeof window.setLang === 'function') window.setLang(msg.payload.lang);
         }
     }
 
@@ -74,13 +100,16 @@
         if (e && e.data) handleHostMessage(e.data);
     };
     window.addEventListener('message', function(e) {
-    if (e.origin !== window.location.origin) return;
+        if (e.origin !== window.location.origin) return;
         if (e && e.data) handleHostMessage(e.data);
     });
 
-    // Back button handling
+    // Back button handling (hidden cleanly in ?embed=true mode)
     const backBtn = document.getElementById('back-btn');
     if (backBtn) {
+        if (isEmbedMode) {
+            backBtn.style.display = 'none';
+        }
         backBtn.onclick = function(e) {
             if (e) { e.preventDefault(); e.stopPropagation(); }
             postToHost({ type: 'CLOSE_STUDIO' });
@@ -102,62 +131,70 @@
     if (startFreeBtn) {
         startFreeBtn.onclick = () => { if (localModal) localModal.style.display = 'none'; pendingAction = null; };
     }
+    if (localModal) {
+        localModal.addEventListener('click', (e) => {
+            if (e.target === localModal) { localModal.style.display = 'none'; pendingAction = null; }
+        });
+    }
     if (upgradeProBtn) {
         upgradeProBtn.onclick = () => {
             postToHost({
                 type: 'START_STRIPE_PAYMENT',
                 payload: { type: 'premium', ref: STUDIO_REF }
             });
-            if (window.self === window.top) {
-                window.location.href = 'https://studios-pro.com/?ref=' + STUDIO_REF + '&upgrade=pro';
+            if (window.self === window.top || !hasFirstPartyHost) {
+                window.open('https://studios-pro.com/?ref=' + STUDIO_REF + '&upgrade=pro', '_blank', 'noopener');
             }
         };
+    }
+
+    function runStandaloneFallback(actionCallback, forcePremium) {
+        if (!forcePremium) {
+            const used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10);
+            if (used < 5) {
+                isAllowed = true;
+                pendingAction = null;
+                runExportWithConsumption(actionCallback, true);
+                return;
+            }
+        }
+        if (localModal) localModal.style.display = 'flex';
     }
 
     window.triggerStudiosProPaywall = function(actionCallback, forcePremium) {
         if (_exportInFlight) return;
         if (isAllowed || isPremiumUser || window.isPremiumUser) {
             if (typeof actionCallback === 'function') {
-                runExportWithConsumption(actionCallback);
+                runExportWithConsumption(actionCallback, false);
             }
             return;
         }
 
         pendingAction = actionCallback;
 
-        if (window.self !== window.top) {
+        const inIframe = (window.self !== window.top);
+        if (inIframe && (hasFirstPartyHost || !hostProbeDone)) {
             postToHost({
                 type: 'TRIGGER_PAYMENT_MODAL',
                 payload: { ref: STUDIO_REF, forcePremium: !!forcePremium }
             });
-        } else {
-            // Standalone fallback: 5 free exports with non-blocking toast (no alert()!)
-            if (!forcePremium) {
-                let used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10);
-                if (used < 5) {
-                    used++;
-                    localStorage.setItem('freeExportsUsed', used.toString());
-                    const remaining = 5 - used;
-                    if (typeof showToast === 'function') {
-                        showToast(currentLang === 'fr'
-                            ? `Export autorisé ! (${remaining} export(s) gratuit(s) restant(s))`
-                            : `Export granted! (${remaining} free export(s) remaining)`);
-                    }
-                    isAllowed = true;
-                    if (typeof pendingAction === 'function') {
+            // If third-party iframe host never answers within 650ms, fall back cleanly to standalone allowance!
+            if (!hasFirstPartyHost) {
+                setTimeout(() => {
+                    if (!hasFirstPartyHost && typeof pendingAction === 'function') {
                         const act = pendingAction;
                         pendingAction = null;
-                        runExportWithConsumption(act);
+                        runStandaloneFallback(act, forcePremium);
                     }
-                    return;
-                }
+                }, 650);
             }
-            if (localModal) localModal.style.display = 'flex';
+        } else {
+            runStandaloneFallback(actionCallback, forcePremium);
         }
     };
 
     // Paywalled PRODUCTION exports ONLY:
-    // (.3mf, .stl, Split ZIP, Mural ZIP, 4K Model-Only PNG, 4K Studio Mockup, Recipe Card PNG, Standalone HTML 3D, Slicer Script)
+    // (.3mf, .stl, Split ZIP, Mural ZIP, LED Lightbox, Publishing Pack, 4K Model-Only PNG, 4K Studio Mockup, Recipe Card PNG, Standalone HTML 3D, Slicer Script)
     // Utility actions remain 100% FREE: Save .spfp, TD Calibration Wedge STL, Watermarked Share Snapshot, AR Preview, Spool Rack Backup!
     const wrapPaywalled = (fnName) => {
         const orig = window[fnName];
@@ -174,6 +211,9 @@
     wrapPaywalled('downloadStudioMockupPNG');
     wrapPaywalled('downloadStandaloneHTML3D');
     wrapPaywalled('downloadSlicerGcodeScript');
+    wrapPaywalled('copySlicerGcodeScript');
+    wrapPaywalled('exportLedLightboxHousing');
+    wrapPaywalled('exportMakerWorldPublishingPack');
 
     // Anchor download interceptor (respects dataset.bypassed for free utilities & post-paywall downloads)
     const origAnchorClick = HTMLAnchorElement.prototype.click;
@@ -191,4 +231,19 @@
         }
         return origAnchorClick.apply(this, arguments);
     };
+
+    // Close mobile Tools drawer on outside click or Escape key
+    document.addEventListener('click', (e) => {
+        const menu = document.getElementById('mobile-more-menu');
+        if (!menu || !menu.classList.contains('open')) return;
+        if (!menu.contains(e.target) && !(e.target && e.target.closest && e.target.closest('#btn-mobile-more-tools'))) {
+            menu.classList.remove('open');
+        }
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            const menu = document.getElementById('mobile-more-menu');
+            if (menu) menu.classList.remove('open');
+        }
+    });
 })();

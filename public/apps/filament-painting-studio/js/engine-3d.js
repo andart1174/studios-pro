@@ -1,13 +1,26 @@
 // ==========================================
-// 🚀 THREE.JS 3D ENGINE, SHADERS, CAD MOUNTS & ΔE2000 SOLVER
+// 🚀 THREE.JS 3D ENGINE, PBR MICRO-LAYER SHADERS, IBL, CAD MOUNTS & ΔE2000 SOLVER
 // ==========================================
 
 let _rafAnimId = null;
 let _meshUpdateRafId = null;
+let _qualityParamsRafId = null;
 let _is3DMeshDirty = false;
+let _needsRender3D = true;
+let _dampingFramesLeft = 0;
+let _studioEnvRT = null;
 let _cachedMetricsFrameId = -1;
 let _metricsGeneration = 0;
 let _cachedPrintMetrics = null;
+let _splitOrientedCache = { key: '', canvas: null };
+
+function requestRender3D(extraFrames = 2) {
+    _needsRender3D = true;
+    _dampingFramesLeft = Math.max(_dampingFramesLeft, extraFrames);
+    if (!_rafAnimId && typeof requestAnimationFrame !== 'undefined' && renderer && scene && camera) {
+        _rafAnimId = requestAnimationFrame(animate);
+    }
+}
 
 function requestMeshUpdate(forceImmediate = false) {
     _metricsGeneration++;
@@ -36,6 +49,100 @@ function flushPending3DMeshIfDirty() {
     }
 }
 
+// Procedural Studio Softbox Environment Map (PMREM IBL) so Silk/Metallic PLA gleams realistically!
+function buildProceduralStudioEnvMap(glRenderer) {
+    try {
+        if (!glRenderer || typeof THREE === 'undefined' || typeof THREE.PMREMGenerator === 'undefined') return null;
+        const pmrem = new THREE.PMREMGenerator(glRenderer);
+        pmrem.compileEquirectangularShader();
+        const envScene = new THREE.Scene();
+        envScene.background = new THREE.Color(0x0c1322);
+
+        const mkSoftbox = (color, w, h, x, y, z, rx, ry) => {
+            const g = new THREE.PlaneGeometry(w, h);
+            const m = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide });
+            const box = new THREE.Mesh(g, m);
+            box.position.set(x, y, z);
+            box.rotation.set(rx, ry, 0);
+            envScene.add(box);
+        };
+        // Overhead warm-white softbox + cool cyan rim strip + warm studio side bounce
+        mkSoftbox(0xffffff, 18, 12, 0, 14, 10, Math.PI * 0.42, 0);
+        mkSoftbox(0xdbeafe, 14, 6, -16, 4, 8, 0, Math.PI * 0.45);
+        mkSoftbox(0xfef3c7, 12, 8, 16, 6, 8, 0, -Math.PI * 0.45);
+        mkSoftbox(0x38bdf8, 16, 4, 0, -10, 12, -Math.PI * 0.35, 0);
+
+        const rt = pmrem.fromScene(envScene, 0.04);
+        envScene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+        pmrem.dispose();
+        return rt;
+    } catch (_) {
+        return null;
+    }
+}
+
+const STUDIO_LIGHTING_PRESETS = {
+    gallery:  { bg: 0x06090e, amb: [0xffffff, 0.72], key: [0xffffff, 1.02, 42, 38], fill: [0x38bdf8, 0.32], rim: [0xffffff, 0.30], rear: [0xffffff, 0.50], backlit: false },
+    museum:   { bg: 0x090807, amb: [0xfff4e2, 0.64], key: [0xffe8c6, 1.18, 28, 44], fill: [0xf59e0b, 0.22], rim: [0xfffbeb, 0.34], rear: [0xffe8c6, 0.35], backlit: false },
+    raking:   { bg: 0x04060b, amb: [0xdbeafe, 0.34], key: [0xffffff, 1.55, 18, 14], fill: [0x1e3a8a, 0.18], rim: [0x38bdf8, 0.52], rear: [0x94a3b8, 0.28], backlit: false },
+    lightbox: { bg: 0x020306, amb: [0xffffff, 0.82], key: [0xffffff, 0.14, 42, 38], fill: [0x38bdf8, 0.10], rim: [0xffffff, 0.14], rear: [0xffffff, 0.14], backlit: true  },
+    darkroom: { bg: 0x020408, amb: [0x94a3b8, 0.28], key: [0xe0f2fe, 0.92, 130, 26], fill: [0xa855f7, 0.42], rim: [0x38bdf8, 0.68], rear: [0x38bdf8, 0.32], backlit: false }
+};
+
+function applyLightingPreset(presetKey, silent = false) {
+    const key = STUDIO_LIGHTING_PRESETS[presetKey] ? presetKey : 'gallery';
+    config.lightingPreset = key;
+    const p = STUDIO_LIGHTING_PRESETS[key];
+    const sel = document.getElementById('select-lighting-preset');
+    if (sel) sel.value = key;
+
+    const prevBacklit = isLightbox;
+    isLightbox = !!p.backlit;
+    ['btn-toggle-lightbox', 'btn-lightbox'].forEach(id => {
+        const btn = document.getElementById(id); if (btn) btn.classList.toggle('active', isLightbox);
+    });
+    const kBar = document.getElementById('lightbox-kelvin-bar');
+    if (kBar) kBar.style.display = isLightbox ? 'flex' : 'none';
+
+    if (scene) scene.background = new THREE.Color(p.bg);
+    if (studioLights.length >= 5) {
+        studioLights[0].color.setHex(p.amb[0]); studioLights[0].intensity = p.amb[1];
+        studioLights[1].color.setHex(p.key[0]); studioLights[1].intensity = p.key[1];
+        studioLights[2].color.setHex(p.fill[0]); studioLights[2].intensity = p.fill[1];
+        studioLights[3].color.setHex(p.rim[0]); studioLights[3].intensity = p.rim[1];
+        studioLights[4].color.setHex(p.rear[0]); studioLights[4].intensity = p.rear[1];
+    }
+    config.rakingLightAngle = p.key[2];
+    config.rakingLightElevation = p.key[3];
+    const azEl = document.getElementById('slider-raking-angle');
+    const elEl = document.getElementById('slider-raking-elev');
+    if (azEl) azEl.value = config.rakingLightAngle;
+    if (elEl) elEl.value = config.rakingLightElevation;
+    const vAz = document.getElementById('val-raking-angle');
+    const vEl = document.getElementById('val-raking-elev');
+    if (vAz) vAz.innerText = config.rakingLightAngle + '°';
+    if (vEl) vEl.innerText = config.rakingLightElevation + '°';
+    updateRakingLightPosition();
+
+    if (backlightLight) {
+        backlightLight.intensity = isLightbox ? 2.4 : 0;
+        applyLightboxKelvinToScene();
+    }
+    if (prevBacklit !== isLightbox) generate3DReliefMesh();
+    else requestRender3D(4);
+
+    if (!silent) {
+        const names = {
+            gallery: currentLang === 'fr' ? '☀️ Galerie Studio 5000K' : '☀️ Neutral Gallery 5000K',
+            museum: currentLang === 'fr' ? '🏛️ Musée Chaud 3000K' : '🏛️ Warm Museum 3000K',
+            raking: currentLang === 'fr' ? '🔦 Lumière Rasante (Relief)' : '🔦 Dramatic Raking Light',
+            lightbox: currentLang === 'fr' ? '💡 Lightbox LED Rétroéclairée' : '💡 Backlit LED Lightbox',
+            darkroom: currentLang === 'fr' ? '🌌 Vitrine Nuit Néon' : '🌌 Darkroom Rim Showcase'
+        };
+        showToast(names[key] || key);
+    }
+}
+
 function updateRakingLightPosition() {
     if (!keyStudioLight) return;
     const azDeg = config.rakingLightAngle !== undefined ? config.rakingLightAngle : 42;
@@ -49,6 +156,7 @@ function updateRakingLightPosition() {
         Math.sin(az) * xy,
         Math.sin(el) * dist
     );
+    requestRender3D(2);
 }
 
 function updateRakingLight() {
@@ -111,21 +219,27 @@ function init3D() {
     const canvas = document.getElementById('viewport-canvas');
 
     if (typeof THREE === 'undefined' || !container || !canvas) {
-        if (container && !document.getElementById('offline-3d-notice')) {
-            const notice = document.createElement('div');
-            notice.id = 'offline-3d-notice';
+        if (container) {
+            let notice = document.getElementById('offline-3d-notice');
+            if (!notice) {
+                notice = document.createElement('div');
+                notice.id = 'offline-3d-notice';
+                container.appendChild(notice);
+            }
             notice.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;color:#cbd5e1;font-size:0.9rem;background:rgba(6,9,14,0.92);z-index:5;';
             notice.innerText = currentLang === 'fr'
                 ? 'Moteur WebGL 3D hors ligne — l’éditeur 2D et les exports STL/3MF restent 100 % fonctionnels.'
                 : '3D WebGL engine unavailable offline — 2D editor & STL/3MF exports remain 100% functional.';
-            container.appendChild(notice);
         }
         return;
     }
 
-    // Clean up prior WebGL resources if recovering from webglcontextrestored
+    const existingNotice = document.getElementById('offline-3d-notice');
+    if (existingNotice) existingNotice.style.display = 'none';
+
     if (_rafAnimId) { cancelAnimationFrame(_rafAnimId); _rafAnimId = null; }
     disposeSceneMeshes();
+    if (_studioEnvRT && typeof _studioEnvRT.dispose === 'function') { _studioEnvRT.dispose(); _studioEnvRT = null; }
     if (controls && typeof controls.dispose === 'function') controls.dispose();
     if (renderer && typeof renderer.dispose === 'function') renderer.dispose();
     studioLights.length = 0;
@@ -135,14 +249,14 @@ function init3D() {
 
     const cw = Math.max(1, container.clientWidth || window.innerWidth || 800);
     const ch = Math.max(1, container.clientHeight || window.innerHeight || 600);
-    camera = new THREE.PerspectiveCamera(40, cw / ch, 0.5, 2000);
+    camera = new THREE.PerspectiveCamera(40, cw / ch, 0.5, 2400);
     camera.up.set(0, 1, 0);
     camera.position.set(0, -155, 225);
 
     renderer = new THREE.WebGLRenderer({
         canvas: canvas,
         antialias: true,
-        alpha: true, // Required for true transparent 3D Model-Only PNG & tight auto-crop!
+        alpha: true,
         preserveDrawingBuffer: true,
         powerPreference: "high-performance",
         logarithmicDepthBuffer: true
@@ -150,6 +264,18 @@ function init3D() {
     renderer.setSize(cw, ch, false);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.localClippingEnabled = true;
+    // Physically accurate linear PBR lighting -> sRGB output!
+    if (typeof THREE.sRGBEncoding !== 'undefined') renderer.outputEncoding = THREE.sRGBEncoding;
+    if (typeof THREE.ACESFilmicToneMapping !== 'undefined') {
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.04;
+    }
+
+    // Generate procedural Studio Softbox IBL so Silk/Metallic filaments reflect realistic softboxes!
+    _studioEnvRT = buildProceduralStudioEnvMap(renderer);
+    if (_studioEnvRT && _studioEnvRT.texture) {
+        scene.environment = _studioEnvRT.texture;
+    }
 
     clipPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 10000);
     crossSectionClipPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 10000);
@@ -157,14 +283,14 @@ function init3D() {
     controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
-    controls.maxDistance = 800;
-    controls.minDistance = 30;
+    controls.maxDistance = 1200;
+    controls.minDistance = 28;
     controls.target.set(0, 0, 1.2);
     controls.update();
 
-    // Keep Before/After Split Compare photo 1:1 aligned when zooming or panning!
     let _splitSyncRaf = null;
     controls.addEventListener('change', () => {
+        requestRender3D(18);
         if (!isSplitCompareMode) return;
         if (_splitSyncRaf) return;
         _splitSyncRaf = requestAnimationFrame(() => {
@@ -173,26 +299,26 @@ function init3D() {
         });
     });
 
-    const ambient = new THREE.AmbientLight(0xffffff, 0.86);
+    const ambient = new THREE.AmbientLight(0xffffff, 0.72);
     scene.add(ambient);
     studioLights.push(ambient);
 
-    keyStudioLight = new THREE.DirectionalLight(0xffffff, 0.92);
+    keyStudioLight = new THREE.DirectionalLight(0xffffff, 1.02);
     updateRakingLightPosition();
     scene.add(keyStudioLight);
     studioLights.push(keyStudioLight);
 
-    fillStudioLight = new THREE.DirectionalLight(0x38bdf8, 0.34);
+    fillStudioLight = new THREE.DirectionalLight(0x38bdf8, 0.32);
     fillStudioLight.position.set(-150, -100, 110);
     scene.add(fillStudioLight);
     studioLights.push(fillStudioLight);
 
-    rimStudioLight = new THREE.DirectionalLight(0xffffff, 0.28);
+    rimStudioLight = new THREE.DirectionalLight(0xffffff, 0.30);
     rimStudioLight.position.set(0, 160, 65);
     scene.add(rimStudioLight);
     studioLights.push(rimStudioLight);
 
-    const rearLight = new THREE.DirectionalLight(0xffffff, 0.55);
+    const rearLight = new THREE.DirectionalLight(0xffffff, 0.50);
     rearLight.position.set(0, -120, -220);
     scene.add(rearLight);
     studioLights.push(rearLight);
@@ -201,7 +327,6 @@ function init3D() {
     backlightLight.position.set(0, 0, -35);
     scene.add(backlightLight);
 
-    // Attach canvas DOM listeners ONCE (prevents leaks on webglcontextrestored!)
     if (!canvas._spListenersAttached) {
         canvas._spListenersAttached = true;
 
@@ -218,17 +343,22 @@ function init3D() {
 
         let vpDownX = 0, vpDownY = 0, vpDownBtn = -1;
         canvas.addEventListener('pointerdown', (e) => {
+            if (e.isPrimary === false) return;
             vpDownX = e.clientX;
             vpDownY = e.clientY;
             vpDownBtn = e.button;
+            requestRender3D(24);
         });
+        canvas.addEventListener('wheel', () => requestRender3D(24), { passive: true });
 
         canvas.addEventListener('pointerup', (e) => {
-            if (vpDownBtn !== 0 || e.button !== 0) return;
+            if (e.isPrimary === false || vpDownBtn !== 0 || e.button !== 0) return;
             if (Math.hypot(e.clientX - vpDownX, e.clientY - vpDownY) > 5) return;
             if (!reliefMesh || !processedCanvas.width || !colorDataBuffer) return;
-            // Only raycast when an interactive inspection/recolor/eyedropper action is needed
-            const needRaycast = is3DRecolorMode || e.altKey || isDeltaEHeatmap || true;
+
+            // Fixed: only raycast on actual interactive click actions (no bogus `|| true`!)
+            const eyedropActive = !!(document.getElementById('eyedropper-preview-color'));
+            const needRaycast = is3DRecolorMode || e.altKey || isDeltaEHeatmap || eyedropActive;
             if (!needRaycast) return;
 
             const rect = canvas.getBoundingClientRect();
@@ -240,8 +370,11 @@ function init3D() {
             const raycaster = new THREE.Raycaster();
             raycaster.setFromCamera(mouse, camera);
             const intersects = raycaster.intersectObject(reliefMesh);
-            // Filter out intersections clipped away by the live slicer plane
-            const validHit = intersects.find(hit => !clipPlane || clipPlane.distanceToPoint(hit.point) >= -0.02);
+            // Respect BOTH slicer clipPlane AND crossSectionClipPlane!
+            const validHit = intersects.find(hit =>
+                (!clipPlane || clipPlane.distanceToPoint(hit.point) >= -0.02) &&
+                (!crossSectionClipPlane || crossSectionClipPlane.distanceToPoint(hit.point) >= -0.02)
+            );
             if (!validHit || !validHit.uv) return;
 
             const uv = validHit.uv;
@@ -257,7 +390,6 @@ function init3D() {
             if (prevBox) prevBox.style.background = hex;
             if (prevLbl) prevLbl.innerText = hex;
 
-            // Live ΔE2000 Gamut Advisor when ΔE Heatmap is active!
             if (isDeltaEHeatmap) {
                 const diag = diagnosePixelDeltaE(px, py);
                 if (diag) showToast(diag.message);
@@ -285,7 +417,7 @@ function init3D() {
     }
 
     applyLightboxKelvinToScene();
-    animate();
+    requestRender3D(8);
 }
 
 function onWindowResize() {
@@ -297,18 +429,28 @@ function onWindowResize() {
     camera.aspect = cw / ch;
     camera.updateProjectionMatrix();
     renderer.setSize(cw, ch, false);
+    requestRender3D(4);
     if (isSplitCompareMode) {
         renderSplitCompareSource();
         updateSplitCompareUI(splitComparePercent);
     }
 }
 
+// Smart On-Demand GPU Render Loop (0% idle GPU drain on laptops/phones, silky 60fps during orbit/damping!)
 function animate() {
-    _rafAnimId = requestAnimationFrame(animate);
-    // Pause GPU rendering when hidden behind 2D Editor to save battery & CPU
-    if (centerViewMode === '2d') return;
-    if (controls) controls.update();
-    if (renderer && scene && camera) renderer.render(scene, camera);
+    _rafAnimId = null;
+    if (typeof _isRecordingTimelapse !== 'undefined' && _isRecordingTimelapse) return;
+    if (centerViewMode === '2d' || !renderer || !scene || !camera) return;
+
+    const moved = controls ? controls.update() : false;
+    if (_needsRender3D || moved || _dampingFramesLeft > 0) {
+        _needsRender3D = false;
+        if (_dampingFramesLeft > 0) _dampingFramesLeft--;
+        renderer.render(scene, camera);
+        if (moved || _dampingFramesLeft > 0) {
+            _rafAnimId = requestAnimationFrame(animate);
+        }
+    }
 }
 
 function resetCamera(mode) {
@@ -319,12 +461,12 @@ function resetCamera(mode) {
     } else if (config.topography && config.topography !== 'flat') {
         camera.position.set(45, 50, 250);
     } else {
-        // Stable Y-up isometric tilt (zero OrbitControls up-vector flip glitches!)
         camera.position.set(0, -155, 225);
     }
     controls.target.set(0, 0, 1.2);
     camera.lookAt(0, 0, 1.2);
     controls.update();
+    requestRender3D(6);
 }
 
 // ==========================================
@@ -336,12 +478,13 @@ function applyActivePBRFinishToMaterial(mat) {
     if (config.ironingSimulation) {
         mat.roughness = 0.14;
         mat.metalness = 0.08;
+        mat.envMapIntensity = 1.15;
         return;
     }
-    if (config.filamentFinish === 'matte') { mat.roughness = 0.88; mat.metalness = 0.02; }
-    else if (config.filamentFinish === 'silk') { mat.roughness = 0.20; mat.metalness = 0.42; }
-    else if (config.filamentFinish === 'translucent') { mat.roughness = 0.34; mat.metalness = 0.04; }
-    else { mat.roughness = 0.48; mat.metalness = 0.06; }
+    if (config.filamentFinish === 'matte') { mat.roughness = 0.88; mat.metalness = 0.02; mat.envMapIntensity = 0.35; }
+    else if (config.filamentFinish === 'silk') { mat.roughness = 0.18; mat.metalness = 0.48; mat.envMapIntensity = 1.45; }
+    else if (config.filamentFinish === 'translucent') { mat.roughness = 0.32; mat.metalness = 0.04; mat.envMapIntensity = 0.90; }
+    else { mat.roughness = 0.46; mat.metalness = 0.06; mat.envMapIntensity = 0.72; }
 }
 
 function clearDiagnosticModes(exceptMode = null) {
@@ -386,6 +529,7 @@ function toggleWireframe() {
     if (qr3DMesh && qr3DMesh.material) qr3DMesh.material.wireframe = isWireframe;
     const btn = document.getElementById('btn-wireframe');
     if (btn) btn.classList.toggle('active', isWireframe);
+    requestRender3D(2);
 }
 
 const KELVIN_HEX_MAP = { 2700: 0xffd1a3, 4000: 0xfff4e0, 6500: 0xdbeafe };
@@ -402,6 +546,7 @@ function applyLightboxKelvinToScene() {
         const b = document.getElementById(`btn-kelvin-${kv}`);
         if (b) b.classList.toggle('active', kv === k);
     });
+    requestRender3D(2);
 }
 
 function setLightboxKelvin(kelvin) {
@@ -412,31 +557,7 @@ function setLightboxKelvin(kelvin) {
 }
 
 function toggleLightboxMode() {
-    isLightbox = !isLightbox;
-    ['btn-toggle-lightbox', 'btn-lightbox'].forEach(id => {
-        const btn = document.getElementById(id); if (btn) btn.classList.toggle('active', isLightbox);
-    });
-    const kBar = document.getElementById('lightbox-kelvin-bar');
-    if (kBar) kBar.style.display = isLightbox ? 'flex' : 'none';
-
-    if (scene) {
-        scene.background = new THREE.Color(isLightbox ? 0x020306 : 0x06090e);
-    }
-    if (studioLights.length >= 5) {
-        if (isLightbox) {
-            studioLights.forEach((l, i) => l.intensity = (i === 0 ? 0.85 : 0.14));
-        } else {
-            const orig = [0.86, 0.92, 0.34, 0.28, 0.55];
-            studioLights.forEach((l, i) => { if (orig[i] !== undefined) l.intensity = orig[i]; });
-        }
-    }
-    if (backlightLight) {
-        backlightLight.intensity = isLightbox ? 2.4 : 0;
-        applyLightboxKelvinToScene();
-    }
-
-    // Regenerate relief mesh with TRUE transmissive Beer-Lambert backlit vertex shading!
-    generate3DReliefMesh();
+    applyLightingPreset(isLightbox ? 'gallery' : 'lightbox', true);
     showToast(isLightbox
         ? (currentLang === 'fr' ? `💡 Mode Lithophanie Rétroéclairée activé (${config.lightboxKelvin}K)` : `💡 Real Backlit Lithophane Mode ON (${config.lightboxKelvin}K)`)
         : (currentLang === 'fr' ? '☀️ Éclairage Studio normal restauré' : '☀️ Normal Studio Lighting Restored'));
@@ -527,15 +648,27 @@ function diagnosePixelDeltaE(px, py) {
     const i4 = pIdx * 4;
     const r = colorDataBuffer[i4], g = colorDataBuffer[i4 + 1], b = colorDataBuffer[i4 + 2];
     const srcLab = rgbToLab(r, g, b);
-    const lum = heightDataBuffer ? heightDataBuffer[pIdx] : ((0.299 * r + 0.587 * g + 0.114 * b) / 255);
+    const lum = heightDataBuffer ? heightDataBuffer[pIdx] : ((0.2126 * r + 0.7152 * g + 0.0722 * b) / 255);
     const baseZ = getEffectiveRearBaseZ();
-    const maxZ = Math.max(baseZ + 0.2, config.maxRelief);
-    const zVal = baseZ + lum * (maxZ - baseZ);
-
+    const maxZ = getEffectiveMaxReliefZ();
+    const blend = (config.tdOpticalBlend !== undefined ? config.tdOpticalBlend : 65) / 100;
     const sortedTD = prepareSortedFilamentsForTD(filaments);
+
+    let zVal = baseZ + lum * (maxZ - baseZ);
     let simRgb;
     if (config.colorMode === 'stratified') {
-        simRgb = computeBeerLambertTDColor(lum, zVal, baseZ, maxZ, sortedTD, (config.tdOpticalBlend || 65) / 100, true);
+        if (config.colorMatchStratified && typeof OpticalCore !== 'undefined') {
+            const lut = OpticalCore.buildOpticalStackLUT(baseZ, maxZ, sortedTD, blend, config.opticalModel || 'kubelka_munk', {
+                firstLayerHeight: config.firstLayerHeight || 0.20,
+                layerHeight: config.layerHeight || 0.08,
+                quantizePlanes: true
+            }, 192);
+            const m = OpticalCore.solveColorMatchEntryForPixel(r, g, b, lum, lut, 0.14);
+            zVal = m.z;
+            simRgb = m.rgb;
+        } else {
+            simRgb = computeBeerLambertTDColor(lum, zVal, baseZ, maxZ, sortedTD, blend, true);
+        }
     } else {
         const bestIdx = findClosestFilamentIndex(r, g, b, sortedTD);
         simRgb = sortedTD[bestIdx].rgb;
@@ -567,17 +700,19 @@ function fitCameraFrontForPlaque() {
     if (!camera || !controls) return;
     const w = Math.max(20, config.width || 140);
     const h = Math.max(20, config.height || 140);
+    const effMax = getEffectiveMaxReliefZ();
     const fovRad = (camera.fov || 40) * Math.PI / 180;
     const aspect = Math.max(0.3, camera.aspect || 1.33);
     const fitH = (h * 0.5) / Math.tan(fovRad * 0.5);
     const fitW = (w * 0.5) / (Math.tan(fovRad * 0.5) * aspect);
-    const dist = Math.max(fitH, fitW) * 1.34 + (config.maxRelief || 2.4);
+    const dist = Math.max(fitH, fitW) * 1.34 + effMax;
     camera.up.set(0, 1, 0);
-    camera.position.set(0, 0, Math.max(80, Math.min(720, dist)));
-    controls.target.set(0, 0, (config.maxRelief || 2.4) * 0.5);
-    camera.lookAt(0, 0, (config.maxRelief || 2.4) * 0.5);
+    camera.position.set(0, 0, Math.max(80, Math.min(960, dist)));
+    controls.target.set(0, 0, effMax * 0.5);
+    camera.lookAt(0, 0, effMax * 0.5);
     controls.update();
     camera.updateMatrixWorld(true);
+    requestRender3D(4);
 }
 
 function toggleSplitCompareMode() {
@@ -598,7 +733,6 @@ function toggleSplitCompareMode() {
                     pos: camera.position.clone(),
                     target: controls.target.clone()
                 };
-                // Snap straight-on front view so 2D original & 3D relief align pixel-for-pixel!
                 fitCameraFrontForPlaque();
             }
             if (splitComparePercent < 15 || splitComparePercent > 85) splitComparePercent = 50;
@@ -608,6 +742,7 @@ function toggleSplitCompareMode() {
             camera.position.copy(_splitPrevCameraState.pos);
             controls.target.copy(_splitPrevCameraState.target);
             controls.update();
+            requestRender3D(4);
             _splitPrevCameraState = null;
         }
     }
@@ -640,44 +775,52 @@ function updateDespeckleFilter() {
 function updateIroningSimulation() {
     const chk = document.getElementById('chk-ironing-sim');
     if (chk) config.ironingSimulation = chk.checked;
-    if (reliefMesh && reliefMesh.material) applyActivePBRFinishToMaterial(reliefMesh.material);
+    if (reliefMesh && reliefMesh.material) {
+        applyActivePBRFinishToMaterial(reliefMesh.material);
+        // Update micro-extrusion shader uniform live!
+        if (reliefMesh.material.userData && reliefMesh.material.userData.shaderRef) {
+            reliefMesh.material.userData.shaderRef.uniforms.uIroning.value = config.ironingSimulation ? 1.0 : 0.0;
+        }
+        requestRender3D(2);
+    }
     showToast(config.ironingSimulation
         ? (currentLang === 'fr' ? '✨ Simulation Repassage (Ironing) activée' : '✨ Top-Surface Ironing Simulation ON')
         : (currentLang === 'fr' ? 'Simulation Repassage désactivée' : 'Ironing Simulation OFF'));
 }
 
 function applyQualityPreset(type) {
-    // Reset flags consistently across all presets
     config.bilateralEdgeLock = true;
     config.boostFineLines = true;
     config.preserveEyes = false;
+    config.claheStrength = 18;
 
     if (type === 'portrait') {
         config.smoothing = 2; config.contrast = 12; config.brightness = 2;
         config.gamma = 1.08; config.shadowLift = 8; config.highlightCeiling = 96;
         config.vibrance = 10; config.detailSharpness = 5; config.subjectPop = 15;
         config.sculpturalDome = 25; config.opticalDithering = 28; config.despeckleRadius = 1;
-        config.preserveEyes = true;
+        config.preserveEyes = true; config.claheStrength = 28;
         setUnifiedColorSnap(72);
     } else if (type === 'wildlife') {
         config.smoothing = 1; config.contrast = 18; config.brightness = 0;
         config.gamma = 1.02; config.shadowLift = 4; config.highlightCeiling = 98;
         config.vibrance = 22; config.detailSharpness = 8; config.subjectPop = 28;
         config.sculpturalDome = 15; config.opticalDithering = 18; config.despeckleRadius = 1;
-        config.preserveEyes = true;
+        config.preserveEyes = true; config.claheStrength = 36;
         setUnifiedColorSnap(82);
     } else if (type === 'vector') {
         config.smoothing = 0; config.contrast = 25; config.brightness = 0;
         config.gamma = 1.0; config.shadowLift = 0; config.highlightCeiling = 100;
         config.vibrance = 15; config.detailSharpness = 7; config.subjectPop = 0;
         config.sculpturalDome = 0; config.opticalDithering = 0; config.despeckleRadius = 2;
-        config.bilateralEdgeLock = true; config.boostFineLines = true;
+        config.bilateralEdgeLock = true; config.boostFineLines = true; config.claheStrength = 0;
         setUnifiedColorSnap(96);
     } else if (type === 'landscape') {
         config.smoothing = 1; config.contrast = 16; config.brightness = 0;
         config.gamma = 0.96; config.shadowLift = 5; config.highlightCeiling = 100;
         config.vibrance = 28; config.detailSharpness = 6; config.subjectPop = 10;
         config.sculpturalDome = 8; config.opticalDithering = 32; config.despeckleRadius = 1;
+        config.claheStrength = 25;
         setUnifiedColorSnap(68);
     }
 
@@ -702,7 +845,8 @@ function syncQualityControlsUI() {
         ['slider-gamma', 'val-gamma', Number(config.gamma || 1.0), 'gamma'],
         ['slider-shadow-lift', 'val-shadow-lift', config.shadowLift, '%'],
         ['slider-highlight-ceiling', 'val-highlight-ceiling', config.highlightCeiling, '%'],
-        ['slider-vibrance', 'val-vibrance', config.vibrance, '%']
+        ['slider-vibrance', 'val-vibrance', config.vibrance, '%'],
+        ['slider-clahe', 'val-clahe', config.claheStrength || 0, '%']
     ];
     pairs.forEach(([sId, vId, val, unit]) => {
         const s = document.getElementById(sId);
@@ -726,7 +870,8 @@ function syncQualityControlsUI() {
         ['select-optical-model', config.opticalModel],
         ['select-aspect-preset', config.aspectPreset],
         ['select-slicer-profile', config.slicerProfile],
-        ['select-mural-connector', config.muralConnector]
+        ['select-mural-connector', config.muralConnector],
+        ['select-lighting-preset', config.lightingPreset || 'gallery']
     ];
     selects.forEach(([id, val]) => {
         const el = document.getElementById(id);
@@ -742,8 +887,8 @@ function syncQualityControlsUI() {
         const modeMap = {
             chromatic: 'Bambu AMS CAD',
             stratified: currentLang === 'fr' ? 'Pauses M600' : 'Layer-Swap M600',
-            cmyw: 'CMYW LED',
-            luminance: 'Monochrome'
+            cmyw: 'CMYW 4-Slab',
+            luminance: 'Lithophane'
         };
         modeBadge.innerText = modeMap[config.colorMode] || 'Bambu AMS CAD';
     }
@@ -755,7 +900,11 @@ function syncQualityControlsUI() {
         ['chk-layer-ridges', config.layerRidges !== false],
         ['chk-layer-ridges-sec2', config.layerRidges !== false],
         ['chk-ironing-sim', !!config.ironingSimulation],
-        ['chk-own-spools-only', !!config.ownSpoolsOnly]
+        ['chk-own-spools-only', !!config.ownSpoolsOnly],
+        ['chk-color-match-stratified', !!config.colorMatchStratified],
+        ['chk-auto-silk-bevel', !!config.autoSilkBevel],
+        ['chk-save-poop-mode', config.savePoopMode !== false],
+        ['chk-dual-reveal', !!config.dualRevealEnabled]
     ];
     checks.forEach(([id, b]) => {
         const el = document.getElementById(id);
@@ -789,14 +938,12 @@ function renderSplitCompareSource() {
         cv.height = ch;
     }
     const ctx = cv.getContext('2d');
-    // TRANSPARENT outside the plaque bounds so dragging to 20% NEVER shows a dead black curtain!
     ctx.clearRect(0, 0, cw, ch);
 
     const w = Math.max(20, config.width || 140);
     const h = Math.max(20, config.height || 140);
-    const zTop = Math.max(getEffectiveRearBaseZ() + 0.2, (config.maxRelief || 2.4) * 0.65);
+    const zTop = Math.max(getEffectiveRearBaseZ() + 0.2, getEffectiveMaxReliefZ() * 0.65);
 
-    // Project exact 3D corners of the plaque through the live Three.js camera for 1:1 overlap!
     let dx = 0, dy = 0, drawW = cw * 0.6, drawH = ch * 0.6;
     if (camera && typeof THREE !== 'undefined') {
         camera.updateMatrixWorld(true);
@@ -811,16 +958,11 @@ function renderSplitCompareSource() {
             pt.project(camera);
             const sx = (pt.x * 0.5 + 0.5) * cw;
             const sy = (-pt.y * 0.5 + 0.5) * ch;
-            if (sx < minX) minX = sx;
-            if (sx > maxX) maxX = sx;
-            if (sy < minY) minY = sy;
-            if (sy > maxY) maxY = sy;
+            if (sx < minX) minX = sx; if (sx > maxX) maxX = sx;
+            if (sy < minY) minY = sy; if (sy > maxY) maxY = sy;
         });
         if (isFinite(minX) && isFinite(maxX) && (maxX - minX) > 20 && (maxY - minY) > 20) {
-            dx = minX;
-            dy = minY;
-            drawW = maxX - minX;
-            drawH = maxY - minY;
+            dx = minX; dy = minY; drawW = maxX - minX; drawH = maxY - minY;
         }
     } else {
         const aspect = w / h;
@@ -831,23 +973,30 @@ function renderSplitCompareSource() {
         dy = (ch - drawH) * 0.5;
     }
 
-    // Build oriented + smart-cropped original source photo matching processSourceImage() 1:1
+    // Cache oriented source canvas so orbiting never reallocates a fresh full-res canvas every frame!
     const isRot90 = ((config.rotation || 0) % 180 !== 0);
     const imgNatW = rawSrc.naturalWidth || rawSrc.width || 1;
     const imgNatH = rawSrc.naturalHeight || rawSrc.height || 1;
-    const srcW = isRot90 ? imgNatH : imgNatW;
-    const srcH = isRot90 ? imgNatW : imgNatH;
+    const scaleCap = Math.min(1, 1024 / Math.max(imgNatW, imgNatH));
+    const srcW = Math.max(1, Math.round((isRot90 ? imgNatH : imgNatW) * scaleCap));
+    const srcH = Math.max(1, Math.round((isRot90 ? imgNatW : imgNatH) * scaleCap));
+    const cacheKey = `${imgNatW}x${imgNatH}_${config.rotation || 0}_${!!config.flipX}_${!!config.flipY}_${sourceImage ? sourceImage.src.length : 0}`;
 
-    const oriented = document.createElement('canvas');
-    oriented.width = srcW;
-    oriented.height = srcH;
-    const octx = oriented.getContext('2d');
-    octx.save();
-    octx.translate(srcW / 2, srcH / 2);
-    if (config.flipX || config.flipY) octx.scale(config.flipX ? -1 : 1, config.flipY ? -1 : 1);
-    if (config.rotation) octx.rotate((config.rotation * Math.PI) / 180);
-    octx.drawImage(rawSrc, -imgNatW / 2, -imgNatH / 2, imgNatW, imgNatH);
-    octx.restore();
+    let oriented = _splitOrientedCache.canvas;
+    if (_splitOrientedCache.key !== cacheKey || !oriented) {
+        if (!oriented) oriented = document.createElement('canvas');
+        oriented.width = srcW;
+        oriented.height = srcH;
+        const octx = oriented.getContext('2d');
+        octx.save();
+        octx.translate(srcW / 2, srcH / 2);
+        if (config.flipX || config.flipY) octx.scale(config.flipX ? -1 : 1, config.flipY ? -1 : 1);
+        if (config.rotation) octx.rotate((config.rotation * Math.PI) / 180);
+        const dw = Math.round(imgNatW * scaleCap), dh = Math.round(imgNatH * scaleCap);
+        octx.drawImage(rawSrc, -dw / 2, -dh / 2, dw, dh);
+        octx.restore();
+        _splitOrientedCache = { key: cacheKey, canvas: oriented };
+    }
 
     const dstRatio = drawW / Math.max(1, drawH);
     const srcRatio = srcW / Math.max(1, srcH);
@@ -863,7 +1012,6 @@ function renderSplitCompareSource() {
     const sy = (srcH - cropH) * 0.5 + (config.cropPanY || 0) * maxPanY;
 
     ctx.save();
-    // Clip to plaque outline shape when non-rectangular (circle/heart/hex/star/shield/oval/arch)
     const shape = config.outlineShape || 'rect';
     if (shape !== 'rect' && typeof sampleOutlineBoundaryPointAtAngle === 'function') {
         ctx.beginPath();
@@ -882,13 +1030,10 @@ function renderSplitCompareSource() {
     ctx.drawImage(oriented, sx, sy, cropW, cropH, dx, dy, drawW, drawH);
     ctx.restore();
 
-    // Subtle alignment outline frame
     ctx.save();
     ctx.strokeStyle = 'rgba(192, 132, 252, 0.72)';
     ctx.lineWidth = 1.5;
-    if (shape === 'rect') {
-        ctx.strokeRect(dx, dy, drawW, drawH);
-    }
+    if (shape === 'rect') ctx.strokeRect(dx, dy, drawW, drawH);
     ctx.restore();
 }
 
@@ -948,7 +1093,6 @@ function updateFilamentFinish(source) {
 
 function autoMasterQuality() {
     if (!heightDataBuffer || heightDataBuffer.length === 0) return;
-    // Compute histogram percentiles to auto-tune contrast/gamma/shadowLift/highlightCeiling
     const hist = new Uint32Array(256);
     const N = heightDataBuffer.length;
     for (let i = 0; i < N; i++) {
@@ -966,11 +1110,11 @@ function autoMasterQuality() {
     config.gamma = Math.max(0.75, Math.min(1.45, Math.round((128 / Math.max(40, p50)) * 100) / 100));
     config.shadowLift = p05 < 18 ? 6 : 0;
     config.highlightCeiling = p95 > 245 ? 96 : 100;
+    config.claheStrength = dynamicRange < 150 ? 32 : 16;
     config.detailSharpness = 6;
     config.bilateralEdgeLock = true;
     config.boostFineLines = true;
 
-    // Distribute non-base filament thresholds cleanly based on filament count & TD
     if (filaments.length >= 2) {
         filaments[0].startPct = 0.0;
         const count = filaments.length - 1;
@@ -1015,23 +1159,22 @@ function updateColorMode() {
         const map = {
             chromatic: 'Bambu AMS CAD',
             stratified: currentLang === 'fr' ? 'Pauses M600' : 'Layer-Swap M600',
-            cmyw: 'CMYW LED',
-            luminance: currentLang === 'fr' ? 'Monochrome' : 'Monochrome'
+            cmyw: 'CMYW 4-Slab',
+            luminance: 'Lithophane'
         };
         modeBadge.innerText = map[config.colorMode] || 'Bambu AMS CAD';
     }
 
-    // If switching to CMYW Color Lithophane, offer Bambu CMYK Lithophane spools automatically!
     if (config.colorMode === 'cmyw') {
         filaments = [
-            { name: 'Bambu CMYK Cyan', color: '#0096d6', td: 5.5, startPct: 0.00 },
-            { name: 'Bambu CMYK Magenta', color: '#e5007d', td: 5.0, startPct: 0.20 },
-            { name: 'Bambu CMYK Yellow', color: '#ffe600', td: 7.5, startPct: 0.40 },
+            { name: 'Bambu CMYK Cyan', color: '#0096d6', td: 2.8, startPct: 0.00 },
+            { name: 'Bambu CMYK Magenta', color: '#e5007d', td: 2.6, startPct: 0.20 },
+            { name: 'Bambu CMYK Yellow', color: '#ffe600', td: 5.5, startPct: 0.40 },
             { name: 'Bambu CMYK White', color: '#ffffff', td: 5.0, startPct: 0.60 }
         ];
         renderFilamentStackUI();
         if (typeof updateFilamentSwatchesUI === 'function') updateFilamentSwatchesUI();
-        if (!isLightbox) toggleLightboxMode();
+        if (!isLightbox) applyLightingPreset('lightbox', true);
     }
 
     requestMeshUpdate();
@@ -1041,22 +1184,21 @@ function updateColorMode() {
     updateColorMatchBadge();
 }
 
-function updateQualityParams() {
+function updateQualityParams(only3D = false) {
     const readInt = (id, fallback) => { const e = document.getElementById(id); return e ? parseInt(e.value, 10) : fallback; };
+    const prevImgKey = `${config.gamma}|${config.shadowLift}|${config.highlightCeiling}|${config.vibrance}|${config.subjectPop}|${config.claheStrength}|${config.bilateralEdgeLock}|${config.boostFineLines}|${config.preserveEyes}`;
+
     const tdEl = document.getElementById('slider-td-blend');
     if (tdEl) config.tdOpticalBlend = parseInt(tdEl.value, 10);
-
-    // Fixed: wire Optical Dithering slider directly so Section 2 slider works live!
     const dithEl = document.getElementById('slider-dithering');
     if (dithEl) config.opticalDithering = Math.max(0, Math.min(100, parseInt(dithEl.value, 10) || 0));
-
     const sharpEl = document.getElementById('slider-sharpness');
     if (sharpEl) config.detailSharpness = parseInt(sharpEl.value, 10);
-
     const popEl = document.getElementById('slider-subject-pop');
     if (popEl) config.subjectPop = parseInt(popEl.value, 10);
+    const claheEl = document.getElementById('slider-clahe');
+    if (claheEl) config.claheStrength = Math.max(0, Math.min(100, parseInt(claheEl.value, 10) || 0));
 
-    // Sync BOTH colorSnap and boundarySharpness cleanly (not restricted to activeElement!)
     const snapEl = document.getElementById('slider-boundary-sharpness') || document.getElementById('slider-color-snap');
     if (snapEl) {
         const sv = Math.max(10, Math.min(100, parseInt(snapEl.value, 10) || 80));
@@ -1066,7 +1208,6 @@ function updateQualityParams() {
 
     config.sculpturalDome = readInt('slider-sculpt-dome', config.sculpturalDome);
 
-    // CRITICAL FIX: slider-gamma is float [0.4 .. 2.2] — NEVER parseInt()/100!
     const gammaEl = document.getElementById('slider-gamma');
     if (gammaEl) {
         const gVal = parseFloat(gammaEl.value);
@@ -1083,85 +1224,115 @@ function updateQualityParams() {
     if (chkFine) config.boostFineLines = chkFine.checked;
     const chkEyes = document.getElementById('chk-preserve-eyes');
     if (chkEyes) config.preserveEyes = chkEyes.checked;
+    const chkCmStrat = document.getElementById('chk-color-match-stratified');
+    if (chkCmStrat) config.colorMatchStratified = chkCmStrat.checked;
+    const chkSilk = document.getElementById('chk-auto-silk-bevel');
+    if (chkSilk) config.autoSilkBevel = chkSilk.checked;
+    const chkPoop = document.getElementById('chk-save-poop-mode');
+    if (chkPoop) config.savePoopMode = chkPoop.checked;
+    const chkDual = document.getElementById('chk-dual-reveal');
+    if (chkDual) config.dualRevealEnabled = chkDual.checked;
 
     syncQualityControlsUI();
-    processSourceImage(true, false);
-    if (typeof renderOpticalMixingStrip === 'function') renderOpticalMixingStrip();
-    requestMeshUpdate();
-    if (typeof render2DEditorPreview === 'function' && centerViewMode === '2d') render2DEditorPreview();
+
+    const nextImgKey = `${config.gamma}|${config.shadowLift}|${config.highlightCeiling}|${config.vibrance}|${config.subjectPop}|${config.claheStrength}|${config.bilateralEdgeLock}|${config.boostFineLines}|${config.preserveEyes}`;
+    const needImgReprocess = !only3D && (prevImgKey !== nextImgKey);
+
+    if (_qualityParamsRafId) cancelAnimationFrame(_qualityParamsRafId);
+    _qualityParamsRafId = requestAnimationFrame(() => {
+        _qualityParamsRafId = null;
+        if (needImgReprocess) processSourceImage(true, false);
+        if (typeof renderOpticalMixingStrip === 'function') renderOpticalMixingStrip();
+        requestMeshUpdate();
+        if (typeof render2DEditorPreview === 'function' && centerViewMode === '2d') render2DEditorPreview();
+    });
 }
 
 // ==========================================
 // 📐 SHARED LAYER PHASE MATH & REAR MOUNT BOSS DEPTH
 // ==========================================
 
-function getEffectiveRearBaseZ() {
+function getEffectiveRearBaseZ(overrideOptions = null) {
     let baseZ = Math.max(0.20, config.baseThickness || 0.60);
-    const isFlat = !config.topography || config.topography === 'flat';
+    const isFlat = !config.topography || config.topography === 'flat' || !!(overrideOptions && overrideOptions.tileCrop);
     if (!isFlat) return baseZ;
 
-    // Ensure mechanical rear mounts & backside signature have real printable depth while keeping back 100% flat on Z=0!
-    const mount = config.mounting || 'flat';
-    if (mount === 'keyhole') baseZ = Math.max(baseZ, 2.80);
-    else if (mount === 'magnets_6' || mount === 'magnets_10') baseZ = Math.max(baseZ, 2.50);
-    else if (mount === 'magnets_8') baseZ = Math.max(baseZ, 3.50);
-    else if (config.nfcPocket) baseZ = Math.max(baseZ, 0.80);
-    if (config.backsideSignatureEnabled && (config.backsideSignatureText || config.backsideEditionText)) {
-        const sigDepth = Math.max(0.16, Math.min(0.40, Number(config.backsideSignatureDepth) || 0.24));
-        baseZ = Math.max(baseZ, sigDepth + 0.36);
+    const mount = (overrideOptions && overrideOptions.tileCrop && !overrideOptions.tileCrop.isTriptych)
+        ? 'flat'
+        : (config.mounting || 'flat');
+
+    if (mount === 'keyhole') baseZ = Math.max(baseZ, 3.20);
+    else if (mount === 'magnets_6' || mount === 'magnets_10') baseZ = Math.max(baseZ, 2.56);
+    else if (mount === 'magnets_8') baseZ = Math.max(baseZ, 3.56);
+
+    if (config.nfcPocket) baseZ = Math.max(baseZ, 1.08); // 0.64mm pocket + 0.44mm flat solid ceiling!
+    if (config.dualRevealEnabled && nightRevealLumBuffer) baseZ = Math.max(baseZ, 1.60);
+    if (overrideOptions && overrideOptions.tileCrop && overrideOptions.muralConnector === 'dovetail') {
+        baseZ = Math.max(baseZ, 1.48);
     }
-    return baseZ;
+    if (overrideOptions && overrideOptions.tileCrop && overrideOptions.muralConnector === 'magnets') {
+        baseZ = Math.max(baseZ, 2.48);
+    }
+    if (config.backsideSignatureEnabled && (config.backsideSignatureText || config.backsideEditionText)) {
+        const firstH = Math.max(0.08, config.firstLayerHeight || 0.20);
+        const layerH = Math.max(0.04, config.layerHeight || 0.08);
+        const sigDepth = Math.max(firstH + layerH, Math.min(0.48, Number(config.backsideSignatureDepth) || 0.28));
+        baseZ = Math.max(baseZ, sigDepth + 0.44);
+    }
+    return Math.round(baseZ * 100) / 100;
+}
+
+// Preserves the user's FULL multi-color relief span even when rear hardware thickens baseZ!
+function getEffectiveMaxReliefZ(overrideOptions = null) {
+    const rawBase = Math.max(0.20, config.baseThickness || 0.60);
+    const rawMax = Math.max(rawBase + 0.40, config.maxRelief || 2.40);
+    const desiredSpan = Math.max(0.80, rawMax - rawBase);
+    const effBase = getEffectiveRearBaseZ(overrideOptions);
+    return Math.round(Math.max(rawMax, effBase + desiredSpan) * 100) / 100;
 }
 
 // Quantizes height strictly onto physical slicer layer planes: firstLayerHeight + k * step
 function quantizeHeightToSlicerLayer(zMm, step, minZ = 0, maxZ = 999) {
-    const lo = Number.isFinite(minZ) ? minZ : 0;
-    const hi = Number.isFinite(maxZ) ? maxZ : 999;
-    if (!step || step <= 0) return Math.max(lo, Math.min(hi, zMm));
-    const firstH = Math.max(0.08, config.firstLayerHeight || 0.20);
-    if (zMm <= firstH) return Math.max(lo, firstH);
-    const k = Math.round((zMm - firstH) / step);
-    const snapped = firstH + k * step;
-    return Math.max(lo, Math.min(hi, snapped));
-}
-
-// Exact physical slicer layer number for a Z coordinate (mm).
-// isSwapBoundary = true uses ceil so M600/AMS swaps NEVER trigger 1.25 layers too early!
-function heightToLayerNumber(zMm, isSwapBoundary = false) {
-    const firstH = Math.max(0.08, config.firstLayerHeight || 0.20);
-    const layerH = Math.max(0.04, config.layerHeight || 0.08);
-    if (!Number.isFinite(zMm) || zMm <= 1e-6) return 1;
-    if (zMm <= firstH + 1e-6) return 1;
-    const rawSteps = (zMm - firstH) / layerH;
-    const steps = isSwapBoundary ? Math.ceil(rawSteps - 1e-4) : Math.round(rawSteps);
-    return 1 + Math.max(0, steps);
-}
-
-function getSlotStartZAndLayer(idx) {
-    const baseZ = getEffectiveRearBaseZ();
-    const maxZ = Math.max(baseZ + 0.4, config.maxRelief || 2.4);
-    if (idx === 0 || !filaments[idx]) {
-        return { startZ: 0.0, startLayer: 1 };
+    if (!step || step <= 0) {
+        const lo = Number.isFinite(minZ) ? minZ : 0;
+        const hi = Number.isFinite(maxZ) ? maxZ : 999;
+        return Math.max(lo, Math.min(hi, zMm));
     }
-    const rawZ = baseZ + (filaments[idx].startPct || 0) * (maxZ - baseZ);
+    return OpticalCore.quantizeToSlicerPlane(zMm, config.firstLayerHeight || 0.20, step, minZ, maxZ);
+}
+
+// Exact physical slicer layer number for a Z coordinate (mm)
+function heightToLayerNumber(zMm, isSwapBoundary = false) {
+    return OpticalCore.layerNumberFromHeight(zMm, config.firstLayerHeight || 0.20, config.layerHeight || 0.08, isSwapBoundary);
+}
+
+// Single Source of Truth slot swap boundary (0 off-by-1 across Preview, Split STL, Swap Guide & 3MF!)
+function getSlotStartZAndLayer(idx, overrideOptions = null) {
+    const baseZ = getEffectiveRearBaseZ(overrideOptions);
+    const maxZ = getEffectiveMaxReliefZ(overrideOptions);
     const firstH = Math.max(0.08, config.firstLayerHeight || 0.20);
     const layerH = Math.max(0.04, config.layerHeight || 0.08);
-    const swapLayer = heightToLayerNumber(rawZ, true);
-    const exactLayerStartZ = (swapLayer <= 1) ? 0.0 : (firstH + (swapLayer - 1) * layerH);
+    const bounds = OpticalCore.computeAllSlotLayerBoundaries(filaments, baseZ, maxZ, firstH, layerH);
+    const b = bounds[idx] || { startZ: 0.0, startLayer: 1, triggerTopZ: firstH };
     return {
-        startZ: Math.round(exactLayerStartZ * 100) / 100,
-        startLayer: swapLayer
+        startZ: b.startZ,
+        startLayer: b.startLayer,
+        triggerTopZ: b.triggerTopZ
     };
 }
 
-function getTotalLayerCount() {
+function getTotalLayerCount(includeFrameHeight = false) {
     const isCurved = config.topography && config.topography !== 'flat';
-    const maxHeightMm = isCurved ? (config.height || 140) : Math.max(getEffectiveRearBaseZ() + 0.4, config.maxRelief || 2.4);
+    if (isCurved) return heightToLayerNumber(config.height || 140, false);
+    let maxHeightMm = getEffectiveMaxReliefZ();
+    if (includeFrameHeight && config.frameStyle && config.frameStyle !== 'none') {
+        maxHeightMm += (config.frameStyle === 'deep' ? 3.0 : 1.0);
+    }
     return heightToLayerNumber(maxHeightMm, false);
 }
 
 // ==========================================
-// ⛰️ 3D HEIGHTMAP RELIEF MESH GENERATOR (WATERIGHT, ZERO-ALLOC, WELDED SEAM)
+// ⛰️ 3D HEIGHTMAP RELIEF MESH GENERATOR (WATERTIGHT, LINEAR PBR, REAL INSPECTORS, MICRO-LAYER SHADER)
 // ==========================================
 
 function generate3DReliefMesh() {
@@ -1172,13 +1343,13 @@ function generate3DReliefMesh() {
     const w = Math.max(20, config.width || 140);
     const h = Math.max(20, config.height || 140);
     const baseZ = getEffectiveRearBaseZ();
-    const maxReliefZ = Math.max(baseZ + 0.4, config.maxRelief || 2.4);
+    const maxReliefZ = getEffectiveMaxReliefZ();
     const layerH = Math.max(0.04, config.layerHeight || 0.08);
+    const firstH = Math.max(0.08, config.firstLayerHeight || 0.20);
     const topo = config.topography || 'flat';
     const isClosedCyl = (topo === 'cylinder');
     const N = cols * rows;
 
-    // Pre-parse filaments & sort ONCE (zero per-pixel allocations!)
     const sortedTD = prepareSortedFilamentsForTD(filaments);
     const parsedOrig = filaments.map((f, i) => {
         const rgb = hexToRgb(f.color);
@@ -1195,17 +1366,31 @@ function generate3DReliefMesh() {
     const hasBgNeed = (config.bgMode === 'flatten_bg' || config.bgMode === 'cameo_dome' || config.sculpturalDome > 0 || config.removeCanvasBg);
     const bgRgb = hasBgNeed ? computeBorderBackgroundRGB(colorDataBuffer, cols, rows) : null;
 
-    // Pass 1: Compute per-pixel relief Z, bottom Z, void mask, and active filament index
+    // Pre-build Optical Stack LUT when Color-Match Stratified is active (world-first O(1) hue-matched Z!)
+    const blendStrength = (config.tdOpticalBlend !== undefined ? config.tdOpticalBlend : 65) / 100;
+    const useColorMatchLUT = (config.colorMode === 'stratified' && !!config.colorMatchStratified && typeof OpticalCore !== 'undefined');
+    const opticalLUT = useColorMatchLUT
+        ? OpticalCore.buildOpticalStackLUT(baseZ, maxReliefZ, sortedTD, blendStrength, config.opticalModel || 'kubelka_munk', {
+            firstLayerHeight: config.firstLayerHeight || 0.20,
+            layerHeight: config.layerHeight || 0.08,
+            quantizePlanes: true
+        }, 192)
+        : null;
+
     const topZArr = new Float32Array(N);
     const botZArr = new Float32Array(N);
     const voidArr = new Uint8Array(N);
     const chosenSlotArr = new Uint8Array(N);
     const snapAmount = Math.max(0.1, Math.min(1.0, (config.boundarySharpness !== undefined ? config.boundarySharpness : config.colorSnap) / 100));
     const sharpAmt = (config.detailSharpness || 0) * 0.032;
-    const blendStrength = (config.tdOpticalBlend !== undefined ? config.tdOpticalBlend : 65) / 100;
     const ditherPct = config.opticalDithering || 0;
     const qStep = config.layerQuantizeStep || 0;
-    const reliefSpan = maxReliefZ - baseZ;
+    const reliefSpan = Math.max(0.08, maxReliefZ - baseZ);
+    const isLinearTarget = !!(renderer && renderer.outputEncoding === THREE.sRGBEncoding);
+    const toVertCol = (c255) => {
+        const clamped = Math.max(0, Math.min(255, Math.round(c255)));
+        return isLinearTarget ? SRGB_TO_LIN_LUT[clamped] : (clamped / 255);
+    };
 
     for (let r = 0; r < rows; r++) {
         const vNorm = r / Math.max(1, rows - 1);
@@ -1229,7 +1414,6 @@ function generate3DReliefMesh() {
             let lum = heightDataBuffer[pIdx];
             const userSlot = filamentSlotBuffer ? filamentSlotBuffer[pIdx] : 255;
 
-            // Detail unsharp boost on non-user-painted areas
             if (sharpAmt > 0.001 && userSlot === 255 && c > 0 && c < cols - 1 && r > 0 && r < rows - 1) {
                 const avgN = (heightDataBuffer[pIdx - 1] + heightDataBuffer[pIdx + 1] + heightDataBuffer[pIdx - cols] + heightDataBuffer[pIdx + cols]) * 0.25;
                 lum = Math.max(0, Math.min(1, lum + (lum - avgN) * sharpAmt * 3.5));
@@ -1249,26 +1433,48 @@ function generate3DReliefMesh() {
                 lum = computeSculpturalBasReliefZ(lum, nx, ny, cr, cg, cb, bgRgb, config.sculpturalDome);
             }
 
-            // Smart AI Subject Cutout (Flatten Background mode — cleanly levels backdrop to baseZ!)
             if (config.smartCutoutActive && config.smartCutoutMode === 'flatten' && smartCutoutMask && smartCutoutMask.length > pIdx && smartCutoutMask[pIdx] === 1) {
                 lum = 0.0;
             }
 
             let zVal;
-            if (config.colorMode === 'cmyw') {
-                // Lithophane height: darker areas = thicker filament (blocks more backlight)!
+            if (config.colorMode === 'luminance' && typeof OpticalCore !== 'undefined') {
+                // True inverted backlit Beer-Lambert Lithophane (dark = thick, bright = thin!)
+                const lithoTd = parsedOrig[parsedOrig.length - 1]?.td || 3.5;
+                zVal = OpticalCore.computeLithophaneZ(lum, baseZ, reliefSpan, lithoTd);
+            } else if (config.colorMode === 'cmyw') {
                 const ch = computeCMYWChannels(cr, cg, cb);
                 zVal = baseZ + (1.0 - Math.pow(ch.lum, 0.72)) * reliefSpan;
+            } else if (config.colorMode === 'stratified' && userSlot < parsedOrig.length) {
+                // Honour user-painted slot height in Draw + Stratified mode!
+                const slotStart = parsedOrig[userSlot].startPct;
+                const slotNext = (userSlot + 1 < parsedOrig.length) ? parsedOrig[userSlot + 1].startPct : 1.0;
+                const midFrac = Math.min(0.99, slotStart + (slotNext - slotStart) * 0.62);
+                zVal = baseZ + midFrac * reliefSpan;
+            } else if (opticalLUT) {
+                zVal = OpticalCore.solveColorMatchEntryForPixel(cr, cg, cb, lum, opticalLUT, 0.14).z;
             } else {
-                zVal = baseZ + lum * reliefSpan;
+                let dLum = lum;
+                if (config.colorMode === 'stratified' && ditherPct > 0 && typeof BAYER_8X8 !== 'undefined') {
+                    const bayer = ((BAYER_8X8[((r & 7) << 3) | (c & 7)] / 64.0) - 0.5) * (ditherPct / 100.0) * 0.14;
+                    dLum = Math.max(0, Math.min(1, lum + bayer));
+                }
+                zVal = baseZ + dLum * reliefSpan;
             }
 
-            // Apply explicit user Z-Chisel sculpting delta
+            // Auto Silk / Gold Accent Bevel Layer on high-contrast highlight ridges!
+            if (config.autoSilkBevel && config.colorMode === 'stratified' && c > 0 && c < cols - 1 && r > 0 && r < rows - 1) {
+                const gx = Math.abs(heightDataBuffer[pIdx + 1] - heightDataBuffer[pIdx - 1]);
+                const gy = Math.abs(heightDataBuffer[pIdx + cols] - heightDataBuffer[pIdx - cols]);
+                if (Math.hypot(gx, gy) > 0.24 && lum > 0.62) {
+                    zVal = Math.max(zVal, maxReliefZ - layerH);
+                }
+            }
+
             if (customZDeltaBuffer && customZDeltaBuffer[pIdx] !== 0) {
                 zVal += customZDeltaBuffer[pIdx];
             }
 
-            // Apply unified Soundwave height (matches export-cad.js!)
             const waveSample = sampleActiveSoundwave(uNorm, vNorm);
             if (waveSample === true) {
                 zVal = maxReliefZ;
@@ -1276,19 +1482,13 @@ function generate3DReliefMesh() {
                 zVal = Math.max(baseZ, maxReliefZ - Math.max(0.24, layerH * 3));
             }
 
-            // Apply unified QR Code height (with proper Stratified polarity so dark modules print in dark filament!)
             const qrSample = sampleActiveQRStamp(uNorm, vNorm);
             if (qrSample === true) {
-                zVal = (config.colorMode === 'stratified')
-                    ? baseZ
-                    : maxReliefZ;
+                zVal = (config.colorMode === 'stratified') ? baseZ : maxReliefZ;
             } else if (qrSample === false) {
-                zVal = (config.colorMode === 'stratified')
-                    ? maxReliefZ
-                    : Math.max(baseZ, maxReliefZ - Math.max(0.24, layerH * 3));
+                zVal = (config.colorMode === 'stratified') ? maxReliefZ : Math.max(baseZ, maxReliefZ - Math.max(0.24, layerH * 3));
             }
 
-            // Slicer-phase aligned quantization (preserves negative Z-chisel down to baseZ * 0.5!)
             const minZClamp = Math.max(0.24, baseZ * 0.5);
             if (qStep > 0) {
                 zVal = quantizeHeightToSlicerLayer(zVal, qStep, minZClamp, maxReliefZ + 0.64);
@@ -1297,7 +1497,7 @@ function generate3DReliefMesh() {
             }
 
             topZArr[pIdx] = zVal;
-            botZArr[pIdx] = computeRearCavityDepthMm(xMm, yMm, zVal, w, h, baseZ);
+            botZArr[pIdx] = computeRearCavityDepthMm(xMm, yMm, zVal, w, h, baseZ, pIdx);
 
             if (userSlot < parsedOrig.length) {
                 chosenSlotArr[pIdx] = userSlot;
@@ -1307,7 +1507,7 @@ function generate3DReliefMesh() {
         }
     }
 
-    // Pass 1.5: Anti-spike clamp (when bilateralEdgeLock is ON — also mirrored in export-cad.js!)
+    // Pass 1.5: Anti-spike clamp + post-clamp cavity skin safety floor (>=0.44mm)
     if (config.bilateralEdgeLock) {
         const tmpZ = new Float32Array(topZArr);
         for (let r = 1; r < rows - 1; r++) {
@@ -1322,17 +1522,65 @@ function generate3DReliefMesh() {
                 );
                 if (maxDiff > 0.72 && Math.abs(zc - nAvg) > 0.45) {
                     topZArr[pIdx] = nAvg + (zc - nAvg) * 0.52;
+                    if (botZArr[pIdx] > topZArr[pIdx] - 0.44) {
+                        botZArr[pIdx] = Math.max(0, topZArr[pIdx] - 0.44);
+                    }
                 }
             }
         }
     }
 
-    // Pass 2: Build Top & Bottom vertex buffers + Optical / Diagnostic Colors (Zero THREE.Color allocs!)
+    // Pre-compute Real Morphological Nozzle Feature-Width Map when Nozzle Inspector is active!
+    let nozzleRiskMap = null;
+    const dxMm = w / Math.max(1, cols - 1);
+    const dyMm = h / Math.max(1, rows - 1);
+    if (isNozzleInspectMode) {
+        nozzleRiskMap = new Uint8Array(N);
+        const minFeatureMm = (Number(config.nozzleSize) || 0.40) * 1.15;
+        const maxStepsX = Math.max(1, Math.ceil(minFeatureMm / Math.max(0.05, dxMm)));
+        const maxStepsY = Math.max(1, Math.ceil(minFeatureMm / Math.max(0.05, dyMm)));
+        const zBandTol = Math.max(0.16, layerH * 2.0);
+        const isChrom = (config.colorMode === 'chromatic');
+
+        for (let r = 1; r < rows - 1; r++) {
+            for (let c = 1; c < cols - 1; c++) {
+                const pIdx = r * cols + c;
+                if (voidArr[pIdx]) continue;
+                const mySlot = chosenSlotArr[pIdx];
+                const myZ = topZArr[pIdx];
+                // Measure horizontal & vertical connected run-length of same color/height island!
+                let runX = 1;
+                for (let k = 1; k <= maxStepsX && c - k >= 0; k++) {
+                    const q = pIdx - k;
+                    if (voidArr[q] || (isChrom ? chosenSlotArr[q] !== mySlot : Math.abs(topZArr[q] - myZ) > zBandTol)) break;
+                    runX++;
+                }
+                for (let k = 1; k <= maxStepsX && c + k < cols; k++) {
+                    const q = pIdx + k;
+                    if (voidArr[q] || (isChrom ? chosenSlotArr[q] !== mySlot : Math.abs(topZArr[q] - myZ) > zBandTol)) break;
+                    runX++;
+                }
+                let runY = 1;
+                for (let k = 1; k <= maxStepsY && r - k >= 0; k++) {
+                    const q = pIdx - k * cols;
+                    if (voidArr[q] || (isChrom ? chosenSlotArr[q] !== mySlot : Math.abs(topZArr[q] - myZ) > zBandTol)) break;
+                    runY++;
+                }
+                for (let k = 1; k <= maxStepsY && r + k < rows; k++) {
+                    const q = pIdx + k * cols;
+                    if (voidArr[q] || (isChrom ? chosenSlotArr[q] !== mySlot : Math.abs(topZArr[q] - myZ) > zBandTol)) break;
+                    runY++;
+                }
+                const minRunMm = Math.min(runX * dxMm, runY * dyMm);
+                if (minRunMm < minFeatureMm * 0.78) nozzleRiskMap[pIdx] = 2; // Red: too thin for nozzle!
+                else if (minRunMm < minFeatureMm) nozzleRiskMap[pIdx] = 1;   // Amber: single-line marginal feature
+            }
+        }
+    }
+
     const positions = new Float32Array(N * 2 * 3);
     const uvs = new Float32Array(N * 2 * 2);
     const colors = new Float32Array(N * 2 * 3);
-    const dxMm = w / Math.max(1, cols - 1);
-    const dyMm = h / Math.max(1, rows - 1);
     const kelvinHex = KELVIN_HEX_MAP[config.lightboxKelvin || 4000] || 0xfff4e0;
     const kr = ((kelvinHex >> 16) & 255) / 255;
     const kg = ((kelvinHex >> 8) & 255) / 255;
@@ -1346,6 +1594,7 @@ function generate3DReliefMesh() {
     const tripGapMm = isTriptych ? Math.max(10, Math.min(40, Number(config.triptychGapMm) || 20)) : 0;
     const tripCol1 = Math.floor(cols / 3);
     const tripCol2 = Math.floor((cols * 2) / 3);
+    const hasDualReveal = !!(config.dualRevealEnabled && nightRevealLumBuffer && nightRevealLumBuffer.length === N);
 
     for (let r = 0; r < rows; r++) {
         const vNorm = r / Math.max(1, rows - 1);
@@ -1382,38 +1631,39 @@ function generate3DReliefMesh() {
             const slotIdx = chosenSlotArr[pIdx];
             const userSlot = filamentSlotBuffer ? filamentSlotBuffer[pIdx] : 255;
 
-            // Compute actual physical printed color (used both for normal view AND ΔE heatmap!)
+            // Compute BOTH displayed preview color AND 100% honest pure physical printed color (for ΔE2000!)
             let outR = cr, outG = cg, outB = cb;
+            let physR = cr, physG = cg, physB = cb;
             const qrSample = sampleActiveQRStamp(uNorm, vNorm);
             const waveSample = sampleActiveSoundwave(uNorm, vNorm);
 
             if (qrSample === true) {
-                outR = baseCol0[0]; outG = baseCol0[1]; outB = baseCol0[2];
+                outR = physR = baseCol0[0]; outG = physG = baseCol0[1]; outB = physB = baseCol0[2];
             } else if (qrSample === false) {
-                outR = brightFil.rgb[0]; outG = brightFil.rgb[1]; outB = brightFil.rgb[2];
+                outR = physR = brightFil.rgb[0]; outG = physG = brightFil.rgb[1]; outB = physB = brightFil.rgb[2];
             } else if (waveSample === true) {
-                outR = brightFil.rgb[0]; outG = brightFil.rgb[1]; outB = brightFil.rgb[2];
+                outR = physR = brightFil.rgb[0]; outG = physG = brightFil.rgb[1]; outB = physB = brightFil.rgb[2];
             } else if (waveSample === false) {
-                outR = baseCol0[0]; outG = baseCol0[1]; outB = baseCol0[2];
+                outR = physR = baseCol0[0]; outG = physG = baseCol0[1]; outB = physB = baseCol0[2];
             } else if (config.colorMode === 'cmyw') {
+                const cmywLit = computeCMYWBacklitColor(cr, cg, cb, Math.max(0.1, tZ - bZ), maxReliefZ, kelvinHex);
+                physR = cmywLit[0]; physG = cmywLit[1]; physB = cmywLit[2];
                 if (isLightbox) {
-                    const cmywRgb = computeCMYWBacklitColor(cr, cg, cb, Math.max(0.1, tZ - bZ), maxReliefZ, kelvinHex);
-                    outR = cmywRgb[0]; outG = cmywRgb[1]; outB = cmywRgb[2];
+                    outR = cmywLit[0]; outG = cmywLit[1]; outB = cmywLit[2];
                 } else {
-                    // Ambient unlit view of CMYW lithophane looks pale creamy-pastel
-                    outR = Math.round(230 - (255 - cr) * 0.25);
-                    outG = Math.round(230 - (255 - cg) * 0.25);
-                    outB = Math.round(230 - (255 - cb) * 0.25);
+                    outR = Math.round(230 - (255 - cr) * 0.24);
+                    outG = Math.round(230 - (255 - cg) * 0.24);
+                    outB = Math.round(230 - (255 - cb) * 0.24);
                 }
             } else if (config.colorMode === 'luminance') {
                 const gVal = Math.round(lum * 255);
-                outR = gVal; outG = gVal; outB = gVal;
+                outR = physR = gVal; outG = physG = gVal; outB = physB = gVal;
             } else if (config.colorMode === 'stratified') {
                 const tdRgb = computeBeerLambertTDColor(lum, tZ, baseZ, maxReliefZ, sortedTD, blendStrength, true);
-                outR = tdRgb[0]; outG = tdRgb[1]; outB = tdRgb[2];
+                outR = physR = tdRgb[0]; outG = physG = tdRgb[1]; outB = physB = tdRgb[2];
             } else {
-                // Chromatic AMS / Painting Mode
                 const fil = parsedOrig[Math.min(slotIdx, parsedOrig.length - 1)] || parsedOrig[0];
+                physR = fil.rgb[0]; physG = fil.rgb[1]; physB = fil.rgb[2];
                 if (userSlot < parsedOrig.length || isColorMapMode) {
                     outR = fil.rgb[0]; outG = fil.rgb[1]; outB = fil.rgb[2];
                 } else {
@@ -1421,7 +1671,6 @@ function generate3DReliefMesh() {
                     let rMix = cr + (fil.rgb[0] - cr) * snap;
                     let gMix = cg + (fil.rgb[1] - cg) * snap;
                     let bMix = cb + (fil.rgb[2] - cb) * snap;
-                    // Subtle base-layer Beer-Lambert subsurface transmission only when solid base exists
                     if (!config.removeCanvasBg && slotIdx > 0 && blendStrength > 0.05) {
                         const dz = Math.max(0.04, tZ - baseZ);
                         const trans = Math.exp(-3.45 * dz / Math.max(0.25, fil.td));
@@ -1434,74 +1683,77 @@ function generate3DReliefMesh() {
                 }
             }
 
-            // Real Backlit Lithophane Transmission Shading (Non-CMYW modes)
+            // Real Backlit Lithophane & Dual-Image Day/Night LED Reveal Shading!
             if (isLightbox && config.colorMode !== 'cmyw' && !isDeltaEHeatmap && !isOverhangWarning && !isZebraExposure && !isNozzleInspectMode) {
                 const thick = Math.max(0.15, tZ - bZ);
                 const trans = Math.exp(-1.55 * thick / Math.max(0.8, avgTd * 0.65));
-                const glow = 0.14 + trans * 1.35;
-                outR = Math.min(255, outR * glow * kr + 28 * trans * kr);
-                outG = Math.min(255, outG * glow * kg + 28 * trans * kg);
-                outB = Math.min(255, outB * glow * kb + 28 * trans * kb);
+                if (hasDualReveal) {
+                    const nLum = nightRevealLumBuffer[pIdx];
+                    const glow = 0.16 + trans * (0.85 + nLum * 1.45);
+                    outR = Math.min(255, (outR * 0.55 + nLum * 255 * 0.65) * glow * kr);
+                    outG = Math.min(255, (outG * 0.55 + nLum * 255 * 0.65) * glow * kg);
+                    outB = Math.min(255, (outB * 0.55 + nLum * 255 * 0.65) * glow * kb);
+                } else {
+                    const glow = 0.14 + trans * 1.35;
+                    outR = Math.min(255, outR * glow * kr + 28 * trans * kr);
+                    outG = Math.min(255, outG * glow * kg + 28 * trans * kg);
+                    outB = Math.min(255, outB * glow * kb + 28 * trans * kb);
+                }
             }
 
-            // Diagnostic Overlays (Mutually Exclusive!)
             let dispR = outR, dispG = outG, dispB = outB;
+            let backR = baseCol0[0], backG = baseCol0[1], backB = baseCol0[2];
 
             if (isDeltaEHeatmap && !voidArr[pIdx]) {
-                const de = deltaE2000(rgbToLab(cr, cg, cb), rgbToLab(outR, outG, outB));
+                // Compare source photo strictly against 100% pure physical filament color!
+                const de = deltaE2000(rgbToLab(cr, cg, cb), rgbToLab(physR, physG, physB));
                 sumDE += de; if (de > maxDE) maxDE = de; deCount++;
-                if (de < 3.0) { dispR = 16; dispG = 185; dispB = 129; }        // Emerald: Indistinguishable
-                else if (de < 6.5) { dispR = 132; dispG = 204; dispB = 22; }   // Lime: Great
-                else if (de < 10.5) { dispR = 250; dispG = 204; dispB = 21; }  // Yellow: Noticeable
-                else if (de < 15.0) { dispR = 249; dispG = 115; dispB = 22; }  // Orange: Shift
-                else { dispR = 239; dispG = 68; dispB = 68; }                  // Crimson: Out-of-gamut!
+                if (de < 3.0) { dispR = 16; dispG = 185; dispB = 129; }
+                else if (de < 6.5) { dispR = 132; dispG = 204; dispB = 22; }
+                else if (de < 10.5) { dispR = 250; dispG = 204; dispB = 21; }
+                else if (de < 15.0) { dispR = 249; dispG = 115; dispB = 22; }
+                else { dispR = 239; dispG = 68; dispB = 68; }
             } else if (isZebraExposure) {
-                if (tZ >= maxReliefZ - 0.04) { dispR = 236; dispG = 72; dispB = 153; } // Magenta ceiling clip
-                else if (tZ <= baseZ + 0.04) { dispR = 6; dispG = 182; dispB = 212; }  // Cyan base floor
+                const zNorm = Math.max(0, Math.min(1, (tZ - baseZ) / reliefSpan));
+                if (tZ >= maxReliefZ - 0.04) { dispR = 236; dispG = 72; dispB = 153; }
+                else if (tZ <= baseZ + 0.04) { dispR = 6; dispG = 182; dispB = 212; }
                 else {
-                    const gGray = Math.round(lum * 160 + 30);
+                    const gGray = Math.round(zNorm * 165 + 28);
                     dispR = gGray; dispG = gGray; dispB = gGray;
                 }
-            } else if (isNozzleInspectMode && c > 0 && c < cols - 1 && r > 0 && r < rows - 1) {
-                const maxDelta = Math.max(
-                    Math.abs(tZ - topZArr[pIdx - 1]), Math.abs(tZ - topZArr[pIdx + 1]),
-                    Math.abs(tZ - topZArr[pIdx - cols]), Math.abs(tZ - topZArr[pIdx + cols])
-                );
-                const featureMm = Math.min(dxMm, dyMm);
-                if (featureMm < config.nozzleSize * 0.9 && maxDelta > 0.35) {
-                    dispR = 239; dispG = 68; dispB = 68; // Red: sub-nozzle spike!
-                } else if (maxDelta > 0.55) {
-                    dispR = 245; dispG = 158; dispB = 11; // Amber: steep detail
-                } else {
-                    dispR = outR * 0.45 + 15; dispG = outG * 0.45 + 25; dispB = outB * 0.45 + 35;
-                }
+            } else if (isNozzleInspectMode && nozzleRiskMap) {
+                const nr = nozzleRiskMap[pIdx];
+                if (nr === 2) { dispR = 239; dispG = 68; dispB = 68; }
+                else if (nr === 1) { dispR = 245; dispG = 158; dispB = 11; }
+                else { dispR = outR * 0.42 + 16; dispG = outG * 0.42 + 26; dispB = outB * 0.42 + 36; }
             } else if (isOverhangWarning) {
-                // REAL Printability Preflight:
-                // Flat prints: highlight rear cavity bridges (botZ > 0.25) & narrow steep spires (>78°), NOT normal 45° bas-relief!
-                // Curved prints: highlight true build-axis downward overhangs (>50° downward along Y).
                 let risk = 0;
                 if (topo === 'flat') {
-                    if (bZ > 0.30) risk = 2; // Unsupported bridge roof over rear pocket (keyhole/magnet/NFC)
-                    else if (c > 0 && c < cols - 1 && r > 0 && r < rows - 1) {
-                        const gx = (topZArr[pIdx + 1] - topZArr[pIdx - 1]) / (2 * dxMm);
-                        const gy = (topZArr[pIdx + cols] - topZArr[pIdx - cols]) / (2 * dyMm);
+                    if (bZ > 0.30) {
+                        risk = 2;
+                        backR = 239; backG = 68; backB = 68; // Highlight rear cavities on BACK face too!
+                    } else if (c > 0 && c < cols - 1 && r > 0 && r < rows - 1) {
+                        // 1-neighbor forward/backward max gradient catches single-pixel needle spires!
+                        const gx = Math.max(Math.abs(tZ - topZArr[pIdx - 1]), Math.abs(topZArr[pIdx + 1] - tZ)) / Math.max(0.05, dxMm);
+                        const gy = Math.max(Math.abs(tZ - topZArr[pIdx - cols]), Math.abs(topZArr[pIdx + cols] - tZ)) / Math.max(0.05, dyMm);
                         const slopeDeg = Math.atan(Math.hypot(gx, gy)) * 180 / Math.PI;
-                        if (slopeDeg > 78) risk = 1; // Extreme needle spire
+                        if (slopeDeg > 74) risk = 1;
                     }
                 } else if (r > 0 && r < rows - 1) {
-                    const dzDy = (topZArr[pIdx - cols] - topZArr[pIdx + cols]) / (2 * dyMm);
-                    const overhangDeg = Math.atan(Math.max(0, dzDy)) * 180 / Math.PI;
+                    const dzDown = Math.max(0, tZ - topZArr[pIdx + cols]) / Math.max(0.05, dyMm);
+                    const overhangDeg = Math.atan(dzDown) * 180 / Math.PI;
                     if (overhangDeg > 55) risk = 2;
                     else if (overhangDeg > 45) risk = 1;
+                    // Also flag horizontal cutout roofs in curved lamps!
+                    if (r + 1 < rows && voidArr[pIdx + cols]) risk = 2;
                 }
                 if (risk === 2) { dispR = 239; dispG = 68; dispB = 68; }
                 else if (risk === 1) { dispR = 250; dispG = 204; dispB = 21; }
                 else { dispR = outR * 0.40 + 18; dispG = outG * 0.40 + 28; dispB = outB * 0.40 + 38; }
             }
 
-            colors[t3] = dispR / 255; colors[t3 + 1] = dispG / 255; colors[t3 + 2] = dispB / 255;
-            // Bottom backplate uses Filament #0 color
-            colors[b3] = baseCol0[0] / 255; colors[b3 + 1] = baseCol0[1] / 255; colors[b3 + 2] = baseCol0[2] / 255;
+            colors[t3] = toVertCol(dispR); colors[t3 + 1] = toVertCol(dispG); colors[t3 + 2] = toVertCol(dispB);
+            colors[b3] = toVertCol(backR); colors[b3 + 1] = toVertCol(backG); colors[b3 + 2] = toVertCol(backB);
         }
     }
 
@@ -1513,7 +1765,6 @@ function generate3DReliefMesh() {
         };
     }
 
-    // Pass 3: Active cells & Welded 360° Cylinder Index Assembly + Crisp Split Side Walls
     const cellCols = cols - 1;
     const cellRows = rows - 1;
     const activeCells = new Uint8Array(cellCols * cellRows);
@@ -1521,7 +1772,6 @@ function generate3DReliefMesh() {
 
     for (let r = 0; r < cellRows; r++) {
         for (let c = 0; c < cellCols; c++) {
-            // In 3-Panel Wall Triptych Preview, cleanly split the 2 inter-panel gap columns!
             if (isTriptych && (c === tripCol1 - 1 || c === tripCol2 - 1)) continue;
             const p00 = r * cols + c;
             const p10 = p00 + 1;
@@ -1535,7 +1785,6 @@ function generate3DReliefMesh() {
         }
     }
 
-    // Build top + bottom surface indices first
     const surfIdx = new Uint32Array(activeCount * 12);
     let sPtr = 0;
     const wallPos = [];
@@ -1544,12 +1793,10 @@ function generate3DReliefMesh() {
     const pushWallQuad = (vA, vB) => {
         const tA = vA * 3, tB = vB * 3;
         const bA = (N + vA) * 3, bB = (N + vB) * 3;
-        // Triangle 1: tA, bA, tB
         wallPos.push(
             positions[tA], positions[tA + 1], positions[tA + 2],
             positions[bA], positions[bA + 1], positions[bA + 2],
             positions[tB], positions[tB + 1], positions[tB + 2],
-            // Triangle 2: tB, bA, bB
             positions[tB], positions[tB + 1], positions[tB + 2],
             positions[bA], positions[bA + 1], positions[bA + 2],
             positions[bB], positions[bB + 1], positions[bB + 2]
@@ -1574,14 +1821,11 @@ function generate3DReliefMesh() {
             const bl = tl + cols;
             const br = (isClosedCyl && c === cellCols - 1) ? ((r + 1) * cols) : (bl + 1);
 
-            // Top face CCW (+Z)
             surfIdx[sPtr++] = tl; surfIdx[sPtr++] = bl; surfIdx[sPtr++] = tr;
             surfIdx[sPtr++] = tr; surfIdx[sPtr++] = bl; surfIdx[sPtr++] = br;
-            // Bottom face CW (-Z)
             surfIdx[sPtr++] = N + tl; surfIdx[sPtr++] = N + tr; surfIdx[sPtr++] = N + bl;
             surfIdx[sPtr++] = N + tr; surfIdx[sPtr++] = N + br; surfIdx[sPtr++] = N + bl;
 
-            // Dedicated split-normal perimeter & cutout walls (suppresses West/East seam walls on 360° cylinder!)
             if (r === 0 || !activeCells[(r - 1) * cellCols + c]) pushWallQuad(tr, tl);
             if (r === cellRows - 1 || !activeCells[(r + 1) * cellCols + c]) pushWallQuad(bl, br);
             if (!isClosedCyl) {
@@ -1620,58 +1864,95 @@ function generate3DReliefMesh() {
     gridGeom.setAttribute('color', new THREE.BufferAttribute(finalCol, 3));
     gridGeom.setIndex(new THREE.BufferAttribute(finalIdx, 1));
     gridGeom.computeVertexNormals();
-    gridGeom.userData = { gridCols: cols, gridRows: rows, activeCells, cellCols, cellRows, isClosedCyl, topZArr, botZArr, voidArr, w, h, baseZ, maxReliefZ };
+    gridGeom.userData = { gridCols: cols, gridRows: rows, activeCells, cellCols, cellRows, isClosedCyl, topZArr, botZArr, voidArr, chosenSlotArr, w, h, baseZ, maxReliefZ };
 
     const isDiagnostic = isOverhangWarning || isZebraExposure || isNozzleInspectMode || isDeltaEHeatmap || isLightbox;
     const activePlanes = getActiveClippingPlanes();
-    const mat = new THREE.MeshStandardMaterial({
-        vertexColors: true,
-        roughness: 0.48,
-        metalness: 0.06,
-        wireframe: isWireframe,
-        side: THREE.FrontSide,
-        clippingPlanes: activePlanes
-    });
+    const useMicroShader = !!(config.layerRidges && !isDiagnostic);
+    const stepMm = Math.max(0.04, config.layerHeight || 0.08);
+    const isCurvedUniform = (topo !== 'flat') ? 1.0 : 0.0;
+    const nozMm = Math.max(0.2, Number(config.nozzleSize) || 0.40);
+
+    // Reuse existing MeshStandardMaterial when shader mode hasn't changed (prevents WebGL shader recompile stutter!)
+    let mat = (reliefMesh && reliefMesh.material && reliefMesh.material.userData && reliefMesh.material.userData.useMicroShader === useMicroShader)
+        ? reliefMesh.material
+        : null;
+
+    if (!mat) {
+        if (reliefMesh && reliefMesh.material) reliefMesh.material.dispose();
+        mat = new THREE.MeshStandardMaterial({
+            vertexColors: true,
+            roughness: 0.46,
+            metalness: 0.06,
+            wireframe: isWireframe,
+            side: THREE.FrontSide,
+            clippingPlanes: activePlanes
+        });
+        mat.userData = { useMicroShader, shaderRef: null };
+        mat.customProgramCacheKey = () => (useMicroShader ? 'sp_micro_extrusion_v5' : 'sp_std_v5');
+
+        // Procedural Micro-Layer Bevel + ±45° FDM Extrusion Raster Shader (phase-aligned to firstLayerHeight!)
+        if (useMicroShader) {
+            mat.onBeforeCompile = (shader) => {
+                shader.uniforms.uLayerStep = { value: stepMm };
+                shader.uniforms.uFirstLayer = { value: firstH };
+                shader.uniforms.uNozzle = { value: nozMm };
+                shader.uniforms.uIsCurved = { value: isCurvedUniform };
+                shader.uniforms.uIroning = { value: config.ironingSimulation ? 1.0 : 0.0 };
+                mat.userData.shaderRef = shader;
+
+                shader.vertexShader = 'varying vec3 vLocalReliefPos;\n' + shader.vertexShader;
+                shader.vertexShader = shader.vertexShader.replace(
+                    '#include <begin_vertex>',
+                    '#include <begin_vertex>\nvLocalReliefPos = position;'
+                );
+                shader.fragmentShader = 'varying vec3 vLocalReliefPos;\nuniform float uLayerStep;\nuniform float uFirstLayer;\nuniform float uNozzle;\nuniform float uIsCurved;\nuniform float uIroning;\n' + shader.fragmentShader;
+                shader.fragmentShader = shader.fragmentShader.replace(
+                    '#include <dithering_fragment>',
+                    `float layerAxis = mix(vLocalReliefPos.z - uFirstLayer, vLocalReliefPos.y, uIsCurved);
+                     float phase = layerAxis / max(0.04, uLayerStep);
+                     float fw = fwidth(phase);
+                     float aaFade = 1.0 - smoothstep(0.18, 0.72, fw);
+                     float ridgeWave = sin(phase * 6.2831853);
+                     // Alternating ±45deg FDM extrusion line raster sheen on top plateaus (fades smoothly when Ironing is ON!)
+                     float layerParity = mod(floor(max(0.0, phase)), 2.0);
+                     float diagCoord = mix(vLocalReliefPos.x + vLocalReliefPos.y, vLocalReliefPos.x - vLocalReliefPos.y, layerParity) * 0.7071;
+                     float rasterPhase = diagCoord / max(0.20, uNozzle * 1.05);
+                     float rasterAA = 1.0 - smoothstep(0.22, 0.78, fwidth(rasterPhase));
+                     float rasterShade = sin(rasterPhase * 6.2831853) * 0.022 * rasterAA * (1.0 - uIroning * 0.85) * (1.0 - uIsCurved);
+                     float ridgeShade = 1.0 + ridgeWave * 0.042 * aaFade + rasterShade;
+                     gl_FragColor.rgb *= ridgeShade;
+                     #include <dithering_fragment>`
+                );
+            };
+        }
+    } else {
+        mat.wireframe = isWireframe;
+        mat.clippingPlanes = activePlanes;
+        if (mat.userData.shaderRef) {
+            mat.userData.shaderRef.uniforms.uLayerStep.value = stepMm;
+            mat.userData.shaderRef.uniforms.uFirstLayer.value = firstH;
+            mat.userData.shaderRef.uniforms.uNozzle.value = nozMm;
+            mat.userData.shaderRef.uniforms.uIsCurved.value = isCurvedUniform;
+            mat.userData.shaderRef.uniforms.uIroning.value = config.ironingSimulation ? 1.0 : 0.0;
+        }
+    }
+
     applyActivePBRFinishToMaterial(mat);
     if (isLightbox) {
         mat.roughness = 0.85;
         mat.metalness = 0.0;
-    }
-
-    // Anti-Aliased Axis-Aware 3D Layer-Line Ridge Shader (Z on flat, Y on curved, fwidth anti-aliasing!)
-    if (config.layerRidges && !isDiagnostic) {
-        const stepMm = Math.max(0.04, config.layerHeight || 0.08);
-        const isCurvedUniform = (topo !== 'flat') ? 1.0 : 0.0;
-        mat.onBeforeCompile = (shader) => {
-            shader.uniforms.uLayerStep = { value: stepMm };
-            shader.uniforms.uIsCurved = { value: isCurvedUniform };
-            shader.vertexShader = 'varying vec3 vLocalReliefPos;\n' + shader.vertexShader;
-            shader.vertexShader = shader.vertexShader.replace(
-                '#include <begin_vertex>',
-                '#include <begin_vertex>\nvLocalReliefPos = position;'
-            );
-            shader.fragmentShader = 'varying vec3 vLocalReliefPos;\nuniform float uLayerStep;\nuniform float uIsCurved;\n' + shader.fragmentShader;
-            shader.fragmentShader = shader.fragmentShader.replace(
-                '#include <dithering_fragment>',
-                `float layerAxis = mix(vLocalReliefPos.z, vLocalReliefPos.y, uIsCurved);
-                 float phase = layerAxis / max(0.04, uLayerStep);
-                 float fw = fwidth(phase);
-                 float aaFade = 1.0 - smoothstep(0.18, 0.72, fw);
-                 float ridgeWave = sin(phase * 6.2831853);
-                 float ridgeShade = 1.0 + ridgeWave * 0.045 * aaFade;
-                 gl_FragColor.rgb *= ridgeShade;
-                 #include <dithering_fragment>`
-            );
-        };
+        mat.envMapIntensity = 0.15;
     }
 
     if (reliefMesh) {
-        scene.remove(reliefMesh);
         if (reliefMesh.geometry) reliefMesh.geometry.dispose();
-        if (reliefMesh.material) reliefMesh.material.dispose();
+        reliefMesh.geometry = gridGeom;
+        reliefMesh.material = mat;
+    } else {
+        reliefMesh = new THREE.Mesh(gridGeom, mat);
+        scene.add(reliefMesh);
     }
-    reliefMesh = new THREE.Mesh(gridGeom, mat);
-    scene.add(reliefMesh);
 
     buildQR3DOverlayMesh();
     buildFrameMesh();
@@ -1686,6 +1967,7 @@ function generate3DReliefMesh() {
         if (cm && cm.style.display === 'flex') updateCostCalculatorUI();
     }
     if (isSplitCompareMode) renderSplitCompareSource();
+    requestRender3D(4);
 }
 
 // ==========================================
@@ -1783,66 +2065,155 @@ function buildQR3DOverlayMesh() {
 }
 
 // ==========================================
-// 🖼️ CAD REAR CAVITIES (REAL MECHANICAL DEPTH), FRAMES & MOUNTING
+// 🖼️ PARAMETRIC CAD REAR CAVITIES, TRUE UNDERCUT KEYHOLE, SIGNED-DISTANCE MAGNETS & 75° EASEL
 // ==========================================
 
-function computeRearCavityDepthMm(x, y, topZ, w, h, baseZ) {
+function getSafeKeyholeY(w, h, shape) {
+    const topPt = sampleOutlineBoundaryPointAtAngle(w, h, shape || 'rect', Math.PI * 0.5);
+    let maxTopY = topPt[1];
+    // For star, pull keyhole down into the solid central pentagon core so the 4.6mm cap never breaks out!
+    if (shape === 'star') maxTopY = Math.min(maxTopY, h * 0.24);
+    else if (shape === 'heart') maxTopY = Math.min(maxTopY, h * 0.22);
+    const minFromCenter = config.nfcPocket ? 24.0 : 12.0;
+    const targetY = Math.min(maxTopY - 12.0, h * 0.28);
+    if (targetY < minFromCenter && config.nfcPocket) {
+        return Math.min(maxTopY - 9.0, 22.5);
+    }
+    return Math.max(0, targetY);
+}
+
+// Computes magnet pocket centers GUARANTEED strictly inside ANY of the 8 outline shapes!
+function getSafeMagnetCenters(w, h, shape, magR) {
+    const margin = magR + 5.0;
+    if (!shape || shape === 'rect') {
+        const cx = Math.min(w * 0.36, w * 0.5 - margin);
+        const cy = Math.min(h * 0.36, h * 0.5 - margin);
+        if (cx < magR + 2 || cy < magR + 2) return [];
+        return [[-cx, cy], [cx, cy], [-cx, -cy], [cx, -cy]];
+    }
+    if (shape === 'star') {
+        // 3 balanced magnets strictly inside the solid central star pentagon core (ZERO air breakout!)
+        const coreR = Math.min(w, h) * 0.16;
+        if (coreR < magR + 1.5) return [];
+        const angles = [Math.PI * 0.5, Math.PI * 0.5 + (2 * Math.PI) / 3, Math.PI * 0.5 + (4 * Math.PI) / 3];
+        return angles.map(a => [Math.cos(a) * coreR, Math.sin(a) * coreR]);
+    }
+    if (shape === 'heart') {
+        // 3 balanced magnets: left lobe, right lobe, lower body (verified inside heart contour!)
+        const pts = [];
+        [Math.PI * 0.28, Math.PI * 0.72, -Math.PI * 0.5].forEach(a => {
+            const bPt = sampleOutlineBoundaryPointAtAngle(w, h, shape, a);
+            const r = Math.hypot(bPt[0], bPt[1]);
+            const safeR = Math.max(0, r - margin - 2.0);
+            if (safeR > 4.0) pts.push([(bPt[0] / r) * safeR, (bPt[1] / r) * safeR]);
+        });
+        return pts;
+    }
+    // circle, oval, hexagon, shield, arch: binary-search exact boundary along 4 diagonal rays & inset cleanly!
+    const rays = [Math.PI * 0.22, Math.PI * 0.78, -Math.PI * 0.78, -Math.PI * 0.22];
+    const pts = [];
+    for (let i = 0; i < rays.length; i++) {
+        const bPt = sampleOutlineBoundaryPointAtAngle(w, h, shape, rays[i]);
+        const r = Math.hypot(bPt[0], bPt[1]);
+        const safeR = r - margin;
+        if (safeR > (config.nfcPocket ? 14.5 + magR : magR + 3.0)) {
+            pts.push([(bPt[0] / r) * safeR, (bPt[1] / r) * safeR]);
+        }
+    }
+    return pts;
+}
+
+function computeRearCavityDepthMm(x, y, topZ, w, h, baseZ, pIdx = -1) {
     // Never carve flat-plaque rear pockets into cylindrical/curved lamp shades!
     if (config.topography && config.topography !== 'flat') return 0.0;
 
     let recess = 0.0;
-    if (config.nfcPocket && (x * x + y * y) <= 169.0) {
-        // Standardized 0.60mm recessed 26mm NFC tag cavity
-        recess = Math.max(recess, Math.min(0.60, Math.max(0.45, baseZ - 0.24)));
+    const shape = config.outlineShape || 'rect';
+
+    // 1. WORLD-FIRST Dual-Image Day/Night LED Reveal rear transmission carving
+    if (config.dualRevealEnabled && nightRevealLumBuffer && pIdx >= 0 && pIdx < nightRevealLumBuffer.length) {
+        const nightLum = nightRevealLumBuffer[pIdx];
+        if (nightLum > 0.02) {
+            const carve = OpticalCore.computeDualRevealRearCarve(topZ, nightLum, 0.56, Math.max(0.40, baseZ - 0.56));
+            recess = Math.max(recess, carve);
+        }
     }
 
+    // 2. Standardized Ø26mm NFC tag pocket (full flat 0.64mm depth with >= 0.44mm solid ceiling!)
+    if (config.nfcPocket && (x * x + y * y) <= 169.0) {
+        recess = Math.max(recess, Math.min(0.64, Math.max(0.48, baseZ - 0.44)));
+    }
+
+    // 3. Mechanical rear mount cavities
     const mount = config.mounting || 'flat';
-    if (mount === 'keyhole' && h >= 44) {
-        // Real printable stepped keyhole slot (head recess 2.2mm deep, narrow neck 4.6mm wide)
-        const ky = Math.min(h * 0.5 - 14, h * (config.outlineShape === 'heart' ? 0.14 : 0.28));
-        const dyHead = y - (ky - 5.2);
-        const dyCap = y - (ky + 6.0);
-        const inHead = (x * x + dyHead * dyHead) <= 20.25; // R = 4.5mm (9mm screw head)
-        const inStem = Math.abs(x) <= 2.3 && y >= (ky - 5.2) && y <= (ky + 6.0);
-        const inCap = (x * x + dyCap * dyCap) <= 5.29;     // R = 2.3mm
-        if (inHead || inStem || inCap) {
-            recess = Math.max(recess, Math.min(2.20, Math.max(0.50, baseZ - 0.56)));
+    if (mount === 'keyhole' && h >= 48) {
+        // TRUE 2-STAGE T-SLOT KEYHOLE CHAMBER (Z = 0..2.56mm)
+        // Paired with solid 1.0mm retaining flange plates in buildFrameAndMountingTriangles()
+        // so a real Ø7-9mm screw head slides UP behind the lips and locks solidly on the wall!
+        const ky = getSafeKeyholeY(w, h, shape);
+        const dyHead = y - (ky - 5.4);
+        const dyCap = y - (ky + 6.2);
+        const inHead = (x * x + dyHead * dyHead) <= 22.09; // R = 4.7mm (9.4mm screw head chamber)
+        const inChamber = Math.abs(x) <= 4.7 && y >= (ky - 5.4) && y <= (ky + 6.2);
+        const inCap = (x * x + dyCap * dyCap) <= 22.09;
+        if (inHead || inChamber || inCap) {
+            recess = Math.max(recess, Math.min(2.56, Math.max(1.20, baseZ - 0.56)));
         }
     } else if ((mount === 'magnets_6' || mount === 'magnets_8' || mount === 'magnets_10') && w >= 42 && h >= 42) {
-        const magR = mount === 'magnets_8' ? 4.15 : (mount === 'magnets_10' ? 5.15 : 3.15);
-        const targetD = mount === 'magnets_8' ? 3.10 : 2.10;
-        const kOff = (!config.outlineShape || config.outlineShape === 'rect') ? 0.34 : 0.22;
-        const cx = Math.min(w * kOff, w * 0.5 - magR - 3.5);
-        const cy = Math.min(h * kOff, h * 0.5 - magR - 3.5);
-        const dx = Math.abs(x) - cx;
-        const dy = Math.abs(y) - cy;
-        if (dx * dx + dy * dy <= magR * magR) {
-            recess = Math.max(recess, Math.min(targetD, Math.max(0.40, baseZ - 0.40)));
+        const magR = mount === 'magnets_8' ? 4.20 : (mount === 'magnets_10' ? 5.20 : 3.20);
+        const targetD = mount === 'magnets_8' ? 3.12 : 2.12;
+        const centers = getSafeMagnetCenters(w, h, shape, magR);
+        for (let ci = 0; ci < centers.length; ci++) {
+            const dx = x - centers[ci][0];
+            const dy = y - centers[ci][1];
+            if (dx * dx + dy * dy <= magR * magR) {
+                recess = Math.max(recess, Math.min(targetD, Math.max(0.48, baseZ - 0.44)));
+                break;
+            }
         }
     }
 
-    // Backside Embossed / Recessed Signature & Edition Number (Z = 0..0.24mm directly on build plate, zero supports!)
+    // 4. Backside Mirrored Signature (automatically avoids magnet pockets, NFC pocket & non-rect edges!)
     if (config.backsideSignatureEnabled && (config.backsideSignatureText || config.backsideEditionText)) {
         if (!backsideSigMaskCache) rebuildBacksideSignatureMask();
         if (backsideSigMaskCache && backsideSigMaskCache.data) {
             const uBack = (x / Math.max(1, w)) + 0.5;
             const vBack = 0.5 - (y / Math.max(1, h));
-            // Restrict signature cleanly to bottom-center plaque band (avoids keyhole/magnets!)
-            if (uBack >= 0.14 && uBack <= 0.86 && vBack >= 0.68 && vBack <= 0.92) {
-                const su = (uBack - 0.14) / 0.72;
-                const sv = (vBack - 0.68) / 0.24;
+            // Narrower centered band [0.22..0.78] x [0.72..0.90] stays clear of corner magnets & center NFC!
+            const inSigBand = (uBack >= 0.22 && uBack <= 0.78 && vBack >= 0.72 && vBack <= 0.90);
+            const clearsNfc = !config.nfcPocket || (x * x + y * y) > (15.5 * 15.5);
+            if (inSigBand && clearsNfc && recess < 0.05) {
+                const su = (uBack - 0.22) / 0.56;
+                const sv = (vBack - 0.72) / 0.18;
                 const px = Math.min(backsideSigMaskCache.w - 1, Math.max(0, Math.floor(su * backsideSigMaskCache.w)));
                 const py = Math.min(backsideSigMaskCache.h - 1, Math.max(0, Math.floor(sv * backsideSigMaskCache.h)));
                 if (backsideSigMaskCache.data[py * backsideSigMaskCache.w + px] > 0) {
-                    const sigDepth = Math.max(0.16, Math.min(0.40, Number(config.backsideSignatureDepth) || 0.24));
-                    recess = Math.max(recess, Math.min(sigDepth, Math.max(0.16, baseZ - 0.28)));
+                    const firstH = Math.max(0.08, config.firstLayerHeight || 0.20);
+                    const layerH = Math.max(0.04, config.layerHeight || 0.08);
+                    const sigDepth = Math.max(firstH + layerH, Math.min(0.48, Number(config.backsideSignatureDepth) || 0.28));
+                    recess = Math.max(recess, Math.min(sigDepth, Math.max(firstH + layerH, baseZ - 0.40)));
                 }
             }
         }
     }
 
-    const safeMax = Math.max(0.0, topZ - 0.32);
+    const safeMax = Math.max(0.0, topZ - 0.44);
     return Math.max(0.0, Math.min(recess, safeMax));
+}
+
+// Guaranteed outward-CCW 4-corner prism helper (auto-fixes winding if input polygon is CW!)
+function buildQuadPrismTris(p0, p1, p2, p3, zMin, zMax) {
+    if (zMax <= zMin) return [];
+    const cross = (p1[0] - p0[0]) * (p2[1] - p1[1]) - (p1[1] - p0[1]) * (p2[0] - p1[0]);
+    const pts = cross >= 0 ? [p0, p1, p2, p3] : [p0, p3, p2, p1];
+    const v = [
+        [pts[0][0], pts[0][1], zMin], [pts[1][0], pts[1][1], zMin], [pts[2][0], pts[2][1], zMin], [pts[3][0], pts[3][1], zMin],
+        [pts[0][0], pts[0][1], zMax], [pts[1][0], pts[1][1], zMax], [pts[2][0], pts[2][1], zMax], [pts[3][0], pts[3][1], zMax]
+    ];
+    const fIdx = [0,2,1, 0,3,2, 4,5,6, 4,6,7, 0,1,5, 0,5,4, 1,2,6, 1,6,5, 2,3,7, 2,7,6, 3,0,4, 3,4,7];
+    const tris = [];
+    for (let fi = 0; fi < fIdx.length; fi += 3) tris.push([v[fIdx[fi]], v[fIdx[fi + 1]], v[fIdx[fi + 2]]]);
+    return tris;
 }
 
 function createBoxTris(xMin, xMax, yMin, yMax, zMin, zMax) {
@@ -1924,59 +2295,123 @@ function sampleOutlineBoundaryPointAtAngle(w, h, shape, thetaRad) {
     return [ux * lo * w * 0.5, uy * lo * h * 0.5];
 }
 
-// Non-self-intersecting smooth radial-clamped contour offset for heart, star & all 7 non-rect shapes
-function sampleOutlineBoundaryContour(w, h, shape, borderW, overlapIn = 0.60, numSegs = 128) {
-    const M = Math.max(24, numSegs);
+// 120-segment contour (divisible by 2,3,4,5,6,8,10,12 -> hits EVERY Star & Hexagon vertex cleanly!)
+// Uses miter-clamped outward edge normals for uniform wall thickness on ALL 8 shapes!
+function sampleOutlineBoundaryContour(w, h, shape, borderW, overlapIn = 0.60, numSegs = 120) {
+    const M = Math.max(30, numSegs);
+    const phaseOff = (shape === 'star') ? (Math.PI * 0.5) : 0;
     const pts = new Array(M);
     for (let i = 0; i < M; i++) {
-        const theta = (i / M) * Math.PI * 2;
+        const theta = phaseOff + (i / M) * Math.PI * 2;
         pts[i] = sampleOutlineBoundaryPointAtAngle(w, h, shape, theta);
     }
-    const isNonConvex = (shape === 'heart' || shape === 'star');
     const innerPts = new Array(M);
     const outerPts = new Array(M);
 
-    // Pure radial scaling for non-convex star/heart guarantees ZERO edge crossings!
     for (let i = 0; i < M; i++) {
+        const pPrev = pts[(i - 1 + M) % M];
         const pCur = pts[i];
-        const pLen = Math.hypot(pCur[0], pCur[1]) || 1;
-        const rx = pCur[0] / pLen;
-        const ry = pCur[1] / pLen;
+        const pNext = pts[(i + 1) % M];
 
-        if (isNonConvex) {
-            const safeIn = Math.min(overlapIn, pLen * 0.25);
-            innerPts[i] = [pCur[0] - rx * safeIn, pCur[1] - ry * safeIn];
-            outerPts[i] = [pCur[0] + rx * borderW, pCur[1] + ry * borderW];
+        const e1x = pCur[0] - pPrev[0], e1y = pCur[1] - pPrev[1];
+        const l1 = Math.hypot(e1x, e1y) || 1;
+        const n1x = e1y / l1, n1y = -e1x / l1;
+
+        const e2x = pNext[0] - pCur[0], e2y = pNext[1] - pCur[1];
+        const l2 = Math.hypot(e2x, e2y) || 1;
+        const n2x = e2y / l2, n2y = -e2x / l2;
+
+        // Miter bisector normal with safe miter limit (1.65x) -> uniform thickness without self-intersection!
+        let mx = n1x + n2x, my = n1y + n2y;
+        const mLen = Math.hypot(mx, my);
+        let nx, ny, miterScale = 1.0;
+        if (mLen > 1e-4) {
+            nx = mx / mLen;
+            ny = my / mLen;
+            const dot = nx * n1x + ny * n1y;
+            miterScale = dot > 0.35 ? Math.min(1.65, 1.0 / dot) : 1.0;
         } else {
-            const pPrev = pts[(i - 1 + M) % M];
-            const pNext = pts[(i + 1) % M];
-            const tx = pNext[0] - pPrev[0];
-            const ty = pNext[1] - pPrev[1];
-            const tLen = Math.hypot(tx, ty) || 1;
-            const nx = ty / tLen;
-            const ny = -tx / tLen;
-            innerPts[i] = [pCur[0] - rx * overlapIn, pCur[1] - ry * overlapIn];
-            outerPts[i] = [pCur[0] + nx * borderW, pCur[1] + ny * borderW];
+            const pLen = Math.hypot(pCur[0], pCur[1]) || 1;
+            nx = pCur[0] / pLen;
+            ny = pCur[1] / pLen;
         }
+
+        const pLen = Math.hypot(pCur[0], pCur[1]) || 1;
+        const rx = pCur[0] / pLen, ry = pCur[1] / pLen;
+        const safeIn = Math.min(overlapIn, pLen * 0.22);
+        innerPts[i] = [pCur[0] - rx * safeIn, pCur[1] - ry * safeIn];
+        outerPts[i] = [pCur[0] + nx * borderW * miterScale, pCur[1] + ny * borderW * miterScale];
     }
     return { innerPts, outerPts };
+}
+
+// TRUE 2-PIECE INTERLOCKING 75° GALLERY DESK EASEL STAND (Prints 100% flat at Z=0, ZERO supports!)
+// Dynamically sizes U-cradle slot to exact plaque + frame thickness + 0.45mm FDM clearance!
+function buildReal75DegEaselStandTris(originX, originY, plaqueThicknessMm) {
+    const t = 3.6; // print thickness flat on build plate (Z=0..3.6mm)
+    const slotW = Math.max(3.0, Math.min(12.0, plaqueThicknessMm + 0.45));
+    const footLen = 58.0;
+    const footH = 9.0;
+    const lipW = 7.0;
+    const lipH = 14.0;
+    const spineStart = lipW + slotW;
+    const spineW = 8.0;
+    const spineTopH = 68.0;
+    const tiltDx = 15.5; // ~14.5 deg gallery lean-back (75.5 deg stand angle!)
+
+    const buildOneLeg = (ox, oy) => {
+        const legTris = [];
+        // 1. Wide flat desk foot rail
+        legTris.push(...createBoxTris(ox, ox + footLen, oy, oy + footH, 0, t));
+        // 2. Front holding catch lip (forms front wall of plaque U-slot)
+        legTris.push(...createBoxTris(ox, ox + lipW, oy + footH - 0.5, oy + footH + lipH, 0, t));
+        // 3. Angled 75° rear support spine (forms back wall of plaque U-slot & tall backing brace)
+        legTris.push(...buildQuadPrismTris(
+            [ox + spineStart, oy + footH - 0.5],
+            [ox + spineStart + spineW, oy + footH - 0.5],
+            [ox + spineStart + spineW + tiltDx, oy + footH + spineTopH],
+            [ox + spineStart + tiltDx, oy + footH + spineTopH],
+            0, t
+        ));
+        // 4. Diagonal rear A-frame bracing strut tying top of spine solidly into rear foot heel
+        legTris.push(...buildQuadPrismTris(
+            [ox + footLen - 9.0, oy + footH - 0.5],
+            [ox + footLen, oy + footH - 0.5],
+            [ox + spineStart + spineW + tiltDx, oy + footH + spineTopH - 10.0],
+            [ox + spineStart + spineW + tiltDx - 7.5, oy + footH + spineTopH - 10.0],
+            0, t
+        ));
+        return legTris;
+    };
+
+    // Emit Left + Right easel legs neatly arranged side-by-side beside the plaque!
+    const leg1 = buildOneLeg(originX, originY - 42);
+    const leg2 = buildOneLeg(originX, originY + 42 - (footH + spineTopH) * 0.5 + 36);
+    // Clean vertical packing: Leg 1 in [originY - 78 .. originY - 1], Leg 2 in [originY + 3 .. originY + 80]
+    const packed1 = buildOneLeg(originX, originY - 78);
+    const packed2 = buildOneLeg(originX, originY + 3);
+    void leg1; void leg2;
+    return [...packed1, ...packed2];
 }
 
 function buildFrameAndMountingTriangles(w, h, baseZ, maxZ, options = {}) {
     const topo = options.tileCrop ? 'flat' : (config.topography || 'flat');
     if (topo !== 'flat') {
-        return { frameTriangles: [], mountingTriangles: [], combined: [], frameVolMm3: 0, mountVolMm3: 0 };
+        return { frameTriangles: [], mountingTriangles: [], standTriangles: [], combined: [], frameVolMm3: 0, mountVolMm3: 0 };
     }
 
     let frameTriangles = [];
     let frameVolMm3 = 0;
     const style = config.frameStyle || 'none';
-    const shape = config.outlineShape || 'rect';
+    // Triptych panels are always rectangular frames so non-rect shapes never spawn 3 floating mini-hearts!
+    const shape = (options.tileCrop && options.tileCrop.isTriptych) ? 'rect' : (config.outlineShape || 'rect');
     let borderW = 0;
+    let totalPlaqueThickness = maxZ;
 
     if (options.includeFrame && style !== 'none') {
         borderW = style === 'thin' ? 2.5 : (style === 'deep' ? 8.0 : 5.0);
         const borderH = style === 'deep' ? maxZ + 3.0 : maxZ + 1.0;
+        totalPlaqueThickness = borderH;
         const chamferW = style === 'bevel' ? 1.8 : 0;
         const chamferZ = style === 'bevel' ? 1.4 : 0;
 
@@ -1988,7 +2423,7 @@ function buildFrameAndMountingTriangles(w, h, baseZ, maxZ, options = {}) {
             frameTriangles = buildClosedAnnularPrismTris(innerPts, outerPts, 0, borderH, chamferW, chamferZ);
             frameVolMm3 = ((w + borderW * 2) * (h + borderW * 2) - Math.max(1, (w - ov * 2) * (h - ov * 2))) * borderH;
         } else {
-            const { innerPts, outerPts } = sampleOutlineBoundaryContour(w, h, shape, borderW, 0.75, 128);
+            const { innerPts, outerPts } = sampleOutlineBoundaryContour(w, h, shape, borderW, 0.75, 120);
             frameTriangles = buildClosedAnnularPrismTris(innerPts, outerPts, 0, borderH, chamferW, chamferZ);
             let perim = 0;
             for (let i = 0; i < innerPts.length; i++) {
@@ -2000,20 +2435,28 @@ function buildFrameAndMountingTriangles(w, h, baseZ, maxZ, options = {}) {
     }
 
     let mountingTriangles = [];
+    let standTriangles = [];
     let mountVolMm3 = 0;
-    const mount = (!options.tileCrop && options.includeMounting !== false) ? (config.mounting || 'flat') : 'flat';
+    const isStandardMuralTile = !!(options.tileCrop && !options.tileCrop.isTriptych);
+    const mount = (!isStandardMuralTile && options.includeMounting !== false) ? (config.mounting || 'flat') : 'flat';
 
-    if (mount === 'hole') {
-        // Fix heart eyelet: find true topmost Y of the shape contour instead of landing inside the V-cleft!
+    if (mount === 'keyhole' && h >= 48) {
+        // TRUE UNDERCUT RETAINING LIPS (Z = 0.00..1.00mm) bridging across the 9.4mm screw-head chamber
+        // Leaves exact 4.6mm screw shank channel [-2.3 .. +2.3] so screw head slides UP & LOCKS!
+        const ky = getSafeKeyholeY(w, h, shape);
+        const lipLeft = createBoxTris(-5.2, -2.3, ky - 1.2, ky + 9.2, 0, 1.00);
+        const lipRight = createBoxTris(2.3, 5.2, ky - 1.2, ky + 9.2, 0, 1.00);
+        mountingTriangles = [...lipLeft, ...lipRight];
+        mountVolMm3 = 2 * (2.9 * 10.4 * 1.00);
+    } else if (mount === 'hole') {
         let topX = 0, topY = h * 0.5;
         if (shape === 'heart') {
             let bestY = -Infinity;
             for (let s = 0; s < 64; s++) {
                 const a = Math.PI * 0.15 + (s / 63) * Math.PI * 0.70;
                 const pt = sampleOutlineBoundaryPointAtAngle(w, h, shape, a);
-                if (pt[1] > bestY) { bestY = pt[1]; }
+                if (pt[1] > bestY) bestY = pt[1];
             }
-            // Bridge smoothly above the heart cleft at crest height
             topX = 0;
             topY = bestY - 1.5;
         } else {
@@ -2024,7 +2467,7 @@ function buildFrameAndMountingTriangles(w, h, baseZ, maxZ, options = {}) {
         const eyeletY = topY + borderW + 3.4;
         const outerR = 5.2;
         const innerR = 2.3;
-        const loopH = Math.max(1.6, Math.min(maxZ, baseZ + 0.8));
+        const loopH = Math.max(2.0, Math.min(maxZ, baseZ + 1.0));
         const segs = 32;
         const inPts = [], outPts = [];
         for (let i = 0; i < segs; i++) {
@@ -2033,39 +2476,33 @@ function buildFrameAndMountingTriangles(w, h, baseZ, maxZ, options = {}) {
             outPts.push([topX + Math.cos(a) * outerR, eyeletY + Math.sin(a) * outerR]);
         }
         mountingTriangles = buildClosedAnnularPrismTris(inPts, outPts, 0, loopH);
-        // Add bridge neck connecting eyelet cleanly into heart cleft if heart shape
+        // Add reinforced gusset neck on heart AND star (prevents thin star tip snap-off!)
         if (shape === 'heart') {
             const cleftPt = sampleOutlineBoundaryPointAtAngle(w, h, shape, Math.PI * 0.5);
-            const neckTris = createBoxTris(-3.2, 3.2, cleftPt[1] - 1.2, eyeletY - innerR, 0, loopH);
+            const neckTris = createBoxTris(-3.6, 3.6, cleftPt[1] - 2.0, eyeletY - innerR, 0, loopH);
             mountingTriangles = [...mountingTriangles, ...neckTris];
+            mountVolMm3 += 7.2 * Math.max(2, (eyeletY - innerR) - (cleftPt[1] - 2.0)) * loopH;
+        } else if (shape === 'star' && borderW === 0) {
+            const gussetTris = createBoxTris(-3.6, 3.6, topY - 4.2, eyeletY - innerR, 0, loopH);
+            mountingTriangles = [...mountingTriangles, ...gussetTris];
+            mountVolMm3 += 7.2 * Math.max(2, (eyeletY - innerR) - (topY - 4.2)) * loopH;
         }
-        mountVolMm3 = Math.PI * (outerR * outerR - innerR * innerR) * loopH;
+        mountVolMm3 += Math.PI * (outerR * outerR - innerR * innerR) * loopH;
     } else if (mount === 'stand') {
-        // Unified Flat-Printable Snap-Fit A-Frame Easel Stand (same real printable geometry in preview & export!)
-        const standX = w * 0.5 + borderW + 18;
-        const standH = 3.2;
-        const outerPts = [
-            [standX - 11, -24],
-            [standX + 11, -24],
-            [standX + 5, 24],
-            [standX - 5, 24]
-        ];
-        const innerPts = [
-            [standX - 5.5, -18],
-            [standX + 5.5, -18],
-            [standX + 1.8, 18],
-            [standX - 1.8, 18]
-        ];
-        // Cradle foot notch on the side for sliding the plaque into the stand
-        const cradleSlot = createBoxTris(standX - 11, standX + 11, -27.5, -23.5, 0, standH + 2.2);
-        mountingTriangles = [...buildClosedAnnularPrismTris(innerPts, outerPts, 0, standH), ...cradleSlot];
-        mountVolMm3 = 480 * standH;
+        const standX = w * 0.5 + borderW + 12;
+        standTriangles = buildReal75DegEaselStandTris(standX, 0, totalPlaqueThickness);
+        mountVolMm3 = 2 * 1680 * 3.6; // ~12.1 cm³ for both real 75° easel legs
     }
+
+    const attachedTris = mountingTriangles.length ? [...frameTriangles, ...mountingTriangles] : frameTriangles;
+    const allCombined = standTriangles.length ? [...attachedTris, ...standTriangles] : attachedTris;
 
     return {
         frameTriangles,
         mountingTriangles,
-        combined: mountingTriangles.length ? [...frameTriangles, ...mountingTriangles] : frameTriangles,
+        standTriangles,
+        attachedCombined: attachedTris,
+        combined: allCombined,
         frameVolMm3,
         mountVolMm3
     };
@@ -2086,28 +2523,35 @@ function buildFrameMesh() {
     const w = config.width || 140;
     const h = config.height || 140;
     const baseZ = getEffectiveRearBaseZ();
-    const maxZ = Math.max(baseZ + 0.4, config.maxRelief || 2.4);
+    const maxZ = getEffectiveMaxReliefZ();
     let tris = [];
+    let attachedOnlyTris = [];
     if (config.triptychPreview) {
-        // Build 3 individual gallery frames for Left, Center & Right Triptych panels!
         const gap = Math.max(10, Math.min(40, Number(config.triptychGapMm) || 20));
         const pw = w / 3;
         const offsets = [-(pw + gap), 0, (pw + gap)];
         offsets.forEach((ox) => {
-            const pCad = buildFrameAndMountingTriangles(pw, h, baseZ, maxZ, { includeFrame: true, includeMounting: false });
-            if (pCad && pCad.combined && pCad.combined.length) {
-                pCad.combined.forEach(t => {
-                    tris.push([
+            const pCad = buildFrameAndMountingTriangles(pw, h, baseZ, maxZ, {
+                includeFrame: true,
+                includeMounting: false,
+                tileCrop: { isTriptych: true }
+            });
+            if (pCad && pCad.attachedCombined && pCad.attachedCombined.length) {
+                pCad.attachedCombined.forEach(t => {
+                    const shifted = [
                         [t[0][0] + ox, t[0][1], t[0][2]],
                         [t[1][0] + ox, t[1][1], t[1][2]],
                         [t[2][0] + ox, t[2][1], t[2][2]]
-                    ]);
+                    ];
+                    tris.push(shifted);
+                    attachedOnlyTris.push(shifted);
                 });
             }
         });
     } else {
         const cad = buildFrameAndMountingTriangles(w, h, baseZ, maxZ, { includeFrame: true, includeMounting: true });
         tris = cad.combined;
+        attachedOnlyTris = cad.attachedCombined;
     }
     if (!tris || tris.length === 0) return;
 
@@ -2124,8 +2568,9 @@ function buildFrameMesh() {
     const frameGeom = new THREE.BufferGeometry();
     frameGeom.setAttribute('position', new THREE.BufferAttribute(combinedPos, 3));
     frameGeom.computeVertexNormals();
+    // Store attached-only triangles on userData so AR Wall Preview NEVER floats the desk stand on the wall!
+    frameGeom.userData = { attachedOnlyTris };
 
-    // Synced with Filament Slot #0 color, live slicer + cross-section clipPlanes & wireframe!
     const baseHex = (filaments[0] && filaments[0].color) ? filaments[0].color : '#111827';
     const frameMat = new THREE.MeshStandardMaterial({
         color: new THREE.Color(baseHex),
@@ -2140,18 +2585,28 @@ function buildFrameMesh() {
 }
 
 // ==========================================
-// 🎛️ DIMENSIONS, METRICS (CACHED PER FRAME), HUD & SLICER SIM
+// 🎛️ DIMENSIONS, METRICS (AMS PURGE + MULTI-CURRENCY), HUD & SLICER SIM
 // ==========================================
 
 const PLA_DENSITY_G_CM3 = 1.24;
 const FILAMENT_175_AREA_MM2 = Math.PI * 0.875 * 0.875;
+const CURRENCY_META = {
+    USD: { symbol: '$', rate: 1.00 },
+    EUR: { symbol: '€', rate: 0.92 },
+    GBP: { symbol: '£', rate: 0.79 },
+    CAD: { symbol: 'CA$', rate: 1.36 }
+};
+
+function getCurrencySymbol() {
+    return (CURRENCY_META[config.currency || 'USD'] || CURRENCY_META.USD).symbol;
+}
 
 function computeVolumetricFilamentBreakdown() {
     const w = Math.max(20, config.width || 140);
     const h = Math.max(20, config.height || 140);
     const baseZ = getEffectiveRearBaseZ();
-    const maxZ = Math.max(baseZ + 0.4, config.maxRelief || 2.4);
-    const reliefSpan = maxZ - baseZ;
+    const maxZ = getEffectiveMaxReliefZ();
+    const reliefSpan = Math.max(0.08, maxZ - baseZ);
 
     const slotVols = new Float64Array(filaments.length);
     const parsedOrig = filaments.map(f => ({ rgb: hexToRgb(f.color) }));
@@ -2165,25 +2620,21 @@ function computeVolumetricFilamentBreakdown() {
         const bgRgb = config.removeCanvasBg ? computeBorderBackgroundRGB(colorDataBuffer, cols, rows) : null;
 
         for (let r = 0; r < rows; r += step) {
-            const ny = 1.0 - (r / Math.max(1, rows - 1)) * 2.0;
             for (let c = 0; c < cols; c += step) {
                 const pIdx = r * cols + c;
-                const nx = (c / Math.max(1, cols - 1)) * 2.0 - 1.0;
                 if (isPixelCutoutVoid(c, r, cols, rows, bgRgb, baseRgbCache)) continue;
 
                 const lum = heightDataBuffer[pIdx];
                 const zTop = Math.max(baseZ, Math.min(maxZ, baseZ + lum * reliefSpan + (customZDeltaBuffer ? customZDeltaBuffer[pIdx] : 0)));
 
                 if (config.colorMode === 'stratified') {
-                    // Exact horizontal band volume integration per filament layer!
                     for (let i = 0; i < filaments.length; i++) {
-                        const sZ = (i === 0) ? 0.0 : (baseZ + filaments[i].startPct * reliefSpan);
-                        const eZ = (i + 1 < filaments.length) ? (baseZ + filaments[i + 1].startPct * reliefSpan) : maxZ;
+                        const sZ = (i === 0) ? 0.0 : getSlotStartZAndLayer(i).startZ;
+                        const eZ = (i + 1 < filaments.length) ? getSlotStartZAndLayer(i + 1).startZ : maxZ;
                         const dz = Math.max(0, Math.min(zTop, eZ) - sZ);
                         slotVols[i] += dz * cellArea;
                     }
                 } else {
-                    // Base plate in Slot 0 + colored surface relief in closest filament slot
                     slotVols[0] += baseZ * cellArea;
                     const i4 = pIdx * 4;
                     const sIdx = (filamentSlotBuffer && filamentSlotBuffer[pIdx] < filaments.length)
@@ -2205,8 +2656,29 @@ function computeVolumetricFilamentBreakdown() {
     let totalMm3 = 0;
     for (let i = 0; i < slotVols.length; i++) totalMm3 += slotVols[i];
     const totalCm3 = totalMm3 / 1000;
-    const totalGrams = totalCm3 * PLA_DENSITY_G_CM3;
+    const modelGrams = totalCm3 * PLA_DENSITY_G_CM3;
     const totalMeters = (totalMm3 / FILAMENT_175_AREA_MM2) / 1000;
+
+    // Realistic AMS Flush/Poop Grams & Tool-Change Count!
+    const layerH = Math.max(0.04, config.layerHeight || 0.08);
+    const activeColors = Math.max(1, filaments.length);
+    let swapCount = Math.max(0, activeColors - 1);
+    let flushGrams = 0;
+    if (config.colorMode === 'chromatic') {
+        const reliefLayers = Math.max(1, Math.round(reliefSpan / layerH));
+        const baseLayers = Math.max(1, Math.round(baseZ / layerH));
+        const multiColorLayers = (config.savePoopMode !== false) ? reliefLayers : (reliefLayers + baseLayers);
+        swapCount = Math.max(activeColors - 1, Math.round(multiColorLayers * Math.max(1, activeColors - 1) * 0.72));
+        flushGrams = swapCount * 0.52; // ~0.52g average Bambu AMS flush per color change
+    } else if (config.colorMode === 'cmyw') {
+        swapCount = Math.max(3, Math.round((Math.min(1.2, baseZ) / layerH) * 2.4));
+        flushGrams = swapCount * 0.48;
+    } else {
+        // Stratified HueForge: ONLY (N-1) total swaps across the entire print!
+        flushGrams = swapCount * 0.55;
+    }
+
+    const totalGrams = modelGrams + flushGrams;
 
     const perSlot = filaments.map((f, idx) => {
         const mm3 = slotVols[idx] || 0;
@@ -2226,7 +2698,7 @@ function computeVolumetricFilamentBreakdown() {
         };
     });
 
-    return { totalMm3, totalCm3, totalGrams, totalMeters, perSlot };
+    return { totalMm3, totalCm3, modelGrams, flushGrams, swapCount, totalGrams, totalMeters, perSlot };
 }
 
 function computePrintMetrics() {
@@ -2234,24 +2706,30 @@ function computePrintMetrics() {
         return _cachedPrintMetrics;
     }
     const vol = computeVolumetricFilamentBreakdown();
-    const totalLayers = getTotalLayerCount();
+    const totalLayers = getTotalLayerCount(true);
     const speedFactor = (config.layerHeight <= 0.04) ? 1.85 : (config.layerHeight <= 0.08 ? 1.15 : 0.85);
-    const estMinutes = Math.max(12, Math.round(vol.totalGrams * 2.35 * speedFactor + (filaments.length - 1) * 1.5));
+    const swapMins = vol.swapCount * 1.15; // ~69s per AMS filament swap cycle
+    const estMinutes = Math.max(12, Math.round(vol.modelGrams * 2.35 * speedFactor + swapMins));
     const estCost = (vol.totalGrams / 1000) * (config.costPerKg || 24.0);
 
     const totalGramsR = Math.round(vol.totalGrams * 10) / 10;
+    const flushGramsR = Math.round(vol.flushGrams * 10) / 10;
     const estCostR = Math.round(estCost * 100) / 100;
     const hrs = Math.floor(estMinutes / 60);
     const mins = estMinutes % 60;
     _cachedPrintMetrics = {
         totalLayers,
         totalGrams: totalGramsR,
+        modelGrams: Math.round(vol.modelGrams * 10) / 10,
+        flushGrams: flushGramsR,
+        swapCount: vol.swapCount,
         weightG: totalGramsR,
         totalMeters: Math.round(vol.totalMeters * 100) / 100,
         estMinutes,
         timeStr: hrs > 0 ? `~${hrs}h ${mins}m` : `~${mins}m`,
         estCost: estCostR,
         costUsd: estCostR,
+        costDisplay: estCostR,
         perSlot: vol.perSlot
     };
     _cachedMetricsFrameId = _metricsGeneration;
@@ -2294,7 +2772,6 @@ function updateFrameOptions() {
     if (fEl) config.frameStyle = fEl.value;
     if (mEl) config.mounting = mEl.value;
     if (nfcEl) config.nfcPocket = nfcEl.checked;
-    // Re-sync layer numbers in case keyhole/magnets auto-thickened rear base
     renderFilamentStackUI();
     requestMeshUpdate();
 }
@@ -2302,6 +2779,7 @@ function updateFrameOptions() {
 function updateHUD() {
     const m = computePrintMetrics();
     const isFr = currentLang === 'fr';
+    const curSym = getCurrencySymbol();
     const hDimensions = document.getElementById('hud-dimensions');
     const hDims = document.getElementById('hud-dims');
     const hSwaps = document.getElementById('hud-swaps');
@@ -2309,19 +2787,14 @@ function updateHUD() {
     const hTime = document.getElementById('hud-time');
     const hWeight = document.getElementById('hud-weight');
     const hCost = document.getElementById('hud-cost');
-    const effBase = getEffectiveRearBaseZ();
-    const effMax = Math.max(effBase + 0.4, config.maxRelief);
+    const effMax = getEffectiveMaxReliefZ();
     if (hDimensions) hDimensions.innerText = `${isFr ? 'Taille' : 'Size'}: ${config.width} × ${config.height} × ${effMax.toFixed(1)} mm`;
     if (hDims) hDims.innerText = `${config.width} × ${config.height} × ${effMax.toFixed(1)} mm`;
-    if (hSwaps) hSwaps.innerText = `${isFr ? 'Filaments' : 'Filaments'}: ${filaments.length} ${isFr ? 'Couleurs' : 'Active Colors'} • ${m.totalLayers} ${isFr ? 'Couches' : 'Layers'}`;
+    if (hSwaps) hSwaps.innerText = `${isFr ? 'Filaments' : 'Filaments'}: ${filaments.length} ${isFr ? 'Couleurs' : 'Colors'} • ${m.totalLayers} ${isFr ? 'Couches' : 'Layers'}`;
     if (hLayers) hLayers.innerText = `${m.totalLayers} (${config.layerHeight}mm)`;
-    if (hTime) {
-        const hrs = Math.floor(m.estMinutes / 60);
-        const mins = m.estMinutes % 60;
-        hTime.innerText = hrs > 0 ? `~${hrs}h ${mins}m` : `~${mins}m`;
-    }
-    if (hWeight) hWeight.innerText = `~${m.totalGrams}g PLA (${m.totalMeters}m • ${m.timeStr})`;
-    if (hCost) hCost.innerText = `$${m.estCost.toFixed(2)}`;
+    if (hTime) hTime.innerText = m.timeStr;
+    if (hWeight) hWeight.innerText = `~${m.totalGrams}g PLA${m.flushGrams > 3 ? ` (+${m.flushGrams}g)` : ''} • ${m.timeStr}`;
+    if (hCost) hCost.innerText = `${curSym}${m.estCost.toFixed(2)}`;
 
     const totalLbl = document.getElementById('badge-total-layers');
     if (totalLbl) totalLbl.innerText = `${m.totalLayers} ${isFr ? 'Couches' : 'Layers'}`;
@@ -2341,7 +2814,7 @@ function updateHUD() {
 }
 
 function updateSlicerSimulation(layerNum) {
-    const total = getTotalLayerCount();
+    const total = getTotalLayerCount(true);
     const l = Math.max(1, Math.min(total, parseInt(layerNum, 10) || total));
     currentSimLayer = l;
     isSlicerSimulationActive = (l < total);
@@ -2365,12 +2838,13 @@ function updateSlicerSimulation(layerNum) {
     if (lbl) lbl.innerText = `L${l} / ${total} (${zMm.toFixed(2)}mm)`;
     const slider = document.getElementById('slider-slicer-sim');
     if (slider) slider.value = l;
+    requestRender3D(2);
 }
 
 function resetSlicerSimulation() {
     if (slicerAnimationTimer) { clearInterval(slicerAnimationTimer); slicerAnimationTimer = null; }
     isSlicerSimulationActive = false;
-    const total = getTotalLayerCount();
+    const total = getTotalLayerCount(true);
     updateSlicerSimulation(total);
     const playBtn = document.getElementById('btn-slicer-play');
     if (playBtn) playBtn.innerHTML = '▶';
@@ -2384,11 +2858,11 @@ function toggleSlicerAnimation() {
         if (playBtn) playBtn.innerHTML = '▶';
         return;
     }
-    const total = getTotalLayerCount();
+    const total = getTotalLayerCount(true);
     let cur = (currentSimLayer >= total || currentSimLayer < 1) ? 1 : currentSimLayer;
     if (playBtn) playBtn.innerHTML = '⏸';
     slicerAnimationTimer = setInterval(() => {
-        const liveTotal = getTotalLayerCount();
+        const liveTotal = getTotalLayerCount(true);
         updateSlicerSimulation(cur);
         cur += Math.max(1, Math.floor(liveTotal / 45));
         if (cur > liveTotal) {
@@ -2401,7 +2875,7 @@ function toggleSlicerAnimation() {
 }
 
 // ==========================================
-// 🤖 AI DOMINANT PALETTE EXTRACTOR & SPOOL RACK MATCHER
+// 🤖 AI DOMINANT PALETTE EXTRACTOR (CIELAB K-MEANS++) & SPOOL RACK MATCHER
 // ==========================================
 
 function extractImageDominantColors(canvasOrImg, numClusters = 5) {
@@ -2410,32 +2884,52 @@ function extractImageDominantColors(canvasOrImg, numClusters = 5) {
     const ctx = tmp.getContext('2d');
     ctx.drawImage(canvasOrImg, 0, 0, 64, 64);
     const data = ctx.getImageData(0, 0, 64, 64).data;
+    const shape = config.outlineShape || 'rect';
+    const aspect = (config.width || 140) / Math.max(1, config.height || 140);
     const pixels = [];
-    for (let i = 0; i < data.length; i += 8) {
-        if (data[i + 3] < 128) continue;
-        pixels.push([data[i], data[i + 1], data[i + 2]]);
+    for (let y = 0; y < 64; y++) {
+        const ny = 1 - (y / 63) * 2;
+        for (let x = 0; x < 64; x++) {
+            const nx = (x / 63) * 2 - 1;
+            if (shape !== 'rect' && typeof isOutsideOutlineShape === 'function' && isOutsideOutlineShape(nx, ny, shape, aspect)) continue;
+            const i = (y * 64 + x) * 4;
+            if (data[i + 3] < 128) continue;
+            const r = data[i], g = data[i + 1], b = data[i + 2];
+            pixels.push({ r, g, b, lab: rgbToLab(r, g, b) });
+        }
     }
+    tmp.width = 0; tmp.height = 0;
     if (pixels.length === 0) return [[17, 24, 39], [30, 58, 138], [234, 88, 12], [250, 204, 21], [255, 255, 255]];
 
-    // Luminance-stratified K-means++ initialization
-    pixels.sort((a, b) => (0.299 * a[0] + 0.587 * a[1] + 0.114 * a[2]) - (0.299 * b[0] + 0.587 * b[1] + 0.114 * b[2]));
-    const centroids = [];
-    for (let k = 0; k < numClusters; k++) {
-        const p = pixels[Math.min(pixels.length - 1, Math.floor((k / Math.max(1, numClusters - 1)) * (pixels.length - 1)))];
-        centroids.push([p[0], p[1], p[2]]);
+    // True deterministic K-Means++ in CIELAB space (prevents monochrome collapse & picks distinct hues!)
+    let darkest = pixels[0];
+    for (let i = 1; i < pixels.length; i++) if (pixels[i].lab[0] < darkest.lab[0]) darkest = pixels[i];
+    const centroids = [[darkest.lab[0], darkest.lab[1], darkest.lab[2]]];
+    const distSqLab = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+
+    while (centroids.length < numClusters) {
+        let bestP = pixels[0], bestMinD = -1;
+        for (let i = 0; i < pixels.length; i += 2) {
+            let minD = Infinity;
+            for (let k = 0; k < centroids.length; k++) {
+                const d = distSqLab(pixels[i].lab, centroids[k]);
+                if (d < minD) minD = d;
+            }
+            if (minD > bestMinD) { bestMinD = minD; bestP = pixels[i]; }
+        }
+        centroids.push([bestP.lab[0], bestP.lab[1], bestP.lab[2]]);
     }
 
-    for (let iter = 0; iter < 8; iter++) {
+    for (let iter = 0; iter < 9; iter++) {
         const sums = Array.from({ length: numClusters }, () => [0, 0, 0, 0]);
         for (let i = 0; i < pixels.length; i++) {
-            const p = pixels[i];
+            const lab = pixels[i].lab;
             let bestK = 0, bestD = Infinity;
             for (let k = 0; k < numClusters; k++) {
-                const c = centroids[k];
-                const d = colorDistSq(p[0], p[1], p[2], c[0], c[1], c[2]);
+                const d = distSqLab(lab, centroids[k]);
                 if (d < bestD) { bestD = d; bestK = k; }
             }
-            sums[bestK][0] += p[0]; sums[bestK][1] += p[1]; sums[bestK][2] += p[2]; sums[bestK][3]++;
+            sums[bestK][0] += lab[0]; sums[bestK][1] += lab[1]; sums[bestK][2] += lab[2]; sums[bestK][3]++;
         }
         for (let k = 0; k < numClusters; k++) {
             if (sums[k][3] > 0) {
@@ -2444,9 +2938,12 @@ function extractImageDominantColors(canvasOrImg, numClusters = 5) {
         }
     }
 
-    centroids.sort((a, b) => (0.299 * a[0] + 0.587 * a[1] + 0.114 * a[2]) - (0.299 * b[0] + 0.587 * b[1] + 0.114 * b[2]));
-    return centroids;
+    centroids.sort((a, b) => a[0] - b[0]);
+    return centroids.map(c => (typeof OpticalCore !== 'undefined' ? OpticalCore.labToRgb(c[0], c[1], c[2]) : [128, 128, 128]));
 }
+
+let _aiBasePhotoPaletteBackup = null;
+let _aiVariationStep = 0;
 
 function generateAIPalettesFromImage() {
     const src = (processedCanvas && processedCanvas.width > 0) ? processedCanvas : sourceImage;
@@ -2456,16 +2953,20 @@ function generateAIPalettesFromImage() {
         extractedHex = dom.map(c => rgbToHex(c[0], c[1], c[2]));
     }
 
+    const photoPal = {
+        title: currentLang === 'fr' ? '🤖 IA Exact (Photo)' : '🤖 AI Photo Match',
+        colors: extractedHex.map((hex, i) => ({
+            name: i === 0 ? 'Base Dark' : (i === 4 ? 'Top Highlight' : `Tone #${i + 1}`),
+            color: hex,
+            td: [0.6, 1.8, 3.0, 4.2, 5.2][i] || 3.0,
+            startPct: [0.00, 0.22, 0.46, 0.70, 0.88][i] || 0
+        }))
+    };
+    _aiBasePhotoPaletteBackup = { title: photoPal.title, colors: photoPal.colors.map(c => ({ ...c })) };
+    _aiVariationStep = 0;
+
     aiPalettesList = [
-        {
-            title: currentLang === 'fr' ? '🤖 IA Exact (Photo)' : '🤖 AI Photo Match',
-            colors: extractedHex.map((hex, i) => ({
-                name: i === 0 ? 'Base Dark' : (i === 4 ? 'Top Highlight' : `Tone #${i + 1}`),
-                color: hex,
-                td: [0.6, 1.8, 3.0, 4.2, 5.2][i] || 3.0,
-                startPct: [0.00, 0.22, 0.46, 0.70, 0.88][i] || 0
-            }))
-        },
+        photoPal,
         {
             title: '🎞️ Classic B&W / Silver',
             colors: [
@@ -2546,20 +3047,25 @@ function applyAIPalette(idx) {
 
 function generateNewAIVariations() {
     if (!aiPalettesList.length) { generateAIPalettesFromImage(); return; }
-    // Generate chromatic hue/saturation shifts without mutating static base presets!
-    const base = aiPalettesList[0];
+    // Non-destructive: NEVER overwrite original AI Photo Match at index 0; use clean perceptual CIELAB hue rotation!
+    const base = _aiBasePhotoPaletteBackup || aiPalettesList[0];
     if (!base) return;
-    const hueShift = (Math.random() - 0.5) * 32;
+    _aiVariationStep++;
+    const angleRad = (_aiVariationStep * 0.72) % (Math.PI * 2);
+    const cosA = Math.cos(angleRad), sinA = Math.sin(angleRad);
     const varied = base.colors.map((c, i) => {
         if (i === 0 || i === base.colors.length - 1) return { ...c };
         const rgb = hexToRgb(c.color);
-        const r = Math.max(0, Math.min(255, Math.round(rgb[0] + hueShift * 1.1)));
-        const g = Math.max(0, Math.min(255, Math.round(rgb[1] - hueShift * 0.45)));
-        const b = Math.max(0, Math.min(255, Math.round(rgb[2] - hueShift * 0.9)));
-        return { ...c, color: rgbToHex(r, g, b) };
+        const lab = rgbToLab(rgb[0], rgb[1], rgb[2]);
+        const na = lab[1] * cosA - lab[2] * sinA;
+        const nb = lab[1] * sinA + lab[2] * cosA;
+        const outRgb = (typeof OpticalCore !== 'undefined') ? OpticalCore.labToRgb(lab[0], na, nb) : rgb;
+        return { ...c, color: rgbToHex(outRgb[0], outRgb[1], outRgb[2]) };
     });
-    aiPalettesList[0] = { title: '🎲 ' + (currentLang === 'fr' ? 'Variation IA' : 'AI Variation'), colors: varied };
-    applyAIPalette(0);
+    const varTitle = `🎲 ${currentLang === 'fr' ? 'Variation IA' : 'AI Variation'} #${_aiVariationStep}`;
+    if (aiPalettesList.length > 6) aiPalettesList[6] = { title: varTitle, colors: varied };
+    else aiPalettesList.push({ title: varTitle, colors: varied });
+    applyAIPalette(aiPalettesList.length - 1);
 }
 
 function findClosestRealSpool(hexColor, poolOverride = null) {
@@ -2578,7 +3084,17 @@ function findClosestRealSpool(hexColor, poolOverride = null) {
 
 function matchToRealFilamentSpools() {
     const owned = getOwnedSpools();
+    if (config.ownSpoolsOnly && owned.length < 2) {
+        showToast(currentLang === 'fr'
+            ? '⚠️ Cochez au moins 2 bobines dans "Mon Rack de Bobines" d’abord !'
+            : '⚠️ Star at least 2 spools in "My Spool Rack" first!');
+        return;
+    }
     const pool = (config.ownSpoolsOnly && owned.length >= 2) ? owned : getAllAvailableSpools();
+    // Trim stack cleanly if owned rack has fewer spools than slots (never duplicate the same spool!)
+    if (config.ownSpoolsOnly && owned.length < filaments.length) {
+        filaments = filaments.slice(0, owned.length);
+    }
     const usedIds = new Set();
     filaments.forEach((fil) => {
         const avail = pool.filter(s => !usedIds.has(s.id));
@@ -2590,6 +3106,14 @@ function matchToRealFilamentSpools() {
             usedIds.add(match.spool.id);
         }
     });
+    if (config.colorMode === 'stratified') {
+        const pcts = filaments.map(f => f.startPct).sort((a, b) => a - b);
+        filaments.sort((a, b) => {
+            const ra = hexToRgb(a.color), rb = hexToRgb(b.color);
+            return rgbToLab(ra[0], ra[1], ra[2])[0] - rgbToLab(rb[0], rb[1], rb[2])[0];
+        });
+        filaments.forEach((f, i) => { f.startPct = i === 0 ? 0.0 : pcts[i]; });
+    }
     renderFilamentStackUI();
     if (typeof updateFilamentSwatchesUI === 'function') updateFilamentSwatchesUI();
     if (typeof render2DEditorPreview === 'function' && centerViewMode === '2d') render2DEditorPreview();
@@ -2617,7 +3141,7 @@ function applyCommercialSpoolToSlot(slotIdx, spoolIdOrIdx) {
 }
 
 // ==========================================
-// 🎚️ INTERACTIVE LAYER EQUALIZER (IN-PLACE DRAG — NO DOM DESTRUCTION!)
+// 🎚️ INTERACTIVE LAYER EQUALIZER + LIVE SUMMARY + MIXING PALETTE WHEEL
 // ==========================================
 
 function renderLayerEqualizerUI() {
@@ -2626,6 +3150,7 @@ function renderLayerEqualizerUI() {
     bar.innerHTML = '';
 
     const n = filaments.length;
+    const summaryParts = [];
     for (let i = 0; i < n; i++) {
         const start = i === 0 ? 0 : Math.round(filaments[i].startPct * 100);
         const end = (i + 1 < n) ? Math.round(filaments[i + 1].startPct * 100) : 100;
@@ -2635,11 +3160,15 @@ function renderLayerEqualizerUI() {
         seg.dataset.slotIdx = String(i);
         seg.style.width = `${widthPct}%`;
         seg.style.background = filaments[i].color;
-        const { startLayer } = getSlotStartZAndLayer(i);
-        seg.title = `${filaments[i].name} — L#${startLayer}`;
+        const { startLayer, startZ } = getSlotStartZAndLayer(i);
+        seg.title = `${filaments[i].name} — L#${startLayer} (${startZ.toFixed(2)}mm)`;
         seg.textContent = widthPct >= 12 ? `L${startLayer}` : '';
         bar.appendChild(seg);
+        summaryParts.push(`#${i + 1}:L${startLayer}`);
     }
+
+    const eqSummary = document.getElementById('layer-eq-summary');
+    if (eqSummary) eqSummary.innerText = summaryParts.join(' · ');
 
     for (let i = 1; i < n; i++) {
         const handle = document.createElement('div');
@@ -2658,16 +3187,20 @@ function updateEqualizerBarInPlace() {
     const n = filaments.length;
     const segs = bar.querySelectorAll('.layer-eq-segment');
     const handles = bar.querySelectorAll('.layer-eq-handle');
+    const summaryParts = [];
     for (let i = 0; i < n; i++) {
         const start = i === 0 ? 0 : Math.round(filaments[i].startPct * 100);
         const end = (i + 1 < n) ? Math.round(filaments[i + 1].startPct * 100) : 100;
         const widthPct = Math.max(2, end - start);
+        const { startLayer } = getSlotStartZAndLayer(i);
+        summaryParts.push(`#${i + 1}:L${startLayer}`);
         if (segs[i]) {
             segs[i].style.width = `${widthPct}%`;
-            const { startLayer } = getSlotStartZAndLayer(i);
             segs[i].textContent = widthPct >= 12 ? `L${startLayer}` : '';
         }
     }
+    const eqSummary = document.getElementById('layer-eq-summary');
+    if (eqSummary) eqSummary.innerText = summaryParts.join(' · ');
     for (let i = 1; i < n; i++) {
         if (handles[i - 1]) handles[i - 1].style.left = `${Math.round(filaments[i].startPct * 100)}%`;
     }
@@ -2711,44 +3244,52 @@ function syncFilamentCardThresholdUI(idx) {
     const badge = card.querySelector('.filament-badge-layer');
     const slider = card.querySelector('.range-slider');
     const pctLbl = card.querySelector('.filament-pct-val');
-    if (badge) badge.innerText = `#${startLayer} (${startZ.toFixed(2)}mm)`;
+    if (badge) badge.innerText = `L#${startLayer} (${startZ.toFixed(2)}mm)`;
     if (slider) slider.value = Math.round(filaments[idx].startPct * 100);
     if (pctLbl) pctLbl.innerText = `${Math.round(filaments[idx].startPct * 100)}%`;
 }
 
 // ==========================================
-// 🧮 WEB WORKER CIEDE2000 ΔE STACK OPTIMIZER ("PRINT WITH WHAT I OWN")
+// 🧮 WEB WORKER CIEDE2000 ΔE STACK OPTIMIZER + AI MISSING SPOOL RECOMMENDER
 // ==========================================
 
 function sampleTargetPixelsForOptimizer(maxSamples = 320) {
-    if (!colorDataBuffer || !processedCanvas.width) return new Uint8Array(0);
+    if (!colorDataBuffer || !processedCanvas.width) return { rgbFlat: new Uint8Array(0), lumFlat: new Float32Array(0) };
     const w = processedCanvas.width, h = processedCanvas.height;
     const total = w * h;
     const step = Math.max(1, Math.floor(total / maxSamples));
-    const out = [];
+    const rgbOut = [];
+    const lumOut = [];
     for (let p = 0; p < total; p += step) {
         if (cutoutMaskBuffer && cutoutMaskBuffer[p] === 1) continue;
         const i = p * 4;
-        out.push(colorDataBuffer[i], colorDataBuffer[i + 1], colorDataBuffer[i + 2]);
+        rgbOut.push(colorDataBuffer[i], colorDataBuffer[i + 1], colorDataBuffer[i + 2]);
+        lumOut.push(heightDataBuffer ? heightDataBuffer[p] : ((0.2126 * colorDataBuffer[i] + 0.7152 * colorDataBuffer[i + 1] + 0.0722 * colorDataBuffer[i + 2]) / 255));
     }
-    return new Uint8Array(out);
+    return { rgbFlat: new Uint8Array(rgbOut), lumFlat: new Float32Array(lumOut) };
 }
 
 function computeStackColorMatchMetrics(customFilaments = null) {
     const list = customFilaments || filaments;
-    const samplesFlat = sampleTargetPixelsForOptimizer(180);
-    const count = Math.floor(samplesFlat.length / 3);
+    const { rgbFlat, lumFlat } = sampleTargetPixelsForOptimizer(180);
+    const count = Math.floor(rgbFlat.length / 3);
     if (count === 0 || list.length === 0) return { avgDeltaE: 0, maxDeltaE: 0, matchScorePct: 100 };
 
     const sortedTD = prepareSortedFilamentsForTD(list);
     const baseZ = getEffectiveRearBaseZ();
-    const maxZ = Math.max(baseZ + 0.4, config.maxRelief || 2.4);
-    const span = maxZ - baseZ;
+    const maxZ = getEffectiveMaxReliefZ();
+    const span = Math.max(0.08, maxZ - baseZ);
     const blend = (config.tdOpticalBlend !== undefined ? config.tdOpticalBlend : 65) / 100;
+    const useColorMatchLUT = (config.colorMode === 'stratified' && !!config.colorMatchStratified && typeof OpticalCore !== 'undefined');
+    const lut = useColorMatchLUT ? OpticalCore.buildOpticalStackLUT(baseZ, maxZ, sortedTD, blend, config.opticalModel || 'kubelka_munk', {
+        firstLayerHeight: config.firstLayerHeight || 0.20,
+        layerHeight: config.layerHeight || 0.08,
+        quantizePlanes: true
+    }, 128) : null;
     let sumDE = 0, maxDE = 0;
 
     for (let i = 0; i < count; i++) {
-        const r = samplesFlat[i * 3], g = samplesFlat[i * 3 + 1], b = samplesFlat[i * 3 + 2];
+        const r = rgbFlat[i * 3], g = rgbFlat[i * 3 + 1], b = rgbFlat[i * 3 + 2];
         const srcLab = rgbToLab(r, g, b);
         let de = 999;
         if (config.colorMode === 'chromatic') {
@@ -2756,8 +3297,11 @@ function computeStackColorMatchMetrics(customFilaments = null) {
                 const d = deltaE2000(srcLab, sortedTD[k].lab);
                 if (d < de) de = d;
             }
+        } else if (lut) {
+            const m = OpticalCore.solveColorMatchEntryForPixel(r, g, b, lumFlat[i], lut, 0.14);
+            de = deltaE2000(srcLab, rgbToLab(m.rgb[0], m.rgb[1], m.rgb[2]));
         } else {
-            const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+            const lum = lumFlat[i];
             const sim = computeBeerLambertTDColor(lum, baseZ + lum * span, baseZ, maxZ, sortedTD, blend, true);
             de = deltaE2000(srcLab, rgbToLab(sim[0], sim[1], sim[2]));
         }
@@ -2789,6 +3333,44 @@ function updateColorMatchBadge() {
     }
 }
 
+function renderMissingSpoolRecommendation(rec) {
+    const box = document.getElementById('ai-missing-spool-banner');
+    if (!box) return;
+    if (!rec || !rec.spool || rec.gainDeltaE < 0.8) {
+        box.style.display = 'none';
+        return;
+    }
+    const sp = rec.spool;
+    const isFr = currentLang === 'fr';
+    const colHex = /^#[0-9a-f]{6}$/i.test(sp.color || '') ? sp.color : '#38bdf8';
+    box.style.display = 'flex';
+    box.innerHTML = `
+        <span style="width:16px;height:16px;border-radius:4px;background:${colHex};border:1px solid rgba(255,255,255,0.4);flex-shrink:0;"></span>
+        <div style="flex:1;min-width:0;font-size:0.72rem;line-height:1.3;">
+            <strong style="color:#e2e8f0;">${isFr ? '💡 Bobine Manquante IA :' : '💡 AI Missing Spool:'} ${window.safeEscapeHtml(sp.name)}</strong>
+            <div style="color:#94a3b8;">${isFr ? `Améliore la fidélité de -${rec.gainDeltaE.toFixed(1)} ΔE` : `Improves fidelity by -${rec.gainDeltaE.toFixed(1)} ΔE`} (TD ${sp.td}mm)</div>
+        </div>
+        <button type="button" class="btn-outline" style="padding:4px 8px;font-size:0.7rem;white-space:nowrap;" onclick="addRecommendedSpoolToStack('${window.safeEscapeJsAttr ? window.safeEscapeJsAttr(sp.name) : ''}', '${colHex}', ${Number(sp.td || 2.5)})">
+            + ${isFr ? 'Ajouter' : 'Add'}
+        </button>
+    `;
+}
+
+function addRecommendedSpoolToStack(name, color, td) {
+    if (filaments.length >= 16) {
+        showToast(currentLang === 'fr' ? 'Maximum 16 bobines atteint.' : 'Maximum 16 spools reached.');
+        return;
+    }
+    const newStart = Math.min(0.94, Math.max(0.15, (filaments[filaments.length - 1]?.startPct || 0.7) + 0.08));
+    filaments.push({ id: Date.now(), name, color, td: Number(td) || 2.5, startPct: Math.round(newStart * 100) / 100 });
+    const box = document.getElementById('ai-missing-spool-banner');
+    if (box) box.style.display = 'none';
+    renderFilamentStackUI();
+    if (typeof updateFilamentSwatchesUI === 'function') updateFilamentSwatchesUI();
+    requestMeshUpdate();
+    showToast(`✅ ${name} ${currentLang === 'fr' ? 'ajoutée à la pile !' : 'added to stack!'}`);
+}
+
 function setOpticalModel(model) {
     const valid = ['kubelka_munk', 'beer_lambert', 'cubic'];
     config.opticalModel = valid.includes(model) ? model : 'kubelka_munk';
@@ -2817,6 +3399,10 @@ function remapFilamentSlotBuffer(oldToNewMap) {
 }
 
 function autoSolveFilamentStack(useOwnedOverride = null) {
+    if (config.colorMode === 'cmyw') {
+        showToast(currentLang === 'fr' ? 'ℹ️ Le mode CMYW utilise l’ordre fixe Cyan/Magenta/Jaune/Blanc.' : 'ℹ️ CMYW mode uses fixed Cyan/Magenta/Yellow/White order.');
+        return;
+    }
     const useOwned = (useOwnedOverride !== null) ? !!useOwnedOverride : !!config.ownSpoolsOnly;
     const ownedPool = getOwnedSpools();
     if (useOwned && ownedPool.length < 2) {
@@ -2826,7 +3412,7 @@ function autoSolveFilamentStack(useOwnedOverride = null) {
         return;
     }
 
-    const rgbFlat = sampleTargetPixelsForOptimizer(280);
+    const { rgbFlat, lumFlat } = sampleTargetPixelsForOptimizer(280);
     if (rgbFlat.length === 0) return;
 
     const btn = document.getElementById('btn-auto-solve-stack') || document.getElementById('btn-auto-solve-td');
@@ -2835,20 +3421,24 @@ function autoSolveFilamentStack(useOwnedOverride = null) {
         ? (currentLang === 'fr' ? `🧮 Recherche ΔE2000 parmi vos ${ownedPool.length} bobines...` : `🧮 Running ΔE2000 solver across your ${ownedPool.length} owned spools...`)
         : (currentLang === 'fr' ? '🧮 Optimisation ΔE2000 en arrière-plan...' : '🧮 Running off-thread ΔE2000 optimizer...'));
 
+    const allCatalog = getAllAvailableSpools().map(s => ({ name: s.name, brand: s.brand, color: s.color || s.hex, td: s.td }));
     const payload = {
         id: ++_computeWorkerJobId,
         type: 'SOLVE_STACK',
         rgbFlat,
+        lumFlat,
         filaments: filaments.map((f, idx) => ({ ...f, origIdx: idx })),
         ownedPool: ownedPool.map(s => ({ name: s.name, brand: s.brand, color: s.color || s.hex, td: s.td })),
+        catalogPool: allCatalog,
         useOwnedRack: useOwned,
-        targetSlotCount: Math.max(4, Math.min(6, filaments.length)),
+        targetSlotCount: Math.max(4, Math.min(8, filaments.length)),
         params: {
             baseZ: getEffectiveRearBaseZ(),
-            maxReliefZ: Math.max(getEffectiveRearBaseZ() + 0.4, config.maxRelief || 2.4),
+            maxReliefZ: getEffectiveMaxReliefZ(),
             blendStrength: (config.tdOpticalBlend !== undefined ? config.tdOpticalBlend : 65) / 100,
             opticalModel: config.opticalModel || 'kubelka_munk',
-            colorMode: config.colorMode || 'chromatic'
+            colorMode: config.colorMode || 'chromatic',
+            colorMatchStratified: !!config.colorMatchStratified
         }
     };
 
@@ -2868,6 +3458,7 @@ function autoSolveFilamentStack(useOwnedOverride = null) {
         }));
         if (activeFilamentSlot >= filaments.length) activeFilamentSlot = filaments.length - 1;
         lastDeltaEStats = { avgDeltaE: res.avgDeltaE, maxDeltaE: res.maxDeltaE, matchScorePct: res.matchScorePct };
+        renderMissingSpoolRecommendation(res.recommendedSpool || null);
         renderFilamentStackUI();
         if (typeof updateFilamentSwatchesUI === 'function') updateFilamentSwatchesUI();
         if (typeof render2DEditorPreview === 'function' && centerViewMode === '2d') render2DEditorPreview();
@@ -2880,22 +3471,41 @@ function autoSolveFilamentStack(useOwnedOverride = null) {
     try {
         if (typeof Worker !== 'undefined') {
             if (!_computeWorkerInstance) _computeWorkerInstance = new Worker('workers/compute-worker.js');
+            const workerRef = _computeWorkerInstance;
             const jobId = payload.id;
+            let settled = false;
+            const cleanup = () => {
+                clearTimeout(timeoutId);
+                try {
+                    workerRef.removeEventListener('message', onMsg);
+                    workerRef.removeEventListener('error', onErr);
+                } catch (_) {}
+            };
+            const onErr = (err) => {
+                if (settled) return;
+                settled = true;
+                cleanup();
+                console.warn('Compute worker error:', err);
+                if (btn) btn.disabled = false;
+                showToast(currentLang === 'fr' ? '⚠️ Solveur IA interrompu — réessayez.' : '⚠️ AI solver interrupted — please retry.');
+            };
+            const timeoutId = setTimeout(() => onErr(new Error('timeout')), 20000);
             const onMsg = (ev) => {
-                if (!ev.data || ev.data.id !== jobId) return;
-                _computeWorkerInstance.removeEventListener('message', onMsg);
+                if (!ev.data || ev.data.id !== jobId || settled) return;
+                settled = true;
+                cleanup();
                 if (ev.data.ok) applyResult(ev.data.result);
                 else { if (btn) btn.disabled = false; }
             };
-            _computeWorkerInstance.addEventListener('message', onMsg);
-            _computeWorkerInstance.postMessage(payload);
+            workerRef.addEventListener('message', onMsg);
+            workerRef.addEventListener('error', onErr);
+            workerRef.postMessage(payload);
             return;
         }
     } catch (e) {
         console.warn('Compute worker fallback:', e);
     }
 
-    // Synchronous fallback if Workers are unavailable
     const sorted = prepareSortedFilamentsForTD(filaments);
     const n = sorted.length;
     for (let i = 1; i < n; i++) sorted[i].startPct = Math.round((i / n) * 90) / 100;
@@ -2903,9 +3513,8 @@ function autoSolveFilamentStack(useOwnedOverride = null) {
     applyResult({ filaments: sorted, avgDeltaE: ev.avgDeltaE, maxDeltaE: ev.maxDeltaE, matchScorePct: ev.matchScorePct });
 }
 
-// 4-Slot AMS Bay Reuse Plan (ONLY valid in Stratified Layer-Swap mode — never misleading in Chromatic!)
 function computeFourSlotAmsPlan(perSlotMetrics = []) {
-    if (!filaments || filaments.length <= 4 || config.colorMode === 'chromatic') {
+    if (!filaments || filaments.length <= 4 || config.colorMode === 'chromatic' || config.colorMode === 'cmyw') {
         return { active: false, swaps: [], reason: config.colorMode === 'chromatic' ? 'chromatic_all_layers' : '' };
     }
     const swaps = [];
@@ -2934,7 +3543,7 @@ function computeFourSlotAmsPlan(perSlotMetrics = []) {
 }
 
 // ==========================================
-// 🔄 SYNC ALL CONTROLS FROM CONFIG (FIXED ALL 6 BROKEN DOM IDS!)
+// 🔄 SYNC ALL CONTROLS FROM CONFIG
 // ==========================================
 
 function syncAllControlsFromConfig() {
@@ -2943,7 +3552,7 @@ function syncAllControlsFromConfig() {
         'input-height': config.height,
         'input-max-z': config.maxRelief,
         'select-layer-height': config.layerHeight,
-        'select-base-thickness': Number(config.baseThickness || 0.60).toFixed(2), // Fixed: matches "0.40"|"0.60"|"0.80"!
+        'select-base-thickness': Number(config.baseThickness || 0.60).toFixed(2),
         'select-topography': config.topography,
         'select-outline-shape': config.outlineShape,
         'select-frame-style': config.frameStyle,
@@ -2953,15 +3562,17 @@ function syncAllControlsFromConfig() {
         'select-filament-finish': config.filamentFinish,
         'select-filament-finish-sec2': config.filamentFinish,
         'select-engine-res': config.engineResolution,
+        'select-lighting-preset': config.lightingPreset || 'gallery',
         'slider-td-blend': config.tdOpticalBlend,
-        'slider-dithering': config.opticalDithering,       // Fixed ID!
+        'slider-dithering': config.opticalDithering,
         'slider-sharpness': config.detailSharpness,
-        'slider-subject-pop': config.subjectPop,           // Fixed ID!
-        'slider-color-snap': config.colorSnap,             // Fixed ID!
+        'slider-subject-pop': config.subjectPop,
+        'slider-color-snap': config.colorSnap,
         'slider-boundary-sharpness': config.boundarySharpness,
         'slider-brightness': config.brightness,
         'slider-contrast': config.contrast,
         'slider-smoothing': config.smoothing,
+        'slider-clahe': config.claheStrength || 0,
         'slider-raking-angle': config.rakingLightAngle,
         'slider-raking-elev': config.rakingLightElevation
     };
@@ -2971,17 +3582,21 @@ function syncAllControlsFromConfig() {
     });
 
     const mapChk = {
-        'chk-remove-canvas-sec6': !!config.removeCanvasBg, // Fixed ID!
+        'chk-remove-canvas-sec6': !!config.removeCanvasBg,
         'chk-nfc-pocket': !!config.nfcPocket,
-        'chk-bilateral': !!config.bilateralEdgeLock,       // Fixed ID!
-        'chk-boost-fine-lines': !!config.boostFineLines,   // Fixed ID!
+        'chk-bilateral': !!config.bilateralEdgeLock,
+        'chk-boost-fine-lines': !!config.boostFineLines,
         'chk-preserve-eyes': !!config.preserveEyes,
         'chk-layer-ridges': config.layerRidges !== false,
         'chk-layer-ridges-sec2': config.layerRidges !== false,
         'chk-export-quantize': config.exportQuantize !== false,
         'chk-export-frame': config.exportIncludeFrame !== false,
         'chk-export-adaptive': config.adaptiveMesh !== false,
-        'chk-own-spools-only': !!config.ownSpoolsOnly
+        'chk-own-spools-only': !!config.ownSpoolsOnly,
+        'chk-color-match-stratified': !!config.colorMatchStratified,
+        'chk-auto-silk-bevel': !!config.autoSilkBevel,
+        'chk-save-poop-mode': config.savePoopMode !== false,
+        'chk-dual-reveal': !!config.dualRevealEnabled
     };
     Object.entries(mapChk).forEach(([id, b]) => {
         const el = document.getElementById(id);
@@ -3000,16 +3615,69 @@ function syncAllControlsFromConfig() {
 }
 
 // ==========================================
-// 🎨 DYNAMIC FILAMENT STACK UI (SAFE ESCAPING + 250+ SPOOLS + OWNED RACK)
+// 🎨 DYNAMIC FILAMENT STACK UI (UP TO 16 SLOTS + UP/DOWN REORDER + CACHED CATALOG TEMPLATE!)
 // ==========================================
+
+let _cachedSpoolSelectTemplate = { key: '', html: '' };
+
+function getSharedSpoolOptionsHTML() {
+    const allSpools = getAllAvailableSpools();
+    const ownedList = getOwnedSpools();
+    const key = `${currentLang}_${allSpools.length}_${ownedList.length}_${ownedList.map(s => s.id).join(',')}`;
+    if (_cachedSpoolSelectTemplate.key === key && _cachedSpoolSelectTemplate.html) {
+        return _cachedSpoolSelectTemplate.html;
+    }
+    let html = `<option value="">-- ${currentLang === 'fr' ? `Choisir bobine (${allSpools.length})` : `Pick Commercial Spool (${allSpools.length})`} --</option>`;
+    if (ownedList.length > 0) {
+        html += `<optgroup label="⭐ ${currentLang === 'fr' ? 'Mon Rack de Bobines' : 'My Spool Rack'} (${ownedList.length})">`;
+        ownedList.forEach(sp => {
+            html += `<option value="${window.safeEscapeHtml(sp.id)}">⭐ ${window.safeEscapeHtml(sp.name)} (TD ${sp.td}mm)</option>`;
+        });
+        html += `</optgroup>`;
+    }
+    const byBrand = new Map();
+    allSpools.forEach(sp => {
+        if (!byBrand.has(sp.brand)) byBrand.set(sp.brand, []);
+        byBrand.get(sp.brand).push(sp);
+    });
+    byBrand.forEach((list, brand) => {
+        html += `<optgroup label="${window.safeEscapeHtml(brand)}">`;
+        list.forEach(sp => {
+            html += `<option value="${window.safeEscapeHtml(sp.id)}">${window.safeEscapeHtml(sp.shortName || sp.name)} (TD ${sp.td}mm)</option>`;
+        });
+        html += `</optgroup>`;
+    });
+    _cachedSpoolSelectTemplate = { key, html };
+    return html;
+}
+
+function moveFilamentSlot(idx, dir) {
+    const target = idx + dir;
+    if (target < 0 || target >= filaments.length) return;
+    const pctA = filaments[idx].startPct;
+    const pctB = filaments[target].startPct;
+    const tmp = filaments[idx];
+    filaments[idx] = filaments[target];
+    filaments[target] = tmp;
+    // Preserve strictly monotonic layer positions while swapping the actual spools!
+    filaments[idx].startPct = idx === 0 ? 0.0 : pctA;
+    filaments[target].startPct = target === 0 ? 0.0 : pctB;
+    remapFilamentSlotBuffer({ [idx]: target, [target]: idx });
+    if (activeFilamentSlot === idx) activeFilamentSlot = target;
+    else if (activeFilamentSlot === target) activeFilamentSlot = idx;
+    renderFilamentStackUI();
+    if (typeof updateFilamentSwatchesUI === 'function') updateFilamentSwatchesUI();
+    if (typeof render2DEditorPreview === 'function' && centerViewMode === '2d') render2DEditorPreview();
+    requestMeshUpdate();
+}
 
 function renderFilamentStackUI() {
     const container = document.getElementById('filament-stack-container');
     if (!container) return;
     container.innerHTML = '';
 
+    const sharedOptionsHTML = getSharedSpoolOptionsHTML();
     const allSpools = getAllAvailableSpools();
-    const ownedList = getOwnedSpools();
 
     filaments.forEach((fil, idx) => {
         const card = document.createElement('div');
@@ -3020,31 +3688,6 @@ function renderFilamentStackUI() {
         const safeName = window.safeEscapeHtml(fil.name);
         const safeColor = /^#[0-9a-f]{6}$/i.test(String(fil.color || '')) ? fil.color : '#111827';
 
-        // Group owned spools at the top of the selector, followed by grouped brand spools
-        let spoolOptionsHTML = `<option value="">-- ${currentLang === 'fr' ? 'Choisir bobine (250+)' : 'Pick Commercial Spool (250+)'} --</option>`;
-        if (ownedList.length > 0) {
-            spoolOptionsHTML += `<optgroup label="⭐ ${currentLang === 'fr' ? 'Mon Rack de Bobines' : 'My Spool Rack'} (${ownedList.length})">`;
-            ownedList.forEach(sp => {
-                const sel = (sp.name === fil.name && (sp.color || sp.hex).toLowerCase() === safeColor.toLowerCase()) ? 'selected' : '';
-                spoolOptionsHTML += `<option value="${window.safeEscapeHtml(sp.id)}" ${sel}>⭐ ${window.safeEscapeHtml(sp.name)} (TD ${sp.td}mm)</option>`;
-            });
-            spoolOptionsHTML += `</optgroup>`;
-        }
-        // Group catalog by brand
-        const byBrand = new Map();
-        allSpools.forEach(sp => {
-            if (!byBrand.has(sp.brand)) byBrand.set(sp.brand, []);
-            byBrand.get(sp.brand).push(sp);
-        });
-        byBrand.forEach((list, brand) => {
-            spoolOptionsHTML += `<optgroup label="${window.safeEscapeHtml(brand)}">`;
-            list.forEach(sp => {
-                const sel = (sp.name === fil.name) ? 'selected' : '';
-                spoolOptionsHTML += `<option value="${window.safeEscapeHtml(sp.id)}" ${sel}>${window.safeEscapeHtml(sp.shortName || sp.name)} (TD ${sp.td}mm)</option>`;
-            });
-            spoolOptionsHTML += `</optgroup>`;
-        });
-
         card.innerHTML = `
             <div class="filament-color-preview" style="background-color:${safeColor};">
                 <input type="color" class="filament-color-input" value="${safeColor}" onchange="changeFilamentColor(${idx}, this.value)">
@@ -3052,12 +3695,14 @@ function renderFilamentStackUI() {
             <div class="filament-info">
                 <div class="filament-name-row">
                     <span class="filament-title" title="${safeName}">${safeName}</span>
-                    <div style="display:flex;align-items:center;gap:5px;">
+                    <div style="display:flex;align-items:center;gap:4px;">
                         <div class="filament-td-pill" title="Transmission Distance (mm)">
                             <span>TD:</span>
                             <input type="number" step="0.1" min="0.2" max="15.0" value="${fil.td ?? 3.0}" onchange="changeFilamentTD(${idx}, this.value)">
                         </div>
-                        <span class="filament-badge-layer">#${startLayer} (${startHeight}mm)</span>
+                        <span class="filament-badge-layer">L#${startLayer} (${startHeight}mm)</span>
+                        ${idx > 0 ? `<button type="button" class="btn-reorder-filament" onclick="moveFilamentSlot(${idx}, -1)" title="Move Up" style="background:none;border:none;color:#94a3b8;cursor:pointer;padding:0 3px;font-size:0.72rem;">▲</button>` : ''}
+                        ${idx < filaments.length - 1 ? `<button type="button" class="btn-reorder-filament" onclick="moveFilamentSlot(${idx}, 1)" title="Move Down" style="background:none;border:none;color:#94a3b8;cursor:pointer;padding:0 3px;font-size:0.72rem;">▼</button>` : ''}
                         ${filaments.length > 2 && idx > 0 ? `<button type="button" class="btn-remove-filament" onclick="removeFilament(${idx})" title="Remove Filament">&times;</button>` : ''}
                     </div>
                 </div>
@@ -3068,17 +3713,22 @@ function renderFilamentStackUI() {
                     <span class="filament-pct-val" style="font-size:0.75rem;color:var(--text-sub);min-width:30px;">${Math.round((idx === 0 ? 0 : fil.startPct) * 100)}%</span>
                 </div>
                 <div class="spool-brand-row">
-                    <select class="spool-select-mini" onchange="if(this.value) applyCommercialSpoolToSlot(${idx}, this.value)" title="Select Commercial Filament Spool (250+ spools)">
-                        ${spoolOptionsHTML}
+                    <select class="spool-select-mini" onchange="if(this.value) applyCommercialSpoolToSlot(${idx}, this.value)" title="Select Commercial Filament Spool">
+                        ${sharedOptionsHTML}
                     </select>
                 </div>
             </div>
         `;
+        const selEl = card.querySelector('.spool-select-mini');
+        if (selEl) {
+            const match = allSpools.find(sp => sp.name === fil.name);
+            if (match) selEl.value = match.id;
+        }
         container.appendChild(card);
     });
 
     const btnAdd = document.getElementById('btn-add-filament');
-    if (btnAdd) btnAdd.style.display = filaments.length >= 6 ? 'none' : 'flex';
+    if (btnAdd) btnAdd.style.display = filaments.length >= 16 ? 'none' : 'flex';
 
     renderLayerEqualizerUI();
     updateColorMatchBadge();
@@ -3110,7 +3760,13 @@ function changeFilamentThreshold(idx, newPct) {
     const minP = filaments[idx - 1].startPct + 0.03;
     const maxP = idx < filaments.length - 1 ? (filaments[idx + 1].startPct - 0.03) : 0.96;
     pct = Math.max(minP, Math.min(maxP, pct));
-    filaments[idx].startPct = Math.round(pct * 100) / 100;
+    // Snap cleanly onto physical slicer layer boundaries!
+    const baseZ = getEffectiveRearBaseZ();
+    const maxZ = getEffectiveMaxReliefZ();
+    const span = Math.max(0.08, maxZ - baseZ);
+    const snappedZ = quantizeHeightToSlicerLayer(baseZ + pct * span, config.layerHeight || 0.08, baseZ, maxZ);
+    const snappedPct = Math.max(minP, Math.min(maxP, (snappedZ - baseZ) / span));
+    filaments[idx].startPct = Math.round(snappedPct * 1000) / 1000;
     syncFilamentCardThresholdUI(idx);
     updateEqualizerBarInPlace();
     updateColorMatchBadge();
@@ -3119,9 +3775,8 @@ function changeFilamentThreshold(idx, newPct) {
 }
 
 function addFilament() {
-    if (filaments.length >= 6) return;
+    if (filaments.length >= 16) return;
     const lastPct = filaments[filaments.length - 1].startPct;
-    // Ensure strictly unique spacing even when lastPct is near 0.92
     let newPct = Math.min(0.95, lastPct + 0.08);
     if (newPct <= lastPct + 0.02) {
         for (let i = 1; i < filaments.length; i++) {
@@ -3144,7 +3799,6 @@ function addFilament() {
 
 function removeFilament(idx) {
     if (filaments.length <= 2 || idx <= 0 || idx >= filaments.length) return;
-    // Remap user-painted filamentSlotBuffer indices cleanly!
     if (filamentSlotBuffer) {
         for (let i = 0; i < filamentSlotBuffer.length; i++) {
             const s = filamentSlotBuffer[i];
@@ -3163,9 +3817,7 @@ function removeFilament(idx) {
 
 function assignEyedropperColor() {
     const targetSlot = Math.max(0, Math.min(filaments.length - 1, activeFilamentSlot));
-    if (filaments[targetSlot]) {
-        filaments[targetSlot].color = eyedropperColor;
-    }
+    if (filaments[targetSlot]) filaments[targetSlot].color = eyedropperColor;
     renderFilamentStackUI();
     if (typeof updateFilamentSwatchesUI === 'function') updateFilamentSwatchesUI();
     if (typeof render2DEditorPreview === 'function' && centerViewMode === '2d') render2DEditorPreview();
@@ -3174,7 +3826,7 @@ function assignEyedropperColor() {
 }
 
 // ==========================================
-// 📋 SLICER CHEAT SHEET TABLE & M600 / AMS SWAP SCRIPT
+// 📋 SLICER CHEAT SHEET TABLE & M600 / AMS SWAP SCRIPT (100% EN/FR + EXACT NFC ROOF LAYER)
 // ==========================================
 
 function updateSlicerTable() {
@@ -3182,6 +3834,8 @@ function updateSlicerTable() {
     if (!tbody) return;
     tbody.innerHTML = '';
 
+    const isFr = currentLang === 'fr';
+    const isFlat = (!config.topography || config.topography === 'flat');
     const metrics = computePrintMetrics();
     const perSlot = metrics.perSlot || [];
 
@@ -3192,35 +3846,46 @@ function updateSlicerTable() {
         const safeName = window.safeEscapeHtml(fil.name);
         const safeColor = /^#[0-9a-f]{6}$/i.test(String(fil.color || '')) ? fil.color : '#111827';
         const gText = slotStats.grams !== undefined ? `${slotStats.grams}g (${slotStats.pct}%)` : '—';
+        const layerLabel = (!isFlat || config.colorMode === 'chromatic' || config.colorMode === 'cmyw')
+            ? `AMS / MMU #${idx + 1}`
+            : (idx === 0 ? (isFr ? 'Couche #1 (Début)' : 'Layer #1 (Start)') : `${isFr ? 'Couche' : 'Layer'} #${startLayer}`);
 
         const tr = document.createElement('tr');
         tr.innerHTML = `
             <td><strong>#${idx + 1}</strong></td>
             <td><span class="color-dot" style="background:${safeColor};"></span>${safeName}</td>
             <td>${(fil.td || 1.5).toFixed(1)} mm</td>
-            <td><strong>${idx === 0 ? 'Layer #1 (Start)' : `Layer #${startLayer}`}</strong></td>
-            <td>${startHeight} mm</td>
+            <td><strong>${layerLabel}</strong></td>
+            <td>${(!isFlat || config.colorMode === 'chromatic' || config.colorMode === 'cmyw') ? 'Multi-Body' : `${startHeight} mm`}</td>
             <td>${gText}</td>
         `;
         tbody.appendChild(tr);
     });
 
-    // Optional NFC pause & 4-Slot AMS bay reuse notes
     const notesEl = document.getElementById('slicer-extra-notes');
+    const amsBox = document.getElementById('slicer-ams-plan-box');
+    const notes = [];
+    if (!isFlat) {
+        notes.push(`🌀 <strong>${isFr ? 'Lampe Courbée :' : 'Curved Lamp:'}</strong> ${isFr ? 'Imprimez debout sur l’axe Z avec une bordure (Brim) de 6mm. Les changements de couleur à plat ne s’appliquent pas.' : 'Print upright on the Z-axis with a 6mm outer brim. Flat-Z pauses are automatically skipped.'}`);
+    }
+    if (config.nfcPocket && isFlat) {
+        const nfcRoofLayer = heightToLayerNumber(0.64, true) + 1;
+        notes.push(`📡 <strong>${isFr ? 'Cavité NFC (Ø26×0.64mm) :' : 'NFC Cavity (Ø26×0.64mm):'}</strong> ${isFr ? `Insérez une pause à la couche #${nfcRoofLayer} (juste avant le toit) pour coller votre tag NFC 25mm.` : `Pause at Layer #${nfcRoofLayer} (roof bridge layer) to drop in your 25mm NFC tag — auto-injected into .3MF!`}`);
+    }
+    const amsPlan = computeFourSlotAmsPlan(perSlot);
+    if (amsPlan.active) {
+        const amsHtmlLines = amsPlan.swaps.map(sw => `🔄 <strong>4-Bay AMS #${sw.amsBay}:</strong> ${isFr
+            ? `Auto-Pause <code>M400 U1</code> avant couche #${sw.neededAtLayer} : remplacez ${window.safeEscapeHtml(sw.fromName)} par ${window.safeEscapeHtml(sw.toName)}.`
+            : `Auto <code>M400 U1</code> pause before Layer #${sw.neededAtLayer}: swap ${window.safeEscapeHtml(sw.fromName)} → ${window.safeEscapeHtml(sw.toName)}.`}`);
+        notes.push(...amsHtmlLines);
+        if (amsBox) {
+            amsBox.style.display = 'block';
+            amsBox.innerHTML = amsHtmlLines.join('<br>');
+        }
+    } else if (amsBox) {
+        amsBox.style.display = 'none';
+    }
     if (notesEl) {
-        const notes = [];
-        if (config.nfcPocket && (!config.topography || config.topography === 'flat')) {
-            const nfcPauseL = heightToLayerNumber(0.60, true);
-            notes.push(`📡 <strong>NFC Cavity (26×0.60mm):</strong> ${currentLang === 'fr' ? `Insérez une pause à la couche #${nfcPauseL} (0.60mm) pour poser le tag NFC.` : `Add a pause at Layer #${nfcPauseL} (0.60mm) to drop in your 25mm NFC tag.`}`);
-        }
-        const amsPlan = computeFourSlotAmsPlan(perSlot);
-        if (amsPlan.active) {
-            amsPlan.swaps.forEach(sw => {
-                notes.push(`🔄 <strong>4-Slot AMS Bay #${sw.amsBay}:</strong> ${currentLang === 'fr'
-                    ? `Après couche #${sw.windowStartLayer}, remplacez ${window.safeEscapeHtml(sw.fromName)} par ${window.safeEscapeHtml(sw.toName)} avant couche #${sw.neededAtLayer}.`
-                    : `After Layer #${sw.windowStartLayer}, swap ${window.safeEscapeHtml(sw.fromName)} → ${window.safeEscapeHtml(sw.toName)} before Layer #${sw.neededAtLayer}.`}`);
-            });
-        }
         notesEl.innerHTML = notes.join('<br>');
         notesEl.style.display = notes.length ? 'block' : 'none';
     }
@@ -3230,41 +3895,49 @@ function generateSlicerScriptText() {
     const m = computePrintMetrics();
     const firstH = (config.firstLayerHeight || 0.20).toFixed(2);
     const layerH = (config.layerHeight || 0.08).toFixed(2);
-    const effBase = getEffectiveRearBaseZ();
-    const effMax = Math.max(effBase + 0.4, config.maxRelief || 2.4);
+    const effMax = getEffectiveMaxReliefZ();
+    const isFlat = (!config.topography || config.topography === 'flat');
 
     let txt = `============================================================\n`;
-    txt += `STUDIOS-PRO FILAMENT PAINTING — SLICER & SWAP INSTRUCTIONS\n`;
+    txt += `STUDIOS-PRO OPTICAL FORGE v5.0 — UNIVERSAL SLICER SWAP GUIDE\n`;
     txt += `============================================================\n`;
     txt += `Mode: ${(config.colorMode || 'chromatic').toUpperCase()} | Optical Model: ${(config.opticalModel || 'kubelka_munk').toUpperCase()}\n`;
     txt += `Dimensions: ${config.width} x ${config.height} x ${effMax.toFixed(2)} mm (Topography: ${config.topography})\n`;
-    txt += `Recommended Slicer Profile:\n`;
-    txt += `  - Infill: 100% Rectilinear (CRITICAL for optical TD accuracy)\n`;
+    txt += `Recommended Slicer Profile (Bambu Studio / OrcaSlicer / PrusaSlicer / Cura):\n`;
+    txt += `  - Infill: 100% Rectilinear (CRITICAL for Kubelka-Munk optical accuracy)\n`;
     txt += `  - First Layer Height: ${firstH} mm\n`;
     txt += `  - Layer Height: ${layerH} mm\n`;
     txt += `  - Wall Loops: 1 | Top Shell Layers: 0 | Bottom Shell Layers: 1\n`;
-    txt += `  - Total Layers: ${m.totalLayers} | Est. Weight: ~${m.totalGrams}g (${m.totalMeters}m)\n\n`;
+    txt += `  - Total Layers: ${m.totalLayers} | Est. Weight: ~${m.totalGrams}g (${m.totalMeters}m)${m.flushGrams > 0 ? ` incl. ~${m.flushGrams}g flush` : ''}\n\n`;
 
-    txt += `FILAMENT LAYER SWAP SCHEDULE:\n`;
-    filaments.forEach((f, idx) => {
-        const { startZ, startLayer } = getSlotStartZAndLayer(idx);
-        if (idx === 0) {
-            txt += `  [Slot 1] START Layer #1 (0.00 mm)  -> ${f.name} [${f.color}] (TD ${f.td}mm)\n`;
-        } else {
-            txt += `  [Slot ${idx + 1}] SWAP  Layer #${startLayer} (${startZ.toFixed(2)} mm) -> ${f.name} [${f.color}] (TD ${f.td}mm)  ; M600 / T${idx}\n`;
-        }
-    });
+    if (!isFlat) {
+        txt += `CURVED LAMP NOTE:\n  - Stand vertically on build plate with 6mm outer brim. No flat-Z swaps.\n\n`;
+    } else if (config.colorMode === 'cmyw') {
+        txt += `CMYW 4-SLAB MULTI-BODY ASSIGNMENT:\n`;
+        txt += `  - Extruder 1 -> CMYW_1_Cyan_Slab | Extruder 2 -> CMYW_2_Magenta_Slab\n`;
+        txt += `  - Extruder 3 -> CMYW_3_Yellow_Slab | Extruder 4 -> CMYW_4_White_Relief\n\n`;
+    } else {
+        txt += `FILAMENT LAYER SWAP SCHEDULE:\n`;
+        filaments.forEach((f, idx) => {
+            const { startZ, startLayer } = getSlotStartZAndLayer(idx);
+            if (idx === 0) {
+                txt += `  [Slot 1] START Layer #1 (0.00 mm)  -> ${f.name} [${f.color}] (TD ${f.td}mm)\n`;
+            } else {
+                txt += `  [Slot ${idx + 1}] SWAP  Layer #${startLayer} (${startZ.toFixed(2)} mm) -> ${f.name} [${f.color}] (TD ${f.td}mm)  ; M600 / T${idx}\n`;
+            }
+        });
+    }
 
-    if (config.nfcPocket && (!config.topography || config.topography === 'flat')) {
-        const nfcL = heightToLayerNumber(0.60, true);
-        txt += `\nNFC TAG PAUSE:\n  - Insert M0/M600 pause at Layer #${nfcL} (Z = 0.60 mm) to place 25mm NFC sticker.\n`;
+    if (config.nfcPocket && isFlat) {
+        const nfcRoofL = heightToLayerNumber(0.64, true) + 1;
+        txt += `\nNFC TAG PAUSE (AUTO-INJECTED IN .3MF):\n  - Pause at Layer #${nfcRoofL} (roof bridge over 0.64mm pocket) to insert 25mm NFC tag.\n`;
     }
 
     const amsPlan = computeFourSlotAmsPlan(m.perSlot);
     if (amsPlan.active) {
-        txt += `\n4-SLOT AMS BAY REUSE SCHEDULE (${amsPlan.totalColors} colors):\n`;
+        txt += `\n4-BAY AMS AUTO-PAUSE SCHEDULE (M400 U1 PRE-INJECTED IN .3MF FOR ${amsPlan.totalColors} COLORS):\n`;
         amsPlan.swaps.forEach(sw => {
-            txt += `  - AMS Bay #${sw.amsBay}: After Layer #${sw.windowStartLayer} (before Layer #${sw.neededAtLayer}), swap "${sw.fromName}" -> "${sw.toName}"\n`;
+            txt += `  - AMS Bay #${sw.amsBay}: Auto M400 U1 before Layer #${sw.neededAtLayer} -> swap "${sw.fromName}" to "${sw.toName}"\n`;
         });
     }
     return txt;
@@ -3278,17 +3951,31 @@ function downloadSlicerGcodeScript() {
 
 function copySlicerGcodeScript() {
     const txt = generateSlicerScriptText();
+    const fallback = () => {
+        try {
+            const ta = document.createElement('textarea');
+            ta.value = txt;
+            ta.style.cssText = 'position:fixed;opacity:0;pointer-events:none;';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast(translations[currentLang]?.toastCopied || 'Copied to clipboard!');
+        } catch (_) {
+            showToast(currentLang === 'fr' ? 'Presse-papiers indisponible.' : 'Clipboard API unavailable.');
+        }
+    };
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
         navigator.clipboard.writeText(txt)
             .then(() => showToast(translations[currentLang]?.toastCopied || 'Copied to clipboard!'))
-            .catch(() => showToast(currentLang === 'fr' ? 'Copie bloquée par le navigateur.' : 'Clipboard access blocked.'));
+            .catch(fallback);
     } else {
-        showToast(currentLang === 'fr' ? 'Presse-papiers indisponible.' : 'Clipboard API unavailable.');
+        fallback();
     }
 }
 
 // ==========================================
-// 🌈 UNIQUE FEATURE 2: LIVE OPTICAL MIXING & TD GRADIENT STRIP
+// 🌈 LIVE OPTICAL MIXING STRIP + WORLD-FIRST PHYSICAL FILAMENT MIXING PALETTE WHEEL
 // ==========================================
 
 function renderOpticalMixingStrip() {
@@ -3298,12 +3985,11 @@ function renderOpticalMixingStrip() {
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     const ctx = cv.getContext('2d');
     const baseZ = getEffectiveRearBaseZ();
-    const maxZ = Math.max(baseZ + 0.4, config.maxRelief || 2.4);
-    const span = maxZ - baseZ;
+    const maxZ = getEffectiveMaxReliefZ();
+    const span = Math.max(0.08, maxZ - baseZ);
     const sortedTD = prepareSortedFilamentsForTD(filaments);
     const blend = (config.tdOpticalBlend !== undefined ? config.tdOpticalBlend : 65) / 100;
 
-    // Render continuous physical Kubelka-Munk / Beer-Lambert optical ramp from baseZ -> maxZ
     for (let x = 0; x < w; x++) {
         const lum = x / Math.max(1, w - 1);
         const zVal = baseZ + lum * span;
@@ -3312,7 +3998,6 @@ function renderOpticalMixingStrip() {
         ctx.fillRect(x, 0, 1, h);
     }
 
-    // Draw crisp vertical swap ticks with Layer # labels
     ctx.font = '700 9px Inter, system-ui, sans-serif';
     ctx.textBaseline = 'top';
     let opaqueWarningSlot = null;
@@ -3327,11 +4012,7 @@ function renderOpticalMixingStrip() {
         ctx.fillStyle = '#f8fafc';
         const { startLayer } = getSlotStartZAndLayer(f.origIdx);
         ctx.fillText(`L${startLayer}`, px + 4, 3);
-
-        // Detect overly opaque upper filament (TD <= 0.7mm) that eliminates optical blending transitions
-        if (f.td <= 0.75 && !opaqueWarningSlot) {
-            opaqueWarningSlot = f.name;
-        }
+        if (f.td <= 0.75 && !opaqueWarningSlot) opaqueWarningSlot = f.name;
     }
 
     const warnEl = document.getElementById('optical-mixing-warning');
@@ -3345,10 +4026,45 @@ function renderOpticalMixingStrip() {
             warnEl.style.display = 'none';
         }
     }
+
+    // WORLD-FIRST PHYSICAL FILAMENT MIXING PALETTE WHEEL (12 clickable optical mixed hues -> exact Z & slot!)
+    const wheelBox = document.getElementById('physical-mixing-palette');
+    if (wheelBox) {
+        const swatches = [];
+        const steps = 12;
+        for (let k = 0; k < steps; k++) {
+            const frac = k / (steps - 1);
+            const zMm = baseZ + frac * span;
+            const [r, g, b] = computeBeerLambertTDColor(frac, zMm, baseZ, maxZ, sortedTD, blend, true);
+            const hex = rgbToHex(r, g, b);
+            const layerNum = heightToLayerNumber(zMm, false);
+            swatches.push(`<button type="button" class="mix-wheel-chip" title="L#${layerNum} (${zMm.toFixed(2)}mm) • ${hex.toUpperCase()}" style="background:${hex};" onclick="pickOpticalMixedSwatch(${frac.toFixed(3)}, '${hex}', ${layerNum})"></button>`);
+        }
+        wheelBox.innerHTML = swatches.join('');
+    }
+}
+
+function pickOpticalMixedSwatch(normHeight, hexColor, layerNum) {
+    eyedropperColor = hexColor.toUpperCase();
+    const prevBox = document.getElementById('eyedropper-preview-color');
+    const prevLbl = document.getElementById('eyedropper-hex-label');
+    if (prevBox) prevBox.style.background = hexColor;
+    if (prevLbl) prevLbl.innerText = hexColor.toUpperCase();
+    // Pick matching filament slot & set active Z height target for 2D brush!
+    for (let i = filaments.length - 1; i >= 0; i--) {
+        if (normHeight >= (i === 0 ? 0 : filaments[i].startPct)) {
+            activeFilamentSlot = i;
+            break;
+        }
+    }
+    if (typeof updateFilamentSwatchesUI === 'function') updateFilamentSwatchesUI();
+    showToast(currentLang === 'fr'
+        ? `🎨 Teinte Optique ${hexColor.toUpperCase()} sélectionnée (Couche #${layerNum}, Slot #${activeFilamentSlot + 1})`
+        : `🎨 Optical Mixed Tone ${hexColor.toUpperCase()} selected (Layer #${layerNum}, Slot #${activeFilamentSlot + 1})`);
 }
 
 // ==========================================
-// 🔬 UNIQUE FEATURE 1: LIVE 3D CROSS-SECTION / CUTAWAY INSPECTOR (10× PROFILE)
+// 🔬 LIVE 3D CROSS-SECTION / CUTAWAY INSPECTOR (STRATIFIED + CHROMATIC + CMYW + CURVED!)
 // ==========================================
 
 function toggleCrossSectionInspector(forceVal) {
@@ -3396,23 +4112,26 @@ function syncCrossSectionCutaway() {
     if (!config.crossSectionActive) {
         crossSectionClipPlane.normal.set(0, -1, 0);
         crossSectionClipPlane.constant = 10000;
+        requestRender3D(2);
         return;
     }
 
     const w = Math.max(20, config.width || 140);
     const h = Math.max(20, config.height || 140);
-    const maxZ = Math.max(getEffectiveRearBaseZ() + 0.4, config.maxRelief || 2.4);
+    const maxZ = getEffectiveMaxReliefZ();
     const frac = (config.crossSectionPos || 50) / 100;
+    const isCurved = config.topography && config.topography !== 'flat';
+    const xExtent = isCurved ? Math.max(24, (w / Math.PI) * 2.2) : w;
 
     if (config.crossSectionAxis === 'x') {
-        const cutX = -w * 0.5 + frac * w;
+        const cutX = -xExtent * 0.5 + frac * xExtent;
         crossSectionClipPlane.normal.set(-1, 0, 0);
         crossSectionClipPlane.constant = cutX;
         if (scene && typeof THREE !== 'undefined') {
             const g = new THREE.PlaneGeometry(0.9, h + 14);
             const m = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72, side: THREE.DoubleSide });
             crossSectionLineMesh = new THREE.Mesh(g, m);
-            crossSectionLineMesh.position.set(cutX, 0, maxZ + 0.6);
+            crossSectionLineMesh.position.set(cutX, 0, isCurved ? (xExtent * 0.5 + 4) : (maxZ + 0.6));
             scene.add(crossSectionLineMesh);
         }
     } else {
@@ -3420,20 +4139,21 @@ function syncCrossSectionCutaway() {
         crossSectionClipPlane.normal.set(0, 1, 0);
         crossSectionClipPlane.constant = -cutY;
         if (scene && typeof THREE !== 'undefined') {
-            const g = new THREE.PlaneGeometry(w + 14, 0.9);
+            const g = new THREE.PlaneGeometry(xExtent + 14, 0.9);
             const m = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72, side: THREE.DoubleSide });
             crossSectionLineMesh = new THREE.Mesh(g, m);
-            crossSectionLineMesh.position.set(0, cutY, maxZ + 0.6);
+            crossSectionLineMesh.position.set(0, cutY, isCurved ? (xExtent * 0.5 + 4) : (maxZ + 0.6));
             scene.add(crossSectionLineMesh);
         }
     }
+    requestRender3D(2);
 }
 
 function renderCrossSectionProfileCanvas() {
     const cv = document.getElementById('cross-section-canvas');
     if (!cv || !reliefMesh || !reliefMesh.geometry || !reliefMesh.geometry.userData) return;
     const ud = reliefMesh.geometry.userData;
-    const { gridCols: cols, gridRows: rows, topZArr, botZArr, voidArr, w, h, baseZ, maxReliefZ } = ud;
+    const { gridCols: cols, gridRows: rows, topZArr, botZArr, voidArr, chosenSlotArr, w, h, baseZ, maxReliefZ } = ud;
     if (!topZArr || !botZArr || !cols || !rows) return;
 
     const cw = 360, ch = 128;
@@ -3448,27 +4168,25 @@ function renderCrossSectionProfileCanvas() {
     const zCeil = Math.max(maxReliefZ + 0.3, 2.8);
     const zToY = (z) => padT + plotH - (Math.max(0, Math.min(zCeil, z)) / zCeil) * plotH;
 
-    // Horizontal millimeter gridlines
     ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
     ctx.lineWidth = 1;
     ctx.font = '600 9px Inter, system-ui, sans-serif';
     ctx.fillStyle = '#94a3b8';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
-    const steps = 4;
-    for (let s = 0; s <= steps; s++) {
-        const zTick = (s / steps) * zCeil;
+    for (let s = 0; s <= 4; s++) {
+        const zTick = (s / 4) * zCeil;
         const y = zToY(zTick);
         ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(cw - padR, y); ctx.stroke();
         ctx.fillText(zTick.toFixed(1) + 'mm', padL - 4, y);
     }
 
     const sortedTD = prepareSortedFilamentsForTD(filaments);
-    const span = Math.max(0.1, maxReliefZ - baseZ);
     const frac = (config.crossSectionPos || 50) / 100;
     const isX = (config.crossSectionAxis === 'x');
     const fixedIdx = isX ? Math.min(cols - 1, Math.max(0, Math.round(frac * (cols - 1)))) : Math.min(rows - 1, Math.max(0, Math.round(frac * (rows - 1))));
     const sampleCount = isX ? rows : cols;
+    const baseHex0 = (filaments[0] && filaments[0].color) ? filaments[0].color : '#111827';
 
     let minZFound = Infinity, maxZFound = 0, cavitySeen = false;
 
@@ -3482,32 +4200,60 @@ function renderCrossSectionProfileCanvas() {
         if (tZ > maxZFound) maxZFound = tZ;
         if (bZ > 0.08) cavitySeen = true;
 
-        // Paint each physical stacked filament color band between bZ and tZ!
-        for (let fi = 0; fi < sortedTD.length; fi++) {
-            const sZ = fi === 0 ? 0.0 : (baseZ + sortedTD[fi].startPct * span);
-            const eZ = (fi + 1 < sortedTD.length) ? (baseZ + sortedTD[fi + 1].startPct * span) : (maxReliefZ + 1.0);
-            const segBot = Math.max(bZ, sZ);
-            const segTop = Math.min(tZ, eZ);
-            if (segTop > segBot + 0.005) {
-                const yTop = zToY(segTop);
-                const yBot = zToY(segBot);
-                ctx.fillStyle = sortedTD[fi].color;
-                ctx.fillRect(padL + sx, yTop, 1.2, Math.max(1, yBot - yTop));
+        if (config.colorMode === 'chromatic' && chosenSlotArr) {
+            // Render TRUE Chromatic Baseplate (Slot 0) + Vertical Color Column (Chosen Slot)!
+            const colHex = (filaments[chosenSlotArr[pIdx]] && filaments[chosenSlotArr[pIdx]].color) || baseHex0;
+            if (config.savePoopMode !== false && baseZ > bZ + 0.01) {
+                const yBaseTop = zToY(Math.min(tZ, baseZ));
+                const yBaseBot = zToY(bZ);
+                ctx.fillStyle = baseHex0;
+                ctx.fillRect(padL + sx, yBaseTop, 1.2, Math.max(1, yBaseBot - yBaseTop));
+                if (tZ > baseZ + 0.01) {
+                    ctx.fillStyle = colHex;
+                    ctx.fillRect(padL + sx, zToY(tZ), 1.2, Math.max(1, yBaseTop - zToY(tZ)));
+                }
+            } else {
+                ctx.fillStyle = colHex;
+                ctx.fillRect(padL + sx, zToY(tZ), 1.2, Math.max(1, zToY(bZ) - zToY(tZ)));
+            }
+        } else if (config.colorMode === 'cmyw') {
+            // Render 4 stacked CMYW translucent lithophane slabs!
+            const cmywCols = ['#0096d6', '#e5007d', '#ffe600', '#ffffff'];
+            const band = Math.max(0.08, (Math.min(baseZ, tZ) - bZ) / 3);
+            const zEnds = [bZ + band, bZ + band * 2, Math.min(tZ, baseZ), tZ];
+            let prev = bZ;
+            for (let s = 0; s < 4; s++) {
+                if (zEnds[s] > prev + 0.005) {
+                    ctx.fillStyle = cmywCols[s];
+                    ctx.fillRect(padL + sx, zToY(zEnds[s]), 1.2, Math.max(1, zToY(prev) - zToY(zEnds[s])));
+                    prev = zEnds[s];
+                }
+            }
+        } else {
+            // Stratified physical swap planes
+            for (let fi = 0; fi < sortedTD.length; fi++) {
+                const sZ = fi === 0 ? 0.0 : getSlotStartZAndLayer(sortedTD[fi].origIdx).startZ;
+                const eZ = (fi + 1 < sortedTD.length) ? getSlotStartZAndLayer(sortedTD[fi + 1].origIdx).startZ : (maxReliefZ + 1.0);
+                const segBot = Math.max(bZ, sZ);
+                const segTop = Math.min(tZ, eZ);
+                if (segTop > segBot + 0.005) {
+                    const yTop = zToY(segTop);
+                    const yBot = zToY(segBot);
+                    ctx.fillStyle = sortedTD[fi].color;
+                    ctx.fillRect(padL + sx, yTop, 1.2, Math.max(1, yBot - yTop));
+                }
             }
         }
-        // Highlight underside cavities (Keyhole / Magnet / NFC / Signature) in glowing amber hatch
         if (bZ > 0.05) {
-            ctx.fillStyle = 'rgba(245, 158, 11, 0.35)';
+            ctx.fillStyle = 'rgba(245, 158, 11, 0.38)';
             ctx.fillRect(padL + sx, zToY(bZ), 1.2, Math.max(1, zToY(0) - zToY(bZ)));
         }
     }
 
-    // Build plate Z = 0.00mm line
     ctx.strokeStyle = '#38bdf8';
     ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(padL, zToY(0)); ctx.lineTo(cw - padR, zToY(0)); ctx.stroke();
 
-    // Footer specs
     ctx.textAlign = 'left';
     ctx.fillStyle = '#cbd5e1';
     const spanMm = isX ? h : w;
@@ -3521,27 +4267,68 @@ function renderCrossSectionProfileCanvas() {
 }
 
 // ==========================================
-// 🖨️ UNIQUE FEATURE 4: VIRTUAL PRINT-BED FIT VISUALIZER
+// 🖨️ VIRTUAL PRINT-BED FIT VISUALIZER (CURVED + STAND + EYELET + 90° + ENDER 3 + TRIPTYCH!)
 // ==========================================
 
 const PRINT_BED_PRESETS = {
-    bambu_180:    { name: 'Bambu A1 Mini', w: 180, h: 180 },
-    bambu_256:    { name: 'Bambu X1C / P1S / A1', w: 256, h: 256 },
-    prusa_mk4:    { name: 'Prusa MK4 / Core One', w: 250, h: 210 },
-    creality_300: { name: 'Creality K1 Max / 300', w: 300, h: 300 }
+    bambu_180:    { name: 'Bambu A1 Mini', w: 180, h: 180, zMax: 180 },
+    ender_3:      { name: 'Ender 3 / V3 / Neptune', w: 220, h: 220, zMax: 250 },
+    prusa_mk4:    { name: 'Prusa MK4 / Core One', w: 250, h: 220, zMax: 220 },
+    bambu_256:    { name: 'Bambu X1C / P1S / A1', w: 256, h: 256, zMax: 256 },
+    creality_300: { name: 'Creality K1 Max / 300', w: 300, h: 300, zMax: 300 }
 };
 
 function getPlaqueFootprintWithFrame() {
+    const topo = config.topography || 'flat';
+    const wMm = Number(config.width) || 140;
+    const hMm = Number(config.height) || 140;
+    const effMaxZ = getEffectiveMaxReliefZ();
+
+    if (topo !== 'flat') {
+        // Curved lamps stand vertically on Z-axis -> footprint on bed is curved XY chord/diameter & height is Z!
+        let xyW = wMm / Math.PI + effMaxZ * 2;
+        let xyD = xyW;
+        if (topo === 'arc') {
+            const theta = Math.PI * 0.44;
+            const R = wMm / theta;
+            xyW = 2 * (R + effMaxZ) * Math.sin(theta * 0.5);
+            xyD = (R + effMaxZ) * (1 - Math.cos(theta * 0.5)) + effMaxZ;
+        } else if (topo === 'half_cyl') {
+            const R = wMm / Math.PI;
+            xyW = 2 * (R + effMaxZ);
+            xyD = R + effMaxZ;
+        }
+        return { totalW: xyW, totalH: xyD, totalZ: hMm, isCurved: true };
+    }
+
     let fw = 0;
     if (config.frameStyle === 'thin') fw = 2.5;
     else if (config.frameStyle === 'bevel') fw = 5.0;
     else if (config.frameStyle === 'deep') fw = 8.0;
-    const gap = config.triptychPreview ? (Math.max(10, Math.min(40, Number(config.triptychGapMm) || 20)) * 2) : 0;
-    const extraPanelsFrame = config.triptychPreview ? (fw * 4) : 0;
+
+    // Triptych prints 1 panel at a time on the bed!
+    const singleW = config.triptychPreview ? (wMm / 3) : wMm;
+    const standExtraW = (!config.triptychPreview && config.mounting === 'stand') ? 70 : 0;
+    const eyeletExtraH = (!config.triptychPreview && config.mounting === 'hole') ? 9.0 : 0;
     return {
-        totalW: (config.width || 140) + fw * 2 + gap + extraPanelsFrame,
-        totalH: (config.height || 140) + fw * 2
+        totalW: singleW + fw * 2 + standExtraW,
+        totalH: hMm + fw * 2 + eyeletExtraH,
+        totalZ: effMaxZ + (config.frameStyle === 'deep' ? 3 : 1),
+        isCurved: false
     };
+}
+
+function evaluateActivePrintBedFit() {
+    const bed = PRINT_BED_PRESETS[config.printBedPreset] || PRINT_BED_PRESETS.bambu_256;
+    const fp = getPlaqueFootprintWithFrame();
+    const zOk = fp.totalZ <= (bed.zMax || 220) - 2;
+    const fitsDirect = (fp.totalW <= bed.w - 4) && (fp.totalH <= bed.h - 4) && zOk;
+    const fitsRot90 = (fp.totalH <= bed.w - 4) && (fp.totalW <= bed.h - 4) && zOk;
+    const fits = fitsDirect || fitsRot90;
+    const detail = fp.isCurved
+        ? `${Math.round(fp.totalW)}×${Math.round(fp.totalH)}×Z${Math.round(fp.totalZ)}mm / ${bed.name}`
+        : `${Math.round(fp.totalW)}×${Math.round(fp.totalH)}mm${(!fitsDirect && fitsRot90) ? ' (↻90°)' : ''} / ${bed.w}×${bed.h}mm`;
+    return { bed, fp, fits, fitsDirect, fitsRot90, zOk, detail };
 }
 
 function syncPrintBedUI() {
@@ -3558,25 +4345,19 @@ function syncPrintBedUI() {
 function updatePrintBedFitBadge() {
     const badge = document.getElementById('badge-printbed-fit');
     const fitBtn = document.getElementById('btn-fit-to-bed');
-    const bed = PRINT_BED_PRESETS[config.printBedPreset] || PRINT_BED_PRESETS.bambu_256;
-    const { totalW, totalH } = getPlaqueFootprintWithFrame();
-    const fits = (totalW <= bed.w - 4) && (totalH <= bed.h - 4);
+    const res = evaluateActivePrintBedFit();
     if (badge) {
-        if (fits) {
-            badge.innerText = currentLang === 'fr'
-                ? `✅ Tient (${Math.round(totalW)}×${Math.round(totalH)} / ${bed.w}×${bed.h}mm)`
-                : `✅ Fits (${Math.round(totalW)}×${Math.round(totalH)} / ${bed.w}×${bed.h}mm)`;
+        if (res.fits) {
+            badge.innerText = currentLang === 'fr' ? `✅ Tient (${res.detail})` : `✅ Fits (${res.detail})`;
             badge.style.color = '#34d399';
             badge.style.borderColor = 'rgba(16,185,129,0.45)';
         } else {
-            badge.innerText = currentLang === 'fr'
-                ? `⚠️ Trop grand (${Math.round(totalW)}×${Math.round(totalH)} > ${bed.w}×${bed.h}mm)`
-                : `⚠️ Exceeds Bed (${Math.round(totalW)}×${Math.round(totalH)} > ${bed.w}×${bed.h}mm)`;
+            badge.innerText = currentLang === 'fr' ? `⚠️ Trop grand (${res.detail})` : `⚠️ Exceeds Bed (${res.detail})`;
             badge.style.color = '#fca5a5';
             badge.style.borderColor = 'rgba(239,68,68,0.65)';
         }
     }
-    if (fitBtn) fitBtn.style.display = fits ? 'none' : 'inline-flex';
+    if (fitBtn) fitBtn.style.display = res.fits ? 'none' : 'inline-flex';
 }
 
 function togglePrintBedVisualizer(forceVal) {
@@ -3596,22 +4377,32 @@ function setPrintBedPreset(presetId) {
 
 function fitModelToActivePrintBed() {
     const bed = PRINT_BED_PRESETS[config.printBedPreset] || PRINT_BED_PRESETS.bambu_256;
-    let fw = config.frameStyle === 'deep' ? 8 : (config.frameStyle === 'bevel' ? 5 : (config.frameStyle === 'thin' ? 2.5 : 0));
-    const maxW = Math.max(40, bed.w - fw * 2 - 12);
-    const maxH = Math.max(40, bed.h - fw * 2 - 12);
-    const scale = Math.min(maxW / Math.max(1, config.width), maxH / Math.max(1, config.height));
-    if (scale < 1.0) {
-        config.width = Math.max(40, Math.floor(config.width * scale));
-        config.height = Math.max(40, Math.floor(config.height * scale));
-        const inW = document.getElementById('input-width');
-        const inH = document.getElementById('input-height');
-        if (inW) inW.value = config.width;
-        if (inH) inH.value = config.height;
-        updateDimensions('width');
-        showToast(currentLang === 'fr'
-            ? `✅ Ajusté au plateau ${bed.name} (${config.width}×${config.height}mm) !`
-            : `✅ Scaled to fit ${bed.name} (${config.width}×${config.height}mm)!`);
+    const isCurved = config.topography && config.topography !== 'flat';
+    if (isCurved) {
+        const maxH = Math.max(40, (bed.zMax || 180) - 10);
+        const maxCirc = Math.floor((Math.min(bed.w, bed.h) - 14) * Math.PI);
+        if (config.height > maxH) config.height = maxH;
+        if (config.width > maxCirc) config.width = maxCirc;
+    } else {
+        const fw = config.frameStyle === 'deep' ? 8 : (config.frameStyle === 'bevel' ? 5 : (config.frameStyle === 'thin' ? 2.5 : 0));
+        const standExtra = (!config.triptychPreview && config.mounting === 'stand') ? 70 : 0;
+        const eyeletExtra = (!config.triptychPreview && config.mounting === 'hole') ? 9 : 0;
+        const availW = Math.max(40, (bed.w - fw * 2 - 12 - standExtra) * (config.triptychPreview ? 3 : 1));
+        const availH = Math.max(40, bed.h - fw * 2 - 12 - eyeletExtra);
+        const scale = Math.min(availW / Math.max(1, config.width), availH / Math.max(1, config.height));
+        if (scale < 1.0) {
+            config.width = Math.max(40, Math.floor(config.width * scale));
+            config.height = Math.max(40, Math.floor(config.height * scale));
+        }
     }
+    const inW = document.getElementById('input-width');
+    const inH = document.getElementById('input-height');
+    if (inW) inW.value = config.width;
+    if (inH) inH.value = config.height;
+    updateDimensions('width');
+    showToast(currentLang === 'fr'
+        ? `✅ Ajusté au plateau ${bed.name} (${config.width}×${config.height}mm) !`
+        : `✅ Scaled to fit ${bed.name} (${config.width}×${config.height}mm)!`);
 }
 
 function buildPrintBedVisualMesh() {
@@ -3628,13 +4419,9 @@ function buildPrintBedVisualMesh() {
         printBedGroup = null;
     }
     updatePrintBedFitBadge();
-    if (!config.showPrintBed) return;
+    if (!config.showPrintBed) { requestRender3D(2); return; }
 
-    const bed = PRINT_BED_PRESETS[config.printBedPreset] || PRINT_BED_PRESETS.bambu_256;
-    const { totalW, totalH } = getPlaqueFootprintWithFrame();
-    const fits = (totalW <= bed.w - 4) && (totalH <= bed.h - 4);
-
-    // Draw crisp PEI textured plate grid onto CanvasTexture
+    const { bed, fits } = evaluateActivePrintBedFit();
     const texSize = 512;
     const cv = document.createElement('canvas');
     cv.width = texSize; cv.height = texSize;
@@ -3642,23 +4429,27 @@ function buildPrintBedVisualMesh() {
     ctx.fillStyle = '#0c1220';
     ctx.fillRect(0, 0, texSize, texSize);
 
-    // 10mm minor grid & 50mm major grid
+    // Centered symmetrical 10mm minor & 50mm major PEI gridlines!
     const pxPerMmX = texSize / bed.w;
     const pxPerMmY = texSize / bed.h;
-    for (let xMm = 0; xMm <= bed.w; xMm += 10) {
-        ctx.strokeStyle = (xMm % 50 === 0) ? 'rgba(56, 189, 248, 0.28)' : 'rgba(148, 163, 184, 0.10)';
-        ctx.lineWidth = (xMm % 50 === 0) ? 1.5 : 0.8;
-        const px = xMm * pxPerMmX;
-        ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, texSize); ctx.stroke();
+    const cx = texSize * 0.5, cy = texSize * 0.5;
+    for (let dx = 0; dx <= bed.w * 0.5; dx += 10) {
+        const major = (dx % 50 === 0);
+        ctx.strokeStyle = major ? 'rgba(56, 189, 248, 0.28)' : 'rgba(148, 163, 184, 0.10)';
+        ctx.lineWidth = major ? 1.5 : 0.8;
+        const ox = dx * pxPerMmX;
+        ctx.beginPath(); ctx.moveTo(cx + ox, 0); ctx.lineTo(cx + ox, texSize); ctx.stroke();
+        if (dx > 0) { ctx.beginPath(); ctx.moveTo(cx - ox, 0); ctx.lineTo(cx - ox, texSize); ctx.stroke(); }
     }
-    for (let yMm = 0; yMm <= bed.h; yMm += 10) {
-        ctx.strokeStyle = (yMm % 50 === 0) ? 'rgba(56, 189, 248, 0.28)' : 'rgba(148, 163, 184, 0.10)';
-        ctx.lineWidth = (yMm % 50 === 0) ? 1.5 : 0.8;
-        const py = yMm * pxPerMmY;
-        ctx.beginPath(); ctx.moveTo(0, py); ctx.lineTo(texSize, py); ctx.stroke();
+    for (let dy = 0; dy <= bed.h * 0.5; dy += 10) {
+        const major = (dy % 50 === 0);
+        ctx.strokeStyle = major ? 'rgba(56, 189, 248, 0.28)' : 'rgba(148, 163, 184, 0.10)';
+        ctx.lineWidth = major ? 1.5 : 0.8;
+        const oy = dy * pxPerMmY;
+        ctx.beginPath(); ctx.moveTo(0, cy + oy); ctx.lineTo(texSize, cy + oy); ctx.stroke();
+        if (dy > 0) { ctx.beginPath(); ctx.moveTo(0, cy - oy); ctx.lineTo(texSize, cy - oy); ctx.stroke(); }
     }
 
-    // Glowing perimeter border (Emerald when fits, Crimson Red when oversized!)
     ctx.strokeStyle = fits ? '#10b981' : '#ef4444';
     ctx.lineWidth = 6;
     ctx.strokeRect(3, 3, texSize - 6, texSize - 6);
@@ -3684,10 +4475,11 @@ function buildPrintBedVisualMesh() {
     }
     printBedGroup.add(plateMesh);
     scene.add(printBedGroup);
+    requestRender3D(2);
 }
 
 // ==========================================
-// ✍️ UNIQUE FEATURE 6: BACKSIDE EMBOSSED SIGNATURE & EDITION NUMBER
+// ✍️ BACKSIDE EMBOSSED SIGNATURE & EDITION NUMBER
 // ==========================================
 
 function rebuildBacksideSignatureMask() {
@@ -3709,7 +4501,6 @@ function rebuildBacksideSignatureMask() {
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, mw, mh);
 
-    // Horizontally mirrored so when viewing the BACK of the printed plaque it reads left-to-right!
     ctx.save();
     ctx.translate(mw, 0);
     ctx.scale(-1, 1);
@@ -3730,9 +4521,8 @@ function rebuildBacksideSignatureMask() {
 
     const imgData = ctx.getImageData(0, 0, mw, mh).data;
     const mask = new Uint8Array(mw * mh);
-    for (let i = 0; i < mw * mh; i++) {
-        mask[i] = imgData[i * 4] > 110 ? 1 : 0;
-    }
+    for (let i = 0; i < mw * mh; i++) mask[i] = imgData[i * 4] > 110 ? 1 : 0;
+    cv.width = 0; cv.height = 0;
     backsideSigMaskCache = { w: mw, h: mh, data: mask };
 }
 
@@ -3746,7 +4536,7 @@ function syncBacksideSignatureUI() {
     if (wrap) wrap.style.display = config.backsideSignatureEnabled ? 'block' : 'none';
     if (t1) t1.value = config.backsideSignatureText || '';
     if (t2) t2.value = config.backsideEditionText || '';
-    if (dep) dep.value = String(config.backsideSignatureDepth || 0.24);
+    if (dep) dep.value = String(config.backsideSignatureDepth || 0.28);
 }
 
 function updateBacksideSignature() {
@@ -3757,7 +4547,7 @@ function updateBacksideSignature() {
     if (chk) config.backsideSignatureEnabled = chk.checked;
     if (t1) config.backsideSignatureText = t1.value || '';
     if (t2) config.backsideEditionText = t2.value || '';
-    if (dep) config.backsideSignatureDepth = parseFloat(dep.value) || 0.24;
+    if (dep) config.backsideSignatureDepth = parseFloat(dep.value) || 0.28;
     if (config.backsideSignatureEnabled && !config.backsideSignatureText && !config.backsideEditionText) {
         config.backsideSignatureText = 'STUDIOS-PRO ART';
         config.backsideEditionText = 'Edition 1/10';
@@ -3775,11 +4565,12 @@ function previewBacksideCamera() {
     controls.target.set(0, 0, 0);
     camera.lookAt(0, 0, 0);
     controls.update();
+    requestRender3D(6);
     showToast(currentLang === 'fr' ? '🔄 Vue arrière (signature gravée Z=0.00mm)' : '🔄 Rear View (backside engraving on Z=0.00mm)');
 }
 
 // ==========================================
-// 🖼️ UNIQUE FEATURE 8: 3-PANEL WALL TRIPTYCH PREVIEW CONTROLS
+// 🖼️ 3-PANEL WALL TRIPTYCH PREVIEW CONTROLS
 // ==========================================
 
 function syncTriptychUI() {
@@ -3814,7 +4605,7 @@ function updateTriptychGap(val) {
 }
 
 // ==========================================
-// 💰 UNIQUE FEATURE 7: PRINT COST & ETSY / MAKERWORLD PROFIT CALCULATOR
+// 💰 ETSY PRO MULTI-CURRENCY & REAL PLATFORM FEE CALCULATOR
 // ==========================================
 
 function openCostCalculatorModal() {
@@ -3822,48 +4613,68 @@ function openCostCalculatorModal() {
     const modal = document.getElementById('cost-modal');
     if (modal) modal.style.display = 'flex';
     const mapIn = {
+        'cost-select-currency': config.currency || 'USD',
         'cost-input-spool': config.costPerKg || 24,
         'cost-input-kwh': config.electricityRateKwh || 0.18,
         'cost-input-watts': config.printerWatts || 120,
         'cost-input-pack': config.packagingCost || 2.50,
-        'cost-input-fee': config.etsyFeePct || 12,
+        'cost-input-hardware': config.hardwareCost || 0.80,
+        'cost-input-wear': config.printerWearPerHr || 0.35,
+        'cost-input-scrap': config.scrapRatePct || 8,
+        'cost-input-fee': config.etsyFeePct || 9.5,
         'cost-input-margin': config.profitMarginPct || 180
     };
     Object.entries(mapIn).forEach(([id, v]) => {
         const el = document.getElementById(id);
         if (el) el.value = v;
     });
+    const offChk = document.getElementById('cost-chk-offsite-ads');
+    if (offChk) offChk.checked = !!config.etsyOffsiteAds;
     updateCostCalculatorUI();
 }
 
 function updateCostCalculatorUI() {
     const readF = (id, fb) => { const e = document.getElementById(id); const v = e ? parseFloat(e.value) : NaN; return Number.isFinite(v) ? v : fb; };
+    const curSel = document.getElementById('cost-select-currency');
+    if (curSel && CURRENCY_META[curSel.value]) config.currency = curSel.value;
     config.costPerKg = Math.max(5, Math.min(200, readF('cost-input-spool', config.costPerKg || 24)));
     config.electricityRateKwh = Math.max(0, Math.min(2, readF('cost-input-kwh', config.electricityRateKwh || 0.18)));
     config.printerWatts = Math.max(20, Math.min(1500, readF('cost-input-watts', config.printerWatts || 120)));
     config.packagingCost = Math.max(0, Math.min(100, readF('cost-input-pack', config.packagingCost || 2.5)));
-    config.etsyFeePct = Math.max(0, Math.min(45, readF('cost-input-fee', config.etsyFeePct || 12)));
+    config.hardwareCost = Math.max(0, Math.min(50, readF('cost-input-hardware', config.hardwareCost || 0.8)));
+    config.printerWearPerHr = Math.max(0, Math.min(10, readF('cost-input-wear', config.printerWearPerHr || 0.35)));
+    config.scrapRatePct = Math.max(0, Math.min(50, readF('cost-input-scrap', config.scrapRatePct || 8)));
+    config.etsyFeePct = Math.max(0, Math.min(45, readF('cost-input-fee', config.etsyFeePct || 9.5)));
     config.profitMarginPct = Math.max(20, Math.min(800, readF('cost-input-margin', config.profitMarginPct || 180)));
+    const offChk = document.getElementById('cost-chk-offsite-ads');
+    if (offChk) config.etsyOffsiteAds = offChk.checked;
 
+    const sym = getCurrencySymbol();
     _cachedMetricsFrameId = -1;
     const m = computePrintMetrics();
     const filamentCost = (m.totalGrams / 1000) * config.costPerKg;
     const printHours = m.estMinutes / 60;
     const powerCost = (config.printerWatts / 1000) * printHours * config.electricityRateKwh;
-    const prodCost = filamentCost + powerCost + config.packagingCost;
-    const feeRate = config.etsyFeePct / 100;
+    const wearCost = printHours * (config.printerWearPerHr || 0);
+    const baseMaterialPower = (filamentCost + powerCost + wearCost) * (1 + (config.scrapRatePct || 0) / 100);
+    const prodCost = baseMaterialPower + config.packagingCost + (config.hardwareCost || 0);
+
+    // Real Etsy Seller Fees: Transaction + Payment Processing % + Optional 15% Offsite Ads + $0.45 fixed listing/payment fee!
+    const effFeePct = config.etsyFeePct + (config.etsyOffsiteAds ? 15.0 : 0);
+    const feeRate = effFeePct / 100;
+    const fixedFee = Number(config.etsyFixedFee !== undefined ? config.etsyFixedFee : 0.45);
     const targetNetMultiplier = 1 + (config.profitMarginPct / 100);
-    const recommendedPrice = Math.max(prodCost + 2, (prodCost * targetNetMultiplier) / Math.max(0.25, 1 - feeRate));
-    const platformFees = recommendedPrice * feeRate;
+    const recommendedPrice = Math.max(prodCost + 3, (prodCost * targetNetMultiplier + fixedFee) / Math.max(0.25, 1 - feeRate));
+    const platformFees = recommendedPrice * feeRate + fixedFee;
     const netProfit = recommendedPrice - prodCost - platformFees;
 
     const setTxt = (id, t) => { const e = document.getElementById(id); if (e) e.innerText = t; };
-    setTxt('cost-val-filament', `$${filamentCost.toFixed(2)} (${m.totalGrams}g)`);
-    setTxt('cost-val-power', `$${powerCost.toFixed(2)} (${m.timeStr})`);
-    setTxt('cost-val-total', `$${prodCost.toFixed(2)}`);
-    setTxt('cost-val-fees', `$${platformFees.toFixed(2)} (${config.etsyFeePct}%)`);
-    setTxt('cost-val-retail', `$${recommendedPrice.toFixed(2)}`);
-    setTxt('cost-val-profit', `+$${netProfit.toFixed(2)}`);
+    setTxt('cost-val-filament', `${sym}${filamentCost.toFixed(2)} (${m.totalGrams}g${m.flushGrams > 0 ? `, +${m.flushGrams}g purge` : ''})`);
+    setTxt('cost-val-power', `${sym}${(powerCost + wearCost).toFixed(2)} (${m.timeStr})`);
+    setTxt('cost-val-total', `${sym}${prodCost.toFixed(2)}`);
+    setTxt('cost-val-fees', `${sym}${platformFees.toFixed(2)} (${effFeePct.toFixed(1)}% + ${sym}${fixedFee.toFixed(2)})`);
+    setTxt('cost-val-retail', `${sym}${recommendedPrice.toFixed(2)}`);
+    setTxt('cost-val-profit', `+${sym}${netProfit.toFixed(2)}`);
 
     const tbody = document.getElementById('cost-spool-tbody');
     if (tbody) {
@@ -3874,7 +4685,7 @@ function updateCostCalculatorUI() {
             tr.innerHTML = `
                 <td><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${window.safeEscapeHtml(s.color)};margin-right:6px;vertical-align:middle;border:1px solid rgba(255,255,255,0.3);"></span>${window.safeEscapeHtml(s.name)}</td>
                 <td>${s.grams.toFixed(1)} g (${s.pct}%)</td>
-                <td style="color:#6ee7b7;font-weight:700;">$${cSlot.toFixed(2)}</td>
+                <td style="color:#6ee7b7;font-weight:700;">${sym}${cSlot.toFixed(2)}</td>
             `;
             tbody.appendChild(tr);
         });
@@ -3883,12 +4694,31 @@ function updateCostCalculatorUI() {
 }
 
 function copyCostBreakdownText() {
+    const isFr = currentLang === 'fr';
     const prod = document.getElementById('cost-val-total')?.innerText || '';
     const retail = document.getElementById('cost-val-retail')?.innerText || '';
     const profit = document.getElementById('cost-val-profit')?.innerText || '';
     const m = computePrintMetrics();
-    const txt = `Studios-Pro Print Quote (${config.width}×${config.height}×${config.maxRelief}mm)\nWeight: ${m.totalGrams}g PLA | Est. Time: ${m.timeStr}\nProduction Cost: ${prod}\nRecommended Retail Price: ${retail}\nEstimated Net Profit: ${profit}`;
+    const effMax = getEffectiveMaxReliefZ().toFixed(2);
+    const txt = isFr
+        ? `Devis Studios-Pro (${config.width}×${config.height}×${effMax}mm)\nPoids : ${m.totalGrams}g PLA (dont ${m.flushGrams}g purge) | Temps Est. : ${m.timeStr}\nCoût de Production : ${prod}\nPrix de Vente Conseillé : ${retail}\nMarge Nette Estimée : ${profit}`
+        : `Studios-Pro Print Quote (${config.width}×${config.height}×${effMax}mm)\nWeight: ${m.totalGrams}g PLA (incl. ${m.flushGrams}g flush) | Est. Time: ${m.timeStr}\nProduction Cost: ${prod}\nRecommended Retail Price: ${retail}\nEstimated Net Profit: ${profit}`;
+
+    const fallback = () => {
+        try {
+            const ta = document.createElement('textarea');
+            ta.value = txt;
+            ta.style.cssText = 'position:fixed;opacity:0;';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast(translations[currentLang]?.toastCopied || 'Copied!');
+        } catch (_) {}
+    };
     if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(txt).then(() => showToast(translations[currentLang]?.toastCopied || 'Copied!'));
+        navigator.clipboard.writeText(txt).then(() => showToast(translations[currentLang]?.toastCopied || 'Copied!')).catch(fallback);
+    } else {
+        fallback();
     }
 }

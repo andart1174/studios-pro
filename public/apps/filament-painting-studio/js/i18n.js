@@ -97,8 +97,8 @@ const translations = {
         toastSnapshotSaved: "HD Painting photo saved!",
         modePhoto: "Photo to 3D",
         modeDraw: "Draw to 3MF CAD",
-        tab3DView: "3D Relief View",
-        tab2DStudio: "2D Touch-Up & Sketch Studio",
+        tab3DView: "3D Relief",
+        tab2DStudio: "2D Studio",
         titleDrawTemplates: "1. CAD Drawing Templates:",
         tplKeychain: "Custom Keychain",
         tplCoaster: "Drink Coaster",
@@ -165,7 +165,7 @@ const translations = {
         optMountMag8: "🧲 4× Magnet Pockets (Ø8×3 mm)",
         optMountMag10: "🧲 4× Magnet Pockets (Ø10×2 mm)",
         optMountHole: "Wall Nail / String Hole",
-        optMountStand: "Include 45° Desk Kickstand",
+        optMountStand: "Include 2-Piece 75° Desk Easel Stand",
         labelNFCPocket: "📱 Embed 26mm Smart NFC Tag Cavity (Backside)",
         exportMuralTitle: "Multi-Tile XL Wall Mural Poster (3MF ZIP)",
         exportMuralSub: "Splits model into 2×2 or 3×3 multi-color .3MF wall tiles for giant prints",
@@ -216,8 +216,8 @@ const translations = {
         labelLayerRidges: "0.08mm 3D Ridges",
         badgeOrigPhoto: "📷 ORIGINAL SOURCE PHOTO",
         badge3DPrintResult: "🎨 3D FILAMENT PAINTING",
-        btnSplitCompare: "Before / After Split",
-        btnNozzleInspect: "0.4mm Nozzle Check",
+        btnSplitCompare: "Split",
+        btnNozzleInspect: "Nozzle 0.4",
         toastAutoMastered: "✨ AI Auto-Master applied: CLAHE contrast & TD layer heights optimized!",
         toastNozzleInspectOn: "🔬 0.4mm Nozzle Inspector: Cyan/Amber highlights ultra-fine sub-nozzle lines!",
         toastPBRUpdated: "✨ PBR Filament Surface Finish & 0.08mm 3D Layer Ridges updated!",
@@ -409,7 +409,7 @@ const translations = {
         toastQualityPresetApplied: "✨ Studio Quality Preset applied!",
         toastOverhangInspectOn: "⚠️ Overhang steepness highlighter active (>45° yellow, >60° red)!",
         toastZebraInspectOn: "🦓 Zebra Exposure inspector active (Magenta = Max Peak, Cyan = Base Plate)!",
-        btnRetourStudios: "Retour / Back",
+        btnRetourStudios: "Back",
         pricingModalTitle: "Studios-Pro Pricing & Plans",
         pricingModalSub: "Unlimited high-resolution exports, layer recipes, and commercial license.",
         planFreeTitle: "Starter Free",
@@ -437,8 +437,8 @@ const translations = {
         btnWallAR: "Preview on Wall (AR)",
         btnAutoSolve: "Auto-Solve Stack",
         btnTdWedge: "TD Test Bar",
-        exportTdWedgeTitle: "TD Calibration Step-Wedge (0.2 – 3.0 mm STL)",
-        exportTdWedgeSub: "15-step test gauge to measure real Beer-Lambert Transmission Distance of your spool",
+        exportTdWedgeTitle: "TD Calibration Wedge v2 (0.08 – 5.04 mm STL)",
+        exportTdWedgeSub: "20-step logarithmic gauge with thin-end tab & milestone pips for accurate TD measurement",
         toastAutoSolved: "Auto-Solved Filament Stack",
         toastProjectSaved: "Project saved (.spfp) with full canvas layers!",
         toastProjectLoaded: "Project loaded & 3D relief restored!",
@@ -476,16 +476,16 @@ const translations = {
         labelLightShort: "Light",
         modalRackTitle: "My Spool Rack — Owned Filament Inventory",
         modalRackDesc: "Star the filaments sitting on your shelf. Enable <strong>Use My Spools Only</strong> and click <strong>Auto-Solve Stack</strong> to automatically match photos using ONLY the spools you already own!",
-        optAllBrands: "All Brands (256)",
+        optAllBrands: "All Brands",
         labelRackOwnedOnly: "Owned Only",
         labelAddCustomSpool: "+ Add Custom Spool to My Rack:",
         btnImportHFP: "Import .hfp / JSON / CSV",
         btnBackupRack: "Backup Rack (.json)",
-        modalCamTDTitle: "Camera TD Auto-Calibrator (Free)",
+        modalCamTDTitle: "Camera TD v2 Auto-Calibrator & Print Comparator",
         modalCamTDDesc: "Measure the true physical Transmission Distance (TD) of ANY filament spool using your smartphone camera — no $50 TD-1 hardware needed!",
-        btnCamStep1: "1. Download 15-Step Wedge STL",
+        btnCamStep1: "1. Download 20-Step Wedge v2 STL",
         btnCamStep2: "2. Upload Backlit Wedge Photo",
-        camTDHint: "Upload a photo of your printed 15-step wedge held against a white screen or paper, then click step 1 (0.20mm) and step 15 (3.00mm).",
+        camTDHint: "Upload a photo of your printed 20-step wedge held against a white screen, then click the thinnest (0.08mm) and thickest (5.04mm) steps.",
         btnSaveCalibrated: "Save to Rack",
         modalMockupTitle: "4K Studio Gallery Mockups & Print Cards",
         modalMockupDesc: "Generate photorealistic 4K marketing mockups for Etsy, MakerWorld, Printables, or social media — rendered directly from your exact 3D model!",
@@ -553,7 +553,37 @@ const translations = {
         thUsage: "Usage",
         thCost: "Cost",
         btnCopyQuote: "Copy Pricing Quote",
-        toastTriptychExported: "🖼️ 3-Panel Wall Triptych (.3MF ZIP) exported!"
+        toastTriptychExported: "🖼️ 3-Panel Wall Triptych (.3MF ZIP) exported!",
+        labelColorMatchStratified: "🎯 Color-Match Stratified (True Spectral Layer Height)",
+        labelCLAHE: "Local Contrast (CLAHE)",
+        labelAutoSilkBevel: "👑 Auto Silk / Gold Accent Bevel Layer",
+        labelSavePoopMode: "♻️ Save-Poop Solid Slot-0 Baseplate (AMS)",
+        labelDualReveal: "🌗 Dual-Image Day / Night LED Reveal",
+        btnUploadNightPhoto: "Upload Night Reveal Photo",
+        btnClearNightPhoto: "Clear Night Photo",
+        labelLightingPreset: "💡 Studio Light",
+        optLightGallery: "🖼️ Warm Gallery",
+        optLightMuseum: "🏛️ Neutral Museum",
+        optLightRaking: "⛰️ Raking 15° Relief",
+        optLightLightbox: "💡 Backlit LED Box",
+        optLightDarkroom: "🌙 Darkroom Neon",
+        labelMixingPaletteWheel: "🎨 Physical Filament Mixing Wheel (Click Swatch to Paint):",
+        exportLedBoxTitle: "Snap-Fit USB-C LED Lightbox Enclosure (.STL)",
+        exportLedBoxSub: "Auto-sized diffuser box + bezel + USB-C cable slot & wall keyhole",
+        exportCreatorPackTitle: "MakerWorld / Printables Publishing Pack (.ZIP)",
+        exportCreatorPackSub: "3MF + 4K Mockup + Recipe Card + Markdown description + Bill of Materials",
+        btnSendToPainter: "Send to MultiColor 3MF Painter",
+        btnDownloadDrillSVG: "1:1 Wall Drill Template (.SVG)",
+        labelCostCurrency: "Currency",
+        labelCostHardware: "Hardware / LED ($)",
+        labelCostWear: "Machine Wear / hr",
+        labelCostScrap: "Scrap / Fail Rate (%)",
+        labelCostOffsiteAds: "Etsy Offsite Ads (+15%)",
+        btnCamBareRef: "💡 Pick 0.00mm Screen Ref",
+        labelPrintVsSim: "🔍 Real Print vs 3D Simulation Comparator",
+        btnUploadRealPrint: "Upload Printed Photo",
+        btnCancelTimelapse: "Cancel",
+        btnMobileTools: "Tools"
     },
     fr: {
         appTitle: "Studio Peinture Filament & Layer-Swap",
@@ -650,8 +680,8 @@ const translations = {
         toastSnapshotSaved: "Photo HD enregistrée !",
         modePhoto: "Photo vers Relief 3D",
         modeDraw: "Dessin CAD vers 3MF",
-        tab3DView: "Vue Relief 3D",
-        tab2DStudio: "Studio 2D Retouche & Dessin",
+        tab3DView: "Vue 3D",
+        tab2DStudio: "Studio 2D",
         titleDrawTemplates: "1. Modèles de Base CAD & Toile Vierge :",
         tplKeychain: "Porte-Clés Personnalisé",
         tplCoaster: "Dessous de Verre",
@@ -718,7 +748,7 @@ const translations = {
         optMountMag8: "🧲 4× Cavités Aimants (Ø8×3 mm)",
         optMountMag10: "🧲 4× Cavités Aimants (Ø10×2 mm)",
         optMountHole: "Anneau / Trou de Fixation Murale",
-        optMountStand: "Support Chevalet Bureau 45° Inclus",
+        optMountStand: "Chevalet Bureau 75° (2 Pièces Inclus)",
         labelNFCPocket: "📱 Intégrer Cavité Tag NFC 26mm (Au Dos)",
         exportMuralTitle: "Poster Mural Géant Multi-Tuiles (ZIP 3MF)",
         exportMuralSub: "Découpe le modèle en tuiles .3MF multi-couleurs 2×2 ou 3×3 pour fresques XXL",
@@ -769,8 +799,8 @@ const translations = {
         labelLayerRidges: "Stries 0.08mm",
         badgeOrigPhoto: "📷 PHOTO ORIGINALE SOURCE",
         badge3DPrintResult: "🎨 TABLEAU FILAMENT 3D",
-        btnSplitCompare: "Avant / Après",
-        btnNozzleInspect: "Buse 0.4mm",
+        btnSplitCompare: "Avant/Après",
+        btnNozzleInspect: "Buse 0.4",
         toastAutoMastered: "✨ Auto-Master IA appliqué : contraste CLAHE & couches TD optimisés !",
         toastNozzleInspectOn: "🔬 Inspecteur Buse 0.4mm : les détails ultra-fins (<0.4mm) sont surlignés !",
         toastPBRUpdated: "✨ Finition PBR du filament & stries de couche 0.08mm mises à jour !",
@@ -962,7 +992,7 @@ const translations = {
         toastQualityPresetApplied: "✨ Préréglage de Qualité Studio appliqué !",
         toastOverhangInspectOn: "⚠️ Détecteur de surplombs actif (>45° jaune, >60° rouge) !",
         toastZebraInspectOn: "🦓 Inspecteur d'exposition Zèbre actif (Magenta = Crête max, Cyan = Socle) !",
-        btnRetourStudios: "Retour aux Studios",
+        btnRetourStudios: "Retour",
         pricingModalTitle: "Tarifs & Forfaits Studios-Pro",
         pricingModalSub: "Exports haute résolution illimités, recettes de couches et licence commerciale.",
         planFreeTitle: "Starter Gratuit",
@@ -990,8 +1020,8 @@ const translations = {
         btnWallAR: "Aperçu Mur (AR)",
         btnAutoSolve: "Auto-Optimiser",
         btnTdWedge: "Jauge TD STL",
-        exportTdWedgeTitle: "Cale d'Étalonnage TD (0,2 – 3,0 mm STL)",
-        exportTdWedgeSub: "Escalier 15 paliers pour mesurer la distance de transmission (TD) réelle de vos bobines",
+        exportTdWedgeTitle: "Cale d'Étalonnage TD v2 (0,08 – 5,04 mm STL)",
+        exportTdWedgeSub: "Jauge logarithmique 20 paliers avec languette fine & repères pour mesure TD exacte",
         toastAutoSolved: "Pile de Filaments Optimisée",
         toastProjectSaved: "Projet .spfp sauvegardé avec calques complets !",
         toastProjectLoaded: "Projet .spfp chargé & relief 3D restauré !",
@@ -1029,16 +1059,16 @@ const translations = {
         labelLightShort: "Lumière",
         modalRackTitle: "Mon Rack de Bobines — Inventaire Personnel",
         modalRackDesc: "Marquez d'une étoile les bobines sur votre étagère. Activez <strong>Mes Bobines Uniquement</strong> puis cliquez sur <strong>Auto-Optimiser</strong> pour imprimer avec VOS propres bobines !",
-        optAllBrands: "Toutes Marques (256)",
+        optAllBrands: "Toutes Marques",
         labelRackOwnedOnly: "Possédées Seules",
         labelAddCustomSpool: "+ Ajouter une Bobine Personnalisée :",
         btnImportHFP: "Importer .hfp / JSON / CSV",
         btnBackupRack: "Sauvegarder Rack (.json)",
-        modalCamTDTitle: "Auto-Calibrateur Caméra TD (Gratuit)",
+        modalCamTDTitle: "Auto-Calibrateur Caméra TD v2 & Comparateur Réel",
         modalCamTDDesc: "Mesurez la Distance de Transmission (TD) physique de N'IMPORTE QUELLE bobine avec votre smartphone — sans boîtier TD-1 à 50 $ !",
-        btnCamStep1: "1. Télécharger Cale 15 Paliers STL",
+        btnCamStep1: "1. Télécharger Cale 20 Paliers v2 STL",
         btnCamStep2: "2. Importer Photo Rétroéclairée",
-        camTDHint: "Importez une photo de votre cale 15 paliers posée sur un écran/feuille blanche, puis cliquez le palier 1 (0,20 mm) et le palier 15 (3,00 mm).",
+        camTDHint: "Importez une photo de votre cale 20 paliers posée sur un écran blanc, puis cliquez le palier fin (0,08 mm) et le palier épais (5,04 mm).",
         btnSaveCalibrated: "Enregistrer",
         modalMockupTitle: "Mockups Galerie Studio 4K & Fiches Recettes",
         modalMockupDesc: "Générez des visuels marketing 4K photoréalistes pour Etsy, MakerWorld, Printables ou réseaux sociaux — rendus directement depuis votre modèle 3D !",
@@ -1106,35 +1136,82 @@ const translations = {
         thUsage: "Poids",
         thCost: "Coût",
         btnCopyQuote: "Copier le Devis",
-        toastTriptychExported: "🖼️ Triptyque Mural 3 Panneaux (.3MF ZIP) exporté !"
+        toastTriptychExported: "🖼️ Triptyque Mural 3 Panneaux (.3MF ZIP) exporté !",
+        labelColorMatchStratified: "🎯 Stratifié Color-Match (Hauteur Spectrale Exacte)",
+        labelCLAHE: "Contraste Local (CLAHE)",
+        labelAutoSilkBevel: "👑 Biseau Auto Soie / Or (Dernière Couche)",
+        labelSavePoopMode: "♻️ Base Solide Slot 0 Anti-Purge (AMS)",
+        labelDualReveal: "🌗 Double Image Jour / Nuit LED",
+        btnUploadNightPhoto: "Importer Photo Nuit LED",
+        btnClearNightPhoto: "Retirer Photo Nuit",
+        labelLightingPreset: "💡 Éclairage Studio",
+        optLightGallery: "🖼️ Galerie Chaude",
+        optLightMuseum: "🏛️ Musée Neutre",
+        optLightRaking: "⛰️ Lumière Rasante 15°",
+        optLightLightbox: "💡 Caisson LED",
+        optLightDarkroom: "🌙 Chambre Noire Néon",
+        labelMixingPaletteWheel: "🎨 Roue de Mélange Optique Physique (Cliquez pour Peindre) :",
+        exportLedBoxTitle: "Boîtier LED USB-C Auto-Dimensionné (.STL)",
+        exportLedBoxSub: "Caisson diffuseur clipsable + cadre + passage câble USB-C & trou mural",
+        exportCreatorPackTitle: "Pack Publication MakerWorld / Printables (.ZIP)",
+        exportCreatorPackSub: "3MF + Mockup 4K + Fiche Recette + Description Markdown + Liste Matériel",
+        btnSendToPainter: "Envoyer vers Peinture 3MF Multicouleur",
+        btnDownloadDrillSVG: "Gabarit Perçage Mural 1:1 (.SVG)",
+        labelCostCurrency: "Devise",
+        labelCostHardware: "Matériel / LED",
+        labelCostWear: "Usure Machine / h",
+        labelCostScrap: "Taux Rebut / Échec (%)",
+        labelCostOffsiteAds: "Etsy Offsite Ads (+15%)",
+        btnCamBareRef: "💡 Réf. Écran 0,00mm",
+        labelPrintVsSim: "🔍 Comparateur Impression Réelle vs Simulation 3D",
+        btnUploadRealPrint: "Importer Photo Imprimée",
+        btnCancelTimelapse: "Annuler",
+        btnMobileTools: "Outils"
     }
 };
 
-let currentLang = 'en';
+function detectInitialLang() {
+    try {
+        const qp = new URLSearchParams(window.location.search).get('lang');
+        if (qp === 'fr' || qp === 'en') return qp;
+    } catch (_) {}
+    const nav = (navigator.language || navigator.userLanguage || 'en').toLowerCase();
+    return nav.startsWith('fr') ? 'fr' : 'en';
+}
+
+let currentLang = detectInitialLang();
 
 function setLang(lang) {
-    currentLang = lang;
+    currentLang = (lang === 'fr') ? 'fr' : 'en';
+    document.documentElement.lang = currentLang;
     const btnEn = document.getElementById('btn-lang-en');
     const btnFr = document.getElementById('btn-lang-fr');
-    if (btnEn) btnEn.classList.toggle('active', lang === 'en');
-    if (btnFr) btnFr.classList.toggle('active', lang === 'fr');
+    if (btnEn) btnEn.classList.toggle('active', currentLang === 'en');
+    if (btnFr) btnFr.classList.toggle('active', currentLang === 'fr');
     const txtPanel = document.getElementById('txt-tab-panel');
     const txtCanvas = document.getElementById('txt-tab-canvas');
     if (txtPanel) txtPanel.innerText = 'Source & Filaments';
     if (txtCanvas) txtCanvas.innerText = (currentLang === 'fr') ? 'Vue Bas-Relief 3D' : '3D Relief View';
 
+    const dict = translations[currentLang] || translations.en;
     document.querySelectorAll('[data-i18n]').forEach(el => {
         const key = el.getAttribute('data-i18n');
-        if (translations[lang] && translations[lang][key]) {
-            el.innerHTML = translations[lang][key];
-        }
+        if (dict[key]) el.innerHTML = dict[key];
+    });
+    document.querySelectorAll('[data-i18n-title]').forEach(el => {
+        const key = el.getAttribute('data-i18n-title');
+        if (dict[key]) el.setAttribute('title', dict[key]);
+    });
+    document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+        const key = el.getAttribute('data-i18n-placeholder');
+        if (dict[key]) el.setAttribute('placeholder', dict[key]);
     });
 
     const txtOpt = document.getElementById('txt-optical-model');
     if (txtOpt && typeof config !== 'undefined') {
-        if (config.opticalModel === 'kubelka_munk') {
+        if (config.opticalModel === 'kubelka-munk' || config.opticalModel === 'kubelka_munk') {
             txtOpt.innerText = 'Kubelka-Munk TD';
-        } else if (config.opticalModel === 'beer_lambert') {
+        } else if (config.opticalModel === 'beer-lambert' || config.opticalModel === 'beer_lambert') {
             txtOpt.innerText = 'Beer-Lambert TD';
         } else {
             txtOpt.innerText = (currentLang === 'fr') ? 'Rampe Cubique' : 'Cubic Ramp';
@@ -1145,5 +1222,7 @@ function setLang(lang) {
     if (typeof renderAIPalettesUI === 'function') renderAIPalettesUI();
     if (typeof updateSlicerTable === 'function') updateSlicerTable();
     if (typeof updateHUD === 'function') updateHUD();
+    if (typeof populateSpoolRackBrandFilter === 'function') populateSpoolRackBrandFilter();
 }
+window.setLang = setLang;
 

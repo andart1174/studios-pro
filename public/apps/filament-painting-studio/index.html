@@ -89,6 +89,14 @@
                 <span data-i18n="btnShare">Share</span>
             </button>
 
+            <!-- Mobile-Only Compact Tools Menu Trigger (menu lives directly in <body> so header never clips it!) -->
+            <div class="mobile-more-wrap">
+                <button type="button" class="btn-top" id="btn-mobile-more-tools" onclick="event.stopPropagation(); document.getElementById('mobile-more-menu').classList.toggle('open')" title="More Tools">
+                    <i data-lucide="more-horizontal" style="width:15px;height:15px;"></i>
+                    <span data-i18n="btnMobileTools">Tools</span>
+                </button>
+            </div>
+
             <!-- Primary Export CTA -->
             <button type="button" class="btn-top btn-export-main" onclick="openExportModal()">
                 <i data-lucide="download" style="width:15px;height:15px;"></i>
@@ -96,6 +104,18 @@
             </button>
         </div>
     </header>
+
+    <!-- Mobile Tools Dropdown (Direct child of <body> with position:fixed; z-index:5000 — zero clipping!) -->
+    <div class="mobile-more-menu" id="mobile-more-menu" onclick="this.classList.remove('open')">
+        <button type="button" onclick="openSpoolRackModal()">🧰 <span data-i18n="btnSpoolRack">Spool Rack</span></button>
+        <button type="button" onclick="openCameraTDModal()"><span data-i18n="btnCameraTD">📸 Camera TD</span></button>
+        <button type="button" onclick="openMockupModal()">🖼️ <span data-i18n="btnStudioMockups">4K Mockups</span></button>
+        <button type="button" onclick="openSlicerModal()">📐 <span data-i18n="btnSlicerGuide">Slicer Guide</span></button>
+        <button type="button" onclick="openWallARPreview()">📱 <span data-i18n="btnWallAR">AR Wall</span></button>
+        <button type="button" onclick="openShareModal()">🔗 <span data-i18n="btnShare">Share</span></button>
+        <button type="button" onclick="exportProjectSPFP()">💾 <span data-i18n="btnSaveProject">Save .spfp</span></button>
+        <button type="button" onclick="document.getElementById('input-load-project').click()">📂 <span data-i18n="btnLoadProject">Load .spfp</span></button>
+    </div>
 
     <!-- Workspace -->
     <div class="workspace">
@@ -296,7 +316,6 @@
                         <div class="ai-cutout-box" id="ai-cutout-box">
                             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
                                 <button type="button" class="btn-top" id="btn-ai-subject-cutout" onclick="toggleSmartAISubjectCutout()" style="flex:1;justify-content:center;padding:6px 8px;font-size:0.72rem;background:linear-gradient(135deg, rgba(244,63,94,0.18), rgba(192,132,252,0.18));border-color:rgba(244,63,94,0.45);color:#fda4af;font-weight:700;" title="Intelligent LAB + Edge-Aware subject isolation (works on complex & textured backgrounds!)">
-                                    <i data-lucide="scissors" style="width:13px;height:13px;color:#fb7185;"></i>
                                     <span data-i18n="btnAISubjectCutout">✂️ Smart AI Subject Cutout (1-Click)</span>
                                 </button>
                             </div>
@@ -314,6 +333,25 @@
                                         <option value="flatten" data-i18n="optCutoutFlatten">⬛ Flatten Background</option>
                                     </select>
                                 </div>
+                            </div>
+                        </div>
+
+                        <!-- NEW: Dual-Image Day / Night LED Reveal (Front relief + hidden backlit rear carve!) -->
+                        <div class="pro-only-block" style="margin-bottom:10px;background:rgba(99,102,241,0.08);border:1px solid rgba(99,102,241,0.32);border-radius:8px;padding:7px 9px;">
+                            <label style="display:flex;align-items:center;gap:6px;font-size:0.72rem;font-weight:700;color:#c7d2fe;cursor:pointer;">
+                                <input type="checkbox" id="chk-dual-reveal" onchange="updateQualityParams()" style="accent-color:#818cf8;">
+                                <span data-i18n="labelDualReveal">🌗 Dual-Image Day / Night LED Reveal</span>
+                            </label>
+                            <div style="display:flex;align-items:center;gap:5px;margin-top:6px;flex-wrap:wrap;">
+                                <button type="button" class="btn-top" style="padding:4px 8px;font-size:0.69rem;border-color:rgba(129,140,248,0.45);color:#e0e7ff;" onclick="document.getElementById('input-night-photo').click()">
+                                    <i data-lucide="moon" style="width:11px;height:11px;color:#818cf8;"></i>
+                                    <span data-i18n="btnUploadNightPhoto">Upload Night Reveal Photo</span>
+                                </button>
+                                <input type="file" id="input-night-photo" accept="image/*" style="display:none;" onchange="loadNightRevealFile(event)">
+                                <button type="button" id="btn-clear-dual-reveal" class="btn-top" style="display:none;padding:4px 7px;font-size:0.68rem;border-color:rgba(244,63,94,0.45);color:#fda4af;" onclick="clearNightRevealImage()">
+                                    <span data-i18n="btnClearNightPhoto">Clear</span>
+                                </button>
+                                <span id="dual-reveal-status" style="font-size:0.66rem;color:#94a3b8;"></span>
                             </div>
                         </div>
 
@@ -408,7 +446,25 @@
                             </select>
                         </div>
 
-                        <!-- TD Blending & Optical Dithering -->
+                        <!-- v5.0 Optical Engine Toggles: Color-Match Stratified, Auto Silk Bevel & Save-Poop Baseplate -->
+                        <div style="display:flex;flex-direction:column;gap:5px;margin-bottom:8px;background:rgba(15,23,42,0.58);border:1px solid rgba(56,189,248,0.22);border-radius:7px;padding:6px 8px;">
+                            <label style="display:flex;align-items:center;gap:6px;font-size:0.70rem;font-weight:600;cursor:pointer;color:#bae6fd;">
+                                <input type="checkbox" id="chk-color-match-stratified" onchange="updateQualityParams()" style="accent-color:#38bdf8;">
+                                <span data-i18n="labelColorMatchStratified">🎯 Color-Match Stratified (True Spectral Layer Height)</span>
+                            </label>
+                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
+                                <label style="display:flex;align-items:center;gap:5px;font-size:0.68rem;font-weight:600;cursor:pointer;color:#fde68a;">
+                                    <input type="checkbox" id="chk-auto-silk-bevel" onchange="updateQualityParams()" style="accent-color:#fbbf24;">
+                                    <span data-i18n="labelAutoSilkBevel">👑 Auto Silk Bevel</span>
+                                </label>
+                                <label style="display:flex;align-items:center;gap:5px;font-size:0.68rem;font-weight:600;cursor:pointer;color:#6ee7b7;">
+                                    <input type="checkbox" id="chk-save-poop-mode" onchange="updateQualityParams()" style="accent-color:#10b981;">
+                                    <span data-i18n="labelSavePoopMode">♻️ Save-Poop Base</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- TD Blending, Optical Dithering & CLAHE Local Contrast -->
                         <div class="input-row" style="margin-bottom:6px;background:rgba(15,23,42,0.65);border:1px solid rgba(56,189,248,0.25);border-radius:7px;padding:6px 8px;">
                             <div class="input-group" style="margin-bottom:0;">
                                 <div class="input-label">
@@ -424,6 +480,13 @@
                                 </div>
                                 <input type="range" class="range-slider" id="slider-dithering" min="0" max="100" value="20" oninput="updateQualityParams()">
                             </div>
+                        </div>
+                        <div class="input-group" style="margin-bottom:8px;background:rgba(15,23,42,0.55);border:1px solid rgba(16,185,129,0.22);border-radius:7px;padding:5px 8px;">
+                            <div class="input-label" style="margin-bottom:2px;">
+                                <span data-i18n="labelCLAHE" style="color:#a7f3d0;font-weight:600;">Local Contrast (CLAHE)</span>
+                                <span id="val-clahe" style="color:#34d399;font-weight:700;">0%</span>
+                            </div>
+                            <input type="range" class="range-slider" id="slider-clahe" min="0" max="100" value="0" oninput="document.getElementById('val-clahe').innerText=this.value+'%';updateQualityParams()">
                         </div>
 
                         <!-- Pro Diagnostics & Engine Settings -->
@@ -729,6 +792,7 @@
                                         <option value="Georgia, serif">Classic Serif</option>
                                         <option value="'Courier New', monospace">Tech Mono</option>
                                         <option value="'Brush Script MT', cursive">Script</option>
+                                        <option value="'Trebuchet MS', sans-serif">Clean Modern</option>
                                     </select>
                                 </div>
                             </div>
@@ -948,6 +1012,15 @@
                         </div>
                         <canvas id="optical-mixing-canvas" width="360" height="28"></canvas>
                         <div id="optical-mixing-warning" style="display:none;margin-top:4px;font-size:0.67rem;color:#fbbf24;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);border-radius:5px;padding:3px 6px;"></div>
+                    </div>
+
+                    <!-- NEW v5.0: AI Missing Spool Recommender Banner -->
+                    <div id="ai-missing-spool-banner" style="display:none;margin:6px 0;background:linear-gradient(135deg, rgba(16,185,129,0.12), rgba(56,189,248,0.12));border:1px solid rgba(16,185,129,0.42);border-radius:8px;padding:7px 9px;font-size:0.71rem;color:#d1fae5;"></div>
+
+                    <!-- NEW v5.0: Physical Filament Mixing Palette Wheel -->
+                    <div style="margin:6px 0 8px 0;background:rgba(15,23,42,0.55);border:1px solid rgba(192,132,252,0.24);border-radius:8px;padding:6px 8px;">
+                        <div style="font-size:0.68rem;font-weight:700;color:#e9d5ff;margin-bottom:5px;" data-i18n="labelMixingPaletteWheel">🎨 Physical Filament Mixing Wheel (Click Swatch to Paint):</div>
+                        <div id="physical-mixing-palette" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
                     </div>
 
                     <!-- Filament Stack Cards -->
@@ -1740,6 +1813,17 @@
                     <button type="button" class="btn-hud" id="btn-kelvin-6500" onclick="setLightboxKelvin(6500)" style="padding:2px 6px;font-size:0.65rem;color:#bae6fd;">6500K</button>
                 </div>
 
+                <!-- 5 Studio Lighting Presets (PMREM Softbox IBL) -->
+                <div class="raking-hud-pill" title="Studio Lighting Preset">
+                    <select class="text-input" id="select-lighting-preset" style="font-size:0.67rem;padding:2px 5px;width:auto;height:22px;background:rgba(15,23,42,0.85);" onchange="applyLightingPreset(this.value)">
+                        <option value="gallery" selected data-i18n="optLightGallery">🖼️ Warm Gallery</option>
+                        <option value="museum" data-i18n="optLightMuseum">🏛️ Neutral Museum</option>
+                        <option value="raking" data-i18n="optLightRaking">⛰️ Raking 15°</option>
+                        <option value="lightbox" data-i18n="optLightLightbox">💡 LED Box</option>
+                        <option value="darkroom" data-i18n="optLightDarkroom">🌙 Darkroom</option>
+                    </select>
+                </div>
+
                 <!-- Interactive Raking Light Rig (Inspect 0.08mm Micro-Relief Shadows!) -->
                 <div class="raking-hud-pill" title="Adjust studio raking light angle & elevation to inspect 3D bas-relief texture">
                     <i data-lucide="sun-medium" style="width:12px;height:12px;color:#fbbf24;"></i>
@@ -1769,8 +1853,9 @@
                 <div id="printbed-bar" style="display:none;align-items:center;gap:4px;background:rgba(15,23,42,0.95);border:1px solid rgba(16,185,129,0.4);border-radius:8px;padding:2px 6px;">
                     <select class="text-input" id="select-printbed-preset" style="font-size:0.66rem;padding:2px 5px;width:auto;" onchange="setPrintBedPreset(this.value)">
                         <option value="bambu_180">A1 Mini (180×180)</option>
+                        <option value="ender_3">Ender 3 (220×220)</option>
+                        <option value="prusa_mk4">Prusa MK4 (250×220)</option>
                         <option value="bambu_256" selected>X1C/P1S/A1 (256×256)</option>
-                        <option value="prusa_mk4">Prusa MK4 (250×210)</option>
                         <option value="creality_300">K1 Max (300×300)</option>
                     </select>
                     <span id="badge-printbed-fit" style="font-size:0.65rem;font-weight:700;padding:2px 6px;border-radius:5px;border:1px solid rgba(16,185,129,0.45);color:#34d399;white-space:nowrap;">✅ Fits</span>
@@ -1784,15 +1869,15 @@
     </div>
 
     <!-- ==========================================
-         🧰 MODAL: MY SPOOL RACK (250+ SPOOLS + .HFP/CSV/JSON IMPORT)
+         🧰 MODAL: MY SPOOL RACK PRO (266+ SPOOLS, STARTER PACKS, .HFP/CSV/JSON)
          ========================================== -->
-    <div class="modal-overlay" id="spool-rack-modal">
+    <div class="modal-overlay" id="spool-rack-modal" onclick="if(event.target===this) closeAllModals()">
         <div class="modal-card" style="width:660px;">
             <div class="modal-header">
                 <div class="modal-title">
                     <i data-lucide="disc" style="width:20px;height:20px;color:#fbbf24;"></i>
                     <span data-i18n="modalRackTitle">My Spool Rack — Owned Filament Inventory</span>
-                    <span id="spool-rack-count" style="font-size:0.75rem;color:#fbbf24;background:rgba(245,158,11,0.16);padding:2px 8px;border-radius:6px;">0 / 256</span>
+                    <span id="spool-rack-count" style="font-size:0.75rem;color:#fbbf24;background:rgba(245,158,11,0.16);padding:2px 8px;border-radius:6px;">0 / 266</span>
                 </div>
                 <button type="button" class="btn-close-modal" onclick="closeAllModals()">&times;</button>
             </div>
@@ -1801,26 +1886,20 @@
                 Star the filaments sitting on your shelf. Enable <strong>Use My Spools Only</strong> and click <strong>Auto-Solve Stack</strong> to automatically find the best photo match using ONLY the spools you already own!
             </p>
 
+            <!-- 1-Click Starter Packs -->
+            <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+                <span style="font-size:0.7rem;color:#94a3b8;font-weight:700;">⚡ Starter Packs:</span>
+                <button type="button" class="btn-top" style="padding:3px 7px;font-size:0.68rem;border-color:rgba(16,185,129,0.45);color:#6ee7b7;" onclick="applySpoolStarterPackUI('bambu_basic_8')">+ Bambu Basic (8)</button>
+                <button type="button" class="btn-top" style="padding:3px 7px;font-size:0.68rem;border-color:rgba(56,189,248,0.45);color:#bae6fd;" onclick="applySpoolStarterPackUI('sunlu_pla_6')">+ Sunlu PLA+ (6)</button>
+                <button type="button" class="btn-top" style="padding:3px 7px;font-size:0.68rem;border-color:rgba(192,132,252,0.45);color:#e9d5ff;" onclick="applySpoolStarterPackUI('polymaker_matte_6')">+ Polymaker Matte (6)</button>
+                <button type="button" class="btn-top" style="padding:3px 7px;font-size:0.68rem;border-color:rgba(245,158,11,0.45);color:#fde68a;" onclick="applySpoolStarterPackUI('cmyw_litho_4')">+ CMYW Litho (4)</button>
+            </div>
+
             <!-- Search, Brand Filter & Owned Filter -->
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
                 <input type="text" class="text-input" id="spool-rack-search" placeholder="Search brand, color, hex..." style="flex:1;min-width:160px;" oninput="renderSpoolRackList()">
-                <select class="text-input" id="spool-rack-brand-filter" style="width:155px;" onchange="renderSpoolRackList()">
-                    <option value="all" selected data-i18n="optAllBrands">All Brands (256)</option>
-                    <option value="Bambu Lab">Bambu Lab Basic</option>
-                    <option value="Bambu Matte">Bambu Lab Matte</option>
-                    <option value="Bambu Silk">Bambu Lab Silk</option>
-                    <option value="Bambu Metal">Bambu Lab Metal</option>
-                    <option value="Bambu CMYK">Bambu CMYK Litho</option>
-                    <option value="Bambu PETG">Bambu PETG</option>
-                    <option value="Polymaker">Polymaker / PolyTerra</option>
-                    <option value="Sunlu">Sunlu PLA+ / Meta</option>
-                    <option value="eSUN">eSUN PLA+ / Matte</option>
-                    <option value="Elegoo">Elegoo Rapid PLA+</option>
-                    <option value="Overture">Overture Matte / Pro</option>
-                    <option value="Prusament">Prusament PLA/PETG</option>
-                    <option value="Hatchbox">Hatchbox PLA</option>
-                    <option value="Creality">Creality Hyper PLA</option>
-                    <option value="VoxelPLA">VoxelPLA Pro</option>
+                <select class="text-input" id="spool-rack-brand-filter" style="width:165px;" onchange="renderSpoolRackList()">
+                    <option value="all" selected data-i18n="optAllBrands">All Brands</option>
                 </select>
                 <label style="display:flex;align-items:center;gap:5px;font-size:0.76rem;color:#fde68a;cursor:pointer;white-space:nowrap;">
                     <input type="checkbox" id="chk-rack-only-owned" onchange="renderSpoolRackList()" style="accent-color:#f59e0b;">
@@ -1834,11 +1913,11 @@
             <!-- Quick Add Custom Spool Form -->
             <div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-panel);border-radius:9px;padding:10px;">
                 <div style="font-size:0.74rem;font-weight:700;color:#bae6fd;margin-bottom:6px;" data-i18n="labelAddCustomSpool">+ Add Custom Spool to My Rack:</div>
-                <div style="display:grid;grid-template-columns:1fr 1.4fr 46px 68px auto;gap:6px;align-items:center;">
+                <div class="rack-add-grid" style="display:grid;grid-template-columns:1fr 1.4fr 46px 68px auto;gap:6px;align-items:center;">
                     <input type="text" class="text-input" id="rack-add-brand" placeholder="Brand" value="Custom">
                     <input type="text" class="text-input" id="rack-add-name" placeholder="Color Name (e.g. Silk Gold)">
                     <input type="color" id="rack-add-hex" value="#38bdf8" style="width:100%;height:32px;border:1px solid rgba(255,255,255,0.25);border-radius:6px;background:none;cursor:pointer;">
-                    <input type="number" class="text-input" id="rack-add-td" value="2.5" step="0.1" min="0.1" max="15" title="Transmission Distance (mm)">
+                    <input type="number" class="text-input" id="rack-add-td" value="2.5" step="0.1" min="0.1" max="20" title="Transmission Distance (mm)">
                     <button type="button" class="btn-top" onclick="addManualCustomSpool()" style="background:rgba(16,185,129,0.2);border-color:#10b981;color:#6ee7b7;font-weight:700;">+ Add</button>
                 </div>
             </div>
@@ -1865,14 +1944,14 @@
     </div>
 
     <!-- ==========================================
-         📸 MODAL: CAMERA TD AUTO-CALIBRATOR (ZERO $50 HARDWARE!)
+         📸 MODAL: CAMERA TD v2 AUTO-CALIBRATOR & PRINT COMPARATOR
          ========================================== -->
-    <div class="modal-overlay" id="camera-td-modal">
-        <div class="modal-card" style="width:620px;">
+    <div class="modal-overlay" id="camera-td-modal" onclick="if(event.target===this) closeAllModals()">
+        <div class="modal-card" style="width:640px;">
             <div class="modal-header">
                 <div class="modal-title">
                     <i data-lucide="camera" style="width:20px;height:20px;color:var(--primary);"></i>
-                    <span data-i18n="modalCamTDTitle">Camera TD Auto-Calibrator (Free)</span>
+                    <span data-i18n="modalCamTDTitle">Camera TD v2 Auto-Calibrator &amp; Print Comparator</span>
                     <span class="badge-free-pill">FREE</span>
                 </div>
                 <button type="button" class="btn-close-modal" onclick="closeAllModals()">&times;</button>
@@ -1882,25 +1961,33 @@
                 Measure the true physical Transmission Distance (TD) of ANY filament spool using your smartphone camera — no $50 TD-1 hardware needed!
             </p>
 
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                <select class="text-input" id="select-cam-td-wedge-mode" style="width:155px;font-size:0.72rem;padding:4px 6px;" onchange="renderCameraTDCanvas();if(_camTDPoints.length===2)runCameraTDFit();">
+                    <option value="v2_20" selected>Wedge v2 (20 Log Steps)</option>
+                    <option value="legacy_15">Legacy (15 Steps)</option>
+                </select>
                 <button type="button" class="btn-top" onclick="downloadCalibrationWedgeSTL()" style="border-color:rgba(56,189,248,0.45);color:#bae6fd;">
                     <i data-lucide="ruler" style="width:13px;height:13px;"></i>
-                    <span data-i18n="btnCamStep1">1. Download 15-Step Wedge STL</span>
+                    <span data-i18n="btnCamStep1">1. Download 20-Step Wedge v2 STL</span>
                 </button>
                 <button type="button" class="btn-top" onclick="document.getElementById('input-cam-td-photo').click()" style="background:rgba(16,185,129,0.2);border-color:#10b981;color:#6ee7b7;font-weight:700;">
                     <i data-lucide="upload" style="width:13px;height:13px;"></i>
                     <span data-i18n="btnCamStep2">2. Upload Backlit Wedge Photo</span>
                 </button>
+                <button type="button" class="btn-top" onclick="toggleBareScreenRefPick()" style="border-color:rgba(251,191,36,0.45);color:#fde68a;font-size:0.72rem;" title="Optional: click bare white screen area to undo smartphone HDR tone-mapping">
+                    <span data-i18n="btnCamBareRef">💡 Pick 0.00mm Screen Ref</span>
+                </button>
                 <input type="file" id="input-cam-td-photo" accept="image/*" style="display:none;" onchange="handleCameraTDPhotoUpload(event)">
             </div>
 
-            <canvas id="cam-td-canvas" width="560" height="230" onclick="onCameraTDCanvasClick(event)"></canvas>
+            <canvas id="cam-td-canvas" width="560" height="210" onclick="onCameraTDCanvasClick(event)"></canvas>
+            <canvas id="cam-td-curve-canvas" width="560" height="96" style="width:100%;border-radius:7px;border:1px solid rgba(56,189,248,0.22);background:#070b14;"></canvas>
 
             <div id="cam-td-result-box" style="background:rgba(15,23,42,0.85);border:1px solid var(--border-panel);border-radius:8px;padding:10px 12px;font-size:0.8rem;color:#cbd5e1;" data-i18n="camTDHint">
-                Upload a photo of your printed 15-step wedge held against a white screen or paper, then click step 1 (0.20mm) and step 15 (3.00mm).
+                Upload a photo of your printed 20-step wedge held against a white screen, then click the thinnest (0.08mm) and thickest (5.04mm) steps.
             </div>
 
-            <div style="display:grid;grid-template-columns:1fr 1.4fr 46px auto;gap:6px;align-items:center;">
+            <div class="cam-td-save-grid" style="display:grid;grid-template-columns:1fr 1.4fr 46px auto;gap:6px;align-items:center;">
                 <input type="text" class="text-input" id="cam-td-spool-brand" placeholder="Brand (e.g. Sunlu)" value="My Spool">
                 <input type="text" class="text-input" id="cam-td-spool-name" placeholder="Spool Name (e.g. PLA+ Sunset)">
                 <input type="color" id="cam-td-spool-hex" value="#ea580c" style="width:100%;height:32px;border:1px solid rgba(255,255,255,0.25);border-radius:6px;background:none;cursor:pointer;">
@@ -1908,13 +1995,28 @@
                     <span data-i18n="btnSaveCalibrated">Save to Rack</span>
                 </button>
             </div>
+
+            <!-- Real Print vs 3D Simulation Comparator -->
+            <details style="background:rgba(15,23,42,0.65);border:1px solid rgba(192,132,252,0.25);border-radius:8px;padding:8px 10px;">
+                <summary style="cursor:pointer;font-size:0.76rem;font-weight:700;color:#e9d5ff;" data-i18n="labelPrintVsSim">🔍 Real Print vs 3D Simulation Comparator</summary>
+                <div style="margin-top:8px;display:flex;flex-direction:column;gap:7px;">
+                    <div style="display:flex;gap:8px;align-items:center;">
+                        <button type="button" class="btn-top" onclick="document.getElementById('input-print-vs-sim-photo').click()" style="font-size:0.72rem;border-color:rgba(192,132,252,0.45);color:#e9d5ff;">
+                            <span data-i18n="btnUploadRealPrint">Upload Printed Photo</span>
+                        </button>
+                        <input type="file" id="input-print-vs-sim-photo" accept="image/*" style="display:none;" onchange="handlePrintVsSimPhotoUpload(event)">
+                        <input type="range" class="range-slider" id="slider-print-vs-sim" min="0" max="100" value="50" style="flex:1;" oninput="updatePrintVsSimSplit(this.value)">
+                    </div>
+                    <canvas id="print-vs-sim-canvas" width="560" height="200" style="width:100%;border-radius:7px;border:1px solid var(--border-panel);background:#090d16;"></canvas>
+                </div>
+            </details>
         </div>
     </div>
 
     <!-- ==========================================
          🖼️ MODAL: 4K STUDIO GALLERY MOCKUPS & RECIPE CARDS
          ========================================== -->
-    <div class="modal-overlay" id="mockup-modal">
+    <div class="modal-overlay" id="mockup-modal" onclick="if(event.target===this) closeAllModals()">
         <div class="modal-card" style="width:600px;">
             <div class="modal-header">
                 <div class="modal-title">
@@ -1961,7 +2063,7 @@
     </div>
 
     <!-- Slicer Guide & Pause Heights Modal -->
-    <div class="modal-overlay" id="slicer-modal">
+    <div class="modal-overlay" id="slicer-modal" onclick="if(event.target===this) closeAllModals()">
         <div class="modal-card">
             <div class="modal-header">
                 <div class="modal-title">
@@ -2023,8 +2125,8 @@
     </div>
 
     <!-- Export Modal -->
-    <div class="modal-overlay" id="export-modal">
-        <div class="modal-card" style="width:600px;">
+    <div class="modal-overlay" id="export-modal" onclick="if(event.target===this) closeAllModals()">
+        <div class="modal-card" style="width:620px;">
             <div class="modal-header">
                 <div class="modal-title">
                     <i data-lucide="download" style="width:20px;height:20px;color:var(--accent);"></i>
@@ -2034,8 +2136,11 @@
             </div>
 
             <p style="font-size:0.81rem;color:var(--text-sub);line-height:1.45;" data-i18n="modalExportDesc">
-                100% watertight manifold geometry with native Bambu Studio / OrcaSlicer auto-swap metadata and DEFLATE compression.
+                100% watertight manifold geometry with native Bambu Studio / OrcaSlicer / PrusaSlicer / Cura auto-swap metadata and DEFLATE compression.
             </p>
+
+            <!-- NEW v5.0: Pre-Export Printability Preflight Scorecard -->
+            <div id="preflight-scorecard-list" style="display:flex;flex-direction:column;gap:4px;background:rgba(15,23,42,0.72);border:1px solid rgba(56,189,248,0.28);border-radius:8px;padding:8px 10px;font-size:0.74rem;"></div>
 
             <!-- Export Mesh Quality & Target Slicer Profile -->
             <div style="display:grid;grid-template-columns:1.5fr 1fr;gap:10px;align-items:end;">
@@ -2179,6 +2284,42 @@
                     <i data-lucide="chevron-right" style="width:18px;height:18px;color:#c084fc;"></i>
                 </div>
 
+                <!-- 5b. NEW v5.0: Snap-Fit USB-C LED Lightbox Enclosure (.STL) -->
+                <div style="background:rgba(251,191,36,0.08);border:1px solid rgba(251,191,36,0.34);border-radius:10px;padding:11px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;" onclick="executeExport('led_box')">
+                    <div style="display:flex;align-items:center;gap:12px;">
+                        <div style="width:40px;height:40px;border-radius:8px;background:linear-gradient(135deg, #d97706, #fbbf24);display:flex;align-items:center;justify-content:center;color:#0f172a;font-weight:800;font-size:0.74rem;flex-shrink:0;">LED</div>
+                        <div>
+                            <strong style="color:#fff;font-size:0.86rem;" data-i18n="exportLedBoxTitle">Snap-Fit USB-C LED Lightbox Enclosure (.STL)</strong>
+                            <div style="font-size:0.73rem;color:var(--text-sub);" data-i18n="exportLedBoxSub">Auto-sized diffuser box + bezel + USB-C cable slot &amp; wall keyhole</div>
+                        </div>
+                    </div>
+                    <i data-lucide="chevron-right" style="width:18px;height:18px;color:#fbbf24;"></i>
+                </div>
+
+                <!-- 5c. NEW v5.0: MakerWorld / Printables Publishing Pack (.ZIP) -->
+                <div style="background:rgba(56,189,248,0.09);border:1px solid rgba(56,189,248,0.38);border-radius:10px;padding:11px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;" onclick="executeExport('creator_pack')">
+                    <div style="display:flex;align-items:center;gap:12px;">
+                        <div style="width:40px;height:40px;border-radius:8px;background:linear-gradient(135deg, #0284c7, #6366f1);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:0.70rem;flex-shrink:0;">PACK</div>
+                        <div>
+                            <strong style="color:#fff;font-size:0.86rem;" data-i18n="exportCreatorPackTitle">MakerWorld / Printables Publishing Pack (.ZIP)</strong>
+                            <div style="font-size:0.73rem;color:var(--text-sub);" data-i18n="exportCreatorPackSub">3MF + 4K Mockup + Recipe Card + Markdown description + Bill of Materials</div>
+                        </div>
+                    </div>
+                    <i data-lucide="chevron-right" style="width:18px;height:18px;color:#38bdf8;"></i>
+                </div>
+
+                <!-- 5d. NEW v5.0: Quick Bridge Actions (MultiColor 3MF Painter + 1:1 Wall Drill SVG) -->
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+                    <button type="button" class="btn-top" onclick="sendModelToMultiColorPainter()" style="justify-content:center;padding:8px;background:rgba(192,132,252,0.14);border-color:rgba(192,132,252,0.45);color:#e9d5ff;font-weight:700;font-size:0.74rem;">
+                        <i data-lucide="paintbrush" style="width:14px;height:14px;color:#c084fc;"></i>
+                        <span data-i18n="btnSendToPainter">Send to MultiColor 3MF Painter</span>
+                    </button>
+                    <button type="button" class="btn-top" onclick="downloadWallDrillTemplateSVG()" style="justify-content:center;padding:8px;background:rgba(16,185,129,0.12);border-color:rgba(16,185,129,0.42);color:#6ee7b7;font-weight:700;font-size:0.74rem;">
+                        <i data-lucide="crosshair" style="width:14px;height:14px;color:#34d399;"></i>
+                        <span data-i18n="btnDownloadDrillSVG">1:1 Wall Drill Template (.SVG)</span>
+                    </button>
+                </div>
+
                 <!-- 6. 4K Mockups & Recipe Shortcut -->
                 <div style="background:rgba(16,185,129,0.07);border:1px solid rgba(16,185,129,0.3);border-radius:10px;padding:11px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;" onclick="closeAllModals();openMockupModal();">
                     <div style="display:flex;align-items:center;gap:12px;">
@@ -2233,7 +2374,7 @@
     </div>
 
     <!-- Share My Design Modal -->
-    <div class="modal-overlay" id="share-modal">
+    <div class="modal-overlay" id="share-modal" onclick="if(event.target===this) closeAllModals()">
         <div class="modal-card">
             <div class="modal-header">
                 <div class="modal-title">
@@ -2295,17 +2436,17 @@
     </div>
 
     <!-- NEW: Layer-Build Time-Lapse Reel Video Modal -->
-    <div class="modal-overlay" id="timelapse-modal">
+    <div class="modal-overlay" id="timelapse-modal" onclick="if(event.target===this) closeAllModals()">
         <div class="modal-card" style="max-width:480px;">
             <div class="modal-header">
                 <div class="modal-title">
                     <i data-lucide="film" style="width:20px;height:20px;color:#fb7185;"></i>
                     <span data-i18n="timelapseModalTitle">🎬 Layer-Build Time-Lapse Reel</span>
                 </div>
-                <button type="button" class="btn-close-modal" onclick="closeAllModals()">&times;</button>
+                <button type="button" class="btn-close-modal" onclick="cancelTimelapseRecording();closeAllModals();">&times;</button>
             </div>
             <p style="font-size:0.78rem;color:var(--text-sub);margin:0;line-height:1.45;" data-i18n="timelapseModalDesc">
-                Records an animated ~7-second WebM video directly in your browser showing your painting building layer-by-layer with active filament swaps and a cinematic 3D raking-light sweep.
+                Records an animated ~7-second WebM/MP4 video directly in your browser showing your painting building layer-by-layer with active filament swaps and a cinematic 3D raking-light sweep.
             </p>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
                 <div class="mockup-scene-card" onclick="recordLayerBuildTimelapse('9:16')" style="border-color:rgba(244,63,94,0.45);background:rgba(244,63,94,0.08);">
@@ -2318,7 +2459,12 @@
                 </div>
             </div>
             <div id="timelapse-progress-box" style="display:none;background:rgba(255,255,255,0.05);border-radius:8px;padding:10px;text-align:center;">
-                <div style="font-size:0.78rem;color:#fda4af;margin-bottom:6px;" id="timelapse-status-text">Recording Time-Lapse...</div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+                    <span style="font-size:0.78rem;color:#fda4af;" id="timelapse-status-text">Recording Time-Lapse...</span>
+                    <button type="button" class="btn-top" onclick="cancelTimelapseRecording()" style="padding:2px 8px;font-size:0.7rem;border-color:rgba(239,68,68,0.5);color:#fca5a5;">
+                        <span data-i18n="btnCancelTimelapse">Cancel</span>
+                    </button>
+                </div>
                 <div style="width:100%;height:6px;background:rgba(255,255,255,0.1);border-radius:3px;overflow:hidden;">
                     <div id="timelapse-progress-bar" style="width:10%;height:100%;background:linear-gradient(90deg, #f43f5e, #38bdf8);transition:width 0.15s;"></div>
                 </div>
@@ -2326,9 +2472,9 @@
         </div>
     </div>
 
-    <!-- NEW: Print Cost & Etsy / MakerWorld Profit Calculator Modal -->
-    <div class="modal-overlay" id="cost-modal">
-        <div class="modal-card" style="max-width:540px;">
+    <!-- NEW: Print Cost & Etsy / MakerWorld Profit Calculator Pro (Multi-Currency) -->
+    <div class="modal-overlay" id="cost-modal" onclick="if(event.target===this) closeAllModals()">
+        <div class="modal-card" style="max-width:580px;">
             <div class="modal-header">
                 <div class="modal-title">
                     <i data-lucide="calculator" style="width:20px;height:20px;color:#34d399;"></i>
@@ -2336,13 +2482,22 @@
                 </div>
                 <button type="button" class="btn-close-modal" onclick="closeAllModals()">&times;</button>
             </div>
-            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+            <div class="cost-inputs-grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
                 <div class="input-group" style="margin-bottom:0;">
-                    <label class="input-label" data-i18n="labelCostSpool">Spool ($/kg)</label>
+                    <label class="input-label" data-i18n="labelCostCurrency">Currency</label>
+                    <select class="text-input" id="cost-select-currency" onchange="updateCostCalculatorUI()">
+                        <option value="USD" selected>USD ($)</option>
+                        <option value="EUR">EUR (€)</option>
+                        <option value="GBP">GBP (£)</option>
+                        <option value="CAD">CAD (C$)</option>
+                    </select>
+                </div>
+                <div class="input-group" style="margin-bottom:0;">
+                    <label class="input-label" data-i18n="labelCostSpool">Spool (/kg)</label>
                     <input type="number" class="text-input" id="cost-input-spool" value="24" step="1" min="5" max="200" oninput="updateCostCalculatorUI()">
                 </div>
                 <div class="input-group" style="margin-bottom:0;">
-                    <label class="input-label" data-i18n="labelCostKwh">Power ($/kWh)</label>
+                    <label class="input-label" data-i18n="labelCostKwh">Power (/kWh)</label>
                     <input type="number" class="text-input" id="cost-input-kwh" value="0.18" step="0.02" min="0" max="2" oninput="updateCostCalculatorUI()">
                 </div>
                 <div class="input-group" style="margin-bottom:0;">
@@ -2350,20 +2505,38 @@
                     <input type="number" class="text-input" id="cost-input-watts" value="120" step="10" min="20" max="1500" oninput="updateCostCalculatorUI()">
                 </div>
                 <div class="input-group" style="margin-bottom:0;">
-                    <label class="input-label" data-i18n="labelCostPack">Packaging ($)</label>
+                    <label class="input-label" data-i18n="labelCostPack">Packaging</label>
                     <input type="number" class="text-input" id="cost-input-pack" value="2.50" step="0.5" min="0" max="100" oninput="updateCostCalculatorUI()">
                 </div>
                 <div class="input-group" style="margin-bottom:0;">
+                    <label class="input-label" data-i18n="labelCostHardware">Hardware / LED</label>
+                    <input type="number" class="text-input" id="cost-input-hardware" value="0.80" step="0.2" min="0" max="50" oninput="updateCostCalculatorUI()">
+                </div>
+                <div class="input-group" style="margin-bottom:0;">
+                    <label class="input-label" data-i18n="labelCostWear">Machine Wear / hr</label>
+                    <input type="number" class="text-input" id="cost-input-wear" value="0.35" step="0.05" min="0" max="10" oninput="updateCostCalculatorUI()">
+                </div>
+                <div class="input-group" style="margin-bottom:0;">
+                    <label class="input-label" data-i18n="labelCostScrap">Scrap Rate (%)</label>
+                    <input type="number" class="text-input" id="cost-input-scrap" value="8" step="1" min="0" max="50" oninput="updateCostCalculatorUI()">
+                </div>
+                <div class="input-group" style="margin-bottom:0;">
                     <label class="input-label" data-i18n="labelCostFee">Platform Fee (%)</label>
-                    <input type="number" class="text-input" id="cost-input-fee" value="12" step="1" min="0" max="45" oninput="updateCostCalculatorUI()">
+                    <input type="number" class="text-input" id="cost-input-fee" value="9.5" step="0.5" min="0" max="45" oninput="updateCostCalculatorUI()">
                 </div>
                 <div class="input-group" style="margin-bottom:0;">
                     <label class="input-label" data-i18n="labelCostMargin">Markup (%)</label>
                     <input type="number" class="text-input" id="cost-input-margin" value="180" step="10" min="20" max="800" oninput="updateCostCalculatorUI()">
                 </div>
+                <div class="input-group" style="margin-bottom:0;grid-column:span 2;display:flex;align-items:flex-end;">
+                    <label style="display:flex;align-items:center;gap:6px;font-size:0.74rem;color:#fde68a;cursor:pointer;padding:6px 8px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.28);border-radius:7px;width:100%;">
+                        <input type="checkbox" id="cost-chk-offsite-ads" onchange="updateCostCalculatorUI()" style="accent-color:#f59e0b;">
+                        <span data-i18n="labelCostOffsiteAds">Etsy Offsite Ads (+15%)</span>
+                    </label>
+                </div>
             </div>
 
-            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+            <div class="cost-kpi-grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
                 <div class="cost-kpi-box">
                     <span data-i18n="kpiProdCost">Production Cost</span>
                     <strong id="cost-val-total" style="color:#f8fafc;">$0.00</strong>
@@ -2465,8 +2638,9 @@
         </button>
     </div>
 
-    <!-- Main JavaScript Modules + Official Read-Only AR Bridge -->
+    <!-- Main JavaScript Modules + Single-Source OpticalCore + Official Read-Only AR Bridge -->
     <script src="js/i18n.js"></script>
+    <script src="js/optical-core.js"></script>
     <script src="js/catalog-td.js"></script>
     <script src="js/image-pipeline.js"></script>
     <script src="js/engine-3d.js"></script>
