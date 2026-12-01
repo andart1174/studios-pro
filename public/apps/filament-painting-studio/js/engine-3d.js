@@ -9,6 +9,7 @@ let _qualityParamsRafId = null;
 let _is3DMeshDirty = false;
 let _needsRender3D = true;
 let _dampingFramesLeft = 0;
+let _isOrbitInteracting = false;
 let _studioEnvRT = null;
 let _cachedMetricsFrameId = -1;
 let _metricsGeneration = 0;
@@ -290,15 +291,28 @@ function init3D() {
 
     controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
-    controls.dampingFactor = 0.10;
+    controls.dampingFactor = 0.18;
+    controls.rotateSpeed = 1.15;
+    controls.zoomSpeed = 1.25;
+    controls.panSpeed = 1.10;
+    controls.screenSpacePanning = true;
     controls.maxDistance = 1200;
     controls.minDistance = 28;
     controls.target.set(0, 0, 1.2);
     controls.update();
 
+    controls.addEventListener('start', () => {
+        _isOrbitInteracting = true;
+        requestRender3D(12);
+    });
+    controls.addEventListener('end', () => {
+        _isOrbitInteracting = false;
+        requestRender3D(24);
+    });
+
     let _splitSyncRaf = null;
     controls.addEventListener('change', () => {
-        requestRender3D(6);
+        requestRender3D(12);
         if (!isSplitCompareMode) return;
         if (_splitSyncRaf) return;
         _splitSyncRaf = requestAnimationFrame(() => {
@@ -355,9 +369,10 @@ function init3D() {
             vpDownX = e.clientX;
             vpDownY = e.clientY;
             vpDownBtn = e.button;
-            requestRender3D(8);
+            _isOrbitInteracting = true;
+            requestRender3D(12);
         });
-        canvas.addEventListener('wheel', () => requestRender3D(8), { passive: true });
+        canvas.addEventListener('wheel', () => requestRender3D(24), { passive: true });
 
         canvas.addEventListener('pointerup', (e) => {
             if (e.isPrimary === false || vpDownBtn !== 0 || e.button !== 0) return;
@@ -440,6 +455,19 @@ function init3D() {
     if (!window._spResizeAttached) {
         window._spResizeAttached = true;
         window.addEventListener('resize', onWindowResize, false);
+        // Keep OrbitControls damping alive continuously during pointer drag/touch (fixes mid-drag freeze!)
+        window.addEventListener('pointermove', () => {
+            if (_isOrbitInteracting) requestRender3D(6);
+        }, { passive: true });
+        const releaseOrbitDrag = () => {
+            if (_isOrbitInteracting) {
+                _isOrbitInteracting = false;
+                requestRender3D(20);
+            }
+        };
+        window.addEventListener('pointerup', releaseOrbitDrag, { passive: true });
+        window.addEventListener('pointercancel', releaseOrbitDrag, { passive: true });
+        window.addEventListener('blur', releaseOrbitDrag, false);
         // Repaint immediately when returning from AR Viewer popup or background tab (prevents blank white WebGL canvas!)
         window.addEventListener('focus', () => requestRender3D(4), false);
         document.addEventListener('visibilitychange', () => {
@@ -474,11 +502,11 @@ function animate() {
     if (centerViewMode === '2d' || !renderer || !scene || !camera) return;
 
     const moved = controls ? controls.update() : false;
-    if (_needsRender3D || moved || _dampingFramesLeft > 0) {
+    if (_needsRender3D || moved || _isOrbitInteracting || _dampingFramesLeft > 0) {
         _needsRender3D = false;
         if (_dampingFramesLeft > 0) _dampingFramesLeft--;
         renderer.render(scene, camera);
-        if (moved || _dampingFramesLeft > 0) {
+        if (moved || _isOrbitInteracting || _dampingFramesLeft > 0) {
             _rafAnimId = requestAnimationFrame(animate);
         }
     }
@@ -1393,8 +1421,8 @@ function generate3DReliefMesh() {
     const srcCols = processedCanvas.width;
     const srcRows = processedCanvas.height;
     // Smart interactive 3D preview mesh grid: preserves FULL 360/512px source buffers for 2D & CAD export,
-    // while keeping live WebGL geometry ultra-fluid (~120k-180k tris vs 515k-1,044k tris = 5x-10x faster!)
-    const maxPreviewDim = (config.engineResolution >= 512) ? 236 : 196;
+    // while keeping live WebGL geometry ultra-fluid (~57k-87k tris vs 515k-1,044k tris = 9x-12x faster!)
+    const maxPreviewDim = (config.engineResolution >= 512) ? 208 : 168;
     const prevScale = Math.min(1.0, maxPreviewDim / Math.max(srcCols, srcRows));
     const cols = Math.max(32, Math.round(srcCols * prevScale));
     const rows = Math.max(32, Math.round(srcRows * prevScale));
@@ -1880,7 +1908,9 @@ function generate3DReliefMesh() {
         }
     }
 
-    const surfIdx = new Uint32Array(activeCount * 12);
+    // Flat plaques with uniform solid backplate need only 2 back triangles instead of ~56k-86k!
+    const canUseFlatBackQuad = isFlatTopo && !needRearCavity && !isTriptych && !isOverhangWarning && (activeCount === cellCols * cellRows);
+    const surfIdx = new Uint32Array(canUseFlatBackQuad ? (activeCount * 6 + 6) : (activeCount * 12));
     let sPtr = 0;
     const wallPos = [];
     const wallCol = [];
@@ -1918,8 +1948,10 @@ function generate3DReliefMesh() {
 
             surfIdx[sPtr++] = tl; surfIdx[sPtr++] = bl; surfIdx[sPtr++] = tr;
             surfIdx[sPtr++] = tr; surfIdx[sPtr++] = bl; surfIdx[sPtr++] = br;
-            surfIdx[sPtr++] = N + tl; surfIdx[sPtr++] = N + tr; surfIdx[sPtr++] = N + bl;
-            surfIdx[sPtr++] = N + tr; surfIdx[sPtr++] = N + br; surfIdx[sPtr++] = N + bl;
+            if (!canUseFlatBackQuad) {
+                surfIdx[sPtr++] = N + tl; surfIdx[sPtr++] = N + tr; surfIdx[sPtr++] = N + bl;
+                surfIdx[sPtr++] = N + tr; surfIdx[sPtr++] = N + br; surfIdx[sPtr++] = N + bl;
+            }
 
             if (r === 0 || !activeCells[(r - 1) * cellCols + c]) pushWallQuad(tr, tl);
             if (r === cellRows - 1 || !activeCells[(r + 1) * cellCols + c]) pushWallQuad(bl, br);
@@ -1933,6 +1965,15 @@ function generate3DReliefMesh() {
                 if (!activeCells[r * cellCols + nextC]) pushWallQuad(br, tr);
             }
         }
+    }
+
+    if (canUseFlatBackQuad) {
+        const bTL = N;
+        const bTR = N + (cols - 1);
+        const bBL = N + (rows - 1) * cols;
+        const bBR = N + (rows * cols - 1);
+        surfIdx[sPtr++] = bTL; surfIdx[sPtr++] = bTR; surfIdx[sPtr++] = bBL;
+        surfIdx[sPtr++] = bTR; surfIdx[sPtr++] = bBR; surfIdx[sPtr++] = bBL;
     }
 
     const wallVertCount = Math.floor(wallPos.length / 3);
