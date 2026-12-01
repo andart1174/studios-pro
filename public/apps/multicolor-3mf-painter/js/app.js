@@ -1398,9 +1398,41 @@ document.addEventListener('DOMContentLoaded', () => {
         setMobileView('canvas');
     }
 
+    // Auto-import model + filament palette handed off from Filament Painting Studio (?handoff=filament-painting)
+    let loadedHandoff = false;
+    if (params.get('handoff') === 'filament-painting') {
+        try {
+            const rawHandoff = localStorage.getItem('studiospro_handoff_3mf_painter');
+            if (rawHandoff) {
+                const payload = JSON.parse(rawHandoff);
+                localStorage.removeItem('studiospro_handoff_3mf_painter');
+                if (payload && payload.stlBase64 && typeof loadFile === 'function') {
+                    if (Array.isArray(payload.palette) && payload.palette.length >= 2 && typeof filamentSlots !== 'undefined') {
+                        for (let i = 0; i < Math.min(payload.palette.length, filamentSlots.length); i++) {
+                            if (payload.palette[i].color) filamentSlots[i].color = payload.palette[i].color;
+                            if (payload.palette[i].name) filamentSlots[i].name = payload.palette[i].name;
+                        }
+                        if (typeof renderFilamentGrid === 'function') renderFilamentGrid();
+                        if (typeof refreshSlotRgbFloats === 'function') refreshSlotRgbFloats();
+                    }
+                    const bin = atob(payload.stlBase64);
+                    const u8 = new Uint8Array(bin.length);
+                    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+                    const fileObj = new File([u8], payload.filename || 'Filament_Painting.stl', { type: 'application/octet-stream' });
+                    loadFile(fileObj);
+                    loadedHandoff = true;
+                }
+            }
+        } catch (err) {
+            console.warn('Handoff load fallback:', err);
+        }
+    }
+
     // Load requested demo or default 'robot' (skip overwrite confirm on boot)
-    const reqDemo = params.get('demo');
-    loadDemoModel(reqDemo || 'robot', true);
+    if (!loadedHandoff) {
+        const reqDemo = params.get('demo');
+        loadDemoModel(reqDemo || 'robot', true);
+    }
     selectTool('brush');
     updateContextToolbar();
 

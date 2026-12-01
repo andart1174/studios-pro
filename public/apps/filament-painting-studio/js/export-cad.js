@@ -107,13 +107,13 @@ async function executeExport(format) {
             if (pBar) pBar.style.width = '70%';
             if (pText) pText.innerText = currentLang === 'fr' ? 'Création du boîtier Lightbox LED USB-C + Cadre...' : 'Building Snap-Fit USB-C LED Lightbox Housing...';
             await new Promise(r => setTimeout(r, 40));
-            const ok = exportLedLightboxHousing();
+            const ok = exportLedLightboxHousingInternal();
             if (!ok) throw new Error('LED Box export failed');
         } else if (format === 'creator_pack') {
             if (pBar) pBar.style.width = '50%';
             if (pText) pText.innerText = currentLang === 'fr' ? 'Assemblage du Pack Créateur MakerWorld / Printables...' : 'Packaging MakerWorld / Printables Creator Pack...';
             await new Promise(r => setTimeout(r, 40));
-            const ok = await exportMakerWorldPublishingPack();
+            const ok = await exportMakerWorldPublishingPackInternal();
             if (!ok) throw new Error('Creator Pack export failed');
         } else {
             return false;
@@ -2121,13 +2121,17 @@ function generateLedLightboxBoxSTL(options = {}) {
     return new Blob([buf], { type: 'application/octet-stream' });
 }
 
-function exportLedLightboxHousing() {
+function exportLedLightboxHousingInternal() {
     const blob = generateLedLightboxBoxSTL();
     downloadFileDirect(blob, `StudiosPro_LED_Lightbox_Box_${config.width}x${config.height}mm.stl`);
     showToast(currentLang === 'fr'
         ? '💡 Boîtier Lightbox LED USB-C + Cadre Clip (.stl) téléchargé !'
         : '💡 Auto-Sized USB-C LED Lightbox Housing + Bezel (.stl) downloaded!');
     return true;
+}
+
+function exportLedLightboxHousing() {
+    return exportLedLightboxHousingInternal();
 }
 
 // ==========================================
@@ -2229,7 +2233,7 @@ function renderPreflightScorecard() {
 // ==========================================
 // 🚀 1-CLICK MAKERWORLD / PRINTABLES CREATOR PUBLISHING PACK (.ZIP)
 // ==========================================
-async function exportMakerWorldPublishingPack() {
+async function exportMakerWorldPublishingPackInternal() {
     try {
         showToast(currentLang === 'fr' ? '🚀 Génération du Pack Créateur MakerWorld / Printables...' : '🚀 Building MakerWorld / Printables Publishing Pack...');
         if (typeof flushPending3DMeshIfDirty === 'function') flushPending3DMeshIfDirty();
@@ -2302,12 +2306,17 @@ ${stackLines}
     }
 }
 
+async function exportMakerWorldPublishingPack() {
+    return await exportMakerWorldPublishingPackInternal();
+}
+
 // ==========================================
 // 🖌️ BRIDGE: SEND 3D RELIEF TO MULTICOLOR 3MF PAINTER
 // ==========================================
 async function sendModelToMultiColorPainter() {
     try {
         showToast(currentLang === 'fr' ? '🖌️ Préparation du transfert vers Peinture 3MF Multicouleur...' : '🖌️ Preparing handoff to MultiColor 3MF Painter...');
+        await new Promise(r => setTimeout(r, 20));
         const stlBlob = await generateBinarySTLAsync({
             quality: 'standard',
             includeFrame: (config.frameStyle !== 'none'),
@@ -2317,36 +2326,34 @@ async function sendModelToMultiColorPainter() {
         const arrayBuf = await stlBlob.arrayBuffer();
         const filename = `Filament_Painting_${config.width}x${config.height}mm.stl`;
 
-        // Try parent Studios-Pro hub message first (zero-copy ArrayBuffer transfer when embedded)
-        if (window.parent && window.parent !== window) {
-            try {
-                window.parent.postMessage({
-                    type: 'OPEN_STUDIO_WITH_MODEL',
-                    targetStudio: 'multicolor-3mf-painter',
-                    filename,
-                    format: 'stl',
-                    modelData: arrayBuf,
-                    palette: filaments.map(f => ({ name: f.name, color: f.color, td: f.td }))
-                }, '*');
-                showToast(currentLang === 'fr' ? '✅ Modèle envoyé vers Peinture 3MF Multicouleur !' : '✅ Sent model to MultiColor 3MF Painter!');
-                return true;
-            } catch (_) {}
-        }
-
-        // BroadcastChannel + localStorage fallback for standalone tab
+        // Store compact STL + active filament palette in localStorage so MultiColor 3MF Painter auto-loads it on open!
+        let storedHandoff = false;
         try {
             const b64 = typedArrayToBase64(new Uint8Array(arrayBuf));
-            if (b64 && b64.length < 4200000) {
+            if (b64 && b64.length < 4600000) {
                 localStorage.setItem('studiospro_handoff_3mf_painter', JSON.stringify({
                     ts: Date.now(),
                     filename,
                     stlBase64: b64,
-                    palette: filaments.map(f => ({ name: f.name, color: f.color }))
+                    palette: filaments.map(f => ({ name: f.name, color: f.color, td: f.td }))
                 }));
+                storedHandoff = true;
             }
         } catch (_) {}
-        window.open('/apps/multicolor-3mf-painter/?handoff=filament-painting', '_blank', 'noopener');
-        showToast(currentLang === 'fr' ? '✅ Ouverture dans Peinture 3MF Multicouleur !' : '✅ Opening in MultiColor 3MF Painter!');
+
+        const painterUrl = `/apps/multicolor-3mf-painter/?handoff=filament-painting&lang=${currentLang || 'en'}`;
+        const win = window.open(painterUrl, '_blank', 'noopener');
+        if (!win) {
+            // Popup blocked fallback: download the ready STL cleanly and notify user
+            downloadFileDirect(stlBlob, filename);
+            showToast(currentLang === 'fr'
+                ? '📥 STL prêt téléchargé (pop-up bloqué) — ouvrez Peinture 3MF Multicouleur !'
+                : '📥 Ready STL downloaded (popup blocked) — open MultiColor 3MF Painter!');
+        } else {
+            showToast(storedHandoff
+                ? (currentLang === 'fr' ? '✅ Ouvert dans Peinture 3MF Multicouleur avec votre palette !' : '✅ Opened in MultiColor 3MF Painter with your model & palette!')
+                : (currentLang === 'fr' ? '✅ Peinture 3MF Multicouleur ouvert (importez le STL).' : '✅ MultiColor 3MF Painter opened!'));
+        }
         return true;
     } catch (err) {
         console.error('Handoff to MultiColor Painter failed:', err);
@@ -2901,6 +2908,8 @@ function renderRecipeCardToBlob() {
 }
 
 async function downloadRecipeCardPNG() {
+    showToast(currentLang === 'fr' ? '🎨 Rendu Fiche Recette 4K...' : '🎨 Rendering 4K Print Recipe Card...');
+    await new Promise(r => setTimeout(r, 25));
     const blob = await renderRecipeCardToBlob();
     if (!blob) return false;
     downloadFileDirect(blob, `StudiosPro_Recipe_Card_4K_${Date.now()}.png`);
@@ -4237,6 +4246,8 @@ function renderStudioMockupToBlob(sceneType = 'wall_gallery') {
 }
 
 async function downloadStudioMockupPNG(sceneType = 'wall_gallery') {
+    showToast(currentLang === 'fr' ? '🖼️ Rendu Mockup 4K Studio en cours...' : '🖼️ Rendering 4K Studio Mockup...');
+    await new Promise(r => setTimeout(r, 25));
     const blob = await renderStudioMockupToBlob(sceneType);
     if (!blob) return false;
     downloadFileDirect(blob, `StudiosPro_Mockup_4K_${sceneType}_${Date.now()}.png`);

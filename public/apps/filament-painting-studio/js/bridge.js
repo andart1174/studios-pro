@@ -212,6 +212,8 @@
     wrapPaywalled('downloadStandaloneHTML3D');
     wrapPaywalled('downloadSlicerGcodeScript');
     wrapPaywalled('copySlicerGcodeScript');
+    // Note: executeExport('led_box') & executeExport('creator_pack') are already gated via wrapPaywalled('executeExport').
+    // Calling internal helpers avoids _exportInFlight re-entry deadlock!
     wrapPaywalled('exportLedLightboxHousing');
     wrapPaywalled('exportMakerWorldPublishingPack');
 

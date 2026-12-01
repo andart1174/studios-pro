@@ -449,7 +449,15 @@ const SPOOL_STARTER_PACKS = {
 };
 
 function applySpoolStarterPack(packId) {
-    const pack = SPOOL_STARTER_PACKS[packId];
+    const aliasMap = {
+        bambu_basic_8: 'bambu_basic',
+        bambu_matte_8: 'bambu_matte',
+        sunlu_pla_6: 'sunlu_meta',
+        polymaker_matte_6: 'polyterra',
+        cmyw_litho_4: 'bambu_cmyk'
+    };
+    const resolvedId = SPOOL_STARTER_PACKS[packId] ? packId : (aliasMap[packId] || packId);
+    const pack = SPOOL_STARTER_PACKS[resolvedId];
     if (!pack) return 0;
     let added = 0;
     COMMERCIAL_FILAMENT_CATALOG.forEach(sp => {

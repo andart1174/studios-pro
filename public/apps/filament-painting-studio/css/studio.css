@@ -464,20 +464,24 @@ select option,
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 6px;
     margin-bottom: 3px;
 }
 
+.filament-name-row > div {
+    flex-shrink: 0;
+}
+
 .filament-title {
-    font-size: 0.78rem;
+    font-size: 0.76rem;
     font-weight: 700;
     color: #fff;
-    display: flex;
-    align-items: center;
-    gap: 5px;
+    display: block;
+    flex: 1;
+    min-width: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    max-width: 130px;
 }
 
 .filament-badge-layer {
@@ -509,7 +513,7 @@ select option,
 }
 
 .filament-td-pill input {
-    width: 28px;
+    width: 32px;
     background: none;
     border: none;
     color: var(--primary);
@@ -517,6 +521,14 @@ select option,
     font-weight: 700;
     outline: none;
     text-align: right;
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+
+.filament-td-pill input::-webkit-outer-spin-button,
+.filament-td-pill input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
 }
 
 .btn-remove-filament {
@@ -621,6 +633,22 @@ select option,
     color: #000;
 }
 
+/* Contextual Sub-Controls Bar (Lightbox Kelvin & Print Bed Presets) */
+.viewport-sub-controls {
+    position: absolute;
+    bottom: 96px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    z-index: 32;
+    pointer-events: none;
+    max-width: calc(100% - 20px);
+    flex-wrap: wrap;
+}
+
 .viewport-controls-hud {
     position: absolute;
     bottom: 10px;
@@ -630,14 +658,14 @@ select option,
     flex-wrap: nowrap;
     align-items: center;
     justify-content: safe center;
-    gap: 5px;
+    gap: 4px;
     z-index: 30;
     width: max-content;
-    max-width: calc(100% - 20px);
+    max-width: calc(100% - 16px);
     overflow-x: auto;
     scrollbar-width: none;
     -ms-overflow-style: none;
-    padding: 2px 4px;
+    padding: 2px 3px;
 }
 .viewport-controls-hud::-webkit-scrollbar {
     display: none;
@@ -648,15 +676,15 @@ select option,
     backdrop-filter: blur(12px);
     border: 1px solid rgba(255, 255, 255, 0.14);
     color: #fff;
-    padding: 5px 8px;
-    border-radius: 8px;
-    font-size: 0.71rem;
+    padding: 4px 7px;
+    border-radius: 7px;
+    font-size: 0.68rem;
     font-weight: 600;
     cursor: pointer;
     transition: all 0.2s;
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 3px;
     white-space: nowrap;
     flex-shrink: 0;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
@@ -1592,19 +1620,25 @@ body.workspace-quick .quick-step-badge {
 .raking-hud-pill {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 3px;
     background: rgba(15, 23, 42, 0.92);
     border: 1px solid rgba(251, 191, 36, 0.35);
-    border-radius: 8px;
-    padding: 2px 6px;
-    font-size: 0.67rem;
+    border-radius: 7px;
+    padding: 2px 5px;
+    font-size: 0.65rem;
     color: #fde68a;
     white-space: nowrap;
     flex-shrink: 0;
 }
 .raking-hud-pill input[type="range"] {
-    width: 38px;
+    width: 30px;
     margin: 0;
+}
+@media (max-width: 1560px) {
+    .raking-light-label { display: none; }
+}
+@media (max-width: 1320px) {
+    .raking-sliders-pill { display: none; }
 }
 
 /* My Spool Rack Modal Grid */
@@ -2090,6 +2124,10 @@ body.workspace-quick .quick-step-badge {
     .viewport-hud .hud-card {
         padding: 6px 9px !important;
         font-size: 0.67rem !important;
+    }
+    .viewport-sub-controls {
+        bottom: calc(158px + env(safe-area-inset-bottom, 0px)) !important;
+        max-width: 96vw !important;
     }
     .viewport-slicer-hud {
         bottom: calc(114px + env(safe-area-inset-bottom, 0px)) !important;

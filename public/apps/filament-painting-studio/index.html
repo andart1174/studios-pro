@@ -268,7 +268,7 @@
                         <div class="crop-preset-box">
                             <div class="input-label" style="margin-bottom:5px;">
                                 <span style="color:#bae6fd;font-weight:700;" data-i18n="labelAspectCrop">📐 Smart Crop &amp; Print-Bed Preset</span>
-                                <span style="font-size:0.64rem;color:var(--primary);font-weight:700;">FIT BED</span>
+                                <button type="button" class="btn-top" style="padding:1px 6px;font-size:0.62rem;color:var(--primary);border-color:rgba(56,189,248,0.42);background:rgba(56,189,248,0.12);font-weight:700;height:20px;" onclick="fitModelToActivePrintBed()" title="Auto-fit plaque dimensions to active 3D printer build plate">FIT BED</button>
                             </div>
                             <select class="text-input" id="select-aspect-preset" style="font-size:0.72rem;padding:4px 6px;margin-bottom:6px;" onchange="applyAspectCropPreset(this.value)">
                                 <option value="auto" selected data-i18n="optCropAuto">✨ Auto (Original Photo Ratio)</option>
@@ -1778,6 +1778,29 @@
                 <div id="cs-metrics-text" style="font-size:0.66rem;color:#cbd5e1;font-family:monospace;">Y=70.0mm • Z: 0.60–2.40mm</div>
             </div>
 
+            <!-- Contextual Floating Sub-Controls (Lightbox Kelvin & Print-Bed Presets — never pushes bottom bar off-screen!) -->
+            <div class="viewport-sub-controls" id="viewport-sub-controls">
+                <div id="lightbox-kelvin-bar" style="display:none;align-items:center;gap:4px;background:rgba(15,23,42,0.95);border:1px solid rgba(251,191,36,0.45);border-radius:9px;padding:3px 6px;box-shadow:0 6px 20px rgba(0,0,0,0.55);pointer-events:auto;">
+                    <span style="font-size:0.65rem;color:#fde68a;font-weight:700;">💡 LED:</span>
+                    <button type="button" class="btn-hud" id="btn-kelvin-2700" onclick="setLightboxKelvin(2700)" style="padding:2px 6px;font-size:0.65rem;color:#fdba74;">2700K</button>
+                    <button type="button" class="btn-hud active" id="btn-kelvin-4000" onclick="setLightboxKelvin(4000)" style="padding:2px 6px;font-size:0.65rem;color:#fef3c7;">4000K</button>
+                    <button type="button" class="btn-hud" id="btn-kelvin-6500" onclick="setLightboxKelvin(6500)" style="padding:2px 6px;font-size:0.65rem;color:#bae6fd;">6500K</button>
+                </div>
+                <div id="printbed-bar" style="display:none;align-items:center;gap:5px;background:rgba(15,23,42,0.95);border:1px solid rgba(16,185,129,0.45);border-radius:9px;padding:3px 7px;box-shadow:0 6px 20px rgba(0,0,0,0.55);pointer-events:auto;">
+                    <select class="text-input" id="select-printbed-preset" style="font-size:0.66rem;padding:2px 5px;width:auto;" onchange="setPrintBedPreset(this.value)">
+                        <option value="bambu_180">A1 Mini (180×180)</option>
+                        <option value="ender_3">Ender 3 (220×220)</option>
+                        <option value="prusa_mk4">Prusa MK4 (250×220)</option>
+                        <option value="bambu_256" selected>X1C/P1S/A1 (256×256)</option>
+                        <option value="creality_300">K1 Max (300×300)</option>
+                    </select>
+                    <span id="badge-printbed-fit" style="font-size:0.65rem;font-weight:700;padding:2px 6px;border-radius:5px;border:1px solid rgba(16,185,129,0.45);color:#34d399;white-space:nowrap;">✅ Fits</span>
+                    <button type="button" class="btn-hud" id="btn-fit-to-bed" style="display:none;padding:2px 6px;font-size:0.65rem;background:rgba(245,158,11,0.25);border-color:#f59e0b;color:#fde68a;" onclick="fitModelToActivePrintBed()">
+                        <span data-i18n="btnFitBed">Fit Bed</span>
+                    </button>
+                </div>
+            </div>
+
             <!-- Live 3D Virtual Slicer Simulation HUD -->
             <div class="viewport-slicer-hud" id="viewport-slicer-hud">
                 <button type="button" class="slicer-sim-btn" id="btn-slicer-play" onclick="toggleSlicerAnimation()" title="Simulate 3D Printing Layer by Layer">
@@ -1793,29 +1816,24 @@
                 </button>
             </div>
 
-            <!-- Deduplicated Bottom Viewport Controls + Raking Light Rig -->
+            <!-- Deduplicated Compact Bottom Viewport Controls + Raking Light Rig (Fits 100% unclipped on 1280px & 1440px!) -->
             <div class="viewport-controls-hud">
                 <button type="button" class="btn-hud" id="btn-toggle-3d-recolor" onclick="toggle3DRecolorMode()" title="Click any zone directly on the 3D model to recolor it to the active filament">
-                    <i data-lucide="wand-2" style="width:13px;height:13px;color:#fbbf24;"></i>
+                    <i data-lucide="wand-2" style="width:12px;height:12px;color:#fbbf24;"></i>
                     <span data-i18n="btn3DRecolor">3D Recolor</span>
                 </button>
                 <button type="button" class="btn-hud" id="btn-toggle-colormap" onclick="toggleColorMapMode()" title="Toggle Color Channels Map">
-                    <i data-lucide="map" style="width:13px;height:13px;"></i>
+                    <i data-lucide="map" style="width:12px;height:12px;"></i>
                     <span data-i18n="btnColorMap">Color Map</span>
                 </button>
                 <button type="button" class="btn-hud" id="btn-toggle-lightbox" onclick="toggleLightboxMode()" title="Toggle Lithophane / Backlight LED Mode">
-                    <i data-lucide="sun" id="icon-lightbox" style="width:13px;height:13px;"></i>
+                    <i data-lucide="sun" id="icon-lightbox" style="width:12px;height:12px;"></i>
                     <span data-i18n="btnLightbox">Lightbox</span>
                 </button>
-                <div id="lightbox-kelvin-bar" style="display:none;align-items:center;gap:3px;background:rgba(15,23,42,0.92);border:1px solid rgba(251,191,36,0.4);border-radius:7px;padding:2px 4px;">
-                    <button type="button" class="btn-hud" id="btn-kelvin-2700" onclick="setLightboxKelvin(2700)" style="padding:2px 6px;font-size:0.65rem;color:#fdba74;">2700K</button>
-                    <button type="button" class="btn-hud active" id="btn-kelvin-4000" onclick="setLightboxKelvin(4000)" style="padding:2px 6px;font-size:0.65rem;color:#fef3c7;">4000K</button>
-                    <button type="button" class="btn-hud" id="btn-kelvin-6500" onclick="setLightboxKelvin(6500)" style="padding:2px 6px;font-size:0.65rem;color:#bae6fd;">6500K</button>
-                </div>
 
                 <!-- 5 Studio Lighting Presets (PMREM Softbox IBL) -->
                 <div class="raking-hud-pill" title="Studio Lighting Preset">
-                    <select class="text-input" id="select-lighting-preset" style="font-size:0.67rem;padding:2px 5px;width:auto;height:22px;background:rgba(15,23,42,0.85);" onchange="applyLightingPreset(this.value)">
+                    <select class="text-input" id="select-lighting-preset" style="font-size:0.65rem;padding:1px 4px;max-width:112px;height:21px;background:rgba(15,23,42,0.85);" onchange="applyLightingPreset(this.value)">
                         <option value="gallery" selected data-i18n="optLightGallery">🖼️ Warm Gallery</option>
                         <option value="museum" data-i18n="optLightMuseum">🏛️ Neutral Museum</option>
                         <option value="raking" data-i18n="optLightRaking">⛰️ Raking 15°</option>
@@ -1825,44 +1843,31 @@
                 </div>
 
                 <!-- Interactive Raking Light Rig (Inspect 0.08mm Micro-Relief Shadows!) -->
-                <div class="raking-hud-pill" title="Adjust studio raking light angle & elevation to inspect 3D bas-relief texture">
+                <div class="raking-hud-pill raking-sliders-pill" title="Adjust studio raking light angle & elevation to inspect 3D bas-relief texture">
                     <i data-lucide="sun-medium" style="width:12px;height:12px;color:#fbbf24;"></i>
-                    <span data-i18n="labelLightShort">Light</span>
+                    <span class="raking-light-label" data-i18n="labelLightShort">Light</span>
                     <input type="range" class="range-slider" id="slider-raking-angle" min="0" max="360" value="42" oninput="updateRakingLight()">
-                    <span id="val-raking-angle" style="min-width:26px;">42°</span>
+                    <span id="val-raking-angle" style="min-width:22px;">42°</span>
                     <input type="range" class="range-slider" id="slider-raking-elev" min="10" max="85" value="38" oninput="updateRakingLight()">
-                    <span id="val-raking-elev" style="min-width:24px;">38°</span>
+                    <span id="val-raking-elev" style="min-width:20px;">38°</span>
                 </div>
 
                 <button type="button" class="btn-hud" onclick="resetCamera('front')">
-                    <i data-lucide="eye" style="width:13px;height:13px;"></i>
+                    <i data-lucide="eye" style="width:12px;height:12px;"></i>
                     <span data-i18n="btnFrontView">Front</span>
                 </button>
                 <button type="button" class="btn-hud" onclick="resetCamera('iso')">
-                    <i data-lucide="box" style="width:13px;height:13px;"></i>
+                    <i data-lucide="box" style="width:12px;height:12px;"></i>
                     <span data-i18n="btnIsoView">3D Iso</span>
                 </button>
                 <button type="button" class="btn-hud" id="btn-wireframe" onclick="toggleWireframe()">
-                    <i data-lucide="grid" style="width:13px;height:13px;"></i>
+                    <i data-lucide="grid" style="width:12px;height:12px;"></i>
                     <span data-i18n="btnWireframe">Wireframe</span>
                 </button>
                 <button type="button" class="btn-hud" id="btn-toggle-printbed" onclick="togglePrintBedVisualizer()" title="Show Virtual 3D Printer Build Plate & Live Fit Checker">
-                    <i data-lucide="printer" style="width:13px;height:13px;color:#34d399;"></i>
+                    <i data-lucide="printer" style="width:12px;height:12px;color:#34d399;"></i>
                     <span data-i18n="btnPrintBed">Print Bed</span>
                 </button>
-                <div id="printbed-bar" style="display:none;align-items:center;gap:4px;background:rgba(15,23,42,0.95);border:1px solid rgba(16,185,129,0.4);border-radius:8px;padding:2px 6px;">
-                    <select class="text-input" id="select-printbed-preset" style="font-size:0.66rem;padding:2px 5px;width:auto;" onchange="setPrintBedPreset(this.value)">
-                        <option value="bambu_180">A1 Mini (180×180)</option>
-                        <option value="ender_3">Ender 3 (220×220)</option>
-                        <option value="prusa_mk4">Prusa MK4 (250×220)</option>
-                        <option value="bambu_256" selected>X1C/P1S/A1 (256×256)</option>
-                        <option value="creality_300">K1 Max (300×300)</option>
-                    </select>
-                    <span id="badge-printbed-fit" style="font-size:0.65rem;font-weight:700;padding:2px 6px;border-radius:5px;border:1px solid rgba(16,185,129,0.45);color:#34d399;white-space:nowrap;">✅ Fits</span>
-                    <button type="button" class="btn-hud" id="btn-fit-to-bed" style="display:none;padding:2px 6px;font-size:0.65rem;background:rgba(245,158,11,0.25);border-color:#f59e0b;color:#fde68a;" onclick="fitModelToActivePrintBed()">
-                        <span data-i18n="btnFitBed">Fit Bed</span>
-                    </button>
-                </div>
             </div>
         </div>
 
@@ -1889,10 +1894,11 @@
             <!-- 1-Click Starter Packs -->
             <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
                 <span style="font-size:0.7rem;color:#94a3b8;font-weight:700;">⚡ Starter Packs:</span>
-                <button type="button" class="btn-top" style="padding:3px 7px;font-size:0.68rem;border-color:rgba(16,185,129,0.45);color:#6ee7b7;" onclick="applySpoolStarterPackUI('bambu_basic_8')">+ Bambu Basic (8)</button>
-                <button type="button" class="btn-top" style="padding:3px 7px;font-size:0.68rem;border-color:rgba(56,189,248,0.45);color:#bae6fd;" onclick="applySpoolStarterPackUI('sunlu_pla_6')">+ Sunlu PLA+ (6)</button>
-                <button type="button" class="btn-top" style="padding:3px 7px;font-size:0.68rem;border-color:rgba(192,132,252,0.45);color:#e9d5ff;" onclick="applySpoolStarterPackUI('polymaker_matte_6')">+ Polymaker Matte (6)</button>
-                <button type="button" class="btn-top" style="padding:3px 7px;font-size:0.68rem;border-color:rgba(245,158,11,0.45);color:#fde68a;" onclick="applySpoolStarterPackUI('cmyw_litho_4')">+ CMYW Litho (4)</button>
+                <button type="button" class="btn-top" style="padding:3px 7px;font-size:0.68rem;border-color:rgba(16,185,129,0.45);color:#6ee7b7;" onclick="applySpoolStarterPackUI('bambu_basic')">+ Bambu Basic (8)</button>
+                <button type="button" class="btn-top" style="padding:3px 7px;font-size:0.68rem;border-color:rgba(148,163,184,0.45);color:#e2e8f0;" onclick="applySpoolStarterPackUI('bambu_matte')">+ Bambu Matte (8)</button>
+                <button type="button" class="btn-top" style="padding:3px 7px;font-size:0.68rem;border-color:rgba(56,189,248,0.45);color:#bae6fd;" onclick="applySpoolStarterPackUI('sunlu_meta')">+ Sunlu PLA+ (6)</button>
+                <button type="button" class="btn-top" style="padding:3px 7px;font-size:0.68rem;border-color:rgba(192,132,252,0.45);color:#e9d5ff;" onclick="applySpoolStarterPackUI('polyterra')">+ PolyTerra (8)</button>
+                <button type="button" class="btn-top" style="padding:3px 7px;font-size:0.68rem;border-color:rgba(245,158,11,0.45);color:#fde68a;" onclick="applySpoolStarterPackUI('bambu_cmyk')">+ CMYW Litho (4)</button>
             </div>
 
             <!-- Search, Brand Filter & Owned Filter -->
