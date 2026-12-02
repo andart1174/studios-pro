@@ -106,7 +106,8 @@ let config = {
     autoSilkBevel: false,         // WORLD-FIRST Auto Silk/Gold Accent Bevel Top Layer
     quantizeOpticalPlanes: true,  // WYSIWYG preview snapped to physical slicer swap planes
     lightingPreset: 'gallery',    // 'gallery', 'museum', 'raking', 'lightbox', 'darkroom'
-    savePoopMode: true            // Solid Slot-0 baseplate & nozzle-aware island cleanup in Chromatic AMS
+    savePoopMode: true,           // Solid Slot-0 baseplate & nozzle-aware island cleanup in Chromatic AMS
+    curvedLedChannel: false       // v6.0 10mm Bottom COB LED Channel Lip for Curved Lamps
 };
 
 // ==========================================
@@ -424,26 +425,31 @@ const COMMERCIAL_FILAMENT_CATALOG = _CATALOG_RAW.map((item, idx) => {
 // Canonical alias preserved for full backward compatibility
 const REAL_FILAMENT_CATALOG = COMMERCIAL_FILAMENT_CATALOG;
 
-// 1-Click Community Starter Spool Packs (instant Spool Rack setup for new makers!)
+// 1-Click Community Starter Spool Packs (brand-scoped exact matches — ZERO cross-brand leakage!)
 const SPOOL_STARTER_PACKS = {
     bambu_basic: {
         label: 'Bambu Lab Basic 8-Pack',
+        brand: 'Bambu Lab',
         matches: ['PLA Basic Black', 'PLA Basic Jade White', 'PLA Basic Gray', 'PLA Basic Red', 'PLA Basic Orange', 'PLA Basic Yellow', 'PLA Basic Bambu Green', 'PLA Basic Blue']
     },
     bambu_matte: {
         label: 'Bambu Matte 8-Pack',
+        brand: 'Bambu Matte',
         matches: ['Matte Charcoal', 'Matte Ivory White', 'Matte Ash Gray', 'Matte Scarlet Red', 'Matte Mandarin Orange', 'Matte Lemon Yellow', 'Matte Grass Green', 'Matte Marine Blue']
     },
     bambu_cmyk: {
         label: 'Bambu CMYK Lithophane Bundle',
+        brand: 'Bambu CMYK',
         matches: ['CMYK Lithophane Cyan', 'CMYK Lithophane Magenta', 'CMYK Lithophane Yellow', 'CMYK Lithophane White']
     },
     polyterra: {
         label: 'Polymaker PolyTerra 8-Pack',
+        brand: 'Polymaker',
         matches: ['PolyTerra Charcoal Black', 'PolyTerra Cotton White', 'PolyTerra Fossil Grey', 'PolyTerra Lava Red', 'PolyTerra Sunrise Orange', 'PolyTerra Savanna Yellow', 'PolyTerra Forest Green', 'PolyTerra Sapphire Blue']
     },
     sunlu_meta: {
         label: 'Sunlu PLA+ / Meta 6-Pack',
+        brand: 'Sunlu',
         matches: ['PLA+ Black', 'PLA+ White', 'PLA+ Red', 'PLA+ Orange', 'PLA+ Yellow', 'PLA+ Blue']
     }
 };
@@ -459,9 +465,12 @@ function applySpoolStarterPack(packId) {
     const resolvedId = SPOOL_STARTER_PACKS[packId] ? packId : (aliasMap[packId] || packId);
     const pack = SPOOL_STARTER_PACKS[resolvedId];
     if (!pack) return 0;
+    const reqBrand = pack.brand ? pack.brand.toLowerCase() : '';
+    const matchSet = new Set(pack.matches.map(m => m.toLowerCase()));
     let added = 0;
     COMMERCIAL_FILAMENT_CATALOG.forEach(sp => {
-        if (pack.matches.some(m => sp.shortName.toLowerCase() === m.toLowerCase() || sp.name.toLowerCase().includes(m.toLowerCase()))) {
+        if (reqBrand && String(sp.brand || '').toLowerCase() !== reqBrand) return;
+        if (matchSet.has(String(sp.shortName || '').toLowerCase())) {
             if (!ownedSpoolIds.has(sp.id)) {
                 ownedSpoolIds.add(sp.id);
                 added++;
@@ -746,8 +755,12 @@ let frameMesh = null;
 let qr3DMesh = null;
 let printBedGroup = null;
 let crossSectionLineMesh = null;
+let swapLaserPlaneMesh = null;
 let triptychSideMeshes = [];
 let crossSectionClipPlane = null;
+let isolatedFilamentSlot = -1;
+let lastWorstDeltaEZone = null;
+const abProjectSnapshots = [null, null, null, null];
 let _splitPrevCameraState = null;
 let studioLights = [];
 let backlightLight = null;

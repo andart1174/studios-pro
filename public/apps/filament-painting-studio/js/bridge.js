@@ -65,6 +65,8 @@
                 console.error('[Bridge] Export action failed (credit not consumed):', err);
             })
             .finally(() => {
+                // Always clear single-use allowance flag so a failed export can never bypass quota later
+                if (!isPremiumUser && !window.isPremiumUser) isAllowed = false;
                 _exportInFlight = false;
             });
     }

@@ -580,15 +580,14 @@ select option,
 }
 
 .hud-card {
-    background: rgba(15, 23, 42, 0.88);
-    backdrop-filter: blur(12px);
+    background: rgba(11, 17, 32, 0.94);
     border: 1px solid var(--border-panel);
     border-radius: 8px;
     padding: 7px 11px;
     font-size: 0.76rem;
     color: var(--text-sub);
     pointer-events: auto;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
 }
 
 .hud-card strong {
@@ -601,8 +600,7 @@ select option,
     bottom: 54px;
     left: 50%;
     transform: translateX(-50%);
-    background: rgba(15, 23, 42, 0.92);
-    backdrop-filter: blur(14px);
+    background: rgba(11, 17, 32, 0.95);
     border: 1px solid var(--border-panel);
     border-radius: 30px;
     padding: 5px 14px;
@@ -672,9 +670,8 @@ select option,
 }
 
 .btn-hud {
-    background: rgba(15, 23, 42, 0.92);
-    backdrop-filter: blur(12px);
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(11, 17, 32, 0.94);
+    border: 1px solid rgba(255, 255, 255, 0.15);
     color: #fff;
     padding: 4px 7px;
     border-radius: 7px;
@@ -900,8 +897,7 @@ select option,
     transform: translateX(-50%);
     display: flex;
     gap: 4px;
-    background: rgba(15, 23, 42, 0.92);
-    backdrop-filter: blur(14px);
+    background: rgba(11, 17, 32, 0.95);
     padding: 4px;
     border-radius: 30px;
     border: 1px solid var(--border-panel);
@@ -1295,10 +1291,9 @@ select option,
     font-size: 0.69rem;
     font-weight: 800;
     letter-spacing: 0.4px;
-    background: rgba(15, 23, 42, 0.92);
+    background: rgba(11, 17, 32, 0.94);
     border: 1px solid rgba(56, 189, 248, 0.45);
     color: #f8fafc;
-    backdrop-filter: blur(8px);
     box-shadow: 0 4px 14px rgba(0,0,0,0.5);
     z-index: 22;
 }
@@ -1817,8 +1812,7 @@ body.workspace-quick .quick-step-badge {
     right: 14px;
     width: 340px;
     max-width: calc(100% - 28px);
-    background: rgba(10, 15, 26, 0.94);
-    backdrop-filter: blur(14px);
+    background: rgba(10, 15, 26, 0.96);
     border: 1px solid rgba(56, 189, 248, 0.45);
     border-radius: 12px;
     padding: 10px 12px;

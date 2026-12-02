@@ -232,7 +232,20 @@ function rebuildNightRevealBuffer(w, h) {
     c.width = w;
     c.height = h;
     const ctx = c.getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(nightRevealImage, 0, 0, w, h);
+    // Center cover-fit preserving natural aspect ratio (ZERO vertical/horizontal stretching!)
+    const nw = nightRevealImage.naturalWidth || nightRevealImage.width || 1;
+    const nh = nightRevealImage.naturalHeight || nightRevealImage.height || 1;
+    const srcRatio = nw / nh;
+    const dstRatio = w / h;
+    let sx = 0, sy = 0, sw = nw, sh = nh;
+    if (srcRatio > dstRatio) {
+        sw = nh * dstRatio;
+        sx = (nw - sw) * 0.5;
+    } else if (srcRatio < dstRatio) {
+        sh = nw / dstRatio;
+        sy = (nh - sh) * 0.5;
+    }
+    ctx.drawImage(nightRevealImage, sx, sy, sw, sh, 0, 0, w, h);
     const px = ctx.getImageData(0, 0, w, h).data;
     const out = new Float32Array(w * h);
     for (let i = 0; i < w * h; i++) {
@@ -249,6 +262,8 @@ function clearNightRevealImage() {
     nightRevealImage = null;
     nightRevealLumBuffer = null;
     config.dualRevealEnabled = false;
+    const chk = document.getElementById('chk-dual-reveal');
+    if (chk) chk.checked = false;
     const badge = document.getElementById('dual-reveal-status');
     if (badge) badge.style.display = 'none';
     const clrBtn = document.getElementById('btn-clear-dual-reveal');
@@ -442,44 +457,69 @@ function computeCMYWBacklitColor(r, g, b, thicknessMm = 1.2, maxReliefZ = 2.4, k
 // ==========================================
 function computeCameraTDFromSamples(stepLuminances, stepThicknessesMm, bareScreenRefLum = null) {
     if (!Array.isArray(stepLuminances) || stepLuminances.length < 4) {
-        return { td: 2.0, r2: 0, reversed: false, error: 'Insufficient samples' };
+        return { td: 2.0, k: 2.303, r2: 0, reversed: false, wasReversed: false, a: 0, b: 1, error: 'Insufficient samples' };
     }
     const n = stepLuminances.length;
     const zs = stepThicknessesMm || stepLuminances.map((_, i) => 0.20 * (i + 1));
 
-    // Auto-detect reversed click order (when first quarter is darker than last quarter)
+    // Auto-detect reversed click order using relative threshold (works even on opaque black TD=0.3mm spools!)
     let reversed = false;
     let lums = stepLuminances.slice();
+    const minL = Math.min(...lums);
+    const maxL = Math.max(...lums);
+    const spanL = Math.max(1e-5, maxL - minL);
     const headAvg = (lums[0] + lums[1]) * 0.5;
     const tailAvg = (lums[n - 1] + lums[n - 2]) * 0.5;
-    if (headAvg < tailAvg - 0.015) {
+    const revThresh = Math.max(0.001, spanL * 0.15);
+    if (headAvg < tailAvg - revThresh) {
         lums.reverse();
         reversed = true;
     }
 
-    // Undo smartphone JPEG gamma/HDR compression using linear scale (+ optional bare-screen 0.00mm reference)
-    const refTop = (typeof bareScreenRefLum === 'number' && bareScreenRefLum > 0.05) ? bareScreenRefLum : Math.max(...lums);
-    const iMin = Math.min(...lums);
+    // Physical HDR-safe normalization:
+    // - If bareScreenRefLum is provided, down-weight camera-clipped thin steps (>= 97% of bare white screen)
+    // - Only add the (z=0.00, y=1.0) white-screen anchor for near-neutral/translucent spools (maxL / bareScreenRefLum >= 0.78)
+    //   because saturated colored filaments (red/orange/blue) attenuate non-transmitting RGB channels immediately at z=0+!
+    const hasValidBareRef = (typeof bareScreenRefLum === 'number' && Number.isFinite(bareScreenRefLum) && bareScreenRefLum > maxL * 1.01);
+    const useZeroAnchor = hasValidBareRef && (maxL / bareScreenRefLum >= 0.78);
+    const refTop = useZeroAnchor ? bareScreenRefLum : maxL;
+    const iMin = minL;
     const range = Math.max(1e-4, refTop - iMin);
-    const normY = lums.map(v => Math.max(0, Math.min(1.2, (v - iMin) / range)));
+    const normY = lums.map(v => Math.max(0, Math.min(1.05, (v - iMin) / range)));
+    const stepWeights = lums.map(v => (hasValidBareRef && v >= bareScreenRefLum * 0.97) ? 0.15 : 1.0);
 
     const evalSSE = (k) => {
         let s1 = 0, sx = 0, sxx = 0, sy = 0, sxy = 0;
         for (let i = 0; i < n; i++) {
+            const wi = stepWeights[i];
             const x = Math.exp(-k * zs[i]);
             const y = normY[i];
-            s1 += 1; sx += x; sxx += x * x; sy += y; sxy += x * y;
+            s1 += wi; sx += wi * x; sxx += wi * x * x; sy += wi * y; sxy += wi * x * y;
+        }
+        // Weighted anchor at z=0.00 (x=1, y=1) for translucent / white spools where bare screen == I(0+)
+        if (useZeroAnchor) {
+            const w0 = 1.5;
+            s1 += w0; sx += w0; sxx += w0; sy += w0; sxy += w0;
         }
         const det = s1 * sxx - sx * sx;
         if (Math.abs(det) < 1e-10) return { sse: 1e9, a: 0, b: 1 };
-        const a = (sxx * sy - sx * sxy) / det;
-        const b = (s1 * sxy - sx * sy) / det;
+        let a = (sxx * sy - sx * sxy) / det;
+        let b = (s1 * sxy - sx * sy) / det;
+        // Clamp ambient floor a into physical [0, 0.25] so phone highlight clipping cannot explode TD!
+        if (a < 0 || a > 0.25) {
+            a = Math.max(0, Math.min(0.25, a));
+            b = sxx > 1e-10 ? (sxy - a * sx) / sxx : 1.0;
+        }
         if (b < 0.05) return { sse: 1e9, a, b };
         let sse = 0;
         for (let i = 0; i < n; i++) {
             const pred = a + b * Math.exp(-k * zs[i]);
             const d = normY[i] - pred;
-            sse += d * d;
+            sse += stepWeights[i] * d * d;
+        }
+        if (useZeroAnchor) {
+            const d0 = 1.0 - (a + b);
+            sse += 1.5 * d0 * d0;
         }
         return { sse, a, b };
     };
@@ -500,15 +540,19 @@ function computeCameraTDFromSamples(stepLuminances, stepThicknessesMm, bareScree
     bestK = (lo + hi) * 0.5;
     bestFit = evalSSE(bestK);
 
+    // Compute R² strictly against the n measured steps (never inflated by synthetic anchor)
     let meanY = 0;
     for (let i = 0; i < n; i++) meanY += normY[i];
     meanY /= n;
-    let sst = 0;
+    let sst = 0, sseMeas = 0;
     for (let i = 0; i < n; i++) {
         const d = normY[i] - meanY;
         sst += d * d;
+        const pred = bestFit.a + bestFit.b * Math.exp(-bestK * zs[i]);
+        const e = normY[i] - pred;
+        sseMeas += e * e;
     }
-    const r2 = sst > 1e-6 ? Math.max(0, Math.min(1, 1 - bestFit.sse / sst)) : 0;
+    const r2 = sst > 1e-6 ? Math.max(0, Math.min(1, 1 - sseMeas / sst)) : 0;
     const rawTd = Math.log(100) / bestK;
     const td = Math.round(Math.max(0.2, Math.min(16.0, rawTd)) * 10) / 10;
 
@@ -516,9 +560,15 @@ function computeCameraTDFromSamples(stepLuminances, stepThicknessesMm, bareScree
         td,
         k: Math.round(bestK * 1000) / 1000,
         r2: Math.round(r2 * 1000) / 1000,
+        a: bestFit.a,
+        b: bestFit.b,
+        i0: refTop,
+        iInf: iMin,
         reversed,
+        wasReversed: reversed,
+        usedBareRef: hasValidBareRef,
         measuredNorm: normY,
-        predictedCurve: zs.map(z => Math.max(0, Math.min(1, bestFit.a + bestFit.b * Math.exp(-bestK * z))))
+        predictedCurve: zs.map(z => Math.max(0, Math.min(1.05, bestFit.a + bestFit.b * Math.exp(-bestK * z))))
     };
 }
 
@@ -1308,12 +1358,22 @@ function toggleFlipY() {
 function resetOrientation() {
     if (isDrawingTemplateActive) return;
     if (typeof pushHistoryState === 'function') pushHistoryState();
+    const wasRot90 = ((config.rotation || 0) % 180 !== 0);
     config.rotation = 0;
     config.flipX = false;
     config.flipY = false;
     config.cropZoom = 1.0;
     config.cropPanX = 0.0;
     config.cropPanY = 0.0;
+    if (wasRot90 && config.aspectPreset === 'auto') {
+        const tmp = config.width;
+        config.width = config.height;
+        config.height = tmp;
+        const inW = document.getElementById('input-width');
+        const inH = document.getElementById('input-height');
+        if (inW) inW.value = config.width;
+        if (inH) inH.value = config.height;
+    }
     syncCropSlidersUI();
     processSourceImage(false, true);
     if (typeof render2DEditorPreview === 'function' && centerViewMode === '2d') render2DEditorPreview();
@@ -1342,9 +1402,13 @@ function updateTopographyOptions() {
     const topoEl = document.getElementById('select-topography');
     const shapeEl = document.getElementById('select-outline-shape');
     const bgEl = document.getElementById('select-bg-mode');
+    const ledChEl = document.getElementById('chk-curved-led-channel');
     if (topoEl) config.topography = topoEl.value;
     if (shapeEl) config.outlineShape = shapeEl.value;
     if (bgEl) config.bgMode = bgEl.value;
+    if (ledChEl) config.curvedLedChannel = !!ledChEl.checked;
+    const ledWrap = document.getElementById('curved-led-channel-wrap');
+    if (ledWrap) ledWrap.style.display = (config.topography && config.topography !== 'flat') ? 'block' : 'none';
 
     // Reposition backlight dynamically if Lightbox mode is active
     if (typeof applyLightboxKelvinToScene === 'function' && isLightbox) {

@@ -481,10 +481,138 @@ check('index.html loads js/optical-core.js BEFORE js/catalog-td.js', () => {
     assert(idxOpt > 0 && idxCat > 0 && idxOpt < idxCat, `Wrong script order: optical-core=${idxOpt}, catalog-td=${idxCat}`);
 });
 
-check('Every data-i18n key in index.html exists in BOTH EN and FR', () => {
-    const matches = [...html.matchAll(/data-i18n="([^"]+)"/g)].map(m => m[1]);
+check('Every data-i18n, data-i18n-placeholder & data-i18n-title key in index.html exists in BOTH EN and FR', () => {
+    const matches = [
+        ...[...html.matchAll(/data-i18n="([^"]+)"/g)].map(m => m[1]),
+        ...[...html.matchAll(/data-i18n-placeholder="([^"]+)"/g)].map(m => m[1]),
+        ...[...html.matchAll(/data-i18n-title="([^"]+)"/g)].map(m => m[1])
+    ];
     const missing = [...new Set(matches)].filter(k => !(k in i18nData.en) || !(k in i18nData.fr));
-    assert(missing.length === 0, `Orphan data-i18n keys in index.html: ${missing.join(', ')}`);
+    assert(missing.length === 0, `Orphan i18n keys in index.html: ${missing.join(', ')}`);
+});
+
+// =========================================================
+// 7. v6.0 APEX EDITION & REGRESSION GUARD CHECKS
+// =========================================================
+console.log('\n7) v6.0 Apex Edition & Critical Regression Guards');
+
+check('60 FPS WebGL loop guards single-RAF (_inAnimate + scheduleAnimate3D) & zero WebGL HUD blur', () => {
+    const engSrc = fs.readFileSync(path.join(STUDIO_DIR, 'js/engine-3d.js'), 'utf8');
+    const cssSrc = fs.readFileSync(path.join(STUDIO_DIR, 'css/studio.css'), 'utf8');
+    assert(engSrc.includes('function scheduleAnimate3D') && engSrc.includes('_inAnimate = true'), 'Missing single-RAF _inAnimate / scheduleAnimate3D guard');
+    assert(engSrc.includes('function getActiveClippingPlanes') && engSrc.includes('renderer.localClippingEnabled'), 'Missing dynamic Early-Z localClippingEnabled toggle');
+    assert(!/\.hud-card\s*\{[^}]*backdrop-filter\s*:\s*blur/i.test(cssSrc), 'Found expensive backdrop-filter blur on .hud-card');
+    assert(!/\.viewport-mode-tabs\s*\{[^}]*backdrop-filter\s*:\s*blur/i.test(cssSrc), 'Found expensive backdrop-filter blur on .viewport-mode-tabs');
+});
+
+check('Camera TD v3 solver fits thin->thick, reversed thick->thin (±0.15mm), neutral HDR & colored HDR', () => {
+    const steps = [0.08, 0.16, 0.24, 0.32, 0.40, 0.48, 0.64, 0.80, 0.96, 1.12, 1.28, 1.52, 1.76, 2.00, 2.40, 2.80, 3.20, 3.76, 4.40, 5.04];
+    const trueTD = 2.5;
+    const k = Math.log(100) / trueTD;
+    const fwd = steps.map(z => 0.03 + 0.95 * Math.exp(-k * z));
+    const rev = [...fwd].reverse();
+    const colored = steps.map(z => 0.02 + 0.62 * Math.exp(-k * z)); // colored orange spool on 0.98 white screen
+    const fitFwd = sandbox.computeCameraTDFromSamples(fwd, steps, 0.98);
+    const fitRev = sandbox.computeCameraTDFromSamples(rev, steps, 0.98);
+    const fitCol = sandbox.computeCameraTDFromSamples(colored, steps, 0.98);
+    assert(Math.abs(fitFwd.td - trueTD) <= 0.15, `Forward TD drift: got ${fitFwd.td}, expected ${trueTD}`);
+    assert(fitFwd.usedBareRef === true, 'Expected bareScreenRefLum HDR anchor to be active');
+    assert(Math.abs(fitRev.td - trueTD) <= 0.15, `Reversed TD drift: got ${fitRev.td}, expected ${trueTD}`);
+    assert(fitRev.reversed === true && fitRev.wasReversed === true, 'Expected reversed & wasReversed flags to both be true');
+    assert(Math.abs(fitCol.td - trueTD) <= 0.15, `Colored spool HDR TD drift: got ${fitCol.td}, expected ${trueTD}`);
+});
+
+check('CMYW 4-slab generator returns finite positive thicknesses with zero NaN', () => {
+    const s = sandbox.OpticalCore.computeCMYWSlabThicknesses(220, 95, 40, 0.60, 2.40, 0.08);
+    ['tC', 'tM', 'tY', 'tW', 'z1', 'z2', 'z3', 'zTop'].forEach(k => {
+        assert(typeof s[k] === 'number' && Number.isFinite(s[k]) && s[k] >= 0, `Invalid CMYW field ${k}=${s[k]}`);
+    });
+    assert(s.zTop >= 0.40, `Expected zTop >= 0.40, got ${s.zTop}`);
+});
+
+check('Spool Starter Packs strictly isolate brands (Sunlu=6, Bambu Matte=8, Bambu Basic=8)', () => {
+    const checkPack = (id, expectedCount, expectedBrand) => {
+        const res = vm.runInContext(`(() => {
+            ownedSpoolIds.clear();
+            const added = applySpoolStarterPack(${JSON.stringify(id)});
+            const owned = getOwnedSpools();
+            return { added, count: owned.length, brands: owned.map(s => s.brand), names: owned.map(s => s.name) };
+        })()`, sandbox);
+        assert(res.added === expectedCount && res.count === expectedCount, `Pack ${id}: expected ${expectedCount}, got added=${res.added}, owned=${res.count}`);
+        for (let i = 0; i < res.brands.length; i++) {
+            assert(res.brands[i] === expectedBrand, `Pack ${id} leaked wrong brand: ${res.brands[i]} (${res.names[i]})`);
+        }
+    };
+    checkPack('sunlu_meta', 6, 'Sunlu');
+    checkPack('bambu_matte', 8, 'Bambu Matte');
+    checkPack('bambu_basic', 8, 'Bambu Lab');
+    vm.runInContext('ownedSpoolIds.clear();', sandbox);
+});
+
+check('Snap-On Decorative Frame Rail STL has strictly positive signed volume & valid header', () => {
+    const blob = sandbox.generateSnapOnFrameRailSTL({ width: 140, height: 140 });
+    const ab = blob._parts && blob._parts[0];
+    assert(ab instanceof ArrayBuffer, 'Expected ArrayBuffer in Snap-On Frame STL blob');
+    const view = new DataView(ab);
+    const triCount = view.getUint32(80, true);
+    assert(triCount >= 96, `Expected >=96 triangles for Snap-On Frame, got ${triCount}`);
+    let vol6 = 0;
+    for (let i = 0; i < triCount; i++) {
+        const o = 84 + i * 50;
+        const ax = view.getFloat32(o + 12, true), ay = view.getFloat32(o + 16, true), az = view.getFloat32(o + 20, true);
+        const bx = view.getFloat32(o + 24, true), by = view.getFloat32(o + 28, true), bz = view.getFloat32(o + 32, true);
+        const cx = view.getFloat32(o + 36, true), cy = view.getFloat32(o + 40, true), cz = view.getFloat32(o + 44, true);
+        vol6 += ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx);
+    }
+    assert(vol6 / 6 > 1000, `Snap-On Frame signed volume invalid: ${(vol6 / 6).toFixed(1)} mm3`);
+});
+
+check('Curved Lamp 10mm COB LED Channel has strictly positive signed volume across Arc/Half-Cyl/Cylinder', () => {
+    for (const topo of ['arc', 'half_cyl', 'cylinder']) {
+        for (const zUp of [false, true]) {
+            const tris = sandbox.buildCurvedLedChannelTris(140, 140, 0.80, topo, zUp);
+            assert(tris.length > 200, `Expected >200 tris for ${topo} LED channel`);
+            let vol6 = 0;
+            for (const [a, b, c] of tris) {
+                vol6 += a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0]);
+            }
+            assert(vol6 / 6 > 100, `Negative/tiny signed volume on ${topo} (zUp=${zUp}): ${(vol6 / 6).toFixed(1)} mm3`);
+        }
+    }
+});
+
+check('4-Slot AMS Reuse Planner generates exact M400 U1 swaps for 6 stratified colors', () => {
+    const plan = vm.runInContext(`(() => {
+        const savedMode = config.colorMode;
+        const savedFils = filaments;
+        try {
+            config.colorMode = 'stratified';
+            filaments = [
+                { name: 'Black', color: '#111111', td: 0.6, startPct: 0.00 },
+                { name: 'Navy', color: '#1e3a8a', td: 1.5, startPct: 0.16 },
+                { name: 'Red', color: '#dc2626', td: 3.0, startPct: 0.34 },
+                { name: 'Orange', color: '#f97316', td: 4.0, startPct: 0.52 },
+                { name: 'Yellow', color: '#facc15', td: 5.0, startPct: 0.72 },
+                { name: 'White', color: '#ffffff', td: 5.5, startPct: 0.88 }
+            ];
+            return computeFourSlotAmsPlan([]);
+        } finally {
+            config.colorMode = savedMode;
+            filaments = savedFils;
+        }
+    })()`, sandbox);
+    assert(plan.active === true && plan.swaps.length === 2, `Expected 2 AMS reuse swaps, got ${plan.swaps.length}`);
+    assert(plan.swaps[0].amsBay === 1 && plan.swaps[1].amsBay === 2, 'Expected sequential bay reuse #1 and #2');
+});
+
+check('AI Missing Spool Recommender always supplies finite gainDeltaE (zero TypeError crash)', () => {
+    const samples = Array.from({ length: 40 }, () => ({ r: 22, g: 163, b: 74, lum: 0.52, lab: sandbox.OpticalCore.rgbToLab(22, 163, 74) }));
+    const cur = [
+        { name: 'Black', color: '#111111', td: 0.6, startPct: 0 },
+        { name: 'White', color: '#ffffff', td: 5.0, startPct: 0.7 }
+    ];
+    const rec = sandbox.OpticalCore.recommendMissingSpool(samples, cur, sandbox.getAllAvailableSpools(), { colorMode: 'chromatic', baseZ: 0.6, maxReliefZ: 2.4 });
+    assert(rec && rec.spool && Number.isFinite(rec.gainDeltaE) && rec.gainDeltaE > 0, `Expected finite positive gainDeltaE, got ${JSON.stringify(rec)}`);
 });
 
 check('All inline onclick/onchange/oninput function calls in index.html exist in JS modules', () => {

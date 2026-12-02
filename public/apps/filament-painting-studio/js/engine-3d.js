@@ -10,18 +10,26 @@ let _is3DMeshDirty = false;
 let _needsRender3D = true;
 let _dampingFramesLeft = 0;
 let _isOrbitInteracting = false;
+let _isTurntableActive = false;
+let _inAnimate = false;
+let _lastClippingActive = false;
 let _studioEnvRT = null;
 let _cachedMetricsFrameId = -1;
 let _metricsGeneration = 0;
 let _cachedPrintMetrics = null;
 let _splitOrientedCache = { key: '', canvas: null };
 
+function scheduleAnimate3D() {
+    if (_rafAnimId || _inAnimate) return;
+    if (typeof requestAnimationFrame !== 'undefined' && renderer && scene && camera) {
+        _rafAnimId = requestAnimationFrame(animate);
+    }
+}
+
 function requestRender3D(extraFrames = 2) {
     _needsRender3D = true;
     _dampingFramesLeft = Math.max(_dampingFramesLeft, extraFrames);
-    if (!_rafAnimId && typeof requestAnimationFrame !== 'undefined' && renderer && scene && camera) {
-        _rafAnimId = requestAnimationFrame(animate);
-    }
+    scheduleAnimate3D();
 }
 
 function requestMeshUpdate(forceImmediate = false) {
@@ -131,8 +139,10 @@ function applyLightingPreset(presetKey, silent = false) {
     if (vEl) vEl.innerText = config.rakingLightElevation + '°';
     updateRakingLightPosition();
 
-    if (backlightLight) {
+    if (backlightLight && scene) {
         backlightLight.intensity = isLightbox ? 2.4 : 0;
+        if (isLightbox && !backlightLight.parent) scene.add(backlightLight);
+        else if (!isLightbox && backlightLight.parent) scene.remove(backlightLight);
         applyLightboxKelvinToScene();
     }
     if (prevBacklit !== isLightbox) generate3DReliefMesh();
@@ -180,9 +190,25 @@ function updateRakingLight() {
 
 function getActiveClippingPlanes() {
     const planes = [];
-    if (clipPlane) planes.push(clipPlane);
-    if (crossSectionClipPlane) planes.push(crossSectionClipPlane);
+    if (isSlicerSimulationActive && clipPlane) planes.push(clipPlane);
+    if (config.crossSectionActive && crossSectionClipPlane) planes.push(crossSectionClipPlane);
     return planes;
+}
+
+function syncSceneClippingPlanes() {
+    const planes = getActiveClippingPlanes();
+    const isActive = planes.length > 0;
+    if (renderer) renderer.localClippingEnabled = isActive;
+    const stateChanged = (isActive !== _lastClippingActive);
+    _lastClippingActive = isActive;
+    [reliefMesh, frameMesh, qr3DMesh].forEach(m => {
+        if (!m || !m.material) return;
+        const mats = Array.isArray(m.material) ? m.material : [m.material];
+        mats.forEach(mat => {
+            mat.clippingPlanes = planes;
+            if (stateChanged) mat.needsUpdate = true;
+        });
+    });
 }
 
 function disposeSceneMeshes() {
@@ -218,6 +244,12 @@ function disposeSceneMeshes() {
     frameMesh = null;
     qr3DMesh = null;
     crossSectionLineMesh = null;
+    if (typeof swapLaserPlaneMesh !== 'undefined' && swapLaserPlaneMesh) {
+        if (scene) scene.remove(swapLaserPlaneMesh);
+        if (swapLaserPlaneMesh.geometry) swapLaserPlaneMesh.geometry.dispose();
+        if (swapLaserPlaneMesh.material) swapLaserPlaneMesh.material.dispose();
+        swapLaserPlaneMesh = null;
+    }
     printBedGroup = null;
 }
 
@@ -272,7 +304,8 @@ function init3D() {
     });
     renderer.setSize(cw, ch, false);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-    renderer.localClippingEnabled = true;
+    _lastClippingActive = !!(isSlicerSimulationActive || config.crossSectionActive);
+    renderer.localClippingEnabled = _lastClippingActive;
     // Physically accurate linear PBR lighting -> sRGB output!
     if (typeof THREE.sRGBEncoding !== 'undefined') renderer.outputEncoding = THREE.sRGBEncoding;
     if (typeof THREE.ACESFilmicToneMapping !== 'undefined') {
@@ -291,10 +324,10 @@ function init3D() {
 
     controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
-    controls.dampingFactor = 0.18;
-    controls.rotateSpeed = 1.15;
-    controls.zoomSpeed = 1.25;
-    controls.panSpeed = 1.10;
+    controls.dampingFactor = 0.09;
+    controls.rotateSpeed = 0.85;
+    controls.zoomSpeed = 1.05;
+    controls.panSpeed = 0.90;
     controls.screenSpacePanning = true;
     controls.maxDistance = 1200;
     controls.minDistance = 28;
@@ -303,16 +336,17 @@ function init3D() {
 
     controls.addEventListener('start', () => {
         _isOrbitInteracting = true;
-        requestRender3D(12);
+        if (!_inAnimate) requestRender3D(4);
     });
     controls.addEventListener('end', () => {
         _isOrbitInteracting = false;
-        requestRender3D(24);
+        if (!_inAnimate) requestRender3D(8);
     });
 
     let _splitSyncRaf = null;
     controls.addEventListener('change', () => {
-        requestRender3D(12);
+        // Never spawn a second RAF when 'change' fires synchronously inside animate() -> controls.update()!
+        if (!_inAnimate) requestRender3D(6);
         if (!isSplitCompareMode) return;
         if (_splitSyncRaf) return;
         _splitSyncRaf = requestAnimationFrame(() => {
@@ -345,9 +379,9 @@ function init3D() {
     scene.add(rearLight);
     studioLights.push(rearLight);
 
-    backlightLight = new THREE.PointLight(0xffecd2, 0, 320);
+    backlightLight = new THREE.PointLight(0xffecd2, isLightbox ? 2.4 : 0, 320);
     backlightLight.position.set(0, 0, -35);
-    scene.add(backlightLight);
+    if (isLightbox) scene.add(backlightLight);
 
     if (!canvas._spListenersAttached) {
         canvas._spListenersAttached = true;
@@ -370,9 +404,9 @@ function init3D() {
             vpDownY = e.clientY;
             vpDownBtn = e.button;
             _isOrbitInteracting = true;
-            requestRender3D(12);
+            requestRender3D(4);
         });
-        canvas.addEventListener('wheel', () => requestRender3D(24), { passive: true });
+        canvas.addEventListener('wheel', () => requestRender3D(12), { passive: true });
 
         canvas.addEventListener('pointerup', (e) => {
             if (e.isPrimary === false || vpDownBtn !== 0 || e.button !== 0) return;
@@ -455,14 +489,14 @@ function init3D() {
     if (!window._spResizeAttached) {
         window._spResizeAttached = true;
         window.addEventListener('resize', onWindowResize, false);
-        // Keep OrbitControls damping alive continuously during pointer drag/touch (fixes mid-drag freeze!)
+        // Keep OrbitControls damping alive continuously during pointer drag/touch (single-RAF guarded!)
         window.addEventListener('pointermove', () => {
-            if (_isOrbitInteracting) requestRender3D(6);
+            if (_isOrbitInteracting) requestRender3D(2);
         }, { passive: true });
         const releaseOrbitDrag = () => {
             if (_isOrbitInteracting) {
                 _isOrbitInteracting = false;
-                requestRender3D(20);
+                requestRender3D(8);
             }
         };
         window.addEventListener('pointerup', releaseOrbitDrag, { passive: true });
@@ -476,7 +510,7 @@ function init3D() {
     }
 
     applyLightboxKelvinToScene();
-    requestRender3D(8);
+    requestRender3D(4);
 }
 
 function onWindowResize() {
@@ -495,20 +529,47 @@ function onWindowResize() {
     }
 }
 
-// Smart On-Demand GPU Render Loop (0% idle GPU drain on laptops/phones, silky 60fps during orbit/damping!)
-function animate() {
+// Strict Single-RAF On-Demand GPU Render Loop (0% idle GPU drain, 0 RAF fork-bombing, silky 60fps orbit!)
+function animate(nowMs) {
     _rafAnimId = null;
     if (typeof _isRecordingTimelapse !== 'undefined' && _isRecordingTimelapse) return;
     if (centerViewMode === '2d' || !renderer || !scene || !camera) return;
 
-    const moved = controls ? controls.update() : false;
-    if (_needsRender3D || moved || _isOrbitInteracting || _dampingFramesLeft > 0) {
-        _needsRender3D = false;
-        if (_dampingFramesLeft > 0) _dampingFramesLeft--;
-        renderer.render(scene, camera);
-        if (moved || _isOrbitInteracting || _dampingFramesLeft > 0) {
-            _rafAnimId = requestAnimationFrame(animate);
+    _inAnimate = true;
+    let moved = false;
+    try {
+        if (_isTurntableActive && !_isOrbitInteracting && camera && controls) {
+            const t = (nowMs || performance.now()) * 0.00075;
+            const target = controls.target;
+            const dist = Math.max(120, camera.position.distanceTo(target));
+            const az = Math.sin(t) * 0.34;
+            const elev = (config.topography && config.topography !== 'flat') ? 0.16 : -0.44;
+            camera.position.set(
+                target.x + Math.sin(az) * Math.cos(elev) * dist,
+                target.y + Math.sin(elev) * dist,
+                target.z + Math.cos(az) * Math.cos(elev) * dist
+            );
+            camera.lookAt(target);
+            if (keyStudioLight) {
+                const lAz = ((42 + Math.sin(t * 1.4) * 32) * Math.PI) / 180;
+                const lEl = (36 * Math.PI) / 180;
+                const xy = Math.cos(lEl) * 260;
+                keyStudioLight.position.set(Math.cos(lAz) * xy, Math.sin(lAz) * xy, Math.sin(lEl) * 260);
+            }
+            _needsRender3D = true;
         }
+        moved = controls ? controls.update() : false;
+        if (_needsRender3D || moved || _isOrbitInteracting || _isTurntableActive || _dampingFramesLeft > 0) {
+            _needsRender3D = false;
+            if (_dampingFramesLeft > 0) _dampingFramesLeft--;
+            renderer.render(scene, camera);
+        }
+    } finally {
+        _inAnimate = false;
+    }
+
+    if (moved || _isOrbitInteracting || _isTurntableActive || _dampingFramesLeft > 0) {
+        scheduleAnimate3D();
     }
 }
 
@@ -578,6 +639,8 @@ function clearDiagnosticModes(exceptMode = null) {
         config.deltaEHeatmap = false;
         const b = document.getElementById('btn-deltae-heatmap');
         if (b) b.classList.remove('active');
+        const docBar = document.getElementById('deltae-doctor-bar');
+        if (docBar) docBar.style.display = 'none';
     }
 }
 
@@ -715,7 +778,15 @@ function diagnosePixelDeltaE(px, py) {
 
     let zVal = baseZ + lum * (maxZ - baseZ);
     let simRgb;
-    if (config.colorMode === 'stratified') {
+    if (config.colorMode === 'cmyw') {
+        const kelvinHex = KELVIN_HEX_MAP[config.lightboxKelvin || 4000] || 0xfff4e0;
+        const ch = computeCMYWChannels(r, g, b);
+        zVal = baseZ + (1.0 - Math.pow(ch.lum, 0.72)) * Math.max(0.08, maxZ - baseZ);
+        simRgb = computeCMYWBacklitColor(r, g, b, Math.max(0.1, zVal), maxZ, kelvinHex);
+    } else if (config.colorMode === 'luminance') {
+        const gVal = Math.round(lum * 255);
+        simRgb = [gVal, gVal, gVal];
+    } else if (config.colorMode === 'stratified') {
         if (config.colorMatchStratified && typeof OpticalCore !== 'undefined') {
             const lut = OpticalCore.buildOpticalStackLUT(baseZ, maxZ, sortedTD, blend, config.opticalModel || 'kubelka_munk', {
                 firstLayerHeight: config.firstLayerHeight || 0.20,
@@ -1039,7 +1110,8 @@ function renderSplitCompareSource() {
     const scaleCap = Math.min(1, 1024 / Math.max(imgNatW, imgNatH));
     const srcW = Math.max(1, Math.round((isRot90 ? imgNatH : imgNatW) * scaleCap));
     const srcH = Math.max(1, Math.round((isRot90 ? imgNatW : imgNatH) * scaleCap));
-    const cacheKey = `${imgNatW}x${imgNatH}_${config.rotation || 0}_${!!config.flipX}_${!!config.flipY}_${sourceImage ? sourceImage.src.length : 0}`;
+    const uploadSeq = (typeof _uploadRequestSeq !== 'undefined') ? _uploadRequestSeq : 0;
+    const cacheKey = `${uploadSeq}_${imgNatW}x${imgNatH}_${config.rotation || 0}_${!!config.flipX}_${!!config.flipY}_${sourceImage ? sourceImage.src.length : 0}`;
 
     let oriented = _splitOrientedCache.canvas;
     if (_splitOrientedCache.key !== cacheKey || !oriented) {
@@ -1209,7 +1281,11 @@ function toggleOpticalModel() {
     updateColorMatchBadge();
 }
 
+let _preCMYWPaletteBackup = null;
+let _preCMYWLightingBackup = null;
+
 function updateColorMode() {
+    const prevMode = config.colorMode || 'chromatic';
     const el = document.getElementById('select-color-mode');
     if (el) config.colorMode = el.value;
 
@@ -1224,16 +1300,31 @@ function updateColorMode() {
         modeBadge.innerText = map[config.colorMode] || 'Bambu AMS CAD';
     }
 
-    if (config.colorMode === 'cmyw') {
+    if (config.colorMode === 'cmyw' && prevMode !== 'cmyw') {
+        _preCMYWPaletteBackup = filaments.map(f => ({ ...f }));
+        _preCMYWLightingBackup = config.lightingPreset || 'gallery';
         filaments = [
-            { name: 'Bambu CMYK Cyan', color: '#0096d6', td: 2.8, startPct: 0.00 },
-            { name: 'Bambu CMYK Magenta', color: '#e5007d', td: 2.6, startPct: 0.20 },
-            { name: 'Bambu CMYK Yellow', color: '#ffe600', td: 5.5, startPct: 0.40 },
+            { name: 'Bambu CMYK Cyan', color: '#0096d6', td: 5.5, startPct: 0.00 },
+            { name: 'Bambu CMYK Magenta', color: '#e5007d', td: 5.0, startPct: 0.20 },
+            { name: 'Bambu CMYK Yellow', color: '#ffe600', td: 7.5, startPct: 0.40 },
             { name: 'Bambu CMYK White', color: '#ffffff', td: 5.0, startPct: 0.60 }
         ];
+        if (activeFilamentSlot >= filaments.length) activeFilamentSlot = filaments.length - 1;
         renderFilamentStackUI();
         if (typeof updateFilamentSwatchesUI === 'function') updateFilamentSwatchesUI();
         if (!isLightbox) applyLightingPreset('lightbox', true);
+    } else if (prevMode === 'cmyw' && config.colorMode !== 'cmyw') {
+        if (Array.isArray(_preCMYWPaletteBackup) && _preCMYWPaletteBackup.length >= 2) {
+            filaments = _preCMYWPaletteBackup.map(f => ({ ...f }));
+            if (activeFilamentSlot >= filaments.length) activeFilamentSlot = filaments.length - 1;
+            _preCMYWPaletteBackup = null;
+            renderFilamentStackUI();
+            if (typeof updateFilamentSwatchesUI === 'function') updateFilamentSwatchesUI();
+        }
+        if (_preCMYWLightingBackup && _preCMYWLightingBackup !== 'lightbox' && isLightbox) {
+            applyLightingPreset(_preCMYWLightingBackup, true);
+        }
+        _preCMYWLightingBackup = null;
     }
 
     requestMeshUpdate();
@@ -1241,6 +1332,7 @@ function updateColorMode() {
     if (typeof renderOpticalMixingStrip === 'function') renderOpticalMixingStrip();
     updateSlicerTable();
     updateColorMatchBadge();
+    if (typeof updatePoopModeAdvisorUI === 'function') updatePoopModeAdvisorUI();
 }
 
 function updateQualityParams(only3D = false) {
@@ -1698,6 +1790,14 @@ function generate3DReliefMesh() {
     const baseCol0 = parsedOrig[0] ? parsedOrig[0].rgb : [17, 24, 39];
 
     let sumDE = 0, maxDE = 0, deCount = 0;
+    let worstR = 0, worstG = 0, worstB = 0, worstWeightSum = 0;
+    let peakDER = 255, peakDEG = 128, peakDEB = 64;
+    const isoSlot = (typeof isolatedFilamentSlot === 'number' && isolatedFilamentSlot >= 0 && isolatedFilamentSlot < filaments.length) ? isolatedFilamentSlot : -1;
+    let isoStartZ = 0, isoEndZ = maxReliefZ + 2.0;
+    if (isoSlot >= 0 && config.colorMode === 'stratified') {
+        isoStartZ = (isoSlot === 0) ? 0.0 : getSlotStartZAndLayer(isoSlot).startZ;
+        isoEndZ = (isoSlot + 1 < filaments.length) ? getSlotStartZAndLayer(isoSlot + 1).startZ : (maxReliefZ + 2.0);
+    }
     const isTriptych = !!config.triptychPreview && isFlatTopo;
     const tripGapMm = isTriptych ? Math.max(10, Math.min(40, Number(config.triptychGapMm) || 20)) : 0;
     const tripCol1 = Math.floor(cols / 3);
@@ -1830,7 +1930,12 @@ function generate3DReliefMesh() {
             if (isDeltaEHeatmap && !voidArr[pIdx]) {
                 // Compare source photo strictly against 100% pure physical filament color!
                 const de = deltaE2000(rgbToLab(cr, cg, cb), rgbToLab(physR, physG, physB));
-                sumDE += de; if (de > maxDE) maxDE = de; deCount++;
+                sumDE += de; deCount++;
+                if (de > maxDE) { maxDE = de; peakDER = cr; peakDEG = cg; peakDEB = cb; }
+                if (de > 10.5) {
+                    const wt = (de - 9.0) * (de - 9.0);
+                    worstR += cr * wt; worstG += cg * wt; worstB += cb * wt; worstWeightSum += wt;
+                }
                 if (de < 3.0) { dispR = 16; dispG = 185; dispB = 129; }
                 else if (de < 6.5) { dispR = 132; dispG = 204; dispB = 22; }
                 else if (de < 10.5) { dispR = 250; dispG = 204; dispB = 21; }
@@ -1873,6 +1978,20 @@ function generate3DReliefMesh() {
                 if (risk === 2) { dispR = 239; dispG = 68; dispB = 68; }
                 else if (risk === 1) { dispR = 250; dispG = 204; dispB = 21; }
                 else { dispR = outR * 0.40 + 18; dispG = outG * 0.40 + 28; dispB = outB * 0.40 + 38; }
+            } else if (isoSlot >= 0 && !voidArr[pIdx]) {
+                // v6.0 Isolate Filament (👁️ X-Ray): highlight ONLY the isolated filament slot!
+                let belongs = false;
+                if (config.colorMode === 'stratified') {
+                    belongs = (tZ >= isoStartZ - 0.005 && tZ < isoEndZ + 0.005) || (isoSlot === 0 && tZ <= baseZ + 0.01);
+                } else if (config.colorMode === 'cmyw') {
+                    const ch = computeCMYWChannels(cr, cg, cb);
+                    belongs = (isoSlot === 0 && ch.c > 0.22) || (isoSlot === 1 && ch.m > 0.22) || (isoSlot === 2 && ch.y > 0.22) || (isoSlot === 3 && ch.lum > 0.45);
+                } else {
+                    belongs = (slotIdx === isoSlot);
+                }
+                if (!belongs) {
+                    dispR = outR * 0.16 + 12; dispG = outG * 0.16 + 16; dispB = outB * 0.16 + 24;
+                }
             }
 
             colors[t3] = toVertCol(dispR); colors[t3 + 1] = toVertCol(dispG); colors[t3 + 2] = toVertCol(dispB);
@@ -1886,6 +2005,17 @@ function generate3DReliefMesh() {
             maxDeltaE: maxDE,
             matchScorePct: Math.max(0, Math.min(100, Math.round(100 - (sumDE / deCount) * 2.15)))
         };
+        const wR = worstWeightSum > 0 ? Math.round(worstR / worstWeightSum) : peakDER;
+        const wG = worstWeightSum > 0 ? Math.round(worstG / worstWeightSum) : peakDEG;
+        const wB = worstWeightSum > 0 ? Math.round(worstB / worstWeightSum) : peakDEB;
+        lastWorstDeltaEZone = {
+            maxDeltaE: Math.round(maxDE * 10) / 10,
+            avgDeltaE: Math.round((sumDE / deCount) * 10) / 10,
+            rgb: [wR, wG, wB],
+            hex: rgbToHex(wR, wG, wB)
+        };
+    } else if (!isDeltaEHeatmap) {
+        lastWorstDeltaEZone = null;
     }
 
     const cellCols = cols - 1;
@@ -2097,6 +2227,7 @@ function generate3DReliefMesh() {
     if (config.crossSectionActive) renderCrossSectionProfileCanvas();
     renderOpticalMixingStrip();
     updateHUD();
+    if (typeof updateDeltaEDoctorBar === 'function') updateDeltaEDoctorBar();
     const sm = document.getElementById('slicer-modal');
     if (sm && sm.style.display === 'flex') updateSlicerTable();
     if (typeof updateCostCalculatorUI === 'function') {
@@ -2173,8 +2304,10 @@ function buildQR3DOverlayMesh() {
     tex.minFilter = THREE.LinearFilter;
 
     const w = config.width || 140, h = config.height || 140;
-    const maxZ = Math.max(getEffectiveRearBaseZ() + 0.4, config.maxRelief || 2.4);
+    const maxZ = getEffectiveMaxReliefZ();
     const topo = config.topography || 'flat';
+    const isTriptych = !!config.triptychPreview && topo === 'flat';
+    const tripGapMm = isTriptych ? Math.max(10, Math.min(40, Number(config.triptychGapMm) || 20)) : 0;
     const segs = 24;
     const plane = new THREE.PlaneGeometry(1, 1, segs, segs);
     const pos = plane.attributes.position;
@@ -2183,7 +2316,11 @@ function buildQR3DOverlayMesh() {
         const ly = 0.5 - pos.getY(i);
         const u = u0 + lx * (u1 - u0);
         const v = v0 + ly * (v1 - v0);
-        const xMm = (u * 2 - 1) * (w * 0.5);
+        let xMm = (u * 2 - 1) * (w * 0.5);
+        if (isTriptych) {
+            if (u < 1 / 3) xMm -= tripGapMm;
+            else if (u >= 2 / 3) xMm += tripGapMm;
+        }
         const yMm = (1 - v * 2) * (h * 0.5);
         const pt = applyTopographyVertex(xMm, yMm, maxZ + 0.08, w, h, topo, false);
         pos.setXYZ(i, pt[0], pt[1], pt[2]);
@@ -2531,10 +2668,68 @@ function buildReal75DegEaselStandTris(originX, originY, plaqueThicknessMm) {
     return [...packed1, ...packed2];
 }
 
+// v6.0 Watertight 10mm Bottom COB LED Channel Lip for Curved Lamps (Arc / Half-Cyl / 360° Cylinder)
+// Uses right-handed applyTopographyVertex (det = +1) -> guaranteed outward CCW normals in BOTH 3D preview & Z-up export!
+function buildCurvedLedChannelTris(w, h, baseZ, topo, zUpExport = false) {
+    const angleSpan = topo === 'cylinder' ? (Math.PI * 2) : (topo === 'half_cyl' ? Math.PI : Math.PI * 0.44);
+    const R = Math.max(12, w / angleSpan);
+    const isClosed = (topo === 'cylinder');
+    const segs = isClosed ? 72 : 48;
+    const zOuter = Math.max(0.8, Math.min(2.0, baseZ));
+    const zInner = -Math.min(12.2, R * 0.42);
+    const zLipOuter = Math.min(-2.0, zInner + 2.4);
+    const yBot = -h * 0.5;
+    const yFloorTop = yBot + 2.4;
+    const yLipTop = yBot + 10.6;
+    const tris = [];
+
+    const emitArcSweep = (y0, y1, z0, z1) => {
+        if (y1 <= y0 + 0.05 || z1 <= z0 + 0.05) return;
+        for (let i = 0; i < segs; i++) {
+            const x0 = -w * 0.5 + (i / segs) * w;
+            const x1 = -w * 0.5 + ((i + 1) / segs) * w;
+            const p000 = applyTopographyVertex(x0, y0, z0, w, h, topo, zUpExport);
+            const p100 = applyTopographyVertex(x1, y0, z0, w, h, topo, zUpExport);
+            const p110 = applyTopographyVertex(x1, y1, z0, w, h, topo, zUpExport);
+            const p010 = applyTopographyVertex(x0, y1, z0, w, h, topo, zUpExport);
+            const p001 = applyTopographyVertex(x0, y0, z1, w, h, topo, zUpExport);
+            const p101 = applyTopographyVertex(x1, y0, z1, w, h, topo, zUpExport);
+            const p111 = applyTopographyVertex(x1, y1, z1, w, h, topo, zUpExport);
+            const p011 = applyTopographyVertex(x0, y1, z1, w, h, topo, zUpExport);
+            // +z outer, -z inner, +y top, -y bottom
+            tris.push([p001, p101, p111], [p001, p111, p011]);
+            tris.push([p010, p110, p100], [p010, p100, p000]);
+            tris.push([p011, p111, p110], [p011, p110, p010]);
+            tris.push([p000, p100, p101], [p000, p101, p001]);
+            if (!isClosed && i === 0) tris.push([p000, p001, p011], [p000, p011, p010]);
+            if (!isClosed && i === segs - 1) tris.push([p101, p100, p110], [p101, p110, p111]);
+        }
+    };
+
+    // 1. Horizontal base flange bridging inward from lamp wall to COB retaining lip
+    emitArcSweep(yBot, yFloorTop, zInner, zOuter);
+    // 2. Vertical inner COB retaining lip (forms clean ~10mm recessed LED strip channel!)
+    emitArcSweep(yFloorTop - 0.15, yLipTop, zInner, zLipOuter);
+    return tris;
+}
+
 function buildFrameAndMountingTriangles(w, h, baseZ, maxZ, options = {}) {
     const topo = options.tileCrop ? 'flat' : (config.topography || 'flat');
     if (topo !== 'flat') {
-        return { frameTriangles: [], mountingTriangles: [], standTriangles: [], combined: [], frameVolMm3: 0, mountVolMm3: 0 };
+        if (config.curvedLedChannel && options.includeFrame !== false) {
+            const ledTris = buildCurvedLedChannelTris(w, h, baseZ, topo, options.previewMode === false);
+            const estVol = w * (12 * 2.4 + 2.4 * 8.2);
+            return {
+                frameTriangles: ledTris,
+                mountingTriangles: [],
+                standTriangles: [],
+                attachedCombined: ledTris,
+                combined: ledTris,
+                frameVolMm3: estVol,
+                mountVolMm3: 0
+            };
+        }
+        return { frameTriangles: [], mountingTriangles: [], standTriangles: [], attachedCombined: [], combined: [], frameVolMm3: 0, mountVolMm3: 0 };
     }
 
     let frameTriangles = [];
@@ -2654,8 +2849,9 @@ function buildFrameMesh() {
         frameMesh = null;
     }
 
-    if (config.topography && config.topography !== 'flat') return;
-    if (config.frameStyle === 'none' && (!config.mounting || config.mounting === 'flat')) return;
+    const isCurved = !!(config.topography && config.topography !== 'flat');
+    if (isCurved && !config.curvedLedChannel) return;
+    if (!isCurved && config.frameStyle === 'none' && (!config.mounting || config.mounting === 'flat')) return;
 
     const w = config.width || 140;
     const h = config.height || 140;
@@ -2663,7 +2859,7 @@ function buildFrameMesh() {
     const maxZ = getEffectiveMaxReliefZ();
     let tris = [];
     let attachedOnlyTris = [];
-    if (config.triptychPreview) {
+    if (config.triptychPreview && !isCurved) {
         const gap = Math.max(10, Math.min(40, Number(config.triptychGapMm) || 20));
         const pw = w / 3;
         const offsets = [-(pw + gap), 0, (pw + gap)];
@@ -2671,7 +2867,8 @@ function buildFrameMesh() {
             const pCad = buildFrameAndMountingTriangles(pw, h, baseZ, maxZ, {
                 includeFrame: true,
                 includeMounting: false,
-                tileCrop: { isTriptych: true }
+                tileCrop: { isTriptych: true },
+                previewMode: true
             });
             if (pCad && pCad.attachedCombined && pCad.attachedCombined.length) {
                 pCad.attachedCombined.forEach(t => {
@@ -2686,7 +2883,7 @@ function buildFrameMesh() {
             }
         });
     } else {
-        const cad = buildFrameAndMountingTriangles(w, h, baseZ, maxZ, { includeFrame: true, includeMounting: true });
+        const cad = buildFrameAndMountingTriangles(w, h, baseZ, maxZ, { includeFrame: true, includeMounting: true, previewMode: true });
         tris = cad.combined;
         attachedOnlyTris = cad.attachedCombined;
     }
@@ -2950,6 +3147,7 @@ function updateHUD() {
             if (lbl) lbl.innerText = `L${m.totalLayers} / ${m.totalLayers}`;
         }
     }
+    if (typeof updatePoopModeAdvisorUI === 'function') updatePoopModeAdvisorUI();
 }
 
 function updateSlicerSimulation(layerNum) {
@@ -2971,6 +3169,7 @@ function updateSlicerSimulation(layerNum) {
             clipPlane.constant = isSlicerSimulationActive ? zMm : 10000;
         }
     }
+    syncSceneClippingPlanes();
     const badge = document.getElementById('badge-slicer-layer');
     if (badge) badge.innerText = `${l} / ${total}`;
     const lbl = document.getElementById('val-slicer-sim');
@@ -3233,6 +3432,7 @@ function matchToRealFilamentSpools() {
     // Trim stack cleanly if owned rack has fewer spools than slots (never duplicate the same spool!)
     if (config.ownSpoolsOnly && owned.length < filaments.length) {
         filaments = filaments.slice(0, owned.length);
+        if (activeFilamentSlot >= filaments.length) activeFilamentSlot = Math.max(0, filaments.length - 1);
     }
     const usedIds = new Set();
     filaments.forEach((fil) => {
@@ -3361,12 +3561,14 @@ function startEqualizerDrag(e, handleIdx) {
         filaments[handleIdx].startPct = Math.round(pct * 100) / 100;
         updateEqualizerBarInPlace();
         syncFilamentCardThresholdUI(handleIdx);
+        if (typeof showSwapHeightLaserPlane === 'function') showSwapHeightLaserPlane(handleIdx);
         requestMeshUpdate();
     };
     const onUp = () => {
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
         window.removeEventListener('pointercancel', onUp);
+        if (typeof scheduleHideSwapLaserPlane === 'function') scheduleHideSwapLaserPlane(900);
         if (typeof render2DEditorPreview === 'function' && centerViewMode === '2d') render2DEditorPreview();
         updateColorMatchBadge();
     };
@@ -3475,7 +3677,14 @@ function updateColorMatchBadge() {
 function renderMissingSpoolRecommendation(rec) {
     const box = document.getElementById('ai-missing-spool-banner');
     if (!box) return;
-    if (!rec || !rec.spool || rec.gainDeltaE < 0.8) {
+    if (!rec || !rec.spool) {
+        box.style.display = 'none';
+        return;
+    }
+    const gainDE = Number.isFinite(rec.gainDeltaE)
+        ? rec.gainDeltaE
+        : Math.max(0, (Number(rec.currentAvgDE) || 0) - (Number(rec.improvedAvgDE) || 0));
+    if (gainDE < 0.5) {
         box.style.display = 'none';
         return;
     }
@@ -3487,9 +3696,9 @@ function renderMissingSpoolRecommendation(rec) {
         <span style="width:16px;height:16px;border-radius:4px;background:${colHex};border:1px solid rgba(255,255,255,0.4);flex-shrink:0;"></span>
         <div style="flex:1;min-width:0;font-size:0.72rem;line-height:1.3;">
             <strong style="color:#e2e8f0;">${isFr ? '💡 Bobine Manquante IA :' : '💡 AI Missing Spool:'} ${window.safeEscapeHtml(sp.name)}</strong>
-            <div style="color:#94a3b8;">${isFr ? `Améliore la fidélité de -${rec.gainDeltaE.toFixed(1)} ΔE` : `Improves fidelity by -${rec.gainDeltaE.toFixed(1)} ΔE`} (TD ${sp.td}mm)</div>
+            <div style="color:#94a3b8;">${isFr ? `Améliore la fidélité de -${gainDE.toFixed(1)} ΔE` : `Improves fidelity by -${gainDE.toFixed(1)} ΔE`} (TD ${sp.td}mm)</div>
         </div>
-        <button type="button" class="btn-outline" style="padding:4px 8px;font-size:0.7rem;white-space:nowrap;" onclick="addRecommendedSpoolToStack('${window.safeEscapeJsAttr ? window.safeEscapeJsAttr(sp.name) : ''}', '${colHex}', ${Number(sp.td || 2.5)})">
+        <button type="button" class="btn-top" style="padding:4px 8px;font-size:0.7rem;white-space:nowrap;" onclick="addRecommendedSpoolToStack('${window.safeEscapeJsAttr ? window.safeEscapeJsAttr(sp.name) : ''}', '${colHex}', ${Number(sp.td || 2.5)})">
             + ${isFr ? 'Ajouter' : 'Add'}
         </button>
     `;
@@ -3570,10 +3779,12 @@ function autoSolveFilamentStack(useOwnedOverride = null) {
         ownedPool: ownedPool.map(s => ({ name: s.name, brand: s.brand, color: s.color || s.hex, td: s.td })),
         catalogPool: allCatalog,
         useOwnedRack: useOwned,
-        targetSlotCount: Math.max(4, Math.min(8, filaments.length)),
+        targetSlotCount: Math.max(2, Math.min(16, filaments.length)),
         params: {
             baseZ: getEffectiveRearBaseZ(),
             maxReliefZ: getEffectiveMaxReliefZ(),
+            firstLayerHeight: Math.max(0.08, config.firstLayerHeight || 0.20),
+            layerHeight: Math.max(0.04, config.layerHeight || 0.08),
             blendStrength: (config.tdOpticalBlend !== undefined ? config.tdOpticalBlend : 65) / 100,
             opticalModel: config.opticalModel || 'kubelka_munk',
             colorMode: config.colorMode || 'chromatic',
@@ -3588,7 +3799,7 @@ function autoSolveFilamentStack(useOwnedOverride = null) {
         res.filaments.forEach((f, newIdx) => {
             if (typeof f.origIdx === 'number') oldToNew[f.origIdx] = newIdx;
         });
-        if (!useOwned) remapFilamentSlotBuffer(oldToNew);
+        if (!useOwned && config.colorMode !== 'chromatic') remapFilamentSlotBuffer(oldToNew);
         filaments = res.filaments.map((f, idx) => ({
             name: f.name,
             color: f.color,
@@ -3735,12 +3946,15 @@ function syncAllControlsFromConfig() {
         'chk-color-match-stratified': !!config.colorMatchStratified,
         'chk-auto-silk-bevel': !!config.autoSilkBevel,
         'chk-save-poop-mode': config.savePoopMode !== false,
-        'chk-dual-reveal': !!config.dualRevealEnabled
+        'chk-dual-reveal': !!config.dualRevealEnabled,
+        'chk-curved-led-channel': !!config.curvedLedChannel
     };
     Object.entries(mapChk).forEach(([id, b]) => {
         const el = document.getElementById(id);
         if (el) el.checked = b;
     });
+    const ledWrap = document.getElementById('curved-led-channel-wrap');
+    if (ledWrap) ledWrap.style.display = (config.topography && config.topography !== 'flat') ? 'block' : 'none';
 
     syncQualityControlsUI();
     if (typeof syncRemoveCanvasUI === 'function') syncRemoveCanvasUI();
@@ -3762,7 +3976,10 @@ let _cachedSpoolSelectTemplate = { key: '', html: '' };
 function getSharedSpoolOptionsHTML() {
     const allSpools = getAllAvailableSpools();
     const ownedList = getOwnedSpools();
-    const key = `${currentLang}_${allSpools.length}_${ownedList.length}_${ownedList.map(s => s.id).join(',')}`;
+    const customSig = (typeof userCustomSpools !== 'undefined' && Array.isArray(userCustomSpools))
+        ? userCustomSpools.map(s => `${s.id}:${s.name}:${s.td}`).join('|')
+        : '';
+    const key = `${currentLang}_${allSpools.length}_${ownedList.length}_${ownedList.map(s => s.id).join(',')}_${customSig}`;
     if (_cachedSpoolSelectTemplate.key === key && _cachedSpoolSelectTemplate.html) {
         return _cachedSpoolSelectTemplate.html;
     }
@@ -3820,12 +4037,14 @@ function renderFilamentStackUI() {
 
     filaments.forEach((fil, idx) => {
         const card = document.createElement('div');
-        card.className = 'filament-card';
+        const isIso = (typeof isolatedFilamentSlot === 'number' && isolatedFilamentSlot === idx);
+        card.className = 'filament-card' + (isIso ? ' filament-isolated' : '');
 
         const { startZ, startLayer } = getSlotStartZAndLayer(idx);
         const startHeight = startZ.toFixed(2);
         const safeName = window.safeEscapeHtml(fil.name);
         const safeColor = /^#[0-9a-f]{6}$/i.test(String(fil.color || '')) ? fil.color : '#111827';
+        const isoTitle = currentLang === 'fr' ? 'Isoler ce filament en 3D (Rayon-X)' : 'Isolate this filament in 3D (X-Ray)';
 
         card.innerHTML = `
             <div class="filament-color-preview" style="background-color:${safeColor};">
@@ -3834,25 +4053,27 @@ function renderFilamentStackUI() {
             <div class="filament-info">
                 <div class="filament-name-row">
                     <span class="filament-title" title="${safeName}">${safeName}</span>
-                    <div style="display:flex;align-items:center;gap:4px;">
+                    <div style="display:flex;align-items:center;gap:3px;">
                         <div class="filament-td-pill" title="Transmission Distance (mm)">
                             <span>TD:</span>
                             <input type="number" step="0.1" min="0.2" max="15.0" value="${fil.td ?? 3.0}" onchange="changeFilamentTD(${idx}, this.value)">
                         </div>
                         <span class="filament-badge-layer">L#${startLayer} (${startHeight}mm)</span>
-                        ${idx > 0 ? `<button type="button" class="btn-reorder-filament" onclick="moveFilamentSlot(${idx}, -1)" title="Move Up" style="background:none;border:none;color:#94a3b8;cursor:pointer;padding:0 3px;font-size:0.72rem;">▲</button>` : ''}
-                        ${idx < filaments.length - 1 ? `<button type="button" class="btn-reorder-filament" onclick="moveFilamentSlot(${idx}, 1)" title="Move Down" style="background:none;border:none;color:#94a3b8;cursor:pointer;padding:0 3px;font-size:0.72rem;">▼</button>` : ''}
-                        ${filaments.length > 2 && idx > 0 ? `<button type="button" class="btn-remove-filament" onclick="removeFilament(${idx})" title="Remove Filament">&times;</button>` : ''}
+                        <button type="button" class="btn-isolate-filament ${isIso ? 'active' : ''}" onclick="toggleIsolateFilamentSlot(${idx})" title="${isoTitle}" style="background:${isIso ? 'rgba(56,189,248,0.28)' : 'none'};border:${isIso ? '1px solid #38bdf8' : '1px solid transparent'};border-radius:4px;color:${isIso ? '#38bdf8' : '#94a3b8'};cursor:pointer;padding:0 3px;font-size:0.72rem;line-height:1.2;">👁</button>
+                        ${idx > 0 ? `<button type="button" class="btn-reorder-filament" onclick="moveFilamentSlot(${idx}, -1)" title="${currentLang === 'fr' ? 'Monter' : 'Move Up'}" style="background:none;border:none;color:#94a3b8;cursor:pointer;padding:0 2px;font-size:0.70rem;">▲</button>` : ''}
+                        ${idx < filaments.length - 1 ? `<button type="button" class="btn-reorder-filament" onclick="moveFilamentSlot(${idx}, 1)" title="${currentLang === 'fr' ? 'Descendre' : 'Move Down'}" style="background:none;border:none;color:#94a3b8;cursor:pointer;padding:0 2px;font-size:0.70rem;">▼</button>` : ''}
+                        ${filaments.length > 2 && idx > 0 ? `<button type="button" class="btn-remove-filament" onclick="removeFilament(${idx})" title="${currentLang === 'fr' ? 'Retirer' : 'Remove Filament'}">&times;</button>` : ''}
                     </div>
                 </div>
                 <div class="filament-slider-row">
                     <input type="range" class="range-slider" min="0" max="100" value="${Math.round((idx === 0 ? 0 : fil.startPct) * 100)}"
                         ${idx === 0 ? 'disabled style="opacity:0.4;"' : ''}
-                        oninput="changeFilamentThreshold(${idx}, this.value)">
+                        oninput="changeFilamentThreshold(${idx}, this.value)"
+                        onchange="scheduleHideSwapLaserPlane(900)">
                     <span class="filament-pct-val" style="font-size:0.75rem;color:var(--text-sub);min-width:30px;">${Math.round((idx === 0 ? 0 : fil.startPct) * 100)}%</span>
                 </div>
                 <div class="spool-brand-row">
-                    <select class="spool-select-mini" onchange="if(this.value) applyCommercialSpoolToSlot(${idx}, this.value)" title="Select Commercial Filament Spool">
+                    <select class="spool-select-mini" onchange="if(this.value) applyCommercialSpoolToSlot(${idx}, this.value)" title="${currentLang === 'fr' ? 'Choisir une bobine commerciale' : 'Select Commercial Filament Spool'}">
                         ${sharedOptionsHTML}
                     </select>
                 </div>
@@ -3909,6 +4130,7 @@ function changeFilamentThreshold(idx, newPct) {
     syncFilamentCardThresholdUI(idx);
     updateEqualizerBarInPlace();
     updateColorMatchBadge();
+    if (typeof showSwapHeightLaserPlane === 'function') showSwapHeightLaserPlane(idx);
     if (typeof render2DEditorPreview === 'function' && centerViewMode === '2d') render2DEditorPreview();
     requestMeshUpdate();
 }
@@ -3948,6 +4170,7 @@ function removeFilament(idx) {
     }
     filaments.splice(idx, 1);
     if (activeFilamentSlot >= filaments.length) activeFilamentSlot = filaments.length - 1;
+    if (typeof isolatedFilamentSlot === 'number' && isolatedFilamentSlot >= filaments.length) isolatedFilamentSlot = -1;
     renderFilamentStackUI();
     if (typeof updateFilamentSwatchesUI === 'function') updateFilamentSwatchesUI();
     if (typeof render2DEditorPreview === 'function' && centerViewMode === '2d') render2DEditorPreview();
@@ -4013,17 +4236,38 @@ function updateSlicerTable() {
     }
     const amsPlan = computeFourSlotAmsPlan(perSlot);
     if (amsPlan.active) {
-        const amsHtmlLines = amsPlan.swaps.map(sw => `🔄 <strong>4-Bay AMS #${sw.amsBay}:</strong> ${isFr
-            ? `Auto-Pause <code>M400 U1</code> avant couche #${sw.neededAtLayer} : remplacez ${window.safeEscapeHtml(sw.fromName)} par ${window.safeEscapeHtml(sw.toName)}.`
-            : `Auto <code>M400 U1</code> pause before Layer #${sw.neededAtLayer}: swap ${window.safeEscapeHtml(sw.fromName)} → ${window.safeEscapeHtml(sw.toName)}.`}`);
-        notes.push(...amsHtmlLines);
+        const hdr = `<div style="font-weight:800;color:#fbbf24;margin-bottom:5px;">🔁 ${isFr
+            ? `Planificateur Réutilisation 4 Baies AMS / AMS Lite (${amsPlan.totalColors} couleurs sur 1 seul AMS !)`
+            : `4-Slot AMS / AMS Lite Auto-Reuse Planner (${amsPlan.totalColors} colors on 1 single 4-bay AMS!)`}</div>`;
+        const amsHtmlLines = amsPlan.swaps.map(sw => {
+            const cFrom = /^#[0-9a-f]{6}$/i.test(sw.fromColor || '') ? sw.fromColor : '#64748b';
+            const cTo = /^#[0-9a-f]{6}$/i.test(sw.toColor || '') ? sw.toColor : '#38bdf8';
+            const dot = (c) => `<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${c};border:1px solid rgba(255,255,255,0.45);vertical-align:middle;margin:0 3px;"></span>`;
+            return `<div style="margin-top:3px;">• <strong>AMS #${sw.amsBay}</strong>: ${isFr
+                ? `Auto-Pause <code>M400 U1</code> avant couche #${sw.neededAtLayer} (fenêtre L#${sw.windowStartLayer}–L#${sw.windowEndLayer}) → remplacez ${dot(cFrom)}${window.safeEscapeHtml(sw.fromName)} par ${dot(cTo)}${window.safeEscapeHtml(sw.toName)}`
+                : `Auto <code>M400 U1</code> pause before Layer #${sw.neededAtLayer} (safe window L#${sw.windowStartLayer}–L#${sw.windowEndLayer}) → swap ${dot(cFrom)}${window.safeEscapeHtml(sw.fromName)} to ${dot(cTo)}${window.safeEscapeHtml(sw.toName)}`}</div>`;
+        });
         if (amsBox) {
             amsBox.style.display = 'block';
-            amsBox.innerHTML = amsHtmlLines.join('<br>');
+            amsBox.innerHTML = hdr + amsHtmlLines.join('');
         }
     } else if (amsBox) {
-        amsBox.style.display = 'none';
+        if (isFlat && filaments.length > 4 && config.colorMode === 'chromatic') {
+            amsBox.style.display = 'block';
+            amsBox.innerHTML = `💡 <strong>${isFr ? 'Astuce AMS 4 Baies :' : '4-Bay AMS Tip:'}</strong> ${isFr
+                ? `Vous avez ${filaments.length} couleurs en mode Chromatique. Passez en mode <strong>Relief Stratifié M600</strong> pour imprimer ${filaments.length} couleurs sur un seul AMS 4 baies avec pauses auto <code>M400 U1</code> et ~95 % moins de purge !`
+                : `You have ${filaments.length} colors in Chromatic mode. Switch to <strong>Stratified M600</strong> mode to print all ${filaments.length} colors on a single 4-bay AMS with automatic <code>M400 U1</code> spool-reuse pauses and ~95% less flush!`}`;
+        } else {
+            amsBox.style.display = 'none';
+        }
     }
+    // Keep Crucial Slicer Settings dynamically synced with actual layerHeight & firstLayerHeight!
+    const s1 = document.querySelector('#slicer-modal [data-i18n="setting1"]');
+    const s2 = document.querySelector('#slicer-modal [data-i18n="setting2"]');
+    const lhStr = (config.layerHeight || 0.08).toFixed(2);
+    const flhStr = (config.firstLayerHeight || 0.20).toFixed(2);
+    if (s1) s1.innerHTML = isFr ? `<strong>Hauteur de couche</strong> : ${lhStr} mm` : `<strong>Layer Height</strong>: ${lhStr} mm`;
+    if (s2) s2.innerHTML = isFr ? `<strong>Première couche</strong> : ${flhStr} mm` : `<strong>First Layer Height</strong>: ${flhStr} mm`;
     if (notesEl) {
         notesEl.innerHTML = notes.join('<br>');
         notesEl.style.display = notes.length ? 'block' : 'none';
@@ -4251,6 +4495,7 @@ function syncCrossSectionCutaway() {
     if (!config.crossSectionActive) {
         crossSectionClipPlane.normal.set(0, -1, 0);
         crossSectionClipPlane.constant = 10000;
+        syncSceneClippingPlanes();
         requestRender3D(2);
         return;
     }
@@ -4285,6 +4530,7 @@ function syncCrossSectionCutaway() {
             scene.add(crossSectionLineMesh);
         }
     }
+    syncSceneClippingPlanes();
     requestRender3D(2);
 }
 
@@ -4753,15 +4999,15 @@ function openCostCalculatorModal() {
     if (modal) modal.style.display = 'flex';
     const mapIn = {
         'cost-select-currency': config.currency || 'USD',
-        'cost-input-spool': config.costPerKg || 24,
-        'cost-input-kwh': config.electricityRateKwh || 0.18,
-        'cost-input-watts': config.printerWatts || 120,
-        'cost-input-pack': config.packagingCost || 2.50,
-        'cost-input-hardware': config.hardwareCost || 0.80,
-        'cost-input-wear': config.printerWearPerHr || 0.35,
-        'cost-input-scrap': config.scrapRatePct || 8,
-        'cost-input-fee': config.etsyFeePct || 9.5,
-        'cost-input-margin': config.profitMarginPct || 180
+        'cost-input-spool': config.costPerKg ?? 24,
+        'cost-input-kwh': config.electricityRateKwh ?? 0.18,
+        'cost-input-watts': config.printerWatts ?? 120,
+        'cost-input-pack': config.packagingCost ?? 2.50,
+        'cost-input-hardware': config.hardwareCost ?? 0.00,
+        'cost-input-wear': config.printerWearPerHr ?? 0.45,
+        'cost-input-scrap': config.scrapRatePct ?? 5,
+        'cost-input-fee': config.etsyFeePct ?? 9.5,
+        'cost-input-margin': config.profitMarginPct ?? 180
     };
     Object.entries(mapIn).forEach(([id, v]) => {
         const el = document.getElementById(id);
@@ -4774,41 +5020,64 @@ function openCostCalculatorModal() {
 
 function updateCostCalculatorUI() {
     const readF = (id, fb) => { const e = document.getElementById(id); const v = e ? parseFloat(e.value) : NaN; return Number.isFinite(v) ? v : fb; };
+    const prevCur = config.currency || 'USD';
     const curSel = document.getElementById('cost-select-currency');
-    if (curSel && CURRENCY_META[curSel.value]) config.currency = curSel.value;
-    config.costPerKg = Math.max(5, Math.min(200, readF('cost-input-spool', config.costPerKg || 24)));
-    config.electricityRateKwh = Math.max(0, Math.min(2, readF('cost-input-kwh', config.electricityRateKwh || 0.18)));
-    config.printerWatts = Math.max(20, Math.min(1500, readF('cost-input-watts', config.printerWatts || 120)));
-    config.packagingCost = Math.max(0, Math.min(100, readF('cost-input-pack', config.packagingCost || 2.5)));
-    config.hardwareCost = Math.max(0, Math.min(50, readF('cost-input-hardware', config.hardwareCost || 0.8)));
-    config.printerWearPerHr = Math.max(0, Math.min(10, readF('cost-input-wear', config.printerWearPerHr || 0.35)));
-    config.scrapRatePct = Math.max(0, Math.min(50, readF('cost-input-scrap', config.scrapRatePct || 8)));
-    config.etsyFeePct = Math.max(0, Math.min(45, readF('cost-input-fee', config.etsyFeePct || 9.5)));
-    config.profitMarginPct = Math.max(20, Math.min(800, readF('cost-input-margin', config.profitMarginPct || 180)));
+    if (curSel && CURRENCY_META[curSel.value] && curSel.value !== prevCur) {
+        const prevRate = (CURRENCY_META[prevCur] || CURRENCY_META.USD).rate || 1.0;
+        const nextRate = CURRENCY_META[curSel.value].rate || 1.0;
+        const ratio = nextRate / prevRate;
+        const scaleInput = (id, decimals = 2) => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            const v = parseFloat(el.value);
+            if (Number.isFinite(v)) el.value = (v * ratio).toFixed(decimals);
+        };
+        scaleInput('cost-input-spool', 2);
+        scaleInput('cost-input-kwh', 2);
+        scaleInput('cost-input-pack', 2);
+        scaleInput('cost-input-hardware', 2);
+        scaleInput('cost-input-wear', 2);
+        config.etsyFixedFee = Math.round(((config.etsyFixedFee ?? 0.45) * ratio) * 100) / 100;
+        config.currency = curSel.value;
+    } else if (curSel && CURRENCY_META[curSel.value]) {
+        config.currency = curSel.value;
+    }
+
+    config.costPerKg = Math.max(1, Math.min(500, readF('cost-input-spool', config.costPerKg ?? 24)));
+    config.electricityRateKwh = Math.max(0, Math.min(5, readF('cost-input-kwh', config.electricityRateKwh ?? 0.18)));
+    config.printerWatts = Math.max(0, Math.min(1500, readF('cost-input-watts', config.printerWatts ?? 120)));
+    config.packagingCost = Math.max(0, Math.min(200, readF('cost-input-pack', config.packagingCost ?? 2.5)));
+    config.hardwareCost = Math.max(0, Math.min(100, readF('cost-input-hardware', config.hardwareCost ?? 0.0)));
+    config.printerWearPerHr = Math.max(0, Math.min(20, readF('cost-input-wear', config.printerWearPerHr ?? 0.45)));
+    config.scrapRatePct = Math.max(0, Math.min(50, readF('cost-input-scrap', config.scrapRatePct ?? 5)));
+    config.etsyFeePct = Math.max(0, Math.min(45, readF('cost-input-fee', config.etsyFeePct ?? 9.5)));
+    config.profitMarginPct = Math.max(0, Math.min(800, readF('cost-input-margin', config.profitMarginPct ?? 180)));
     const offChk = document.getElementById('cost-chk-offsite-ads');
     if (offChk) config.etsyOffsiteAds = offChk.checked;
 
     const sym = getCurrencySymbol();
+    const curRate = (CURRENCY_META[config.currency || 'USD'] || CURRENCY_META.USD).rate || 1.0;
     _cachedMetricsFrameId = -1;
     const m = computePrintMetrics();
     const filamentCost = (m.totalGrams / 1000) * config.costPerKg;
     const printHours = m.estMinutes / 60;
     const powerCost = (config.printerWatts / 1000) * printHours * config.electricityRateKwh;
-    const wearCost = printHours * (config.printerWearPerHr || 0);
-    const baseMaterialPower = (filamentCost + powerCost + wearCost) * (1 + (config.scrapRatePct || 0) / 100);
-    const prodCost = baseMaterialPower + config.packagingCost + (config.hardwareCost || 0);
+    const wearCost = printHours * (config.printerWearPerHr ?? 0);
+    const baseMaterialPower = (filamentCost + powerCost + wearCost) * (1 + (config.scrapRatePct ?? 0) / 100);
+    const prodCost = baseMaterialPower + (config.packagingCost ?? 0) + (config.hardwareCost ?? 0);
 
-    // Real Etsy Seller Fees: Transaction + Payment Processing % + Optional 15% Offsite Ads + $0.45 fixed listing/payment fee!
+    // Real Etsy Seller Fees: Transaction + Payment Processing % + Optional 15% Offsite Ads + fixed listing/payment fee!
     const effFeePct = config.etsyFeePct + (config.etsyOffsiteAds ? 15.0 : 0);
     const feeRate = effFeePct / 100;
-    const fixedFee = Number(config.etsyFixedFee !== undefined ? config.etsyFixedFee : 0.45);
+    const fixedFee = Number(config.etsyFixedFee !== undefined ? config.etsyFixedFee : (0.45 * curRate));
     const targetNetMultiplier = 1 + (config.profitMarginPct / 100);
-    const recommendedPrice = Math.max(prodCost + 3, (prodCost * targetNetMultiplier + fixedFee) / Math.max(0.25, 1 - feeRate));
+    const recommendedPrice = Math.max(prodCost + 3 * curRate, (prodCost * targetNetMultiplier + fixedFee) / Math.max(0.25, 1 - feeRate));
     const platformFees = recommendedPrice * feeRate + fixedFee;
     const netProfit = recommendedPrice - prodCost - platformFees;
 
+    const flushWord = currentLang === 'fr' ? 'purge' : 'flush';
     const setTxt = (id, t) => { const e = document.getElementById(id); if (e) e.innerText = t; };
-    setTxt('cost-val-filament', `${sym}${filamentCost.toFixed(2)} (${m.totalGrams}g${m.flushGrams > 0 ? `, +${m.flushGrams}g purge` : ''})`);
+    setTxt('cost-val-filament', `${sym}${filamentCost.toFixed(2)} (${m.totalGrams}g${m.flushGrams > 0 ? `, +${m.flushGrams}g ${flushWord}` : ''})`);
     setTxt('cost-val-power', `${sym}${(powerCost + wearCost).toFixed(2)} (${m.timeStr})`);
     setTxt('cost-val-total', `${sym}${prodCost.toFixed(2)}`);
     setTxt('cost-val-fees', `${sym}${platformFees.toFixed(2)} (${effFeePct.toFixed(1)}% + ${sym}${fixedFee.toFixed(2)})`);
@@ -4860,4 +5129,337 @@ function copyCostBreakdownText() {
     } else {
         fallback();
     }
+}
+
+// ==========================================
+// 🚀 v6.0 APEX EDITION INTERACTIVE FEATURES
+// (Laser Swap-Plane, Isolate Filament X-Ray, Zero-Poop Advisor,
+//  Gamut Doctor, Gallery Turntable & Instant A/B Snapshots 1-4)
+// ==========================================
+
+let _swapLaserFadeTimer = null;
+
+function hideSwapHeightLaserPlane() {
+    if (_swapLaserFadeTimer) { clearTimeout(_swapLaserFadeTimer); _swapLaserFadeTimer = null; }
+    if (swapLaserPlaneMesh && scene) {
+        scene.remove(swapLaserPlaneMesh);
+        swapLaserPlaneMesh.traverse(o => {
+            if (o.geometry) o.geometry.dispose();
+            if (o.material) o.material.dispose();
+        });
+        swapLaserPlaneMesh = null;
+        requestRender3D(2);
+    }
+}
+
+function scheduleHideSwapLaserPlane(delayMs = 900) {
+    if (_swapLaserFadeTimer) clearTimeout(_swapLaserFadeTimer);
+    _swapLaserFadeTimer = setTimeout(() => hideSwapHeightLaserPlane(), delayMs);
+}
+
+function showSwapHeightLaserPlane(slotIdx) {
+    if (!scene || typeof THREE === 'undefined') return;
+    if (config.topography && config.topography !== 'flat') return;
+    if (!filaments || slotIdx <= 0 || slotIdx >= filaments.length) return;
+
+    if (_swapLaserFadeTimer) { clearTimeout(_swapLaserFadeTimer); _swapLaserFadeTimer = null; }
+    const { startZ } = getSlotStartZAndLayer(slotIdx);
+    const w = Math.max(40, config.width || 140) + 18;
+    const h = Math.max(40, config.height || 140) + 18;
+    const slotHex = filaments[slotIdx]?.color || '#38bdf8';
+
+    if (!swapLaserPlaneMesh) {
+        const geo = new THREE.PlaneGeometry(w, h);
+        const mat = new THREE.MeshBasicMaterial({
+            color: new THREE.Color(slotHex),
+            transparent: true,
+            opacity: 0.24,
+            side: THREE.DoubleSide,
+            depthWrite: false
+        });
+        swapLaserPlaneMesh = new THREE.Mesh(geo, mat);
+        const edges = new THREE.EdgesGeometry(geo);
+        const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.92 }));
+        swapLaserPlaneMesh.add(line);
+        scene.add(swapLaserPlaneMesh);
+    } else {
+        const params = swapLaserPlaneMesh.geometry?.parameters;
+        if (!params || Math.abs(params.width - w) > 0.5 || Math.abs(params.height - h) > 0.5) {
+            hideSwapHeightLaserPlane();
+            return showSwapHeightLaserPlane(slotIdx);
+        }
+        swapLaserPlaneMesh.material.color.set(slotHex);
+    }
+    swapLaserPlaneMesh.position.set(0, 0, startZ);
+    swapLaserPlaneMesh.visible = true;
+    requestRender3D(3);
+    scheduleHideSwapLaserPlane(1400);
+}
+
+function toggleIsolateFilamentSlot(slotIdx) {
+    if (!filaments || slotIdx < 0 || slotIdx >= filaments.length) return;
+    isolatedFilamentSlot = (isolatedFilamentSlot === slotIdx) ? -1 : slotIdx;
+    renderFilamentStackUI();
+    generate3DReliefMesh();
+    if (isolatedFilamentSlot >= 0) {
+        const f = filaments[isolatedFilamentSlot];
+        showToast(currentLang === 'fr'
+            ? `👁️ Isolation 3D : ${f.name} (cliquez à nouveau pour afficher toutes les couches)`
+            : `👁️ Isolating 3D slot: ${f.name} (click 👁 again to show all colors)`);
+    } else {
+        showToast(currentLang === 'fr' ? '👁️ Vue complète restaurée' : '👁️ Full color view restored');
+    }
+}
+
+// Live Zero-Poop & Print-Time Mode Advisor
+function updatePoopModeAdvisorUI() {
+    const box = document.getElementById('poop-mode-advisor');
+    if (!box) return;
+    const isFr = currentLang === 'fr';
+    const isFlat = (!config.topography || config.topography === 'flat');
+    if (!isFlat || config.colorMode === 'luminance' || config.colorMode === 'cmyw') {
+        box.style.display = 'none';
+        return;
+    }
+
+    const m = computePrintMetrics();
+    const stratSwaps = Math.max(0, filaments.length - 1);
+    const stratFlush = Math.round(stratSwaps * 0.55 * 10) / 10;
+
+    if (config.colorMode === 'chromatic') {
+        const savedG = Math.max(0, Math.round(m.flushGrams - stratFlush));
+        if (savedG < 6) {
+            box.style.display = 'none';
+            return;
+        }
+        const savedMins = Math.max(5, Math.round((m.swapCount - stratSwaps) * 1.15));
+        const stratMins = Math.max(12, m.estMinutes - savedMins);
+        const sHrs = Math.floor(stratMins / 60), sMin = stratMins % 60;
+        const stratTime = sHrs > 0 ? `~${sHrs}h ${sMin}m` : `~${sMin}m`;
+        const btnLbl = translations[currentLang]?.btnZeroPoopSwitch || (isFr ? '♻️ Mode Zéro-Purge' : '♻️ Zero-Poop Mode');
+        box.style.display = 'flex';
+        box.style.alignItems = 'center';
+        box.style.justifyContent = 'space-between';
+        box.style.gap = '6px';
+        box.style.background = 'rgba(245,158,11,0.09)';
+        box.style.borderColor = 'rgba(245,158,11,0.34)';
+        box.style.color = '#fde68a';
+        box.innerHTML = `
+            <div style="flex:1;min-width:0;">
+                <strong>♻️ ${isFr ? `Économisez ~${savedG}g de purge` : `Save ~${savedG}g flush`}</strong>
+                <div style="font-size:0.64rem;color:#cbd5e1;">${isFr
+                    ? `AMS : ${m.flushGrams}g (${m.timeStr}) vs Stratifié : ${stratFlush}g (${stratSwaps} swaps, ${stratTime})`
+                    : `AMS: ${m.flushGrams}g (${m.timeStr}) vs Stratified: ${stratFlush}g (${stratSwaps} swaps, ${stratTime})`}</div>
+            </div>
+            <button type="button" class="btn-top" onclick="switchToZeroPoopStratified()" style="padding:3px 7px;font-size:0.65rem;background:rgba(16,185,129,0.22);border-color:#10b981;color:#6ee7b7;font-weight:700;white-space:nowrap;">${btnLbl}</button>
+        `;
+    } else if (config.colorMode === 'stratified') {
+        box.style.display = 'block';
+        box.style.background = 'rgba(16,185,129,0.09)';
+        box.style.borderColor = 'rgba(16,185,129,0.34)';
+        box.style.color = '#a7f3d0';
+        box.innerHTML = isFr
+            ? `✅ <strong>Mode Zéro-Purge Stratifié actif</strong> — seulement ${stratSwaps} changement(s) (~${stratFlush}g purge totale) !`
+            : `✅ <strong>Zero-Poop Stratified Mode active</strong> — only ${stratSwaps} swap(s) (~${stratFlush}g total flush)!`;
+    }
+}
+
+function switchToZeroPoopStratified() {
+    config.colorMode = 'stratified';
+    config.colorMatchStratified = true;
+    const cmSel = document.getElementById('select-color-mode');
+    if (cmSel) cmSel.value = 'stratified';
+    const chkCm = document.getElementById('chk-color-match-stratified');
+    if (chkCm) chkCm.checked = true;
+    updateColorMode();
+    showToast(currentLang === 'fr'
+        ? '♻️ Mode Stratifié Color-Match Zéro-Purge activé !'
+        : '♻️ Switched to Zero-Poop Color-Match Stratified Mode!');
+}
+
+// 🩺 1-Click Gamut Doctor (Fix Worst Red ΔE Zone!)
+function _findBestDoctorSpoolForWorstZone() {
+    if (!lastWorstDeltaEZone || !lastWorstDeltaEZone.hex) return null;
+    const existingHex = new Set(filaments.map(f => String(f.color || '').toLowerCase()));
+    const pool = (config.ownSpoolsOnly && getOwnedSpools().length >= 2) ? getOwnedSpools() : getAllAvailableSpools();
+    const avail = pool.filter(s => !existingHex.has(String(s.color || s.hex || '').toLowerCase()));
+    if (!avail.length) return null;
+    const match = findClosestRealSpool(lastWorstDeltaEZone.hex, avail);
+    return match && match.spool ? match.spool : null;
+}
+
+function updateDeltaEDoctorBar() {
+    const bar = document.getElementById('deltae-doctor-bar');
+    if (!bar) return;
+    if (!isDeltaEHeatmap || !lastWorstDeltaEZone) {
+        bar.style.display = 'none';
+        return;
+    }
+    const isFr = currentLang === 'fr';
+    const worstHex = lastWorstDeltaEZone.hex.toUpperCase();
+    const maxDE = lastWorstDeltaEZone.maxDeltaE;
+    const rec = _findBestDoctorSpoolForWorstZone();
+
+    if (maxDE < 7.5 || !rec) {
+        bar.style.display = 'flex';
+        bar.style.borderColor = 'rgba(16,185,129,0.52)';
+        bar.innerHTML = `<span style="font-size:0.70rem;font-weight:700;color:#6ee7b7;">✅ ${isFr
+            ? `Fidélité excellente ! Moy. ΔE ${lastWorstDeltaEZone.avgDeltaE} • Max ΔE ${maxDE}`
+            : `Excellent fidelity! Avg ΔE ${lastWorstDeltaEZone.avgDeltaE} • Max ΔE ${maxDE}`}</span>`;
+        return;
+    }
+
+    const recCol = rec.color || rec.hex || '#38bdf8';
+    const swapLbl = translations[currentLang]?.btnDoctorSwap || (isFr ? '🩺 Remplacer Moins Utilisée' : '🩺 Swap Least-Used');
+    const addLbl = translations[currentLang]?.btnDoctorAdd || (isFr ? '+ Ajouter Bobine' : '+ Add Spool');
+    bar.style.display = 'flex';
+    bar.style.borderColor = 'rgba(239,68,68,0.55)';
+    bar.innerHTML = `
+        <span style="display:inline-flex;align-items:center;gap:5px;font-size:0.69rem;color:#fecaca;font-weight:700;">
+            <span style="width:12px;height:12px;border-radius:3px;background:${worstHex};border:1px solid #fff;display:inline-block;"></span>
+            ${isFr ? `Zone pire ΔE ${maxDE}` : `Worst ΔE ${maxDE}`} →
+            <span style="width:12px;height:12px;border-radius:3px;background:${recCol};border:1px solid #fff;display:inline-block;"></span>
+            <span style="color:#fff;">${window.safeEscapeHtml(rec.shortName || rec.name)}</span>
+        </span>
+        <button type="button" class="btn-hud" onclick="fixWorstDeltaEZone('swap')" style="padding:2px 7px;font-size:0.66rem;background:rgba(245,158,11,0.22);border-color:#f59e0b;color:#fde68a;font-weight:700;">${swapLbl}</button>
+        ${filaments.length < 16 ? `<button type="button" class="btn-hud" onclick="fixWorstDeltaEZone('add')" style="padding:2px 7px;font-size:0.66rem;background:rgba(16,185,129,0.22);border-color:#10b981;color:#6ee7b7;font-weight:700;">${addLbl}</button>` : ''}
+    `;
+}
+
+function fixWorstDeltaEZone(action = 'swap') {
+    const rec = _findBestDoctorSpoolForWorstZone();
+    if (!rec) {
+        showToast(currentLang === 'fr' ? '✅ Aucune meilleure bobine manquante détectée.' : '✅ No better missing spool found.');
+        return;
+    }
+    const col = rec.color || rec.hex;
+    if (action === 'add' && filaments.length < 16) {
+        const newStart = Math.min(0.94, Math.max(0.15, (filaments[filaments.length - 1]?.startPct || 0.7) + 0.06));
+        filaments.push({ id: Date.now(), name: rec.name, color: col, td: Number(rec.td) || 2.5, startPct: Math.round(newStart * 100) / 100 });
+    } else {
+        // Replace the least-used non-base slot so total filament count stays unchanged!
+        const metrics = computePrintMetrics();
+        const perSlot = metrics.perSlot || [];
+        let targetIdx = Math.max(1, filaments.length - 1);
+        let minPct = Infinity;
+        for (let i = 1; i < filaments.length; i++) {
+            const p = (perSlot[i] && typeof perSlot[i].pct === 'number') ? perSlot[i].pct : 100;
+            if (p < minPct) { minPct = p; targetIdx = i; }
+        }
+        filaments[targetIdx].name = rec.name;
+        filaments[targetIdx].color = col;
+        filaments[targetIdx].td = Number(rec.td) || 2.5;
+    }
+    if (config.colorMode === 'stratified') {
+        const pcts = filaments.map(f => f.startPct).sort((a, b) => a - b);
+        filaments.sort((a, b) => {
+            const ra = hexToRgb(a.color), rb = hexToRgb(b.color);
+            return rgbToLab(ra[0], ra[1], ra[2])[0] - rgbToLab(rb[0], rb[1], rb[2])[0];
+        });
+        filaments.forEach((f, i) => { f.startPct = i === 0 ? 0.0 : pcts[i]; });
+    }
+    renderFilamentStackUI();
+    if (typeof updateFilamentSwatchesUI === 'function') updateFilamentSwatchesUI();
+    requestMeshUpdate(true);
+    showToast(currentLang === 'fr'
+        ? `🩺 Docteur Gamut : "${rec.name}" appliquée !`
+        : `🩺 Gamut Doctor: applied "${rec.name}"!`);
+}
+
+// 🔄 3D Gallery Turntable + Raking Light Preview Toggle
+function toggleTurntablePreview(forceVal) {
+    _isTurntableActive = (typeof forceVal === 'boolean') ? forceVal : !_isTurntableActive;
+    const btn = document.getElementById('btn-turntable');
+    if (btn) btn.classList.toggle('active', _isTurntableActive);
+    if (_isTurntableActive) {
+        scheduleAnimate3D();
+        showToast(currentLang === 'fr' ? '🔄 Mode Plateau Galerie 3D activé !' : '🔄 3D Gallery Turntable Preview ON!');
+    } else {
+        if (typeof updateRakingLightPosition === 'function') updateRakingLightPosition();
+        requestRender3D(2);
+        showToast(currentLang === 'fr' ? 'Plateau 3D arrêté' : '3D Turntable OFF');
+    }
+}
+
+// 💾 Instant A/B Project Snapshots (Slots 1–4, <50ms zero-reload comparison!)
+function renderABSnapshotsBar() {
+    const wrap = document.getElementById('ab-snapshots-slots');
+    if (!wrap) return;
+    const isFr = currentLang === 'fr';
+    wrap.innerHTML = [0, 1, 2, 3].map((idx) => {
+        const snap = abProjectSnapshots[idx];
+        const has = !!snap;
+        const tip = has
+            ? (isFr ? `Charger Instantané #${idx + 1} (${snap.score}% • ${snap.filaments.length} bobines) • Clic droit pour écraser` : `Load Snapshot #${idx + 1} (${snap.score}% • ${snap.filaments.length} spools) • Right-click to overwrite`)
+            : (isFr ? `Sauvegarder l’état actuel dans l’emplacement #${idx + 1}` : `Save current stack & curves to Snapshot #${idx + 1}`);
+        const bg = has ? 'rgba(56,189,248,0.20)' : 'rgba(255,255,255,0.04)';
+        const bc = has ? 'rgba(56,189,248,0.55)' : 'rgba(148,163,184,0.28)';
+        const col = has ? '#bae6fd' : '#94a3b8';
+        return `<button type="button" class="btn-top ab-snap-btn" data-snap="${idx}"
+            onclick="onClickABSnapshot(${idx})"
+            oncontextmenu="event.preventDefault();saveProjectSnapshot(${idx})"
+            title="${tip}"
+            style="padding:2px 7px;font-size:0.65rem;background:${bg};border-color:${bc};color:${col};font-weight:700;min-width:34px;justify-content:center;">
+            ${has ? `#${idx + 1} · ${snap.score}%` : `+ #${idx + 1}`}
+        </button>`;
+    }).join('');
+}
+
+function saveProjectSnapshot(idx) {
+    if (idx < 0 || idx > 3) return;
+    const m = computeStackColorMatchMetrics();
+    abProjectSnapshots[idx] = {
+        filaments: filaments.map(f => ({ ...f })),
+        colorMode: config.colorMode,
+        colorMatchStratified: !!config.colorMatchStratified,
+        opticalModel: config.opticalModel,
+        tdOpticalBlend: config.tdOpticalBlend,
+        opticalDithering: config.opticalDithering,
+        brightness: config.brightness,
+        contrast: config.contrast,
+        gamma: config.gamma,
+        shadowLift: config.shadowLift,
+        highlightCeiling: config.highlightCeiling,
+        vibrance: config.vibrance,
+        claheStrength: config.claheStrength,
+        score: m.matchScorePct
+    };
+    renderABSnapshotsBar();
+    showToast(currentLang === 'fr'
+        ? `💾 Instantané A/B #${idx + 1} enregistré (${m.matchScorePct}%) !`
+        : `💾 A/B Snapshot #${idx + 1} saved (${m.matchScorePct}%)!`);
+}
+
+function loadProjectSnapshot(idx) {
+    const snap = abProjectSnapshots[idx];
+    if (!snap) return;
+    filaments = snap.filaments.map(f => ({ ...f }));
+    config.colorMode = snap.colorMode;
+    config.colorMatchStratified = snap.colorMatchStratified;
+    config.opticalModel = snap.opticalModel;
+    config.tdOpticalBlend = snap.tdOpticalBlend;
+    config.opticalDithering = snap.opticalDithering;
+    config.brightness = snap.brightness;
+    config.contrast = snap.contrast;
+    config.gamma = snap.gamma;
+    config.shadowLift = snap.shadowLift;
+    config.highlightCeiling = snap.highlightCeiling;
+    config.vibrance = snap.vibrance;
+    config.claheStrength = snap.claheStrength;
+    if (activeFilamentSlot >= filaments.length) activeFilamentSlot = filaments.length - 1;
+    if (isolatedFilamentSlot >= filaments.length) isolatedFilamentSlot = -1;
+    syncAllControlsFromConfig();
+    processSourceImage(true, false);
+    renderFilamentStackUI();
+    if (typeof updateFilamentSwatchesUI === 'function') updateFilamentSwatchesUI();
+    requestMeshUpdate(true);
+    updateSlicerTable();
+    showToast(currentLang === 'fr'
+        ? `⚡ Instantané A/B #${idx + 1} chargé (${snap.score}%) !`
+        : `⚡ Loaded A/B Snapshot #${idx + 1} (${snap.score}%)!`);
+}
+
+function onClickABSnapshot(idx) {
+    if (abProjectSnapshots[idx]) loadProjectSnapshot(idx);
+    else saveProjectSnapshot(idx);
 }

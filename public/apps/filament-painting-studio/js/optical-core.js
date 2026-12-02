@@ -644,6 +644,7 @@
             spool: bestRec,
             currentAvgDE: Math.round(currentAvgDE * 100) / 100,
             improvedAvgDE: Math.round(bestDE * 100) / 100,
+            gainDeltaE: Math.round(Math.max(0, currentAvgDE - bestDE) * 100) / 100,
             improvementPct: Math.round(((currentAvgDE - bestDE) / Math.max(0.1, currentAvgDE)) * 100)
         };
     }

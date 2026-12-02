@@ -663,7 +663,9 @@ function setCenterViewMode(mode) {
 function openHealingStudio() {
     setCenterViewMode('2d');
     setEditorTool('heal');
-    showToast(translations[currentLang].toastHealingApplied);
+    showToast(currentLang === 'fr'
+        ? '🩹 Studio Retouche 2D ouvert — peignez ou gommez directement sur l’image'
+        : '🩹 2D Healing Studio ready — paint or clean pixels directly on the canvas');
 }
 
 function openTextStudioIn2D() {
@@ -936,7 +938,10 @@ function init2DEditor() {
 // Global Undo/Redo shortcuts (blocked while typing or while any modal is open!)
 window.addEventListener('keydown', (e) => {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT' || e.target.isContentEditable)) return;
-    if (document.querySelector('.modal-overlay.active')) return;
+    const anyModalOpen = Array.from(document.querySelectorAll('.modal-overlay')).some(
+        m => m.classList.contains('active') || m.style.display === 'flex' || m.style.display === 'block'
+    );
+    if (anyModalOpen) return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (e.shiftKey) redo();
@@ -1521,10 +1526,11 @@ function paintCutoutDrillSingle(x0, y0, x1, y1, radius) {
                     const ax = Math.abs(nx), ay = Math.abs(ny);
                     inside = Math.max(ax, ax * 0.5 + ay * 0.866025) <= 0.92;
                 } else if (holeShape === 'star') {
-                    // Upright crisp 5-point star (top apex strictly at 12 o'clock!)
+                    // Upright crisp 5-point star (outer apex strictly at 12 o'clock!)
                     const ang = Math.atan2(ny, nx) + Math.PI / 2;
                     const sector = (Math.PI * 2) / 5;
-                    const localA = Math.abs((((ang % sector) + sector) % sector) - sector * 0.5);
+                    let localA = ((ang % sector) + sector) % sector;
+                    if (localA > sector * 0.5) localA = sector - localA;
                     const rad = Math.hypot(nx, ny);
                     const rOuterS = 0.96, rInnerS = 0.40;
                     const cosSec = Math.cos(sector * 0.5), sinSec = Math.sin(sector * 0.5);
@@ -1616,6 +1622,7 @@ function restoreAllCutoutHoles() {
         for (let pIdx = 0; pIdx < width * height; pIdx++) {
             if (cutoutMaskBuffer[pIdx] === 1) {
                 cutoutMaskBuffer[pIdx] = 0;
+                if (typeof markUserEditedPixel === 'function') markUserEditedPixel(pIdx);
                 if (photoFallback && photoFallback.color) {
                     const i4 = pIdx * 4;
                     const s = photoFallback.slots ? photoFallback.slots[pIdx] : 255;
@@ -1980,51 +1987,27 @@ function applyOrnate3DBorderFrame() {
     const shape = config.outlineShape || 'rect';
     const cx = width / 2, cy = height / 2;
 
+    const wMm = Math.max(20, config.width || 140);
+    const hMm = Math.max(20, config.height || 140);
+
     const strokeContourAtInset = (insetPx, lineW) => {
         ctx.lineWidth = lineW;
         ctx.beginPath();
-        const rx = Math.max(8, cx - insetPx);
-        const ry = Math.max(8, cy - insetPx);
-        if (shape === 'circle' || shape === 'oval') {
-            const rrX = shape === 'circle' ? Math.min(rx, ry) : rx;
-            const rrY = shape === 'circle' ? Math.min(rx, ry) : ry;
-            ctx.ellipse(cx, cy, rrX, rrY, 0, 0, Math.PI * 2);
-        } else if (shape === 'arch') {
-            const left = insetPx, right = width - insetPx, top = insetPx, bot = height - insetPx;
-            const archR = Math.min((right - left) / 2, (bot - top) * 0.45);
-            ctx.moveTo(left, bot);
-            ctx.lineTo(left, top + archR);
-            ctx.arc(cx, top + archR, (right - left) / 2, Math.PI, 0, false);
-            ctx.lineTo(right, bot);
-            ctx.closePath();
-        } else if (shape === 'hexagon') {
-            for (let i = 0; i < 6; i++) {
-                const a = (i * Math.PI) / 3 - Math.PI / 6;
-                const px = cx + Math.cos(a) * rx, py = cy + Math.sin(a) * ry;
-                if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-            }
-            ctx.closePath();
-        } else if (shape === 'star' || shape === 'heart' || shape === 'shield') {
-            const pts = 96;
-            for (let i = 0; i <= pts; i++) {
-                const t = (i / pts) * Math.PI * 2;
-                let px, py;
-                if (shape === 'heart') {
-                    const hx = Math.pow(Math.sin(t), 3);
-                    const hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 16.0;
-                    px = cx + hx * rx * 0.94; py = cy + hy * ry * 0.92;
-                } else if (shape === 'star') {
-                    const idx = Math.floor((i / pts) * 10);
-                    const a = (idx * Math.PI) / 5 - Math.PI / 2;
-                    const rad = (idx % 2 === 0) ? 0.96 : 0.44;
-                    px = cx + Math.cos(a) * rx * rad; py = cy + Math.sin(a) * ry * rad;
-                } else {
-                    // Shield contour
-                    const u = (i / pts);
-                    if (u < 0.25) { px = cx - rx + (u / 0.25) * 2 * rx; py = cy - ry; }
-                    else if (u < 0.625) { const s = (u - 0.25) / 0.375; px = cx + rx * Math.cos(s * Math.PI * 0.5); py = cy - ry + s * 2 * ry; }
-                    else { const s = (u - 0.625) / 0.375; px = cx - rx * Math.sin(s * Math.PI * 0.5); py = cy + ry - s * 2 * ry; }
-                }
+        if (shape === 'rect') {
+            ctx.rect(insetPx, insetPx, width - insetPx * 2, height - insetPx * 2);
+        } else if (typeof sampleOutlineBoundaryPointAtAngle === 'function') {
+            // Exact ray-marched boundary matching isOutsideOutlineShape for ALL 8 shapes & ANY aspect ratio!
+            const segs = 120;
+            for (let i = 0; i <= segs; i++) {
+                const theta = (i / segs) * Math.PI * 2;
+                const bPt = sampleOutlineBoundaryPointAtAngle(wMm, hMm, shape, theta);
+                const bx = ((bPt[0] / wMm) + 0.5) * width;
+                const by = (0.5 - (bPt[1] / hMm)) * height;
+                const dx = bx - cx, dy = by - cy;
+                const dist = Math.hypot(dx, dy);
+                const s = dist > insetPx ? (dist - insetPx) / dist : 0.1;
+                const px = cx + dx * s;
+                const py = cy + dy * s;
                 if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
             }
             ctx.closePath();
@@ -2903,6 +2886,9 @@ function updateLiveTextPreview() {
     requestMeshUpdate();
 }
 
+let _reusableTextFillCvs = null;
+let _reusableTextOutCvs = null;
+
 function renderTextOntoBuffers(cx, cy) {
     const width = processedCanvas.width;
     const height = processedCanvas.height;
@@ -2920,16 +2906,21 @@ function renderTextOntoBuffers(cx, cy) {
     const outlineSlot = editorTextState.outlineSlot;
     const zDelta = getZDeltaFromMode(editorTextState.zMode);
 
-    // Render outline mask & fill mask on separate offscreen canvases for razor-sharp filament slot assignment
-    const fillCvs = document.createElement('canvas');
-    fillCvs.width = width;
-    fillCvs.height = height;
-    const fCtx = fillCvs.getContext('2d');
+    // Reuse offscreen canvases across live pointermove drags (ZERO per-frame canvas memory churn!)
+    if (!_reusableTextFillCvs) _reusableTextFillCvs = document.createElement('canvas');
+    const fillCvs = _reusableTextFillCvs;
+    if (fillCvs.width !== width || fillCvs.height !== height) { fillCvs.width = width; fillCvs.height = height; }
+    const fCtx = fillCvs.getContext('2d', { willReadFrequently: true });
+    fCtx.clearRect(0, 0, width, height);
 
-    const outCvs = document.createElement('canvas');
-    outCvs.width = width;
-    outCvs.height = height;
-    const oCtx = outCvs.getContext('2d');
+    let outCvs = null, oCtx = null;
+    if (outlineSlot >= 0 && outlineSlot < filaments.length) {
+        if (!_reusableTextOutCvs) _reusableTextOutCvs = document.createElement('canvas');
+        outCvs = _reusableTextOutCvs;
+        if (outCvs.width !== width || outCvs.height !== height) { outCvs.width = width; outCvs.height = height; }
+        oCtx = outCvs.getContext('2d', { willReadFrequently: true });
+        oCtx.clearRect(0, 0, width, height);
+    }
 
     function drawTextGeometry(ctx, isOutline) {
         ctx.save();
@@ -5141,6 +5132,9 @@ function handleEditorPointerDown(e) {
 }
 
 function handleEditorPointerMove(e) {
+    // Zero-cost early return when in 3D view (prevents DOM queries on every 3D orbit pointermove!)
+    if (centerViewMode !== '2d' && _activeEditorPointers.size === 0 && !isEditorDrawing && !activeTextStamp && !activeVectorStamp && !activePatternStamp) return;
+
     // 2-finger pinch-zoom gesture
     if (e.pointerId !== undefined && _activeEditorPointers.has(e.pointerId)) {
         _activeEditorPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -5395,19 +5389,33 @@ function applySharedUrlParams() {
         const VALID_TOPO = ['flat', 'arc', 'half_cyl', 'cylinder', 'triptych'];
         const VALID_SHAPES = ['rect', 'circle', 'oval', 'arch', 'hexagon', 'shield', 'star', 'heart'];
         const VALID_CM = ['chromatic', 'stratified', 'cmyw', 'luminance'];
-        const VALID_FRAMES = ['none', 'classic', 'bevel', 'ornate'];
-        const VALID_MNTS = ['none', 'keyhole', 'magnets', 'stand', 'eyelet'];
+        const VALID_FRAMES = ['none', 'thin', 'bevel', 'deep'];
+        const VALID_MNTS = ['flat', 'keyhole', 'hole', 'stand', 'magnets_6', 'magnets_8', 'magnets_10'];
+        const LEGACY_FRAME_MAP = { classic: 'thin', ornate: 'deep' };
+        const LEGACY_MNT_MAP = { none: 'flat', eyelet: 'hole', magnets: 'magnets_6' };
 
         const topo = params.get('topo');
-        if (topo && VALID_TOPO.includes(topo)) { config.topography = topo; const el = document.getElementById('select-topography'); if (el) el.value = topo; applied = true; }
+        if (topo && VALID_TOPO.includes(topo)) {
+            if (topo === 'triptych') {
+                config.topography = 'flat';
+                config.triptychPreview = true;
+            } else {
+                config.topography = topo;
+            }
+            const el = document.getElementById('select-topography');
+            if (el) el.value = config.topography;
+            applied = true;
+        }
         const shape = params.get('shape');
         if (shape && VALID_SHAPES.includes(shape)) { config.outlineShape = shape; const el = document.getElementById('select-outline-shape'); if (el) el.value = shape; applied = true; }
         const cm = params.get('cm');
         if (cm && VALID_CM.includes(cm)) { config.colorMode = cm; const el = document.getElementById('select-color-mode'); if (el) el.value = cm; applied = true; }
-        const frame = params.get('frame');
+        const rawFrame = params.get('frame');
+        const frame = LEGACY_FRAME_MAP[rawFrame] || rawFrame;
         if (frame && VALID_FRAMES.includes(frame)) { config.frameStyle = frame; const el = document.getElementById('select-frame-style'); if (el) el.value = frame; applied = true; }
-        const mnt = params.get('mnt');
-        if (mnt && VALID_MNTS.includes(mnt)) { config.mountType = mnt; const el = document.getElementById('select-mount-type'); if (el) el.value = mnt; applied = true; }
+        const rawMnt = params.get('mnt');
+        const mnt = LEGACY_MNT_MAP[rawMnt] || rawMnt;
+        if (mnt && VALID_MNTS.includes(mnt)) { config.mounting = mnt; const el = document.getElementById('select-mounting'); if (el) el.value = mnt; applied = true; }
 
         const pal = params.get('pal');
         if (pal) {
@@ -5464,6 +5472,8 @@ window.addEventListener('DOMContentLoaded', () => {
         renderFilamentStackUI();
         if (typeof updateFilamentSwatchesUI === 'function') updateFilamentSwatchesUI();
     }
+    if (typeof renderABSnapshotsBar === 'function') renderABSnapshotsBar();
+    if (typeof updatePoopModeAdvisorUI === 'function') updatePoopModeAdvisorUI();
 
     if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
 
@@ -5509,14 +5519,16 @@ function toggleSubAccordion(subId) {
 }
 
 // ==========================================
-// 📸 CAMERA TD v2 AUTO-CALIBRATOR + PRINT-VS-SIM PHOTO COMPARATOR
+// 📸 CAMERA TD v3 AUTO-CALIBRATOR + LIVE CAMERA + AUTO-DETECT + PRINT-VS-SIM COMPARATOR
 // ==========================================
 let _camTDImg = null;
 let _camTDPoints = [];
 let _camTDRefPoint = null;
 let _camTDLastResult = null;
 let _camTDSelectBareMode = false;
+let _camTDStream = null;
 let _printVsSimImg = null;
+let _printVsSimSnapshotCanvas = null;
 
 function getActiveWedgeStepsMm() {
     const mode = document.getElementById('select-cam-td-wedge-mode')?.value || 'v2_20';
@@ -5528,7 +5540,108 @@ function getActiveWedgeStepsMm() {
     if (typeof CALIBRATION_WEDGE_V2_STEPS_MM !== 'undefined' && CALIBRATION_WEDGE_V2_STEPS_MM.length) {
         return CALIBRATION_WEDGE_V2_STEPS_MM;
     }
-    return [0.08, 0.16, 0.24, 0.32, 0.40, 0.48, 0.64, 0.80, 0.96, 1.12, 1.36, 1.60, 1.84, 2.16, 2.48, 2.88, 3.36, 3.84, 4.40, 5.04];
+    return [
+        0.08, 0.16, 0.24, 0.32, 0.40, 0.48, 0.64, 0.80, 0.96, 1.12,
+        1.28, 1.52, 1.76, 2.00, 2.40, 2.80, 3.20, 3.76, 4.40, 5.04
+    ];
+}
+
+function getCameraTDHintHtml() {
+    const steps = getActiveWedgeStepsMm();
+    const n = steps.length;
+    const minS = steps[0].toFixed(2);
+    const maxS = steps[n - 1].toFixed(2);
+    return currentLang === 'fr'
+        ? `Importez la photo de votre cale ${n} paliers sur écran blanc, puis cliquez <strong>Auto-Détecter</strong> ou cliquez le palier fin (<strong>${minS} mm</strong>) puis l’épais (<strong>${maxS} mm</strong>).`
+        : `Upload a photo of your printed ${n}-step wedge held against a white screen, then click <strong>Auto-Detect</strong> or click the thinnest (<strong>${minS}mm</strong>) and thickest (<strong>${maxS}mm</strong>) steps.`;
+}
+
+function onCameraTDWedgeModeChange() {
+    const mode = document.getElementById('select-cam-td-wedge-mode')?.value || 'v2_20';
+    const isLegacy = (mode === 'legacy_15');
+    const step1El = document.getElementById('txt-cam-step1');
+    if (step1El) {
+        step1El.innerText = isLegacy
+            ? (currentLang === 'fr' ? '1. Télécharger Cale 15 Paliers STL' : '1. Download 15-Step Wedge STL')
+            : (currentLang === 'fr' ? '1. Télécharger Cale 20 Paliers STL' : '1. Download 20-Step Wedge STL');
+    }
+    const tipEl = document.getElementById('cam-td-slice-tip');
+    if (tipEl) {
+        tipEl.innerHTML = isLegacy
+            ? (currentLang === 'fr'
+                ? '💡 Astuce impression : tranchez la cale 15 paliers en <strong>0,20 mm (1re couche &amp; hauteur)</strong>, <strong>100 % remplissage</strong>, puis posez-la sur un écran blanc.'
+                : '💡 Print tip: slice the 15-step wedge with <strong>0.20mm First Layer &amp; 0.20mm Layer Height</strong>, <strong>100% infill</strong>, then place over a white screen.')
+            : (currentLang === 'fr'
+                ? '💡 Astuce impression : tranchez la cale 20 paliers en <strong>0,08 mm (1re couche &amp; hauteur)</strong>, <strong>100 % remplissage</strong>, puis posez-la sur un écran blanc.'
+                : '💡 Print tip: slice the 20-step wedge with <strong>0.08mm First Layer &amp; 0.08mm Layer Height</strong>, <strong>100% infill</strong>, then place over a white phone/PC screen.');
+    }
+    renderCameraTDCanvas();
+    if (_camTDPoints.length === 2) {
+        runCameraTDFit();
+    } else {
+        const resEl = document.getElementById('cam-td-result-box');
+        if (resEl) resEl.innerHTML = getCameraTDHintHtml();
+    }
+}
+
+function stopLiveCameraTDStream() {
+    if (_camTDStream) {
+        try { _camTDStream.getTracks().forEach(t => t.stop()); } catch (_) {}
+        _camTDStream = null;
+    }
+    const vid = document.getElementById('cam-td-video');
+    if (vid) vid.srcObject = null;
+    const wrap = document.getElementById('cam-td-live-wrap');
+    if (wrap) wrap.style.display = 'none';
+}
+
+async function toggleLiveCameraTDStream() {
+    const wrap = document.getElementById('cam-td-live-wrap');
+    const vid = document.getElementById('cam-td-video');
+    if (_camTDStream) {
+        stopLiveCameraTDStream();
+        return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast(currentLang === 'fr' ? '⚠️ Caméra directe indisponible — utilisez « Importer Photo ».' : '⚠️ Direct camera unavailable — use "Upload Backlit Photo".');
+        return;
+    }
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false
+        });
+        _camTDStream = stream;
+        if (vid) {
+            vid.srcObject = stream;
+            await vid.play().catch(() => {});
+        }
+        if (wrap) wrap.style.display = 'block';
+    } catch (_) {
+        showToast(currentLang === 'fr' ? '⚠️ Autorisation caméra refusée ou caméra introuvable.' : '⚠️ Camera permission denied or camera not found.');
+    }
+}
+
+function snapLiveCameraTDPhoto() {
+    const vid = document.getElementById('cam-td-video');
+    if (!vid || !vid.videoWidth || !vid.videoHeight) return;
+    const cap = document.createElement('canvas');
+    cap.width = vid.videoWidth;
+    cap.height = vid.videoHeight;
+    cap.getContext('2d').drawImage(vid, 0, 0, cap.width, cap.height);
+    const dataUrl = cap.toDataURL('image/jpeg', 0.92);
+    stopLiveCameraTDStream();
+    const img = new Image();
+    img.onload = () => {
+        _camTDImg = img;
+        _camTDPoints = [];
+        _camTDRefPoint = null;
+        _camTDLastResult = null;
+        _camTDSelectBareMode = false;
+        renderCameraTDCanvas();
+        autoDetectCameraTDWedge();
+    };
+    img.src = dataUrl;
 }
 
 function openCameraTDModal() {
@@ -5539,8 +5652,16 @@ function openCameraTDModal() {
     _camTDRefPoint = null;
     _camTDLastResult = null;
     _camTDSelectBareMode = false;
+    _printVsSimSnapshotCanvas = null;
+    const nameIn = document.getElementById('cam-td-spool-name');
+    if (nameIn) nameIn.value = '';
+    const resEl = document.getElementById('cam-td-result-box');
+    if (resEl) resEl.innerHTML = getCameraTDHintHtml();
+    onCameraTDWedgeModeChange();
     renderCameraTDCanvas();
     drawCameraTDCurvePlot(null);
+    const det = document.getElementById('details-print-vs-sim');
+    if (det && det.open) initPrintVsSimComparator();
 }
 
 function toggleBareScreenRefPick() {
@@ -5549,13 +5670,14 @@ function toggleBareScreenRefPick() {
         return;
     }
     _camTDSelectBareMode = true;
-    showToast(currentLang === 'fr' ? '💡 Cliquez une zone vide de l’écran blanc (0.00mm) pour calibrer le HDR.' : '💡 Click a bare white screen area (0.00mm) to undo phone HDR compression.');
+    showToast(currentLang === 'fr' ? '💡 Cliquez une zone vide de l’écran blanc (0,00 mm) pour ancrer le HDR.' : '💡 Click a bare white screen area (0.00mm) to anchor phone HDR compression.');
 }
 
 function handleCameraTDPhotoUpload(event) {
     const file = event.target?.files?.[0];
     if (!file) return;
     if (event.target) event.target.value = '';
+    stopLiveCameraTDStream();
     const reader = new FileReader();
     reader.onload = (e) => {
         const img = new Image();
@@ -5568,17 +5690,91 @@ function handleCameraTDPhotoUpload(event) {
             _camTDSelectBareMode = false;
             renderCameraTDCanvas();
             drawCameraTDCurvePlot(null);
-            const steps = getActiveWedgeStepsMm();
             const resEl = document.getElementById('cam-td-result-box');
-            if (resEl) {
-                resEl.innerHTML = currentLang === 'fr'
-                    ? `👉 Cliquez le <strong>centre de la marche la plus fine (${steps[0].toFixed(2)}mm)</strong>, puis le <strong>centre de la marche la plus épaisse (${steps[steps.length - 1].toFixed(2)}mm)</strong>.`
-                    : `👉 Click the <strong>center of the thinnest step (${steps[0].toFixed(2)}mm)</strong>, then the <strong>center of the thickest step (${steps[steps.length - 1].toFixed(2)}mm)</strong>.`;
-            }
+            if (resEl) resEl.innerHTML = getCameraTDHintHtml();
         };
         img.src = e.target.result;
     };
     reader.readAsDataURL(file);
+}
+
+// 1-Click Auto-Detect Backlit Calibration Wedge (scans horizontal luminance ramps!)
+function autoDetectCameraTDWedge() {
+    if (!_camTDImg) {
+        showToast(currentLang === 'fr' ? 'Importez d’abord une photo de la cale imprimée.' : 'Upload a backlit wedge photo first.');
+        return;
+    }
+    const cvs = document.getElementById('cam-td-canvas');
+    if (!cvs) return;
+    const sw = 240;
+    const sh = Math.max(40, Math.round((_camTDImg.height / Math.max(1, _camTDImg.width)) * sw));
+    const tmp = document.createElement('canvas');
+    tmp.width = sw; tmp.height = sh;
+    const tCtx = tmp.getContext('2d');
+    tCtx.drawImage(_camTDImg, 0, 0, sw, sh);
+    const id = tCtx.getImageData(0, 0, sw, sh).data;
+    const lumAt = (x, y) => {
+        const i = (y * sw + x) * 4;
+        return 0.2126 * SRGB_TO_LIN_LUT[id[i]] + 0.7152 * SRGB_TO_LIN_LUT[id[i + 1]] + 0.0722 * SRGB_TO_LIN_LUT[id[i + 2]];
+    };
+
+    let borderSum = 0, borderCnt = 0;
+    for (let x = 0; x < sw; x += 2) {
+        borderSum += lumAt(x, 2) + lumAt(x, sh - 3);
+        borderCnt += 2;
+    }
+    const bgLum = borderSum / Math.max(1, borderCnt);
+    const darkThresh = Math.max(0.02, bgLum * 0.88);
+
+    let bestScore = -1;
+    let bestRow = Math.floor(sh * 0.5), bestX0 = Math.floor(sw * 0.1), bestX1 = Math.floor(sw * 0.9);
+    for (let y = Math.floor(sh * 0.12); y <= Math.floor(sh * 0.88); y += 2) {
+        let x0 = -1, x1 = -1;
+        for (let x = 2; x < sw - 2; x++) {
+            if (lumAt(x, y) < darkThresh) {
+                if (x0 < 0) x0 = x;
+                x1 = x;
+            }
+        }
+        const span = x1 - x0;
+        if (x0 < 0 || span < sw * 0.30) continue;
+        const pts = [];
+        for (let k = 0; k < 12; k++) {
+            const sx = Math.round(x0 + (k + 0.5) / 12 * span);
+            pts.push(lumAt(sx, y));
+        }
+        const contrast = Math.abs(pts[0] - pts[11]);
+        let monoCount = 0;
+        const dir = pts[0] >= pts[11] ? -1 : 1;
+        for (let k = 0; k < 11; k++) {
+            if ((pts[k + 1] - pts[k]) * dir >= -0.02) monoCount++;
+        }
+        const score = contrast * (monoCount / 11) * (span / sw);
+        if (score > bestScore) {
+            bestScore = score;
+            bestRow = y;
+            bestX0 = x0;
+            bestX1 = x1;
+        }
+    }
+
+    tmp.width = 0; tmp.height = 0;
+    const dispScale = Math.min(cvs.width / _camTDImg.width, cvs.height / _camTDImg.height);
+    const dw = _camTDImg.width * dispScale, dh = _camTDImg.height * dispScale;
+    const dxOff = (cvs.width - dw) * 0.5, dyOff = (cvs.height - dh) * 0.5;
+    const toDisp = (sx, sy) => ({
+        x: dxOff + (sx / sw) * dw,
+        y: dyOff + (sy / sh) * dh
+    });
+
+    const N = getActiveWedgeStepsMm().length;
+    const halfStep = (bestX1 - bestX0) / (N * 2);
+    const ptA = toDisp(bestX0 + halfStep, bestRow);
+    const ptB = toDisp(bestX1 - halfStep, bestRow);
+    _camTDPoints = [ptA, ptB];
+    renderCameraTDCanvas();
+    runCameraTDFit();
+    showToast(currentLang === 'fr' ? '✨ Cale TD détectée automatiquement ! Ajustez en cliquant si besoin.' : '✨ Calibration wedge auto-detected! Click manually to fine-tune if needed.');
 }
 
 function renderCameraTDCanvas() {
@@ -5588,11 +5784,16 @@ function renderCameraTDCanvas() {
     ctx.fillStyle = '#090d16';
     ctx.fillRect(0, 0, cvs.width, cvs.height);
 
+    const steps = getActiveWedgeStepsMm();
+    const nSteps = steps.length;
     if (!_camTDImg) {
         ctx.fillStyle = '#94a3b8';
-        ctx.font = '600 13px Outfit, sans-serif';
+        ctx.font = '600 12px Outfit, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(currentLang === 'fr' ? '1. Imprimez la Cale TD v2 (20 marches) • 2. Posez sur écran blanc • 3. Importez la photo' : '1. Print TD Wedge v2 (20 steps) • 2. Hold over white screen • 3. Upload photo here', cvs.width / 2, cvs.height / 2);
+        const promptTxt = currentLang === 'fr'
+            ? `1. Imprimez la Cale (${nSteps} paliers) • 2. Posez sur écran blanc • 3. Importez la photo`
+            : `1. Print TD Wedge (${nSteps} steps) • 2. Hold over white screen • 3. Upload photo here`;
+        ctx.fillText(promptTxt, cvs.width / 2, cvs.height / 2, cvs.width - 20);
         return;
     }
 
@@ -5603,35 +5804,43 @@ function renderCameraTDCanvas() {
     const dy = (cvs.height - dh) * 0.5;
     ctx.drawImage(_camTDImg, dx, dy, dw, dh);
 
-    const steps = getActiveWedgeStepsMm();
+    ctx.textAlign = 'left';
+    const isRev = !!(_camTDLastResult && _camTDLastResult.reversed);
 
     if (_camTDRefPoint) {
         ctx.fillStyle = '#fbbf24';
         ctx.beginPath(); ctx.arc(_camTDRefPoint.x, _camTDRefPoint.y, 6, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#fef3c7';
         ctx.font = '700 11px sans-serif';
-        ctx.fillText('0.00mm Ref', _camTDRefPoint.x + 9, _camTDRefPoint.y - 5);
+        const refLbl = currentLang === 'fr' ? 'Réf 0,00mm' : '0.00mm Ref';
+        const rx = _camTDRefPoint.x > cvs.width - 80 ? _camTDRefPoint.x - 68 : _camTDRefPoint.x + 9;
+        ctx.fillText(refLbl, rx, Math.max(14, _camTDRefPoint.y - 6));
     }
 
     if (_camTDPoints.length >= 1) {
         ctx.strokeStyle = '#38bdf8';
-        ctx.fillStyle = '#38bdf8';
         ctx.lineWidth = 2;
         _camTDPoints.forEach((p, idx) => {
-            ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#fff';
-            ctx.font = '700 11px sans-serif';
-            const lbl = idx === 0 ? `${steps[0].toFixed(2)}mm` : `${steps[steps.length - 1].toFixed(2)}mm`;
-            ctx.fillText(lbl, p.x + 10, p.y - 6);
             ctx.fillStyle = '#38bdf8';
+            ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, Math.PI * 2); ctx.fill();
+            const isThinEnd = isRev ? (idx === 1) : (idx === 0);
+            const lbl = isThinEnd ? `${steps[0].toFixed(2)}mm` : `${steps[nSteps - 1].toFixed(2)}mm`;
+            ctx.font = '700 11px sans-serif';
+            const tw = ctx.measureText(lbl).width + 8;
+            const lx = (p.x + 10 + tw > cvs.width) ? (p.x - tw - 6) : (p.x + 9);
+            const ly = Math.max(16, p.y - 6);
+            ctx.fillStyle = 'rgba(2, 6, 23, 0.78)';
+            ctx.fillRect(lx - 3, ly - 11, tw, 15);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(lbl, lx + 1, ly);
         });
     }
     if (_camTDPoints.length === 2) {
         const p0 = _camTDPoints[0], p1 = _camTDPoints[1];
+        ctx.strokeStyle = '#38bdf8';
         ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
-        const N = steps.length;
-        for (let s = 0; s < N; s++) {
-            const t = s / Math.max(1, N - 1);
+        for (let s = 0; s < nSteps; s++) {
+            const t = s / Math.max(1, nSteps - 1);
             const sx = p0.x + (p1.x - p0.x) * t;
             const sy = p0.y + (p1.y - p0.y) * t;
             ctx.strokeStyle = '#10b981';
@@ -5646,8 +5855,14 @@ function onCameraTDCanvasClick(e) {
     if (!cvs) return;
     const rect = cvs.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
-    const x = ((e.clientX - rect.left) / rect.width) * cvs.width;
-    const y = ((e.clientY - rect.top) / rect.height) * cvs.height;
+    const rawX = ((e.clientX - rect.left) / rect.width) * cvs.width;
+    const rawY = ((e.clientY - rect.top) / rect.height) * cvs.height;
+
+    const scale = Math.min(cvs.width / _camTDImg.width, cvs.height / _camTDImg.height);
+    const dw = _camTDImg.width * scale, dh = _camTDImg.height * scale;
+    const dx = (cvs.width - dw) * 0.5, dy = (cvs.height - dh) * 0.5;
+    if (rawX < dx || rawX > dx + dw || rawY < dy || rawY > dy + dh) return;
+    const x = rawX, y = rawY;
 
     if (_camTDSelectBareMode) {
         _camTDRefPoint = { x, y };
@@ -5657,7 +5872,10 @@ function onCameraTDCanvasClick(e) {
         return;
     }
 
-    if (_camTDPoints.length >= 2) _camTDPoints = [];
+    if (_camTDPoints.length >= 2) {
+        _camTDPoints = [];
+        _camTDLastResult = null;
+    }
     _camTDPoints.push({ x, y });
     renderCameraTDCanvas();
     if (_camTDPoints.length === 2) runCameraTDFit();
@@ -5683,48 +5901,53 @@ function drawCameraTDCurvePlot(plotData) {
         ctx.fillText(currentLang === 'fr' ? 'Courbe de transmittance Beer-Lambert (mesurée vs ajustée)' : 'Beer-Lambert Transmittance Curve (Measured vs Fitted)', W / 2, H / 2 + 4);
         return;
     }
-    const { thicknesses, lums, td, i0, iInf } = plotData;
-    const padL = 30, padR = 12, padT = 12, padB = 20;
+    const { thicknesses, measuredNorm, td, k: fitK, a: fitA, b: fitB } = plotData;
+    const padL = 32, padR = 12, padT = 12, padB = 20;
     const pw = W - padL - padR, ph = H - padT - padB;
-    const maxZ = thicknesses[thicknesses.length - 1] || 5.0;
-    const spanI = Math.max(0.01, (i0 || 1) - (iInf || 0));
+    const maxZ = thicknesses[thicknesses.length - 1] || 5.04;
+    const kEff = (typeof fitK === 'number' && fitK > 0) ? fitK : (Math.log(100) / Math.max(0.2, td));
+    const aEff = (typeof fitA === 'number') ? fitA : 0;
+    const bEff = (typeof fitB === 'number') ? fitB : 1;
 
-    // Fitted exponential curve (cyan)
     ctx.strokeStyle = '#38bdf8';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    for (let k = 0; k <= 80; k++) {
-        const z = (k / 80) * maxZ;
-        const normY = Math.exp(-3.45 * z / Math.max(0.15, td));
+    for (let i = 0; i <= 80; i++) {
+        const z = (i / 80) * maxZ;
+        const pred = Math.max(0, Math.min(1.05, aEff + bEff * Math.exp(-kEff * z)));
         const px = padL + (z / maxZ) * pw;
-        const py = padT + (1.0 - normY) * ph;
-        if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        const py = padT + (1.0 - Math.min(1, pred)) * ph;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
     }
     ctx.stroke();
 
-    // Measured sample dots (emerald)
     ctx.fillStyle = '#10b981';
     for (let i = 0; i < thicknesses.length; i++) {
-        const normY = Math.max(0, Math.min(1, (lums[i] - (iInf || 0)) / spanI));
+        const yNorm = Math.max(0, Math.min(1, measuredNorm[i] || 0));
         const px = padL + (thicknesses[i] / maxZ) * pw;
-        const py = padT + (1.0 - normY) * ph;
-        ctx.beginPath(); ctx.arc(px, py, 3, 0, Math.PI * 2); ctx.fill();
+        const py = padT + (1.0 - yNorm) * ph;
+        ctx.beginPath(); ctx.arc(px, py, 3.2, 0, Math.PI * 2); ctx.fill();
     }
 
     ctx.fillStyle = '#94a3b8';
     ctx.font = '600 9px monospace';
     ctx.textAlign = 'left';
     ctx.fillText('100%', 2, padT + 6);
-    ctx.fillText('0%', 6, H - padB + 2);
+    ctx.fillText('0%', 8, H - padB + 2);
     ctx.textAlign = 'right';
-    ctx.fillText(`${maxZ.toFixed(1)}mm`, W - 6, H - 5);
+    ctx.fillText(`${maxZ.toFixed(2)}mm`, W - 6, H - 5);
 }
 
 function runCameraTDFit() {
     const cvs = document.getElementById('cam-td-canvas');
     if (!cvs || !_camTDImg || _camTDPoints.length < 2) return;
 
-    // Sample directly from high-resolution image buffer (up to 1600px) so thin 0.08mm steps never blur!
+    const dispDist = Math.hypot(_camTDPoints[1].x - _camTDPoints[0].x, _camTDPoints[1].y - _camTDPoints[0].y);
+    if (dispDist < 24) {
+        showToast(currentLang === 'fr' ? '⚠️ Cliquez bien les 2 extrémités opposées de la cale !' : '⚠️ Please click both opposite ends of the wedge!');
+        return;
+    }
+
     const maxSampleDim = 1600;
     const srcScale = Math.min(1.0, maxSampleDim / Math.max(_camTDImg.width, _camTDImg.height));
     const sw = Math.max(16, Math.round(_camTDImg.width * srcScale));
@@ -5735,7 +5958,6 @@ function runCameraTDFit() {
     tCtx.drawImage(_camTDImg, 0, 0, sw, sh);
     const id = tCtx.getImageData(0, 0, sw, sh).data;
 
-    // Map preview canvas coords -> full-res image coords
     const dispScale = Math.min(cvs.width / _camTDImg.width, cvs.height / _camTDImg.height);
     const dw = _camTDImg.width * dispScale, dh = _camTDImg.height * dispScale;
     const dxOff = (cvs.width - dw) * 0.5, dyOff = (cvs.height - dh) * 0.5;
@@ -5765,31 +5987,48 @@ function runCameraTDFit() {
 
     const thicknesses = getActiveWedgeStepsMm();
     const N = thicknesses.length;
+    const wedgeLenPx = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+    const patchRad = Math.max(2, Math.min(8, Math.floor((wedgeLenPx / Math.max(1, N)) * 0.24)));
+    const samples = [];
     const lums = [];
-    let thickRgb = { r: 60, g: 60, b: 60 };
-    const patchRad = Math.max(2, Math.round(Math.min(sw, sh) * 0.004));
 
     for (let s = 0; s < N; s++) {
         const t = s / Math.max(1, N - 1);
         const smp = samplePatch(p0.x + (p1.x - p0.x) * t, p0.y + (p1.y - p0.y) * t, patchRad);
+        samples.push(smp);
         lums.push(smp.lin);
-        if (s === N - 1) thickRgb = smp;
     }
+    tmp.width = 0; tmp.height = 0;
 
     const fit = computeCameraTDFromSamples(lums, thicknesses, bareRefLum);
-    const detectedHex = rgbToHex(thickRgb.r, thickRgb.g, thickRgb.b);
+    const orderedSamples = fit.reversed ? [...samples].reverse() : samples;
+
+    let colorSample = orderedSamples[orderedSamples.length - 1];
+    let bestMidScore = Infinity;
+    for (let i = 0; i < orderedSamples.length; i++) {
+        const ny = (fit.measuredNorm && fit.measuredNorm[i] !== undefined) ? fit.measuredNorm[i] : 0;
+        if (ny >= 0.14 && ny <= 0.60) {
+            const dMid = Math.abs(ny - 0.34);
+            if (dMid < bestMidScore) {
+                bestMidScore = dMid;
+                colorSample = orderedSamples[i];
+            }
+        }
+    }
+    const detectedHex = rgbToHex(colorSample.r, colorSample.g, colorSample.b);
     _camTDLastResult = { ...fit, hex: detectedHex };
 
-    const orderedLums = fit.wasReversed ? [...lums].reverse() : lums;
+    renderCameraTDCanvas();
     drawCameraTDCurvePlot({
         thicknesses,
-        lums: orderedLums,
+        measuredNorm: fit.measuredNorm,
         td: fit.td,
-        i0: fit.i0 !== undefined ? fit.i0 : Math.max(...orderedLums),
-        iInf: fit.iInf !== undefined ? fit.iInf : Math.min(...orderedLums)
+        k: fit.k,
+        a: fit.a,
+        b: fit.b
     });
 
-    if (fit.wasReversed) {
+    if (fit.reversed) {
         showToast(currentLang === 'fr' ? '🔄 Ordre inversé détecté et corrigé automatiquement (épais → fin) !' : '🔄 Reversed wedge order auto-detected & corrected (thick → thin)!');
     }
 
@@ -5798,13 +6037,44 @@ function runCameraTDFit() {
     const resEl = document.getElementById('cam-td-result-box');
     if (resEl) {
         const conf = Math.round((fit.r2 || 0) * 100);
-        const hdrTag = bareRefLum !== null ? ' • HDR Ref ✓' : '';
+        const stepWord = currentLang === 'fr' ? 'paliers' : 'steps';
+        const hdrTag = fit.usedBareRef ? (currentLang === 'fr' ? ' • Réf HDR ✓' : ' • HDR Ref ✓') : '';
+        const lowWarn = conf < 65
+            ? `<div style="margin-top:4px;font-size:0.71rem;color:#fbbf24;">${currentLang === 'fr' ? '⚠️ Fiabilité faible (R² < 65 %) — vérifiez que la cale repose bien sur un fond blanc uniforme.' : '⚠️ Low fit confidence (R² < 65%) — ensure the wedge sits flat over an even white backlight.'}</div>`
+            : '';
         resEl.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
             <div><strong style="color:#10b981;font-size:1.1rem;">TD = ${fit.td.toFixed(1)} mm</strong>
-            <span style="font-size:0.75rem;color:#94a3b8;margin-left:8px;">(R²: ${conf}% • ${N} steps${hdrTag})</span></div>
+            <span style="font-size:0.75rem;color:#94a3b8;margin-left:8px;">(R²: ${conf}% • ${N} ${stepWord}${hdrTag})</span></div>
             <span style="display:inline-flex;align-items:center;gap:6px;font-size:0.75rem;"><span style="width:14px;height:14px;border-radius:4px;background:${detectedHex};border:1px solid #fff;display:inline-block;"></span>${detectedHex.toUpperCase()}</span>
-        </div>`;
+        </div>${lowWarn}`;
     }
+}
+
+function captureFront3DSimSnapshotForComparator() {
+    if (typeof flushPending3DMeshIfDirty === 'function') flushPending3DMeshIfDirty();
+    if (typeof captureTransparent3DArtworkCanvas === 'function') {
+        try {
+            const snap = captureTransparent3DArtworkCanvas(720, { forceBacklit: isLightbox });
+            if (snap && snap.width > 0) return snap;
+        } catch (_) {}
+    }
+    if (renderer && renderer.domElement && scene && camera) {
+        try {
+            renderer.render(scene, camera);
+            const c = document.createElement('canvas');
+            c.width = Math.max(1, renderer.domElement.width);
+            c.height = Math.max(1, renderer.domElement.height);
+            c.getContext('2d').drawImage(renderer.domElement, 0, 0);
+            return c;
+        } catch (_) {}
+    }
+    return processedCanvas;
+}
+
+function initPrintVsSimComparator() {
+    _printVsSimSnapshotCanvas = captureFront3DSimSnapshotForComparator();
+    const raw = parseInt(document.getElementById('slider-print-vs-sim')?.value, 10);
+    updatePrintVsSimSplit(Number.isFinite(raw) ? raw : 50);
 }
 
 function handlePrintVsSimPhotoUpload(event) {
@@ -5814,75 +6084,153 @@ function handlePrintVsSimPhotoUpload(event) {
     const reader = new FileReader();
     reader.onload = (e) => {
         const img = new Image();
+        img.onerror = () => showToast(currentLang === 'fr' ? '❌ Photo illisible.' : '❌ Could not load printed photo.');
         img.onload = () => {
             _printVsSimImg = img;
-            updatePrintVsSimSplit(parseInt(document.getElementById('slider-print-vs-sim')?.value) || 50);
+            if (!_printVsSimSnapshotCanvas) _printVsSimSnapshotCanvas = captureFront3DSimSnapshotForComparator();
+            const tuneBtn = document.getElementById('btn-auto-tune-print-td');
+            if (tuneBtn) tuneBtn.style.display = 'inline-flex';
+            const raw = parseInt(document.getElementById('slider-print-vs-sim')?.value, 10);
+            updatePrintVsSimSplit(Number.isFinite(raw) ? raw : 50);
         };
         img.src = e.target.result;
     };
     reader.readAsDataURL(file);
 }
 
+function drawContainFit(ctx, src, W, H, pad = 12) {
+    const sw = src.naturalWidth || src.width || 1;
+    const sh = src.naturalHeight || src.height || 1;
+    const scale = Math.min((W - pad * 2) / sw, (H - pad * 2) / sh);
+    const dw = sw * scale, dh = sh * scale;
+    const dx = (W - dw) * 0.5, dy = (H - dh) * 0.5;
+    ctx.drawImage(src, dx, dy, dw, dh);
+    return { dx, dy, dw, dh };
+}
+
 function updatePrintVsSimSplit(pctVal) {
     const cvs = document.getElementById('print-vs-sim-canvas');
     if (!cvs) return;
+    if (!_printVsSimSnapshotCanvas) _printVsSimSnapshotCanvas = captureFront3DSimSnapshotForComparator();
     const ctx = cvs.getContext('2d');
     const W = cvs.width, H = cvs.height;
     ctx.fillStyle = '#090d16';
     ctx.fillRect(0, 0, W, H);
 
-    // Left half: live 3D simulation snapshot
-    if (renderer && renderer.domElement) {
-        try {
-            if (typeof renderer.render === 'function') renderer.render(scene, camera);
-            ctx.drawImage(renderer.domElement, 0, 0, W, H);
-        } catch (_) {}
-    } else if (processedCanvas && processedCanvas.width) {
-        ctx.drawImage(processedCanvas, 0, 0, W, H);
+    if (_printVsSimSnapshotCanvas && _printVsSimSnapshotCanvas.width > 0) {
+        drawContainFit(ctx, _printVsSimSnapshotCanvas, W, H, 10);
     }
 
-    const splitX = Math.round((Math.max(0, Math.min(100, pctVal)) / 100) * W);
+    const pct = Number.isFinite(Number(pctVal)) ? Math.max(0, Math.min(100, Number(pctVal))) : 50;
+    const splitX = Math.round((pct / 100) * W);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(splitX, 0, W - splitX, H);
+    ctx.clip();
     if (_printVsSimImg) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(splitX, 0, W - splitX, H);
-        ctx.clip();
-        ctx.drawImage(_printVsSimImg, 0, 0, W, H);
-        ctx.restore();
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(splitX, 0, W - splitX, H);
+        drawContainFit(ctx, _printVsSimImg, W, H, 10);
     } else {
-        ctx.fillStyle = 'rgba(15,23,42,0.75)';
+        ctx.fillStyle = 'rgba(15,23,42,0.82)';
         ctx.fillRect(splitX, 0, W - splitX, H);
         ctx.fillStyle = '#94a3b8';
         ctx.font = '600 12px Outfit, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(currentLang === 'fr' ? 'Importez la photo de votre impression réelle' : 'Upload a photo of your real print', splitX + (W - splitX) / 2, H / 2);
+        const availW = Math.max(40, W - splitX - 16);
+        const hint = currentLang === 'fr' ? 'Importez la photo de votre impression réelle' : 'Upload a photo of your real print';
+        ctx.fillText(hint, splitX + (W - splitX) / 2, H / 2, availW);
     }
+    ctx.restore();
 
     ctx.strokeStyle = '#38bdf8';
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(splitX, 0); ctx.lineTo(splitX, H); ctx.stroke();
-    ctx.fillStyle = 'rgba(2,6,23,0.75)';
-    ctx.fillRect(8, 8, 92, 20);
-    ctx.fillRect(W - 102, 8, 94, 20);
-    ctx.fillStyle = '#38bdf8';
+
+    const leftLbl = currentLang === 'fr' ? 'SIMULATION 3D' : '3D SIMULATION';
+    const rightLbl = currentLang === 'fr' ? 'IMPRESSION RÉELLE' : 'REAL PRINT PHOTO';
     ctx.font = '700 10px Outfit, sans-serif';
+    const lw = Math.ceil(ctx.measureText(leftLbl).width) + 14;
+    const rw = Math.ceil(ctx.measureText(rightLbl).width) + 14;
+    ctx.fillStyle = 'rgba(2,6,23,0.84)';
+    ctx.fillRect(8, 8, lw, 20);
+    ctx.fillRect(W - rw - 8, 8, rw, 20);
+    ctx.fillStyle = '#38bdf8';
     ctx.textAlign = 'left';
-    ctx.fillText('SIMULATION 3D', 14, 21);
+    ctx.fillText(leftLbl, 15, 21);
     ctx.fillStyle = '#10b981';
     ctx.textAlign = 'right';
-    ctx.fillText(currentLang === 'fr' ? 'IMPRESSION RÉELLE' : 'REAL PRINT PHOTO', W - 14, 21);
+    ctx.fillText(rightLbl, W - 15, 21);
+}
+
+function autoTuneTDFromRealPrint() {
+    if (!_printVsSimImg || !_printVsSimSnapshotCanvas) return;
+    const sampleMeanLum = (src) => {
+        const c = document.createElement('canvas');
+        c.width = 64; c.height = 64;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(src, 0, 0, 64, 64);
+        const d = ctx.getImageData(0, 0, 64, 64).data;
+        let sum = 0, cnt = 0;
+        for (let i = 0; i < d.length; i += 4) {
+            if (d[i + 3] < 128) continue;
+            sum += 0.2126 * SRGB_TO_LIN_LUT[d[i]] + 0.7152 * SRGB_TO_LIN_LUT[d[i + 1]] + 0.0722 * SRGB_TO_LIN_LUT[d[i + 2]];
+            cnt++;
+        }
+        c.width = 0; c.height = 0;
+        return sum / Math.max(1, cnt);
+    };
+    const simL = sampleMeanLum(_printVsSimSnapshotCanvas);
+    const realL = sampleMeanLum(_printVsSimImg);
+    const diffPct = Math.round(((realL - simL) / Math.max(0.05, simL)) * 100);
+    const factor = Math.max(0.75, Math.min(1.30, 1 + (realL - simL) * 0.45));
+    const fb = document.getElementById('print-vs-sim-feedback');
+
+    if (Math.abs(diffPct) < 6) {
+        if (fb) {
+            fb.style.display = 'block';
+            fb.innerHTML = currentLang === 'fr'
+                ? `✅ Excellente correspondance (${diffPct >= 0 ? '+' : ''}${diffPct} %) — vos valeurs TD sont déjà parfaitement calibrées !`
+                : `✅ Great match (${diffPct >= 0 ? '+' : ''}${diffPct}%) — your TD values are already spot-on!`;
+        }
+        return;
+    }
+
+    filaments.forEach((f, idx) => {
+        if (idx === 0) return;
+        f.td = Math.round(Math.max(0.2, Math.min(15.0, (parseFloat(f.td) || 2.0) * factor)) * 10) / 10;
+    });
+    if (typeof renderFilamentStackUI === 'function') renderFilamentStackUI();
+    if (typeof requestMeshUpdate === 'function') requestMeshUpdate(true);
+    _printVsSimSnapshotCanvas = captureFront3DSimSnapshotForComparator();
+    const raw = parseInt(document.getElementById('slider-print-vs-sim')?.value, 10);
+    updatePrintVsSimSplit(Number.isFinite(raw) ? raw : 50);
+
+    const deltaFactorPct = Math.round((factor - 1) * 100);
+    if (fb) {
+        fb.style.display = 'block';
+        fb.innerHTML = currentLang === 'fr'
+            ? `🎯 Impression réelle ${diffPct > 0 ? 'plus lumineuse' : 'plus sombre'} (${diffPct > 0 ? '+' : ''}${diffPct} %) → TD ajusté de <strong>${deltaFactorPct > 0 ? '+' : ''}${deltaFactorPct} %</strong> sur la pile active !`
+            : `🎯 Real print is ${diffPct > 0 ? 'brighter' : 'darker'} (${diffPct > 0 ? '+' : ''}${diffPct}%) → scaled active stack TDs by <strong>${deltaFactorPct > 0 ? '+' : ''}${deltaFactorPct}%</strong>!`;
+    }
+    showToast(currentLang === 'fr' ? '🎯 TD recalibrés d’après votre impression réelle !' : '🎯 Active filament TDs calibrated from your real print!');
 }
 
 function saveCalibratedSpoolToRack() {
     if (!_camTDLastResult) {
-        showToast(currentLang === 'fr' ? 'Cliquez d’abord les 2 extrémités de la cale sur la photo.' : 'Click both ends of the printed wedge on the photo first.');
+        showToast(currentLang === 'fr' ? 'Cliquez d’abord les 2 extrémités de la cale (ou Auto-Détecter).' : 'Click both ends of the printed wedge (or Auto-Detect) first.');
         return;
     }
-    const brand = document.getElementById('cam-td-spool-brand')?.value.trim() || 'My Spool';
-    const name = document.getElementById('cam-td-spool-name')?.value.trim() || `Calibrated TD ${_camTDLastResult.td}mm`;
+    const defaultBrand = currentLang === 'fr' ? 'Ma Bobine' : 'My Spool';
+    const defaultName = currentLang === 'fr' ? `Calibrée TD ${_camTDLastResult.td}mm` : `Calibrated TD ${_camTDLastResult.td}mm`;
+    const brand = document.getElementById('cam-td-spool-brand')?.value.trim() || defaultBrand;
+    const name = document.getElementById('cam-td-spool-name')?.value.trim() || defaultName;
     const hex = document.getElementById('cam-td-spool-hex')?.value || _camTDLastResult.hex;
     const entry = addCustomSpoolToRack({ brand, name, hex, td: _camTDLastResult.td, markOwned: true });
-    renderFilamentStackUI();
+    if (typeof populateSpoolRackBrandFilter === 'function') populateSpoolRackBrandFilter();
+    if (typeof renderSpoolRackList === 'function') renderSpoolRackList();
+    if (typeof renderFilamentStackUI === 'function') renderFilamentStackUI();
     showToast(`✅ ${entry.name} (TD ${entry.td}mm) ${currentLang === 'fr' ? 'ajoutée à Mon Rack !' : 'saved to My Spool Rack!'}`);
     closeAllModals();
 }

@@ -13,6 +13,7 @@ function openExportModal() {
 }
 
 function closeAllModals() {
+    if (typeof stopLiveCameraTDStream === 'function') stopLiveCameraTDStream();
     ['export-modal', 'slicer-modal', 'share-modal', 'camera-td-modal', 'spool-rack-modal', 'mockup-modal', 'timelapse-modal', 'cost-modal', 'local-payment-modal'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.style.display = 'none';
@@ -109,6 +110,12 @@ async function executeExport(format) {
             await new Promise(r => setTimeout(r, 40));
             const ok = exportLedLightboxHousingInternal();
             if (!ok) throw new Error('LED Box export failed');
+        } else if (format === 'snap_frame') {
+            if (pBar) pBar.style.width = '72%';
+            if (pText) pText.innerText = currentLang === 'fr' ? 'Génération du cadre décoratif clipsable (.STL)...' : 'Building Snap-On Decorative Frame Rail (.STL)...';
+            await new Promise(r => setTimeout(r, 40));
+            const ok = exportSnapOnFrameRailInternal();
+            if (!ok) throw new Error('Snap-On Frame export failed');
         } else if (format === 'creator_pack') {
             if (pBar) pBar.style.width = '50%';
             if (pText) pText.innerText = currentLang === 'fr' ? 'Assemblage du Pack Créateur MakerWorld / Printables...' : 'Packaging MakerWorld / Printables Creator Pack...';
@@ -511,13 +518,13 @@ function buildWatertightReliefData(options = {}) {
                 z = baseZ + lum * reliefSpan;
             }
 
-            // WORLD-FIRST: Auto Silk/Gold Accent Bevel Layer — lifts crisp high-contrast edges onto top accent layer!
-            if (config.autoSilkBevel && userFilSlot === null && r > 0 && r < rows - 1 && c > 0 && c < cols - 1) {
+            // Auto Silk/Gold Accent Bevel Layer — matches 3D preview thresholds exactly (Stratified mode)!
+            if (config.autoSilkBevel && config.colorMode === 'stratified' && userFilSlot === null && r > 0 && r < rows - 1 && c > 0 && c < cols - 1) {
                 const gx = Math.abs(baseLumGrid[topIdx + 1] - baseLumGrid[topIdx - 1]);
                 const gy = Math.abs(baseLumGrid[topIdx + cols] - baseLumGrid[topIdx - cols]);
                 const grad = Math.hypot(gx, gy);
-                if (grad > 0.36 && lum > 0.48) {
-                    z = Math.max(z, maxReliefZ - layerH * 0.5);
+                if (grad > 0.24 && lum > 0.62) {
+                    z = Math.max(z, maxReliefZ - layerH);
                 }
             }
 
@@ -673,7 +680,7 @@ function buildWatertightReliefData(options = {}) {
                 filIdx2 = waveFil;
             } else {
                 const pIdx1 = tl * 4;
-                const pIdx2 = ((r + 1) * cols + (c + 1)) * 4;
+                const pIdx2 = br * 4;
                 const maxZ1 = Math.max(reliefHeights[tl], reliefHeights[bl], reliefHeights[tr]);
                 const maxZ2 = Math.max(reliefHeights[tr], reliefHeights[bl], reliefHeights[br]);
 
@@ -783,6 +790,7 @@ function buildWatertightReliefData(options = {}) {
                 }
 
                 // Zip upperCols & lowerCols horizontally into manifold triangles
+                const keepBaseSlot0 = (config.savePoopMode !== false && config.colorMode === 'chromatic');
                 let ui = 0, li = 0;
                 const uLen = upperCols.length, lLen = lowerCols.length;
                 while (ui < uLen - 1 || li < lLen - 1) {
@@ -791,7 +799,7 @@ function buildWatertightReliefData(options = {}) {
                     if (ui < uLen - 1 && li < lLen - 1 && cU === cL && upperCols[ui + 1] === cU + 1 && lowerCols[li + 1] === cL + 1) {
                         const tl = rTop + cU, tr = tl + 1, bl = rBot + cU, br = bl + 1;
                         const filIdx1 = cellFil1[rowOff + cU], filIdx2 = cellFil2[rowOff + cU];
-                        const botFil = config.removeCanvasBg ? filIdx1 : 0;
+                        const botFil = (config.removeCanvasBg && !keepBaseSlot0) ? filIdx1 : 0;
                         pushAdapTri(tl, bl, tr, filIdx1);
                         pushAdapTri(tr, bl, br, filIdx2);
                         pushAdapTri(N + tl, N + tr, N + bl, botFil);
@@ -801,7 +809,7 @@ function buildWatertightReliefData(options = {}) {
                         const c1 = upperCols[ui + 1];
                         const sCol = Math.min(cEnd - 1, Math.max(cStart, cU));
                         const f = cellFil1[rowOff + sCol];
-                        const botF = config.removeCanvasBg ? f : 0;
+                        const botF = (config.removeCanvasBg && !keepBaseSlot0) ? f : 0;
                         pushAdapTri(rTop + cU, rBot + cL, rTop + c1, f);
                         pushAdapTri(N + rTop + cU, N + rTop + c1, N + rBot + cL, botF);
                         ui++;
@@ -809,7 +817,7 @@ function buildWatertightReliefData(options = {}) {
                         const c1 = lowerCols[li + 1];
                         const sCol = Math.min(cEnd - 1, Math.max(cStart, cL));
                         const f = cellFil2[rowOff + sCol];
-                        const botF = config.removeCanvasBg ? f : 0;
+                        const botF = (config.removeCanvasBg && !keepBaseSlot0) ? f : 0;
                         pushAdapTri(rTop + cU, rBot + cL, rBot + c1, f);
                         pushAdapTri(N + rTop + cU, N + rBot + c1, N + rBot + cL, botF);
                         li++;
@@ -820,7 +828,7 @@ function buildWatertightReliefData(options = {}) {
                 for (let k = 0; k < uLen - 1; k++) {
                     const c0 = upperCols[k], c1 = upperCols[k + 1];
                     if (r === 0 || activeCells[(r - 1) * cellCols + c0] === 0) {
-                        const f = cellFil1[rowOff + c0];
+                        const f = keepBaseSlot0 ? 0 : cellFil1[rowOff + c0];
                         pushAdapTri(rTop + c0, rTop + c1, N + rTop + c0, f);
                         pushAdapTri(rTop + c1, N + rTop + c1, N + rTop + c0, f);
                     }
@@ -829,17 +837,17 @@ function buildWatertightReliefData(options = {}) {
                 for (let k = 0; k < lLen - 1; k++) {
                     const c0 = lowerCols[k], c1 = lowerCols[k + 1];
                     if (r === cellRows - 1 || activeCells[(r + 1) * cellCols + c0] === 0) {
-                        const f = cellFil2[rowOff + c0];
+                        const f = keepBaseSlot0 ? 0 : cellFil2[rowOff + c0];
                         pushAdapTri(rBot + c0, N + rBot + c0, rBot + c1, f);
                         pushAdapTri(rBot + c1, N + rBot + c0, N + rBot + c1, f);
                     }
                 }
                 // West wall at cStart & East wall at cEnd
                 {
-                    const fW = cellFil1[rowOff + cStart];
+                    const fW = keepBaseSlot0 ? 0 : cellFil1[rowOff + cStart];
                     pushAdapTri(rTop + cStart, N + rTop + cStart, rBot + cStart, fW);
                     pushAdapTri(rBot + cStart, N + rTop + cStart, N + rBot + cStart, fW);
-                    const fE = cellFil2[rowOff + cEnd - 1];
+                    const fE = keepBaseSlot0 ? 0 : cellFil2[rowOff + cEnd - 1];
                     pushAdapTri(rTop + cEnd, rBot + cEnd, N + rTop + cEnd, fE);
                     pushAdapTri(rBot + cEnd, N + rBot + cEnd, N + rTop + cEnd, fE);
                 }
@@ -1141,20 +1149,33 @@ const BAMBU_PAINT_COLOR_CODES = ['', '8', '0C', '1C', '2C', '3C', '4C', '5C', '6
 function renderCompact3MFThumbnailBase64(maxPx = 512) {
     try {
         if (!renderer || !scene || !camera) return null;
-        renderer.render(scene, camera);
-        const src = renderer.domElement;
-        if (!src || !src.width || !src.height) return null;
-        const scale = Math.min(1, maxPx / Math.max(src.width, src.height));
-        const tw = Math.max(64, Math.round(src.width * scale));
-        const th = Math.max(64, Math.round(src.height * scale));
-        const thumbCvs = document.createElement('canvas');
-        thumbCvs.width = tw;
-        thumbCvs.height = th;
-        const tctx = thumbCvs.getContext('2d');
-        tctx.drawImage(src, 0, 0, src.width, src.height, 0, 0, tw, th);
-        const out = thumbCvs.toDataURL('image/png').replace(/^data:image\/png;base64,/, '');
-        thumbCvs.width = 0; thumbCvs.height = 0;
-        return out;
+        const prevBedVis = (typeof printBedGroup !== 'undefined' && printBedGroup) ? printBedGroup.visible : null;
+        const prevCrossVis = (typeof crossSectionLineMesh !== 'undefined' && crossSectionLineMesh) ? crossSectionLineMesh.visible : null;
+        const prevLaserVis = (typeof swapLaserPlaneMesh !== 'undefined' && swapLaserPlaneMesh) ? swapLaserPlaneMesh.visible : null;
+        try {
+            if (typeof printBedGroup !== 'undefined' && printBedGroup) printBedGroup.visible = false;
+            if (typeof crossSectionLineMesh !== 'undefined' && crossSectionLineMesh) crossSectionLineMesh.visible = false;
+            if (typeof swapLaserPlaneMesh !== 'undefined' && swapLaserPlaneMesh) swapLaserPlaneMesh.visible = false;
+            renderer.render(scene, camera);
+            const src = renderer.domElement;
+            if (!src || src.width < 16 || src.height < 16) return null;
+            const scale = Math.min(1, maxPx / Math.max(src.width, src.height));
+            const tw = Math.max(64, Math.round(src.width * scale));
+            const th = Math.max(64, Math.round(src.height * scale));
+            const thumbCvs = document.createElement('canvas');
+            thumbCvs.width = tw;
+            thumbCvs.height = th;
+            const tctx = thumbCvs.getContext('2d');
+            tctx.drawImage(src, 0, 0, src.width, src.height, 0, 0, tw, th);
+            const out = thumbCvs.toDataURL('image/png').replace(/^data:image\/png;base64,/, '');
+            thumbCvs.width = 0; thumbCvs.height = 0;
+            return out;
+        } finally {
+            if (typeof printBedGroup !== 'undefined' && printBedGroup && prevBedVis !== null) printBedGroup.visible = prevBedVis;
+            if (typeof crossSectionLineMesh !== 'undefined' && crossSectionLineMesh && prevCrossVis !== null) crossSectionLineMesh.visible = prevCrossVis;
+            if (typeof swapLaserPlaneMesh !== 'undefined' && swapLaserPlaneMesh && prevLaserVis !== null) swapLaserPlaneMesh.visible = prevLaserVis;
+            renderer.render(scene, camera);
+        }
     } catch (_) {
         return null;
     }
@@ -1227,7 +1248,7 @@ function buildUniversalLayerSwapEvents(slicerProfile, options = {}) {
         const nfcRoofLayer = heightToLayerNumber(0.64, true) + 1;
         const firstH = Math.max(0.08, Number(config.firstLayerHeight) || 0.20);
         const nfcPauseZ = Number((firstH + Math.max(0, nfcRoofLayer - 2) * lh).toFixed(2));
-        const pauseGcode = (slicerProfile === 'cura_pause') ? 'M0' : ((slicerProfile === 'prusa_mmu') ? 'M601' : 'M400 U1');
+        const pauseGcode = (slicerProfile === 'cura_pause') ? 'M0' : ((slicerProfile === 'prusa_mmu3' || slicerProfile === 'prusa_mmu') ? 'M601' : 'M400 U1');
         events.push({
             topZ: nfcPauseZ,
             startZ: nfcPauseZ,
@@ -1370,24 +1391,25 @@ function buildCMYWFourSlabTriangles(solidData) {
     const zY = new Float32Array(N);
     const zW = new Float32Array(N);
 
-    const tdC = (filaments[0] && filaments[0].td) ? filaments[0].td : 2.5;
-    const tdM = (filaments[1] && filaments[1].td) ? filaments[1].td : 2.5;
-    const tdY = (filaments[2] && filaments[2].td) ? filaments[2].td : 4.5;
-    const tdW = (filaments[3] && filaments[3].td) ? filaments[3].td : 5.0;
-    const maxColorMm = Math.max(0.40, Math.min(1.20, baseZ * 0.85));
+    const layerH = Math.max(0.04, Number(config.layerHeight) || 0.08);
+    const effBaseZ = Math.max(0.40, Number(baseZ) || 0.60);
+    const effMaxZ = Math.max(effBaseZ + 0.64, Number(maxReliefZ) || 2.40);
 
     for (let v = 0; v < N; v++) {
         const r = rawRgba ? rawRgba[v * 4] : 255;
         const g = rawRgba ? rawRgba[v * 4 + 1] : 255;
         const b = rawRgba ? rawRgba[v * 4 + 2] : 255;
-        const slabs = (typeof OpticalCore !== 'undefined')
-            ? OpticalCore.computeCMYWSlabThicknesses(r, g, b, maxColorMm, maxReliefZ, tdC, tdM, tdY, tdW)
-            : { tCyan: 0.24, tMagenta: 0.24, tYellow: 0.24, tWhite: Math.max(0.48, reliefHeights[v] - 0.72) };
-        const b0 = botHeights[v];
-        const topTotal = Math.max(b0 + 0.64, reliefHeights[v]);
-        const cTop = Math.min(topTotal - 0.32, b0 + Math.max(0.08, slabs.tCyan));
-        const mTop = Math.min(topTotal - 0.24, cTop + Math.max(0.08, slabs.tMagenta));
-        const yTop = Math.min(topTotal - 0.16, mTop + Math.max(0.08, slabs.tYellow));
+        const slabs = (typeof OpticalCore !== 'undefined' && typeof OpticalCore.computeCMYWSlabThicknesses === 'function')
+            ? OpticalCore.computeCMYWSlabThicknesses(r, g, b, effBaseZ, effMaxZ, layerH)
+            : { tC: 0.24, tM: 0.24, tY: 0.24, tW: Math.max(0.48, (reliefHeights[v] || effMaxZ) - 0.72) };
+        const tC = Number.isFinite(slabs.tC) ? slabs.tC : (Number.isFinite(slabs.tCyan) ? slabs.tCyan : 0.16);
+        const tM = Number.isFinite(slabs.tM) ? slabs.tM : (Number.isFinite(slabs.tMagenta) ? slabs.tMagenta : 0.16);
+        const tY = Number.isFinite(slabs.tY) ? slabs.tY : (Number.isFinite(slabs.tYellow) ? slabs.tYellow : 0.16);
+        const b0 = Number.isFinite(botHeights[v]) ? botHeights[v] : 0;
+        const topTotal = Math.max(b0 + 0.64, Number.isFinite(reliefHeights[v]) ? reliefHeights[v] : effMaxZ);
+        const cTop = Math.min(topTotal - 0.32, b0 + Math.max(0.08, tC));
+        const mTop = Math.min(topTotal - 0.24, cTop + Math.max(0.08, tM));
+        const yTop = Math.min(topTotal - 0.16, mTop + Math.max(0.08, tY));
         zC[v] = cTop;
         zM[v] = mTop;
         zY[v] = yTop;
@@ -1986,34 +2008,38 @@ async function generateWallMuralZip(options = {}) {
 // 📐 1:1 PRINTABLE WALL-MOUNTING DRILL TEMPLATE SVG (EXACT MILLIMETERS!)
 // ==========================================
 function generateWallDrillTemplateSVG(options = {}) {
-    const isTriptych = !!options.isTriptych || !!config.triptychMode;
+    const isTriptych = !!options.isTriptych || !!config.triptychPreview;
+    const isFr = (typeof currentLang !== 'undefined' && currentLang === 'fr');
     const gapMm = Math.max(10, Math.min(40, Number(config.triptychGapMm) || 20));
     const borderW = (config.frameStyle && config.frameStyle !== 'none')
         ? (config.frameStyle === 'thin' ? 2.5 : (config.frameStyle === 'deep' ? 8.0 : 5.0))
         : 0;
-    const totalW = isTriptych ? (config.width + gapMm * 2 + borderW * 2) : (config.width + borderW * 2);
+    const panelCount = isTriptych ? 3 : 1;
+    const panelW = isTriptych ? (config.width / 3) : config.width;
+    const panelH = config.height;
+    const totalW = isTriptych ? (config.width + borderW * 6 + gapMm * 2) : (config.width + borderW * 2);
     const totalH = config.height + borderW * 2 + (config.mounting === 'hole' ? 12 : 0);
     const margin = 15;
     const svgW = Number((totalW + margin * 2).toFixed(1));
     const svgH = Number((totalH + margin * 2 + 18).toFixed(1));
 
-    const panelCount = isTriptych ? 3 : 1;
-    const panelW = isTriptych ? (config.width / 3) : config.width;
-    const panelH = config.height;
     const keyYFromCenter = (typeof getSafeKeyholeY === 'function')
         ? getSafeKeyholeY(panelW, panelH, isTriptych ? 'rect' : (config.outlineShape || 'rect'))
         : (panelH * 0.34);
 
     let panelsSvg = '';
     for (let p = 0; p < panelCount; p++) {
-        const px = margin + borderW + p * (panelW + gapMm);
+        const px = margin + borderW + p * (panelW + borderW * 2 + gapMm);
         const py = margin + borderW + (config.mounting === 'hole' ? 10 : 0);
         const cx = px + panelW * 0.5;
         const cy = py + panelH * 0.5;
 
         // Outer plaque outline
         panelsSvg += `  <rect x="${(px - borderW).toFixed(2)}" y="${(py - borderW).toFixed(2)}" width="${(panelW + borderW * 2).toFixed(2)}" height="${(panelH + borderW * 2).toFixed(2)}" fill="none" stroke="#0f172a" stroke-width="0.6" stroke-dasharray="4 3"/>\n`;
-        panelsSvg += `  <text x="${cx.toFixed(2)}" y="${(py + panelH - 8).toFixed(2)}" text-anchor="middle" font-family="sans-serif" font-size="5" fill="#475569">${isTriptych ? `PANEL ${p + 1} (${panelW.toFixed(1)}×${panelH.toFixed(1)}mm)` : `PLAQUE (${panelW.toFixed(1)}×${panelH.toFixed(1)}mm)`}</text>\n`;
+        const panelLbl = isTriptych
+            ? `${isFr ? 'PANNEAU' : 'PANEL'} ${p + 1} (${panelW.toFixed(1)}×${panelH.toFixed(1)}mm)`
+            : `PLAQUE (${panelW.toFixed(1)}×${panelH.toFixed(1)}mm)`;
+        panelsSvg += `  <text x="${cx.toFixed(2)}" y="${(py + panelH - 8).toFixed(2)}" text-anchor="middle" font-family="sans-serif" font-size="5" fill="#475569">${panelLbl}</text>\n`;
 
         // Keyhole / Eyelet drill crosshair
         const drillX = cx;
@@ -2023,20 +2049,26 @@ function generateWallDrillTemplateSVG(options = {}) {
         panelsSvg += `  <circle cx="${drillX.toFixed(2)}" cy="${drillY.toFixed(2)}" r="2.2" fill="none" stroke="#dc2626" stroke-width="0.6"/>\n`;
         panelsSvg += `  <line x1="${(drillX - 7).toFixed(2)}" y1="${drillY.toFixed(2)}" x2="${(drillX + 7).toFixed(2)}" y2="${drillY.toFixed(2)}" stroke="#dc2626" stroke-width="0.5"/>\n`;
         panelsSvg += `  <line x1="${drillX.toFixed(2)}" y1="${(drillY - 7).toFixed(2)}" x2="${drillX.toFixed(2)}" y2="${(drillY + 7).toFixed(2)}" stroke="#dc2626" stroke-width="0.5"/>\n`;
-        panelsSvg += `  <text x="${drillX.toFixed(2)}" y="${(drillY + 9).toFixed(2)}" text-anchor="middle" font-family="sans-serif" font-size="3.8" font-weight="bold" fill="#dc2626">DRILL / NAIL CENTER</text>\n`;
+        panelsSvg += `  <text x="${drillX.toFixed(2)}" y="${(drillY + 9).toFixed(2)}" text-anchor="middle" font-family="sans-serif" font-size="3.8" font-weight="bold" fill="#dc2626">${isFr ? 'CENTRE PERÇAGE / CLOU' : 'DRILL / NAIL CENTER'}</text>\n`;
     }
 
     // 50mm exact calibration verification bar at bottom
     const calY = svgH - 12;
+    const hdrTxt = isFr
+        ? 'STUDIOS-PRO GABARIT DE PERÇAGE 1:1 — IMPRIMER À 100 % TAILLE RÉELLE (SANS ÉCHELLE)'
+        : 'STUDIOS-PRO 1:1 WALL DRILL TEMPLATE — PRINT AT 100% ACTUAL SIZE (NO SCALING)';
+    const calTxt = isFr
+        ? 'VÉRIFICATION ÉCHELLE : CETTE BARRE DOIT MESURER EXACTEMENT 50,0 mm'
+        : 'VERIFY SCALE: THIS BAR MUST MEASURE EXACTLY 50.0 mm';
     return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${svgW}mm" height="${svgH}mm" viewBox="0 0 ${svgW} ${svgH}">
   <rect x="0" y="0" width="${svgW}" height="${svgH}" fill="#ffffff"/>
-  <text x="${margin}" y="9" font-family="sans-serif" font-size="4.8" font-weight="bold" fill="#0f172a">STUDIOS-PRO 1:1 WALL DRILL TEMPLATE — PRINT AT 100% ACTUAL SIZE (NO SCALING)</text>
+  <text x="${margin}" y="9" font-family="sans-serif" font-size="4.8" font-weight="bold" fill="#0f172a">${hdrTxt}</text>
 ${panelsSvg}
   <line x1="${margin}" y1="${calY}" x2="${(margin + 50).toFixed(1)}" y2="${calY}" stroke="#0284c7" stroke-width="1.2"/>
   <line x1="${margin}" y1="${calY - 3}" x2="${margin}" y2="${calY + 3}" stroke="#0284c7" stroke-width="0.8"/>
   <line x1="${(margin + 50).toFixed(1)}" y1="${calY - 3}" x2="${(margin + 50).toFixed(1)}" y2="${calY + 3}" stroke="#0284c7" stroke-width="0.8"/>
-  <text x="${(margin + 54).toFixed(1)}" y="${(calY + 1.5).toFixed(1)}" font-family="sans-serif" font-size="3.8" fill="#0284c7">VERIFY SCALE: THIS BAR MUST MEASURE EXACTLY 50.0 mm</text>
+  <text x="${(margin + 54).toFixed(1)}" y="${(calY + 1.5).toFixed(1)}" font-family="sans-serif" font-size="3.8" fill="#0284c7">${calTxt}</text>
 </svg>`;
 }
 
@@ -2135,6 +2167,77 @@ function exportLedLightboxHousing() {
 }
 
 // ==========================================
+// 🧩 v6.0 SNAP-ON DECORATIVE FRAME RAIL (.STL — PRINTS FACE-DOWN, ZERO SUPPORTS, ZERO AMS SWAPS!)
+// ==========================================
+function generateSnapOnFrameRailSTL(options = {}) {
+    const w = Math.max(40, Number(options.width || config.width) || 140);
+    const h = Math.max(40, Number(options.height || config.height) || 140);
+    const plaqueZ = Math.max(1.6, (typeof getEffectiveMaxReliefZ === 'function' ? getEffectiveMaxReliefZ(options) : (config.maxRelief || 2.4)));
+    const clearance = 0.25; // 0.25mm per side FDM press/snap fit clearance
+    const wallW = 6.5;
+    const lipInset = 2.4;
+    const lipH = 1.8;
+    const totalH = Math.round((lipH + plaqueZ + 1.2) * 100) / 100;
+
+    const ix = w * 0.5 + clearance;
+    const iy = h * 0.5 + clearance;
+    const ox = ix + wallW;
+    const oy = iy + wallW;
+    const wx = Math.max(4, ix - lipInset);
+    const wy = Math.max(4, iy - lipInset);
+
+    const tris = [];
+    const pushBox = (x0, x1, y0, y1, z0, z1) => {
+        if (x1 <= x0 + 0.01 || y1 <= y0 + 0.01 || z1 <= z0 + 0.01) return;
+        if (typeof buildQuadPrismTris === 'function') {
+            const p = buildQuadPrismTris([x0, y0], [x1, y0], [x1, y1], [x0, y1], z0, z1);
+            for (let i = 0; i < p.length; i++) tris.push(p[i]);
+        } else {
+            const q = (a, b, c, d) => { tris.push([a, b, c]); tris.push([a, c, d]); };
+            q([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]);
+            q([x0, y1, z0], [x1, y1, z0], [x1, y0, z0], [x0, y0, z0]);
+            q([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]);
+            q([x1, y1, z0], [x0, y1, z0], [x0, y1, z1], [x1, y1, z1]);
+            q([x0, y1, z0], [x0, y0, z0], [x0, y0, z1], [x0, y1, z1]);
+            q([x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]);
+        }
+    };
+
+    // 1. Full-height perimeter frame rails (prints face-down at Z=0 -> crisp PEI front finish, 0 supports!)
+    pushBox(-ox, -ix, -oy, oy, 0, totalH);
+    pushBox(ix, ox, -oy, oy, 0, totalH);
+    pushBox(-ix, ix, iy, oy, 0, totalH);
+    pushBox(-ix, ix, -oy, -iy, 0, totalH);
+
+    // 2. Front decorative retaining lip (Z = 0 .. lipH) framing the plaque perimeter cleanly
+    pushBox(-ix, -wx, -iy, iy, 0, lipH);
+    pushBox(wx, ix, -iy, iy, 0, lipH);
+    pushBox(-wx, wx, wy, iy, 0, lipH);
+    pushBox(-wx, wx, -iy, -wy, 0, lipH);
+
+    // 3. Four subtle rear snap-detent retention ribs (0.35mm inward press-fit catch)
+    const nibSpan = Math.min(18, Math.max(8, Math.min(w, h) * 0.14));
+    const nibZ0 = Math.max(lipH + 0.4, totalH - 0.9);
+    const nibZ1 = totalH - 0.15;
+    pushBox(-ix, -ix + 0.35, -nibSpan * 0.5, nibSpan * 0.5, nibZ0, nibZ1);
+    pushBox(ix - 0.35, ix, -nibSpan * 0.5, nibSpan * 0.5, nibZ0, nibZ1);
+    pushBox(-nibSpan * 0.5, nibSpan * 0.5, iy - 0.35, iy, nibZ0, nibZ1);
+    pushBox(-nibSpan * 0.5, nibSpan * 0.5, -iy, -iy + 0.35, nibZ0, nibZ1);
+
+    const buf = packTriListToStlBuffer(tris, `Studios-Pro Snap-On Frame Rail ${w}x${h}mm`);
+    return new Blob([buf], { type: 'application/octet-stream' });
+}
+
+function exportSnapOnFrameRailInternal() {
+    const blob = generateSnapOnFrameRailSTL();
+    downloadFileDirect(blob, `StudiosPro_SnapOn_Frame_${config.width}x${config.height}mm.stl`);
+    showToast(currentLang === 'fr'
+        ? '🧩 Cadre décoratif clipsable (.stl) téléchargé — imprimez-le face vers le bas sans support !'
+        : '🧩 Snap-On Decorative Frame Rail (.stl) downloaded — print face-down with 0 supports!');
+    return true;
+}
+
+// ==========================================
 // ✅ PRE-EXPORT PRINTABILITY PREFLIGHT SCORECARD (6 MATHEMATICAL CHECKS)
 // ==========================================
 function runPrintabilityPreflight() {
@@ -2145,7 +2248,13 @@ function runPrintabilityPreflight() {
     const metrics = typeof computePrintMetrics === 'function' ? computePrintMetrics() : { totalGrams: 0, flushGrams: 0, timeStr: '—', totalLayers: 0 };
 
     // 1. Structural Wall / Rear Cavity Skin Thickness
-    const minCavitySkin = (config.mounting === 'keyhole') ? (baseZ - 2.56) : ((config.mounting === 'magnets') ? (baseZ - 2.2) : (config.nfcPocket ? (baseZ - 0.64) : baseZ));
+    const minCavitySkin = (config.mounting === 'keyhole')
+        ? (baseZ - 2.56)
+        : (config.mounting === 'magnets_8'
+            ? (baseZ - 3.12)
+            : ((config.mounting === 'magnets_6' || config.mounting === 'magnets_10' || config.mounting === 'magnets')
+                ? (baseZ - 2.12)
+                : (config.nfcPocket ? (baseZ - 0.64) : baseZ)));
     const skinOk = minCavitySkin >= 0.44;
     checks.push({
         id: 'skin',
@@ -2241,12 +2350,16 @@ async function exportMakerWorldPublishingPackInternal() {
         const metrics = computePrintMetrics();
         const effMaxZ = (typeof getEffectiveMaxReliefZ === 'function' ? getEffectiveMaxReliefZ() : config.maxRelief).toFixed(2);
 
-        // 1. Native Multi-Slicer .3mf
+        // 1. Native Multi-Slicer .3mf (honors user quality, slicerProfile, quantize, adaptiveMesh & ALL mountings!)
+        const qChk = document.getElementById('chk-export-quantize');
+        const aChk = document.getElementById('chk-export-adaptive');
+        const fChk = document.getElementById('chk-export-frame');
         const blob3mf = await generate3MFPackage({
-            quality: 'standard',
-            includeFrame: (config.frameStyle !== 'none'),
-            quantize: true,
-            adaptiveMesh: true
+            quality: config.exportQuality || 'hd',
+            includeFrame: fChk ? fChk.checked : true,
+            quantize: qChk ? qChk.checked : true,
+            adaptiveMesh: aChk ? aChk.checked : true,
+            slicerProfile: config.slicerProfile || 'bambu_ams'
         });
         zip.file(`01_Print_Ready_${config.width}x${config.height}mm.3mf`, await blob3mf.arrayBuffer());
 
@@ -2272,9 +2385,15 @@ async function exportMakerWorldPublishingPackInternal() {
             return `- **Slot #${idx + 1}**: ${f.name} (\`${f.color.toUpperCase()}\`, TD ${Number(f.td || 2.5).toFixed(1)}mm) — Start at **Layer #${startLayer}** (${startZ.toFixed(2)}mm)`;
         }).join('\n');
 
+        const amsPlan = (typeof computeFourSlotAmsPlan === 'function') ? computeFourSlotAmsPlan(metrics.perSlot || []) : { active: false, swaps: [] };
+        const amsMdBlock = (amsPlan.active && amsPlan.swaps.length > 0)
+            ? `\n## 🔁 4-Slot AMS / AMS Lite Spool-Reuse Schedule (${amsPlan.totalColors} Colors on 1× 4-Bay AMS)\n` +
+              amsPlan.swaps.map(sw => `- **AMS Bay #${sw.amsBay}**: Auto \`M400 U1\` pause before **Layer #${sw.neededAtLayer}** → swap **${sw.fromName}** to **${sw.toName}** (safe window: L#${sw.windowStartLayer}–L#${sw.windowEndLayer})`).join('\n') + '\n'
+            : '';
+
         const mdDesc = `# 3D Multi-Color Filament Painting (${config.width} × ${config.height} mm)
 
-> Generated with **Studios-Pro Optical Forge v5.0** — Universal Multi-Slicer Ready (Bambu Studio, OrcaSlicer, PrusaSlicer & Cura).
+> Generated with **Studios-Pro Optical Forge v6.0** — Universal Multi-Slicer Ready (Bambu Studio, OrcaSlicer, PrusaSlicer & Cura).
 
 ## Print Settings (CRITICAL)
 - **Dimensions**: ${config.width} × ${config.height} × ${effMaxZ} mm
@@ -2285,7 +2404,7 @@ async function exportMakerWorldPublishingPackInternal() {
 
 ## Filament Swap Instructions (AMS / MMU / Manual M600)
 ${stackLines}
-
+${amsMdBlock}
 ---
 
 ## Paramètres d'Impression (FR)
@@ -2317,9 +2436,10 @@ async function sendModelToMultiColorPainter() {
     try {
         showToast(currentLang === 'fr' ? '🖌️ Préparation du transfert vers Peinture 3MF Multicouleur...' : '🖌️ Preparing handoff to MultiColor 3MF Painter...');
         await new Promise(r => setTimeout(r, 20));
+        const fChk = document.getElementById('chk-export-frame');
         const stlBlob = await generateBinarySTLAsync({
             quality: 'standard',
-            includeFrame: (config.frameStyle !== 'none'),
+            includeFrame: fChk ? fChk.checked : true,
             quantize: true,
             adaptiveMesh: true
         });
@@ -2343,16 +2463,14 @@ async function sendModelToMultiColorPainter() {
 
         const painterUrl = `/apps/multicolor-3mf-painter/?handoff=filament-painting&lang=${currentLang || 'en'}`;
         const win = window.open(painterUrl, '_blank', 'noopener');
-        if (!win) {
-            // Popup blocked fallback: download the ready STL cleanly and notify user
+        if (!win || !storedHandoff) {
+            // Popup blocked OR STL > 4.6MB localStorage cap: download ready STL cleanly so user can drop it straight in!
             downloadFileDirect(stlBlob, filename);
-            showToast(currentLang === 'fr'
-                ? '📥 STL prêt téléchargé (pop-up bloqué) — ouvrez Peinture 3MF Multicouleur !'
-                : '📥 Ready STL downloaded (popup blocked) — open MultiColor 3MF Painter!');
+            showToast(!win
+                ? (currentLang === 'fr' ? '📥 STL prêt téléchargé (pop-up bloqué) — ouvrez Peinture 3MF Multicouleur !' : '📥 Ready STL downloaded (popup blocked) — open MultiColor 3MF Painter!')
+                : (currentLang === 'fr' ? '📥 Modèle HD téléchargé (.stl) + Peinture 3MF Multicouleur ouvert — glissez le STL dedans !' : '📥 HD STL downloaded + MultiColor 3MF Painter opened — drop the STL right in!'));
         } else {
-            showToast(storedHandoff
-                ? (currentLang === 'fr' ? '✅ Ouvert dans Peinture 3MF Multicouleur avec votre palette !' : '✅ Opened in MultiColor 3MF Painter with your model & palette!')
-                : (currentLang === 'fr' ? '✅ Peinture 3MF Multicouleur ouvert (importez le STL).' : '✅ MultiColor 3MF Painter opened!'));
+            showToast(currentLang === 'fr' ? '✅ Ouvert dans Peinture 3MF Multicouleur avec votre palette !' : '✅ Opened in MultiColor 3MF Painter with your model & palette!');
         }
         return true;
     } catch (err) {
@@ -2711,7 +2829,7 @@ function renderRecipeCardToBlob() {
                 {
                     label: isFr ? 'TEMPS D\'IMPRESSION' : 'EST. PRINT TIME',
                     val: metrics.timeStr,
-                    sub: `${filaments.length} ${isFr ? 'Bobines' : 'Spools'}${metrics.flushGrams ? ` • +${metrics.flushGrams}g purge` : ''}`
+                    sub: `${filaments.length} ${isFr ? 'Bobines' : 'Spools'}${metrics.flushGrams ? ` • +${metrics.flushGrams}g ${isFr ? 'purge' : 'flush'}` : ''}`
                 }
             ];
 
@@ -3214,35 +3332,40 @@ function generateCalibrationWedgeSTL(options = {}) {
         }
     }
 
-    // Add unmistakable tactile THIN-END orientation triangle tab on left (-X) + thick-end grip bar on right (+X)
-    // Both are closed standalone solid prisms flush with the wedge outer edges (0.48mm tall) so user never reverses photo!
+    // Add unmistakable tactile THIN-END orientation triangle tab on left (-X) + milestone pips (+Y)
+    // Overlap 0.40mm into the main wedge body so slicers fuse them into one rock-solid single part!
     if (typeof buildQuadPrismTris === 'function') {
         const thinTab = buildQuadPrismTris(
-            [xStart - 5.0, -4.0], [xStart, -7.0], [xStart, 7.0], [xStart - 5.0, 4.0],
+            [xStart - 5.0, -4.0], [xStart + 0.4, -7.0], [xStart + 0.4, 7.0], [xStart - 5.0, 4.0],
             0.0, Math.max(0.48, hAt(0))
         );
         for (let i = 0; i < thinTab.length; i++) tris.push(thinTab[i]);
 
-        // Raised milestone pips along the back edge (+Y) at 0.40mm, 1.12mm, 2.00mm, 3.20mm, 5.04mm
+        // Raised milestone pips along the back edge (+Y)
         const pipIndices = [4, 9, 13, 16, steps - 1].filter(idx => idx < steps);
         for (const pIdx of pipIndices) {
             const px = xStart + (pIdx + 0.5) * stepW;
             const pip = buildQuadPrismTris(
-                [px - 1.2, y1], [px + 1.2, y1], [px + 1.2, y1 + 2.8], [px - 1.2, y1 + 2.8],
+                [px - 1.2, y1 - 0.4], [px + 1.2, y1 - 0.4], [px + 1.2, y1 + 2.8], [px - 1.2, y1 + 2.8],
                 0.0, Math.max(0.48, Math.min(2.0, hAt(pIdx)))
             );
             for (let i = 0; i < pip.length; i++) tris.push(pip[i]);
         }
     }
 
-    const buf = packTriListToStlBuffer(tris, `Studios-Pro TD Wedge v2 (${steps} steps ${hAt(0)}-${hAt(steps - 1)}mm)`);
+    const buf = packTriListToStlBuffer(tris, `Studios-Pro TD Wedge (${steps} steps ${hAt(0)}-${hAt(steps - 1)}mm)`);
     return new Blob([buf], { type: 'application/octet-stream' });
 }
 
 function downloadCalibrationWedgeSTL() {
-    const blob = generateCalibrationWedgeSTL();
-    downloadFileDirect(blob, `StudiosPro_TD_Calibration_Wedge_v2_20Step_0.08-5.04mm.stl`);
-    showToast(translations[currentLang].toastTdWedgeExported);
+    const mode = document.getElementById('select-cam-td-wedge-mode')?.value || 'v2_20';
+    const isLegacy = (mode === 'legacy_15');
+    const blob = generateCalibrationWedgeSTL(isLegacy ? { legacyLinear: true, steps: 15, stepMm: 0.20 } : {});
+    const fname = isLegacy
+        ? 'StudiosPro_TD_Calibration_Wedge_15Step_0.20-3.00mm.stl'
+        : 'StudiosPro_TD_Calibration_Wedge_v2_20Step_0.08-5.04mm.stl';
+    downloadFileDirect(blob, fname);
+    showToast(translations[currentLang]?.toastTdWedgeExported || 'TD Calibration Wedge STL downloaded!');
 }
 
 // ==========================================
@@ -3285,6 +3408,19 @@ function serializeProjectToSPFP() {
         }
         : null;
 
+    let nightRevealDataUrl = null;
+    try {
+        if (typeof nightRevealImage !== 'undefined' && nightRevealImage && nightRevealImage.width > 0) {
+            const nc = document.createElement('canvas');
+            const nScale = Math.min(1, 1024 / Math.max(nightRevealImage.width, nightRevealImage.height));
+            nc.width = Math.max(1, Math.round(nightRevealImage.width * nScale));
+            nc.height = Math.max(1, Math.round(nightRevealImage.height * nScale));
+            nc.getContext('2d').drawImage(nightRevealImage, 0, 0, nc.width, nc.height);
+            nightRevealDataUrl = nc.toDataURL('image/png');
+            nc.width = 0; nc.height = 0;
+        }
+    } catch (_) {}
+
     return JSON.stringify({
         app: 'studios-pro-filament-painting',
         version: 3,
@@ -3302,6 +3438,7 @@ function serializeProjectToSPFP() {
         activeSoundwave: activeSoundwave ? { ...activeSoundwave, bars: [...activeSoundwave.bars] } : null,
         customAudioBars: customAudioBars ? [...customAudioBars] : null,
         sourceImageDataUrl: sourceDataUrl,
+        nightRevealDataUrl,
         bufWidth: processedCanvas ? processedCanvas.width : 0,
         bufHeight: processedCanvas ? processedCanvas.height : 0,
         buffers: {
@@ -3381,6 +3518,9 @@ async function loadProjectFromSPFPJson(jsonTextOrObj) {
             const img = new Image();
             img.onload = () => {
                 sourceImage = img;
+                if (typeof _uploadRequestSeq !== 'undefined') _uploadRequestSeq++;
+                if (typeof _cachedOriented !== 'undefined' && _cachedOriented) _cachedOriented.img = null;
+                if (typeof _filteredBaseCache !== 'undefined' && _filteredBaseCache) _filteredBaseCache.key = '';
                 if (typeof syncSourceCanvasFromImage === 'function') syncSourceCanvasFromImage(img);
                 const thumb = document.getElementById('source-thumb-preview');
                 if (thumb) thumb.src = data.sourceImageDataUrl;
@@ -3391,6 +3531,25 @@ async function loadProjectFromSPFPJson(jsonTextOrObj) {
             img.onerror = () => resolve();
             img.src = data.sourceImageDataUrl;
         });
+    }
+
+    if (data.nightRevealDataUrl) {
+        await new Promise((resolve) => {
+            const nImg = new Image();
+            nImg.onload = () => {
+                if (typeof nightRevealImage !== 'undefined') nightRevealImage = nImg;
+                const clrBtn = document.getElementById('btn-clear-dual-reveal');
+                if (clrBtn) clrBtn.style.display = 'inline-flex';
+                const st = document.getElementById('dual-reveal-status');
+                if (st) st.innerText = '✓ Loaded';
+                resolve();
+            };
+            nImg.onerror = () => resolve();
+            nImg.src = data.nightRevealDataUrl;
+        });
+    } else if (typeof clearNightRevealImage === 'function') {
+        nightRevealImage = null;
+        nightRevealLumBuffer = null;
     }
 
     const bw = data.bufWidth || 0;
@@ -3451,6 +3610,9 @@ async function loadProjectFromSPFPJson(jsonTextOrObj) {
         processSourceImage(false, true);
     }
 
+    if (typeof rebuildNightRevealBuffer === 'function' && typeof nightRevealImage !== 'undefined' && nightRevealImage) {
+        rebuildNightRevealBuffer(processedCanvas?.width || bw, processedCanvas?.height || bh);
+    }
     if (typeof rebuildBacksideSignatureMask === 'function') rebuildBacksideSignatureMask();
     if (typeof syncSmartCutoutUI === 'function') syncSmartCutoutUI();
     if (typeof syncCropSlidersUI === 'function') syncCropSlidersUI();
@@ -3459,21 +3621,27 @@ async function loadProjectFromSPFPJson(jsonTextOrObj) {
     const btnDraw = document.getElementById('btn-studio-draw');
     const subPhoto = document.getElementById('subpanel-photo-src');
     const subDrawTpl = document.getElementById('subpanel-draw-tpl');
-    const subCrop = document.getElementById('subpanel-photo-crop');
-    const subSmart = document.getElementById('subpanel-smart-cutout');
+    const subStray = document.getElementById('subpanel-stray-cleaner');
+    const subOrient = document.getElementById('subpanel-orientation');
     if (btnPhoto) btnPhoto.classList.toggle('active', studioMode === 'photo');
     if (btnDraw) btnDraw.classList.toggle('active', studioMode === 'draw');
     if (subPhoto) subPhoto.style.display = studioMode === 'photo' ? 'block' : 'none';
     if (subDrawTpl) subDrawTpl.style.display = studioMode === 'draw' ? 'block' : 'none';
-    if (subCrop) subCrop.style.display = studioMode === 'photo' ? 'block' : 'none';
-    if (subSmart) subSmart.style.display = studioMode === 'photo' ? 'block' : 'none';
+    if (subStray) subStray.style.display = studioMode === 'photo' ? 'block' : 'none';
+    if (subOrient) subOrient.style.display = studioMode === 'photo' ? 'block' : 'none';
 
     const symSel = document.getElementById('select-editor-symmetry');
     if (symSel) symSel.value = editorSymmetryMode;
     const btnClearQr = document.getElementById('btn-clear-qr');
-    if (btnClearQr) btnClearQr.style.display = activeQRStamp ? 'block' : 'none';
+    if (btnClearQr) btnClearQr.style.display = activeQRStamp ? 'inline-flex' : 'none';
     const btnClearWave = document.getElementById('btn-clear-wave');
-    if (btnClearWave) btnClearWave.style.display = activeSoundwave ? 'block' : 'none';
+    if (btnClearWave) btnClearWave.style.display = activeSoundwave ? 'inline-flex' : 'none';
+    ['btn-toggle-colormap', 'btn-colormap'].forEach(id => {
+        const b = document.getElementById(id); if (b) b.classList.toggle('active', !!isColorMapMode);
+    });
+    if (typeof applyLightingPreset === 'function') {
+        applyLightingPreset(isLightbox ? 'lightbox' : (config.lightingPreset || 'gallery'), true);
+    }
 
     if (typeof syncAllControlsFromConfig === 'function') syncAllControlsFromConfig();
     if (typeof resetEditHistory === 'function') resetEditHistory();
@@ -3571,7 +3739,7 @@ function buildDownsampledReliefForAR(g, maxGridVerts = 28000) {
         }
     }
 
-    const cellCols = isClosedCyl ? cols : (cols - 1);
+    const cellCols = cols - 1;
     const cellRows = rows - 1;
     const active = new Uint8Array(cellCols * cellRows);
     for (let r = 0; r < cellRows; r++) {
@@ -3582,7 +3750,7 @@ function buildDownsampledReliefForAR(g, maxGridVerts = 28000) {
             const scMid = Math.min(srcCellCols - 1, Math.floor((c0 + c1) * 0.5));
             // Respect Triptych gaps & cutout holes: if any sampled sub-column is inactive, mark gap cleanly!
             let cellOn = srcActive ? srcActive[srMid * srcCellCols + scMid] : 1;
-            if (cellOn && srcActive && config.triptychMode) {
+            if (cellOn && srcActive && config.triptychPreview) {
                 const scA = Math.min(srcCellCols - 1, c0);
                 const scB = Math.min(srcCellCols - 1, c1);
                 if (!srcActive[srMid * srcCellCols + scA] || !srcActive[srMid * srcCellCols + scB]) cellOn = 0;
@@ -3861,7 +4029,7 @@ function openWallARPreview() {
     const wMm = Number(config.width) || 140;
     const hMm = Number(config.height) || 140;
     const effMaxZ = (typeof getEffectiveMaxReliefZ === 'function' ? getEffectiveMaxReliefZ() : (config.maxRelief || 2.4));
-    const triptychExtraW = (isFlat && config.triptychMode) ? (Math.max(10, Math.min(40, Number(config.triptychGapMm) || 20)) * 2) : 0;
+    const triptychExtraW = (isFlat && config.triptychPreview) ? (Math.max(10, Math.min(40, Number(config.triptychGapMm) || 20)) * 2 + borderW * 4) : 0;
 
     let dimsMm;
     if (isFlat) {
@@ -3947,30 +4115,37 @@ function captureTransparent3DArtworkCanvas(sizePx = 1800, opts = {}) {
     if (!renderer || !scene || !camera) return null;
     const glCanvas = renderer.domElement;
     const prevPixelRatio = renderer.getPixelRatio ? renderer.getPixelRatio() : 1;
+    const prevBufW = Math.max(320, Math.round((glCanvas.width || 800) / Math.max(1, prevPixelRatio)));
+    const prevBufH = Math.max(240, Math.round((glCanvas.height || 600) / Math.max(1, prevPixelRatio)));
     const prevClearAlpha = renderer.getClearAlpha ? renderer.getClearAlpha() : 1;
     const prevBg = scene.background;
     const prevAspect = camera.aspect;
     const prevCamPos = camera.position.clone();
     const prevTarget = controls ? controls.target.clone() : new THREE.Vector3();
 
-    // Suppress print bed, cross-section line, diagnostics & optionally backlit mode cleanly inside try/finally!
+    // Suppress print bed, cross-section line, swap laser plane, diagnostics & handle backlit cleanly inside try/finally!
     const prevBedVis = (typeof printBedGroup !== 'undefined' && printBedGroup) ? printBedGroup.visible : null;
     const prevCrossVis = (typeof crossSectionLineMesh !== 'undefined' && crossSectionLineMesh) ? crossSectionLineMesh.visible : null;
+    const prevLaserVis = (typeof swapLaserPlaneMesh !== 'undefined' && swapLaserPlaneMesh) ? swapLaserPlaneMesh.visible : null;
     const prevLightbox = isLightbox;
+    const prevLightingPreset = config.lightingPreset || 'gallery';
     const hadDiag = isOverhangWarning || isZebraExposure || isNozzleInspectMode || isDeltaEHeatmap;
     const prevO = isOverhangWarning, prevZ = isZebraExposure, prevN = isNozzleInspectMode, prevD = isDeltaEHeatmap;
+    let switchedBacklit = false;
 
     try {
         if (typeof printBedGroup !== 'undefined' && printBedGroup) printBedGroup.visible = false;
         if (typeof crossSectionLineMesh !== 'undefined' && crossSectionLineMesh) crossSectionLineMesh.visible = false;
+        if (typeof swapLaserPlaneMesh !== 'undefined' && swapLaserPlaneMesh) swapLaserPlaneMesh.visible = false;
         if (hadDiag) {
             isOverhangWarning = false; isZebraExposure = false; isNozzleInspectMode = false; isDeltaEHeatmap = false;
             generate3DReliefMesh();
         }
         if (opts.forceBacklit && !isLightbox) {
-            isLightbox = true;
-            if (typeof applyLightingPreset === 'function') applyLightingPreset('lightbox');
-            else generate3DReliefMesh();
+            switchedBacklit = true;
+            // Do NOT pre-set isLightbox = true! Let applyLightingPreset detect prevBacklit !== isLightbox so backlit colors rebuild!
+            if (typeof applyLightingPreset === 'function') applyLightingPreset('lightbox', true);
+            else { isLightbox = true; generate3DReliefMesh(); }
         }
 
         // Fit full bounding box cleanly into 1:1 square frame so wide panoramas/triptychs are NEVER chopped!
@@ -4031,10 +4206,10 @@ function captureTransparent3DArtworkCanvas(sizePx = 1800, opts = {}) {
     } finally {
         if (typeof printBedGroup !== 'undefined' && printBedGroup && prevBedVis !== null) printBedGroup.visible = prevBedVis;
         if (typeof crossSectionLineMesh !== 'undefined' && crossSectionLineMesh && prevCrossVis !== null) crossSectionLineMesh.visible = prevCrossVis;
-        if (opts.forceBacklit && isLightbox !== prevLightbox) {
-            isLightbox = prevLightbox;
-            if (typeof applyLightingPreset === 'function') applyLightingPreset(config.lightingPreset || 'gallery');
-            else generate3DReliefMesh();
+        if (typeof swapLaserPlaneMesh !== 'undefined' && swapLaserPlaneMesh && prevLaserVis !== null) swapLaserPlaneMesh.visible = prevLaserVis;
+        if (switchedBacklit) {
+            if (typeof applyLightingPreset === 'function') applyLightingPreset(prevLightingPreset, true);
+            else { isLightbox = prevLightbox; generate3DReliefMesh(); }
         }
         if (hadDiag) {
             isOverhangWarning = prevO; isZebraExposure = prevZ; isNozzleInspectMode = prevN; isDeltaEHeatmap = prevD;
@@ -4047,7 +4222,9 @@ function captureTransparent3DArtworkCanvas(sizePx = 1800, opts = {}) {
         camera.updateProjectionMatrix();
         renderer.setPixelRatio(prevPixelRatio);
         const cont = document.getElementById('viewport-container');
-        if (cont && cont.clientWidth > 0 && cont.clientHeight > 0) renderer.setSize(cont.clientWidth, cont.clientHeight, false);
+        const restoreW = (cont && cont.clientWidth > 0) ? cont.clientWidth : prevBufW;
+        const restoreH = (cont && cont.clientHeight > 0) ? cont.clientHeight : prevBufH;
+        renderer.setSize(restoreW, restoreH, false);
         renderer.setClearColor(isLightbox ? 0x020306 : 0x06090e, prevClearAlpha);
         renderer.render(scene, camera);
     }
@@ -4345,12 +4522,21 @@ function buildStandaloneHTML3DString() {
         idx: idxArr
     }).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 
+    const isFrHtml = (typeof currentLang !== 'undefined' && currentLang === 'fr');
+    const htmlLang = isFrHtml ? 'fr' : 'en';
+    const htmlTitle = isFrHtml ? 'Studios-Pro — Aperçu 3D Interactif Peinture Filament' : 'Studios-Pro 3D Filament Painting Interactive Showcase';
+    const htmlHint = isFrHtml ? 'Glissez pour pivoter • Pincez/Molette pour zoomer • 100 % WebGL Hors-Ligne' : 'Drag to orbit • Pinch/Scroll to zoom • 100% Offline Lit WebGL';
+    const htmlH1 = isFrHtml ? 'Aperçu 3D Studios-Pro' : 'Studios-Pro 3D Showcase';
+    const htmlCta = isFrHtml ? 'Créez le Vôtre Gratuitement sur Studios-Pro' : 'Create Yours Free on Studios-Pro';
+    const lblLayer = isFrHtml ? 'Couche' : 'Layer';
+    const lblLayers = isFrHtml ? 'couches' : 'layers';
+
     return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${htmlLang}">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>Studios-Pro 3D Filament Painting Interactive Showcase</title>
+<title>${htmlTitle}</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 body{background:#06090e;color:#f8fafc;height:100dvh;display:flex;overflow:hidden}
@@ -4367,19 +4553,19 @@ h1{font-size:1.05rem;color:#38bdf8}
 </style>
 </head>
 <body>
-<div id="stage"><canvas id="gl"></canvas><div class="hint">Drag to orbit • Pinch/Scroll to zoom • 100% Offline Lit WebGL</div></div>
+<div id="stage"><canvas id="gl"></canvas><div class="hint">${htmlHint}</div></div>
 <aside id="panel">
-<h1>Studios-Pro 3D Showcase</h1>
+<h1>${htmlH1}</h1>
 <div class="meta" id="meta"></div>
 <div id="recipe" style="display:flex;flex-direction:column;gap:8px;"></div>
-<a href="https://studios-pro.com/?ref=filament-painting-studio" target="_blank" rel="noopener" style="margin-top:auto;text-align:center;background:#0284c7;color:#fff;padding:10px;border-radius:10px;text-decoration:none;font-weight:700;font-size:.85rem;">Create Yours Free on Studios-Pro</a>
+<a href="https://studios-pro.com/?ref=filament-painting-studio" target="_blank" rel="noopener" style="margin-top:auto;text-align:center;background:#0284c7;color:#fff;padding:10px;border-radius:10px;text-decoration:none;font-weight:700;font-size:.85rem;">${htmlCta}</a>
 </aside>
 <script>
 const DATA=${payloadJson};
 const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-document.getElementById('meta').innerHTML='<strong>'+esc(DATA.width)+' × '+esc(DATA.height)+' × '+esc(DATA.maxRelief)+' mm</strong><br>Layer: '+esc(DATA.layerHeight)+'mm • '+esc(DATA.totalLayers)+' layers • ~'+esc(DATA.grams)+'g ('+esc(DATA.timeStr)+')';
+document.getElementById('meta').innerHTML='<strong>'+esc(DATA.width)+' × '+esc(DATA.height)+' × '+esc(DATA.maxRelief)+' mm</strong><br>${lblLayer}: '+esc(DATA.layerHeight)+'mm • '+esc(DATA.totalLayers)+' ${lblLayers} • ~'+esc(DATA.grams)+'g ('+esc(DATA.timeStr)+')';
 const rec=document.getElementById('recipe');
-DATA.recipe.forEach(r=>{const d=document.createElement('div');d.className='row';const col=/^#[0-9a-f]{6}$/i.test(r.color||'')?r.color:'#38bdf8';d.innerHTML='<span class="dot" style="background:'+col+'"></span><div style="flex:1"><strong>#'+esc(r.slot)+' '+esc(r.name)+'</strong><br><span style="color:#94a3b8;font-size:.72rem">Layer #'+esc(r.layer)+' ('+Number(r.z||0).toFixed(2)+'mm) • TD '+esc(r.td)+'mm</span></div>';rec.appendChild(d);});
+DATA.recipe.forEach(r=>{const d=document.createElement('div');d.className='row';const col=/^#[0-9a-f]{6}$/i.test(r.color||'')?r.color:'#38bdf8';d.innerHTML='<span class="dot" style="background:'+col+'"></span><div style="flex:1"><strong>#'+esc(r.slot)+' '+esc(r.name)+'</strong><br><span style="color:#94a3b8;font-size:.72rem">${lblLayer} #'+esc(r.layer)+' ('+Number(r.z||0).toFixed(2)+'mm) • TD '+esc(r.td)+'mm</span></div>';rec.appendChild(d);});
 const canvas=document.getElementById('gl'),gl=canvas.getContext('webgl',{antialias:true});
 if(gl){
   const vs='attribute vec3 p;attribute vec3 n;attribute vec3 c;uniform mat4 mvp;uniform mat3 nmat;varying vec3 vc;varying vec3 vn;void main(){vc=c;vn=normalize(nmat*n);gl_Position=mvp*vec4(p,1.0);}';
@@ -4478,6 +4664,7 @@ function cancelTimelapseRecording() {
 
 async function recordLayerBuildTimelapse(aspectMode = '9:16') {
     if (_isRecordingTimelapse) return;
+    if (typeof flushPending3DMeshIfDirty === 'function') flushPending3DMeshIfDirty();
     if (!renderer || !scene || !camera || !controls) {
         showToast(currentLang === 'fr' ? 'Moteur 3D requis pour la vidéo.' : '3D engine required for video export.');
         return;
@@ -4490,6 +4677,7 @@ async function recordLayerBuildTimelapse(aspectMode = '9:16') {
     _isRecordingTimelapse = true;
     _cancelTimelapseFlag = false;
     const isFr = currentLang === 'fr';
+    const isMorphMode = (aspectMode === '9:16_morph');
     const pBox = document.getElementById('timelapse-progress-box');
     const pBar = document.getElementById('timelapse-progress-bar');
     const pText = document.getElementById('timelapse-status-text');
@@ -4508,6 +4696,9 @@ async function recordLayerBuildTimelapse(aspectMode = '9:16') {
     const wasCrossActive = config.crossSectionActive;
     const prevBedVis = (typeof printBedGroup !== 'undefined' && printBedGroup) ? printBedGroup.visible : null;
     const prevCrossVis = (typeof crossSectionLineMesh !== 'undefined' && crossSectionLineMesh) ? crossSectionLineMesh.visible : null;
+    const prevLaserVis = (typeof swapLaserPlaneMesh !== 'undefined' && swapLaserPlaneMesh) ? swapLaserPlaneMesh.visible : null;
+    const hadDiag = isOverhangWarning || isZebraExposure || isNozzleInspectMode || isDeltaEHeatmap;
+    const prevO = isOverhangWarning, prevZ = isZebraExposure, prevN = isNozzleInspectMode, prevD = isDeltaEHeatmap;
 
     let stream = null;
     let recorder = null;
@@ -4515,11 +4706,16 @@ async function recordLayerBuildTimelapse(aspectMode = '9:16') {
 
     try {
         controls.enabled = false;
+        if (hadDiag) {
+            isOverhangWarning = false; isZebraExposure = false; isNozzleInspectMode = false; isDeltaEHeatmap = false;
+            generate3DReliefMesh();
+        }
         if (wasCrossActive && crossSectionClipPlane) crossSectionClipPlane.constant = 10000;
         if (typeof printBedGroup !== 'undefined' && printBedGroup) printBedGroup.visible = false;
         if (typeof crossSectionLineMesh !== 'undefined' && crossSectionLineMesh) crossSectionLineMesh.visible = false;
+        if (typeof swapLaserPlaneMesh !== 'undefined' && swapLaserPlaneMesh) swapLaserPlaneMesh.visible = false;
 
-        const isVertical = (aspectMode === '9:16');
+        const isVertical = (aspectMode === '9:16' || isMorphMode);
         const outW = isVertical ? 720 : 960;
         const outH = isVertical ? 1280 : 960;
         compCvs.width = outW;
@@ -4572,12 +4768,42 @@ async function recordLayerBuildTimelapse(aspectMode = '9:16') {
             let activeLayer = totalLayers;
             let activeFil = swapSchedule[swapSchedule.length - 1];
 
-            if (frame <= buildEndFrame) {
+            if (isMorphMode && isFlat && reliefMesh) {
+                // Viral Photo -> 3D Extrude Morph animation!
+                if (frame === 0) resetSlicerSimulation();
+                if (frame <= buildEndFrame) {
+                    const t = frame / buildEndFrame;
+                    const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+                    const zScale = 0.03 + ease * 0.97;
+                    reliefMesh.scale.set(1, 1, zScale);
+                    if (frameMesh) frameMesh.scale.set(1, 1, zScale);
+                    activeLayer = Math.max(1, Math.min(totalLayers, Math.round(1 + ease * (totalLayers - 1))));
+                    activeFil = swapSchedule[Math.min(swapSchedule.length - 1, Math.floor(ease * swapSchedule.length))];
+                    const tiltY = -baseRadius * 0.58 * ease;
+                    const ang = Math.sin(ease * Math.PI) * 0.34;
+                    camera.position.set(Math.sin(ang) * baseRadius * 0.45, tiltY, Math.cos(ang) * baseRadius * (1.05 - ease * 0.13));
+                    camera.lookAt(0, 0, 1.2 * zScale);
+                    config.rakingLightAngle = Math.round((savedAz + ease * 110) % 360);
+                    config.rakingLightElevation = Math.round(52 - ease * 26);
+                    updateRakingLightPosition();
+                } else {
+                    reliefMesh.scale.set(1, 1, 1);
+                    if (frameMesh) frameMesh.scale.set(1, 1, 1);
+                    const t = (frame - buildEndFrame) / Math.max(1, totalFrames - 1 - buildEndFrame);
+                    const ang = Math.sin(t * Math.PI * 1.5) * 0.30;
+                    camera.position.set(Math.sin(ang) * baseRadius * 0.42, -baseRadius * (0.52 - t * 0.28), Math.cos(ang) * baseRadius * 0.96);
+                    camera.lookAt(0, 0, 1.2);
+                }
+            } else if (frame <= buildEndFrame) {
                 const t = frame / buildEndFrame;
                 activeLayer = Math.max(1, Math.min(totalLayers, Math.round(1 + t * (totalLayers - 1))));
                 updateSlicerSimulation(activeLayer);
-                for (let k = swapSchedule.length - 1; k >= 0; k--) {
-                    if (activeLayer >= swapSchedule[k].startLayer) { activeFil = swapSchedule[k]; break; }
+                if (isFlat) {
+                    for (let k = swapSchedule.length - 1; k >= 0; k--) {
+                        if (activeLayer >= swapSchedule[k].startLayer) { activeFil = swapSchedule[k]; break; }
+                    }
+                } else {
+                    activeFil = swapSchedule[Math.min(swapSchedule.length - 1, Math.floor(t * swapSchedule.length))];
                 }
                 const ang = -0.32 + t * 0.64;
                 if (isFlat) {
@@ -4730,11 +4956,18 @@ async function recordLayerBuildTimelapse(aspectMode = '9:16') {
         config.rakingLightAngle = savedAz;
         config.rakingLightElevation = savedEl;
         updateRakingLightPosition();
+        if (reliefMesh) reliefMesh.scale.set(1, 1, 1);
+        if (frameMesh) frameMesh.scale.set(1, 1, 1);
+        if (hadDiag) {
+            isOverhangWarning = prevO; isZebraExposure = prevZ; isNozzleInspectMode = prevN; isDeltaEHeatmap = prevD;
+            generate3DReliefMesh();
+        }
         if (wasSimActive) updateSlicerSimulation(savedLayer);
         else resetSlicerSimulation();
         if (wasCrossActive && typeof syncCrossSectionCutaway === 'function') syncCrossSectionCutaway();
         if (typeof printBedGroup !== 'undefined' && printBedGroup && prevBedVis !== null) printBedGroup.visible = prevBedVis;
         if (typeof crossSectionLineMesh !== 'undefined' && crossSectionLineMesh && prevCrossVis !== null) crossSectionLineMesh.visible = prevCrossVis;
+        if (typeof swapLaserPlaneMesh !== 'undefined' && swapLaserPlaneMesh && prevLaserVis !== null) swapLaserPlaneMesh.visible = prevLaserVis;
         renderer.render(scene, camera);
         _isRecordingTimelapse = false;
         _cancelTimelapseFlag = false;
