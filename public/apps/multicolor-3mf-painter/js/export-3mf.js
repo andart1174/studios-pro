@@ -143,11 +143,15 @@ async function renderCleanModelThumbnailBlob(size = 512) {
         const hidden = [];
         const hide = (obj) => { if (obj && obj.visible) { hidden.push(obj); obj.visible = false; } };
         hide(typeof brushHelperRing !== 'undefined' ? brushHelperRing : null);
+        hide(typeof mirrorBrushHelperRing !== 'undefined' ? mirrorBrushHelperRing : null);
         hide(typeof gridHelper !== 'undefined' ? gridHelper : null);
+        hide(typeof bedOutline !== 'undefined' ? bedOutline : null);
         hide(typeof virtualBedGroup !== 'undefined' ? virtualBedGroup : null);
         hide(typeof multiCopyGroup !== 'undefined' ? multiCopyGroup : null);
         hide(typeof mirrorPlaneHelper !== 'undefined' ? mirrorPlaneHelper : null);
         hide(typeof tapePreviewGroup !== 'undefined' ? tapePreviewGroup : null);
+        hide(typeof linePreviewLine !== 'undefined' ? linePreviewLine : null);
+        hide(typeof explodedPreviewGroup !== 'undefined' ? explodedPreviewGroup : null);
 
         const prevHeatmap = typeof isShowingPurgeHeatmap !== 'undefined' && isShowingPurgeHeatmap;
         const prevPreflight = typeof activePreflightMode !== 'undefined' ? activePreflightMode : 'none';
@@ -194,9 +198,9 @@ async function renderCleanModelThumbnailBlob(size = 512) {
             if (needColorRestore) {
                 if (typeof soloSlotIndex !== 'undefined') soloSlotIndex = prevSolo;
                 if (prevHeatmap && typeof togglePurgeHeatmap === 'function') {
-                    isShowingPurgeHeatmap = false; togglePurgeHeatmap();
+                    isShowingPurgeHeatmap = false; togglePurgeHeatmap(true);
                 } else if (prevPreflight !== 'none' && typeof setPreflightMode === 'function') {
-                    activePreflightMode = 'none'; setPreflightMode(prevPreflight);
+                    activePreflightMode = 'none'; setPreflightMode(prevPreflight, true);
                 } else if (typeof updateMeshVisualColors === 'function') {
                     updateMeshVisualColors(undefined, undefined, true);
                 }
@@ -204,26 +208,6 @@ async function renderCleanModelThumbnailBlob(size = 512) {
             renderer.render(scene, camera);
         }
         return b64;
-    } catch (_) {
-        return null;
-    }
-}
-
-function captureThumbnailBase64() {
-    try {
-        if (!renderer || !scene || !camera) return null;
-        renderer.render(scene, camera);
-        const src = renderer.domElement;
-        const c = document.createElement('canvas');
-        c.width = 512; c.height = 512;
-        const ctx = c.getContext('2d');
-        const minSide = Math.min(src.width, src.height);
-        const sx = (src.width - minSide) * 0.5;
-        const sy = (src.height - minSide) * 0.5;
-        ctx.drawImage(src, sx, sy, minSide, minSide, 0, 0, 512, 512);
-        const dataUrl = c.toDataURL('image/png');
-        const idx = dataUrl.indexOf('base64,');
-        return idx >= 0 ? dataUrl.slice(idx + 7) : null;
     } catch (_) {
         return null;
     }
@@ -317,15 +301,21 @@ function _buildProjectSettingsJson(slots, printerModel, analysis = null) {
         if (tStr.includes('TPU')) return 'TPU';
         return 'PLA';
     };
+    const modelTag = String(printerModel || 'Bambu Lab X1 Carbon').toLowerCase();
+    const profileSuffix = modelTag.includes('a1 mini') ? '@BBL A1M'
+        : (modelTag.includes('a1') ? '@BBL A1'
+        : (modelTag.includes('p1') ? '@BBL P1P' : '@BBL X1C'));
+
     const mapSettingsId = (rawType) => {
         const tStr = String(rawType || 'PLA').toUpperCase();
-        if (tStr.includes('PETG')) return 'Generic PETG @BBL X1C';
-        if (tStr.includes('ABS')) return 'Generic ABS @BBL X1C';
-        if (tStr.includes('ASA')) return 'Generic ASA @BBL X1C';
-        if (tStr.includes('TPU')) return 'Generic TPU @BBL X1C';
-        if (tStr.includes('SILK')) return 'Bambu PLA Silk @BBL X1C';
-        if (tStr.includes('MATTE')) return 'Bambu PLA Matte @BBL X1C';
-        return 'Bambu PLA Basic @BBL X1C';
+        if (tStr.includes('PETG')) return `Generic PETG ${profileSuffix}`;
+        if (tStr.includes('ABS')) return `Generic ABS ${profileSuffix}`;
+        if (tStr.includes('ASA')) return `Generic ASA ${profileSuffix}`;
+        if (tStr.includes('TPU')) return `Generic TPU ${profileSuffix}`;
+        if (tStr.includes('SILK')) return `Bambu PLA Silk ${profileSuffix}`;
+        if (tStr.includes('MATTE')) return `Bambu PLA Matte ${profileSuffix}`;
+        if (tStr.includes('SUPPORT') || tStr.includes('PVA')) return `Bambu Support For PLA ${profileSuffix}`;
+        return `Bambu PLA Basic ${profileSuffix}`;
     };
 
     const n = slots.length;
@@ -342,8 +332,9 @@ function _buildProjectSettingsJson(slots, printerModel, analysis = null) {
         flush_volumes_vector: Array.from({ length: n * 2 }, () => '140')
     };
 
+    // Export UNSCALED base flush_volumes_matrix so Bambu/Orca apply flush_multiplier & flush_into_infill ONCE (no double-scaling!)
     if (typeof getBambuFlushMatrixFlatArray === 'function') {
-        const flatMatrix = getBambuFlushMatrixFlatArray(n);
+        const flatMatrix = getBambuFlushMatrixFlatArray(n, /*unscaledBase=*/true);
         if (Array.isArray(flatMatrix) && flatMatrix.length === n * n) {
             cfg.flush_volumes_matrix = flatMatrix;
         }
@@ -355,43 +346,51 @@ function _buildProjectSettingsJson(slots, printerModel, analysis = null) {
             cfg.flush_into_infill = fs.flushIntoInfill ? '1' : '0';
         }
     }
-    if (analysis && Array.isArray(analysis.filamentSequence) && analysis.filamentSequence.length > 0) {
-        cfg.first_layer_filament_sequence = analysis.filamentSequence.map(i => i + 1);
-        cfg.other_layers_filament_sequence = analysis.filamentSequence.map(i => i + 1);
-    }
     return JSON.stringify(cfg, null, 2);
 }
 
-// Native PrusaSlicer 2.7/2.8/2.9 MMU3 / XL Config (loads colors, filament types & wiping volumes automatically!)
+// Native PrusaSlicer 2.7/2.8/2.9 MMU3 / XL Config (loads colors, extruder count, nozzle_diameter & wiping volumes automatically!)
 function _buildPrusaSlicerConfig(slots) {
+    const n = Math.max(1, slots.length);
     const colors = slots.map(s => (s.color || '#FFFFFF').toUpperCase()).join(';');
+    const nozzles = Array.from({ length: n }, () => '0.4').join(',');
     const types = slots.map(s => {
         const t = String(s.type || 'PLA').toUpperCase();
         if (t.includes('PETG')) return 'PETG';
         if (t.includes('ABS')) return 'ABS';
         if (t.includes('ASA')) return 'ASA';
         if (t.includes('TPU')) return 'TPU';
+        if (t.includes('PVA') || t.includes('SUPPORT')) return 'PVA';
         return 'PLA';
     }).join(';');
-    const flatMatrix = (typeof getBambuFlushMatrixFlatArray === 'function')
-        ? getBambuFlushMatrixFlatArray(slots.length).join(',')
-        : Array.from({ length: slots.length * slots.length }, (_, i) => ((Math.floor(i / slots.length) === (i % slots.length)) ? '0' : '240')).join(',');
-    const wipeVec = Array.from({ length: slots.length * 2 }, () => '140').join(',');
+    let flatMatrix = '0';
+    if (n > 1) {
+        flatMatrix = (typeof getBambuFlushMatrixFlatArray === 'function')
+            ? getBambuFlushMatrixFlatArray(n, false).join(',')
+            : Array.from({ length: n * n }, (_, i) => ((Math.floor(i / n) === (i % n)) ? '0' : '240')).join(',');
+    }
+    const wipeVec = Array.from({ length: n * 2 }, () => '140').join(',');
 
     return [
-        '; generated by Studios-Pro MultiColor 3MF Painter v4.0',
+        '; generated by PrusaSlicer 2.8.0+studios-pro on ' + new Date().toISOString().slice(0, 10),
+        'printer_technology = FFF',
+        `nozzle_diameter = ${nozzles}`,
         `extruder_colour = ${colors}`,
         `filament_colour = ${colors}`,
         `filament_type = ${types}`,
         `wiping_volumes_matrix = ${flatMatrix}`,
         `wiping_volumes_extruders = ${wipeVec}`,
-        'wipe_tower = 1',
-        'single_extruder_multi_material = 1'
+        `wipe_tower = ${n > 1 ? 1 : 0}`,
+        `single_extruder_multi_material = ${n > 1 ? 1 : 0}`
     ].join('\n') + '\n';
 }
 
 function _makeUuid3MF(seed) {
-    const h = (n) => ((n >>> 0).toString(16).padStart(8, '0'));
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+        return crypto.randomUUID();
+    }
+    const r = (Math.random() * 0xFFFFFFFF) >>> 0;
+    const h = (n) => (((n ^ r) >>> 0).toString(16).padStart(8, '0'));
     return `${h(seed * 2654435761)}-${h(seed * 1597334677).slice(0, 4)}-4${h(seed * 3812015801).slice(0, 3)}-a${h(seed * 2246822519).slice(0, 3)}-${h(seed * 3266489917)}${h(seed * 668265263).slice(0, 4)}`;
 }
 
@@ -419,13 +418,13 @@ async function buildBambu3MFBlob(geom, triColors, slots, options = {}) {
     const asmUuid = _makeUuid3MF(202);
     const buildUuid = _makeUuid3MF(303);
 
-    // 1. Sub-model 3D/Objects/object_1.model (Official 3MF Production Extension: zero object/part ID collisions!)
+    // 1. Sub-model 3D/Objects/object_1.model (3MF Core Spec §4.1.1 compliant: unique basematerials id="10" vs object id="1"!)
     const objXb = new XmlChunkBuilder();
     objXb.push(`<?xml version="1.0" encoding="UTF-8"?>\n`);
     objXb.push(`<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:BambuStudio="http://schemas.bambulab.com/package/2021" xmlns:slic3rpe="http://schemas.slic3r.org/3mf/2017/06" xmlns:p="http://schemas.microsoft.com/3dmanufacturing/production/2015/06" requiredextensions="p">\n`);
     objXb.push(`  <metadata name="BambuStudio:3mfVersion">1</metadata>\n`);
     objXb.push(`  <resources>\n`);
-    objXb.push(`    <basematerials id="1">\n`);
+    objXb.push(`    <basematerials id="10">\n`);
     for (const s of activeIndices) {
         const slot = slots[s];
         const hex = (slot.color || '#FFFFFF').toUpperCase();
@@ -439,16 +438,18 @@ async function buildBambu3MFBlob(geom, triColors, slots, options = {}) {
         objXb.push(`          <vertex x="${v[0].toFixed(4)}" y="${v[1].toFixed(4)}" z="${v[2].toFixed(4)}"/>\n`);
     }
     objXb.push(`        </vertices>\n        <triangles>\n`);
+    const maxSlotIdx = Math.max(0, slots.length - 1);
     for (let i = 0; i < welded.triangles.length; i++) {
         const t = welded.triangles[i];
-        const matIdx = slotToMatIdx.get(t.slot) ?? 0;
+        const safeSlot = Math.max(0, Math.min(maxSlotIdx, t.slot || 0));
+        const matIdx = slotToMatIdx.get(safeSlot) ?? 0;
         const code = typeof encodeBambuPaintColor === 'function'
-            ? encodeBambuPaintColor(t.slot)
-            : (t.slot <= 0 ? null : (t.slot === 1 ? '8' : (t.slot - 2).toString(16).toUpperCase() + 'C'));
+            ? encodeBambuPaintColor(safeSlot)
+            : (safeSlot <= 0 ? null : (safeSlot === 1 ? '8' : (safeSlot - 2).toString(16).toUpperCase() + 'C'));
         if (!code) {
-            objXb.push(`          <triangle v1="${t.v1}" v2="${t.v2}" v3="${t.v3}" pid="1" p1="${matIdx}"/>\n`);
+            objXb.push(`          <triangle v1="${t.v1}" v2="${t.v2}" v3="${t.v3}" pid="10" p1="${matIdx}"/>\n`);
         } else {
-            objXb.push(`          <triangle v1="${t.v1}" v2="${t.v2}" v3="${t.v3}" pid="1" p1="${matIdx}" paint_color="${code}" slic3rpe:mmu_segmentation="${code}"/>\n`);
+            objXb.push(`          <triangle v1="${t.v1}" v2="${t.v2}" v3="${t.v3}" pid="10" p1="${matIdx}" paint_color="${code}" slic3rpe:mmu_segmentation="${code}"/>\n`);
         }
     }
     objXb.push(`        </triangles>\n      </mesh>\n    </object>\n  </resources>\n  <build/>\n</model>\n`);
@@ -458,11 +459,11 @@ async function buildBambu3MFBlob(geom, triColors, slots, options = {}) {
     rootXb.push(`<?xml version="1.0" encoding="UTF-8"?>\n`);
     rootXb.push(`<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:BambuStudio="http://schemas.bambulab.com/package/2021" xmlns:slic3rpe="http://schemas.slic3r.org/3mf/2017/06" xmlns:p="http://schemas.microsoft.com/3dmanufacturing/production/2015/06" requiredextensions="p">\n`);
     rootXb.push(`  <metadata name="Application">BambuStudio-01.09.03.50</metadata>\n`);
-    rootXb.push(`  <metadata name="Designer">Studios-Pro MultiColor 3MF Painter v4.0</metadata>\n`);
+    rootXb.push(`  <metadata name="Designer">Studios-Pro MultiColor 3MF Painter v5.0</metadata>\n`);
     rootXb.push(`  <metadata name="BambuStudio:3mfVersion">1</metadata>\n`);
     rootXb.push(`  <metadata name="StudiosPro:UpAxis">Z</metadata>\n`);
     rootXb.push(`  <resources>\n`);
-    rootXb.push(`    <basematerials id="1">\n`);
+    rootXb.push(`    <basematerials id="10">\n`);
     for (const s of activeIndices) {
         const slot = slots[s];
         const hex = (slot.color || '#FFFFFF').toUpperCase();
@@ -504,6 +505,7 @@ async function buildBambu3MFBlob(geom, triColors, slots, options = {}) {
   <plate>
     <metadata key="plater_id" value="1"/>
     <metadata key="plater_name" value="plate_1"/>
+    <metadata key="thumbnail_file" value="Metadata/plate_1.png"/>
 ${instancesXml}
   </plate>
 </config>
@@ -522,8 +524,9 @@ ${instancesXml}
 </config>
 `;
 
+    const curLayerH = parseFloat(document.getElementById('purge-layer-height')?.value || '0.2') || 0.2;
     const analysis = (!options.singleCopy && typeof analyzePrintForAxis === 'function')
-        ? analyzePrintForAxis(0, 1, 0, 0.2) : null;
+        ? analyzePrintForAxis(0, 1, 0, curLayerH) : null;
     const projectConfigJson = _buildProjectSettingsJson(slots, plateInfo.printerModel, analysis);
     const prusaConfigTxt = _buildPrusaSlicerConfig(slots);
 
@@ -595,13 +598,15 @@ async function export3MF() {
     const usedSlots = Array.from(trisBySlot.keys()).sort((a, b) => a - b);
     const xb = new XmlChunkBuilder();
     xb.push(`<?xml version="1.0" encoding="UTF-8"?>\n`);
-    xb.push(`<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n`);
-    xb.push(`  <metadata name="Application">Studios-Pro MultiColor 3MF Painter v4.0</metadata>\n`);
+    xb.push(`<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:BambuStudio="http://schemas.bambulab.com/package/2021" xmlns:slic3rpe="http://schemas.slic3r.org/3mf/2017/06">\n`);
+    xb.push(`  <metadata name="Application">BambuStudio-01.09.03.50</metadata>\n`);
+    xb.push(`  <metadata name="Designer">Studios-Pro MultiColor 3MF Painter v5.0</metadata>\n`);
+    xb.push(`  <metadata name="BambuStudio:3mfVersion">1</metadata>\n`);
     xb.push(`  <resources>\n`);
     xb.push(`    <basematerials id="1">\n`);
     usedSlots.forEach((s) => {
         const slot = filamentSlots[s] || { color: '#FFFFFF', name: `Slot ${s + 1}` };
-        xb.push(`      <base name="${escapeXml(slot.name)}" displaycolor="${slot.color.toUpperCase()}FF"/>\n`);
+        xb.push(`      <base name="${escapeXml(slot.name || `Slot ${s + 1}`)}" displaycolor="${(slot.color || '#FFFFFF').toUpperCase()}FF"/>\n`);
     });
     xb.push(`    </basematerials>\n`);
 
@@ -681,8 +686,14 @@ async function export3MF() {
 
     const partsCfg = objectIds.map(it => `    <part id="${it.objId}" subtype="normal_part">
       <metadata key="name" value="Color_${it.s + 1}_${escapeXml(it.name)}"/>
+      <metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/>
       <metadata key="extruder" value="${it.s + 1}"/>
     </part>`).join('\n');
+    const multiInstancesXml = plateInfo.offsets.map((_, idx) => `    <model_instance>
+      <metadata key="object_id" value="${assemblyId}"/>
+      <metadata key="instance_id" value="${idx}"/>
+      <metadata key="identify_id" value="${idx + 1}"/>
+    </model_instance>`).join('\n');
     const multiSettingsXml = `<?xml version="1.0" encoding="UTF-8"?>
 <config>
   <object id="${assemblyId}">
@@ -690,8 +701,25 @@ async function export3MF() {
     <metadata key="extruder" value="1"/>
 ${partsCfg}
   </object>
+  <plate>
+    <metadata key="plater_id" value="1"/>
+    <metadata key="plater_name" value="plate_1"/>
+    <metadata key="thumbnail_file" value="Metadata/plate_1.png"/>
+${multiInstancesXml}
+  </plate>
 </config>
 `;
+
+    const prusaMultiVols = objectIds.map(it => {
+        const triCnt = (trisBySlot.get(it.s) || []).length;
+        return `  <object id="${it.objId}" instances_count="${plateInfo.offsets.length}">
+    <metadata type="object" key="name" value="Color_${it.s + 1}_${escapeXml(it.name)}"/>
+    <metadata type="object" key="extruder" value="${it.s + 1}"/>
+    <volume firstid="0" lastid="${Math.max(0, triCnt - 1)}">
+      <metadata type="volume" key="extruder" value="${it.s + 1}"/>
+    </volume>
+  </object>`;
+    }).join('\n');
 
     const thumbB64 = await renderCleanModelThumbnailBlob(512);
     const zip = new JSZip();
@@ -699,6 +727,7 @@ ${partsCfg}
     zip.file('_rels/.rels', `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel-1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>${thumbB64 ? '<Relationship Target="/Metadata/plate_1.png" Id="rel-2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/thumbnail"/>' : ''}</Relationships>`);
     zip.file('3D/3dmodel.model', xb.toString());
     zip.file('Metadata/model_settings.config', multiSettingsXml);
+    zip.file('Metadata/Slic3r_PE_model.config', `<?xml version="1.0" encoding="UTF-8"?>\n<config>\n${prusaMultiVols}\n</config>\n`);
     zip.file('Metadata/project_settings.config', _buildProjectSettingsJson(filamentSlots, plateInfo.printerModel));
     zip.file('Metadata/Slic3r_PE.config', _buildPrusaSlicerConfig(filamentSlots));
     if (thumbB64) zip.file('Metadata/plate_1.png', thumbB64, { base64: true });
@@ -730,8 +759,9 @@ async function exportSingleMesh3MF() {
     const xb = new XmlChunkBuilder();
     xb.push(`<?xml version="1.0" encoding="UTF-8"?>\n`);
     xb.push(`<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:BambuStudio="http://schemas.bambulab.com/package/2021" xmlns:slic3rpe="http://schemas.slic3r.org/3mf/2017/06">\n`);
-    xb.push(`  <metadata name="Application">BambuStudio-01.09.03.50</metadata>\n`);
-    xb.push(`  <metadata name="Designer">Studios-Pro MultiColor 3MF Painter</metadata>\n`);
+    xb.push(`  <metadata name="Application">PrusaSlicer-2.8.0+studios-pro</metadata>\n`);
+    xb.push(`  <metadata name="Designer">Studios-Pro MultiColor 3MF Painter v5.0</metadata>\n`);
+    xb.push(`  <metadata name="BambuStudio:3mfVersion">1</metadata>\n`);
     xb.push(`  <resources>\n    <basematerials id="1">\n`);
     filamentSlots.forEach((slot, s) => {
         xb.push(`      <base name="${escapeXml(slot.name || `Slot ${s + 1}`)}" displaycolor="${(slot.color || '#FFFFFF').toUpperCase()}FF"/>\n`);
@@ -742,13 +772,17 @@ async function exportSingleMesh3MF() {
         xb.push(`          <vertex x="${v[0].toFixed(4)}" y="${v[1].toFixed(4)}" z="${v[2].toFixed(4)}"/>\n`);
     }
     xb.push(`        </vertices>\n        <triangles>\n`);
+    const maxS = Math.max(0, filamentSlots.length - 1);
     for (let i = 0; i < welded.triangles.length; i++) {
         const tr = welded.triangles[i];
-        const code = typeof encodeBambuPaintColor === 'function' ? encodeBambuPaintColor(tr.slot) : null;
+        const safeSlot = Math.max(0, Math.min(maxS, tr.slot || 0));
+        const code = typeof encodeBambuPaintColor === 'function'
+            ? encodeBambuPaintColor(safeSlot)
+            : (safeSlot <= 0 ? null : (safeSlot === 1 ? '8' : (safeSlot - 2).toString(16).toUpperCase() + 'C'));
         if (code) {
-            xb.push(`          <triangle v1="${tr.v1}" v2="${tr.v2}" v3="${tr.v3}" pid="1" p1="${tr.slot}" paint_color="${code}" slic3rpe:mmu_segmentation="${code}"/>\n`);
+            xb.push(`          <triangle v1="${tr.v1}" v2="${tr.v2}" v3="${tr.v3}" pid="1" p1="${safeSlot}" paint_color="${code}" slic3rpe:mmu_segmentation="${code}"/>\n`);
         } else {
-            xb.push(`          <triangle v1="${tr.v1}" v2="${tr.v2}" v3="${tr.v3}" pid="1" p1="${tr.slot}"/>\n`);
+            xb.push(`          <triangle v1="${tr.v1}" v2="${tr.v2}" v3="${tr.v3}" pid="1" p1="${safeSlot}"/>\n`);
         }
     }
     xb.push(`        </triangles>\n      </mesh>\n    </object>\n  </resources>\n  <build>\n`);
@@ -759,16 +793,32 @@ async function exportSingleMesh3MF() {
     });
     xb.push(`  </build>\n</model>\n`);
 
+    const prusaSingleModelCfg = `<?xml version="1.0" encoding="UTF-8"?>
+<config>
+  <object id="2" instances_count="${plateInfo.offsets.length}">
+    <metadata type="object" key="name" value="PaintedMesh"/>
+    <metadata type="object" key="extruder" value="1"/>
+    <volume firstid="0" lastid="${Math.max(0, welded.triangles.length - 1)}">
+      <metadata type="volume" key="name" value="PaintedMesh"/>
+      <metadata type="volume" key="extruder" value="1"/>
+    </volume>
+  </object>
+</config>
+`;
+    const thumbB64 = await renderCleanModelThumbnailBlob(512);
     const zip = new JSZip();
-    zip.file('[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/><Default Extension="config" ContentType="text/plain"/></Types>`);
-    zip.file('_rels/.rels', `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel-1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>`);
+    zip.file('[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="config" ContentType="text/plain"/></Types>`);
+    zip.file('_rels/.rels', `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel-1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>${thumbB64 ? '<Relationship Target="/Metadata/plate_1.png" Id="rel-2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/thumbnail"/>' : ''}</Relationships>`);
     zip.file('3D/3dmodel.model', xb.toString());
     zip.file('Metadata/project_settings.config', _buildProjectSettingsJson(filamentSlots, plateInfo.printerModel));
+    zip.file('Metadata/Slic3r_PE.config', _buildPrusaSlicerConfig(filamentSlots));
+    zip.file('Metadata/Slic3r_PE_model.config', prusaSingleModelCfg);
+    if (thumbB64) zip.file('Metadata/plate_1.png', thumbB64, { base64: true });
 
     const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
-    downloadBlob(blob, 'StudiosPro_SingleMesh.3mf');
+    downloadBlob(blob, 'StudiosPro_PrusaMMU_SingleMesh.3mf');
     closeExportModal();
-    showToast(t('exportedSingle3MF', 'Single-Mesh .3mf exported!'));
+    showToast(t('exportedSingle3MF', 'PrusaSlicer MMU / Single-Mesh .3mf exported!'));
 }
 
 // ==========================================
@@ -880,9 +930,13 @@ async function exportOBJ() {
 
     const mtl = filamentSlots.map((slot, s) => {
         const c = new THREE.Color(slot.color || '#FFFFFF');
-        const pbr = (typeof getSlotPbrValues === 'function') ? getSlotPbrValues(slot) : { roughness: 0.42, metalness: 0.08 };
-        const ns = Math.round(Math.max(8, (1 - pbr.roughness) * 180));
-        return `newmtl slot_${s + 1}\nKd ${c.r.toFixed(4)} ${c.g.toFixed(4)} ${c.b.toFixed(4)}\nKa 0.08 0.08 0.08\nKs ${(0.2 + pbr.metalness * 0.7).toFixed(3)} ${(0.2 + pbr.metalness * 0.7).toFixed(3)} ${(0.2 + pbr.metalness * 0.7).toFixed(3)}\nNs ${ns}\nd ${(pbr.opacity ?? 1).toFixed(3)}\n`;
+        const rawPbr = (typeof getSlotPbrValues === 'function') ? getSlotPbrValues(slot) : null;
+        const rough = (rawPbr && typeof rawPbr.roughness === 'number') ? rawPbr.roughness : (Array.isArray(rawPbr) ? rawPbr[0] : 0.42);
+        const metal = (rawPbr && typeof rawPbr.metalness === 'number') ? rawPbr.metalness : (Array.isArray(rawPbr) ? rawPbr[1] : 0.08);
+        const opacity = (rawPbr && typeof rawPbr.opacity === 'number') ? rawPbr.opacity : 1.0;
+        const ns = Math.round(Math.max(8, (1 - rough) * 180));
+        const ks = (0.2 + metal * 0.7).toFixed(3);
+        return `newmtl slot_${s + 1}\nKd ${c.r.toFixed(4)} ${c.g.toFixed(4)} ${c.b.toFixed(4)}\nKa 0.08 0.08 0.08\nKs ${ks} ${ks} ${ks}\nNs ${ns}\nd ${opacity.toFixed(3)}\n`;
     }).join('\n');
 
     const zip = new JSZip();
@@ -990,7 +1044,7 @@ function buildClosedSolidForSlot(welded, targetSlot, shellMm = 2.0, clearanceMm 
     const safeShell = Math.max(0.4, Math.min(shellMm, minExtent * 0.25));
 
     // SOLID BASE CORE MODE: when targetSlot is the main body core, keep the entire manifold solid
-    // and recess ONLY the areas covered by secondary color patches by (safeShell + clearanceMm * 0.5)!
+    // and recess secondary color patches + receiving dowel pin sockets so SnapShell parts physically fit!
     if (baseCoreSlot >= 0 && targetSlot === baseCoreSlot) {
         const secondaryVerts = new Set();
         const baseVerts = new Set();
@@ -1002,14 +1056,56 @@ function buildClosedSolidForSlot(welded, targetSlot, shellMm = 2.0, clearanceMm 
                 secondaryVerts.add(tr.v1); secondaryVerts.add(tr.v2); secondaryVerts.add(tr.v3);
             }
         }
+        // Compute pin socket sites matching secondary SnapShell dowel pin origins so CoreBase has deep socket dimples!
+        const socketSites = [];
+        if (addPins) {
+            const pinRadius = Math.max(0.7, Math.min(1.6, safeShell * 0.65) - clearanceMm * 0.5);
+            const socketRadius = pinRadius + clearanceMm * 1.15;
+            const pinLen = Math.max(1.6, Math.min(3.4, safeShell * 1.35));
+            const secBySlot = new Map();
+            for (let i = 0; i < welded.triangles.length; i++) {
+                const tr = welded.triangles[i];
+                if (tr.slot !== baseCoreSlot) {
+                    if (!secBySlot.has(tr.slot)) secBySlot.set(tr.slot, []);
+                    secBySlot.get(tr.slot).push(tr);
+                }
+            }
+            secBySlot.forEach((pTris) => {
+                if (pTris.length < 4) return;
+                const usedO = [];
+                let pCnt = 0;
+                const step = Math.max(1, Math.floor(pTris.length / 6));
+                for (let i = 0; i < pTris.length && pCnt < 3; i += step) {
+                    const vid = pTris[i].v1;
+                    if (baseVerts.has(vid)) continue;
+                    const p = welded.vertices[vid];
+                    const nx = vNormals[vid * 3], ny = vNormals[vid * 3 + 1], nz = vNormals[vid * 3 + 2];
+                    const orig = [p[0] - nx * (safeShell * 0.85), p[1] - ny * (safeShell * 0.85), p[2] - nz * (safeShell * 0.85)];
+                    if (usedO.some(o => Math.hypot(o[0] - orig[0], o[1] - orig[1], o[2] - orig[2]) < pinRadius * 4.5)) continue;
+                    usedO.push(orig);
+                    socketSites.push({ p, socketRadius, extraDepth: pinLen + clearanceMm * 0.8 });
+                    pCnt++;
+                }
+            });
+        }
+
         const recessDepth = Math.min(safeShell + clearanceMm * 0.5, minExtent * 0.28);
         const coreVerts = welded.vertices.map((p, vid) => {
-            // Pure interior vertices of secondary patches recess inward to form snap-fit receiving pockets!
-            if (secondaryVerts.has(vid) && !baseVerts.has(vid)) {
-                const nx = vNormals[vid * 3], ny = vNormals[vid * 3 + 1], nz = vNormals[vid * 3 + 2];
-                return [p[0] - nx * recessDepth, p[1] - ny * recessDepth, p[2] - nz * recessDepth];
+            if (!secondaryVerts.has(vid)) return [p[0], p[1], p[2]];
+            const nx = vNormals[vid * 3], ny = vNormals[vid * 3 + 1], nz = vNormals[vid * 3 + 2];
+            // Interior secondary vertices recess fully; shared border vertices of narrow stripes get slight chamfer recess
+            let d = baseVerts.has(vid) ? Math.min(clearanceMm * 0.45, recessDepth * 0.25) : recessDepth;
+            if (!baseVerts.has(vid) && socketSites.length > 0) {
+                for (let k = 0; k < socketSites.length; k++) {
+                    const sc = socketSites[k];
+                    const dist = Math.hypot(p[0] - sc.p[0], p[1] - sc.p[1], p[2] - sc.p[2]);
+                    if (dist <= sc.socketRadius * 1.4) {
+                        const falloff = Math.max(0, 1 - dist / (sc.socketRadius * 1.4));
+                        d = Math.min(minExtent * 0.42, Math.max(d, recessDepth + sc.extraDepth * falloff));
+                    }
+                }
             }
-            return [p[0], p[1], p[2]];
+            return [p[0] - nx * d, p[1] - ny * d, p[2] - nz * d];
         });
         let cx = 0, cy = 0, cz = 0;
         const coreTris = welded.triangles.map(tr => {
@@ -1022,6 +1118,7 @@ function buildClosedSolidForSlot(welded, targetSlot, shellMm = 2.0, clearanceMm 
             triangles: coreTris,
             boundaryEdges: 0,
             pinCount: 0,
+            socketCount: socketSites.length,
             centroid: [cx / coreTris.length, cy / coreTris.length, cz / coreTris.length],
             isClosedOriginal: true
         };
@@ -1202,6 +1299,8 @@ function _findDominantBaseSlot(welded) {
     return bestS;
 }
 
+let _explodedCacheKey = '';
+
 function clearExplodedPreview() {
     if (explodedPreviewGroup && scene) {
         explodedPreviewGroup.traverse(c => {
@@ -1211,11 +1310,13 @@ function clearExplodedPreview() {
         scene.remove(explodedPreviewGroup);
         explodedPreviewGroup = null;
     }
+    _explodedCacheKey = '';
     if (currentMesh) currentMesh.visible = true;
     const sl = document.getElementById('splitter-explode-slider');
     if (sl) sl.value = 0;
     const lbl = document.getElementById('val-splitter-explode');
     if (lbl) lbl.textContent = '0%';
+    if (typeof requestRender === 'function') requestRender();
 }
 
 function previewExplodedSplit(ratioVal) {
@@ -1229,10 +1330,22 @@ function previewExplodedSplit(ratioVal) {
     }
     if (!currentMesh || !currentMesh.geometry || !triangleColors) return;
 
+    const clearance = parseFloat(document.getElementById('splitter-tolerance')?.value || '0.18');
+    const shellMm = parseFloat(document.getElementById('splitter-shell-thickness')?.value || '2.0');
+    const addPins = document.getElementById('splitter-include-pins')?.checked !== false;
+    const nextCacheKey = `${clearance}_${shellMm}_${addPins}_${currentGeoGen}`;
+
+    if (explodedPreviewGroup && _explodedCacheKey !== nextCacheKey) {
+        explodedPreviewGroup.traverse(c => {
+            if (c.geometry) c.geometry.dispose();
+            if (c.material) c.material.dispose();
+        });
+        scene.remove(explodedPreviewGroup);
+        explodedPreviewGroup = null;
+    }
+
     if (!explodedPreviewGroup) {
-        const clearance = parseFloat(document.getElementById('splitter-tolerance')?.value || '0.18');
-        const shellMm = parseFloat(document.getElementById('splitter-shell-thickness')?.value || '2.0');
-        const addPins = document.getElementById('splitter-include-pins')?.checked !== false;
+        _explodedCacheKey = nextCacheKey;
         const welded = weldGeometryAndColors(currentMesh.geometry, triangleColors, false);
         const usedSet = new Set(welded.triangles.map(t => t.slot));
         const baseCoreSlot = _findDominantBaseSlot(welded);
@@ -1288,6 +1401,7 @@ function previewExplodedSplit(ratioVal) {
         const dist = m.userData.explodeDist * ratio;
         m.position.set(d.x * dist, d.y * dist, d.z * dist);
     });
+    if (typeof requestRender === 'function') requestRender();
 }
 
 function openSplitterModal() {
@@ -1405,9 +1519,10 @@ function buildCompactPBRModelGroup() {
         g.computeVertexNormals();
 
         const slotObj = filamentSlots[s] || { color: '#FFFFFF', name: `Slot ${s + 1}`, type: 'PLA Basic' };
-        const pbr = (typeof getSlotPbrValues === 'function')
-            ? getSlotPbrValues(slotObj)
-            : { roughness: 0.42, metalness: 0.08, opacity: 1.0 };
+        const rawPbr = (typeof getSlotPbrValues === 'function') ? getSlotPbrValues(slotObj) : null;
+        const rough = (rawPbr && typeof rawPbr.roughness === 'number') ? rawPbr.roughness : (Array.isArray(rawPbr) ? rawPbr[0] : 0.42);
+        const metal = (rawPbr && typeof rawPbr.metalness === 'number') ? rawPbr.metalness : (Array.isArray(rawPbr) ? rawPbr[1] : 0.08);
+        const opacity = (rawPbr && typeof rawPbr.opacity === 'number') ? rawPbr.opacity : 1.0;
         const col = new THREE.Color(slotObj.color || '#FFFFFF');
         // glTF 2.0 expects linear RGB in material baseColorFactor
         col.convertSRGBToLinear();
@@ -1415,10 +1530,10 @@ function buildCompactPBRModelGroup() {
         const mat = new THREE.MeshStandardMaterial({
             name: `Slot_${s + 1}_${String(slotObj.name || 'Filament').replace(/[^\w\-]/g, '_')}`,
             color: col,
-            roughness: pbr.roughness,
-            metalness: pbr.metalness,
-            opacity: pbr.opacity ?? 1.0,
-            transparent: (pbr.opacity ?? 1.0) < 0.98,
+            roughness: rough,
+            metalness: metal,
+            opacity: opacity,
+            transparent: opacity < 0.98,
             side: THREE.DoubleSide
         });
 
@@ -1453,11 +1568,27 @@ async function exportColoredGLB() {
     const group = buildCompactPBRModelGroup();
     if (!group) return;
 
+    // glTF 2.0 §3.4 mandates 1 unit = 1 meter (convert scene mm -> meters cleanly!)
+    group.scale.set(0.001, 0.001, 0.001);
+    group.updateMatrixWorld(true);
+
     try {
         const exporter = new THREE.GLTFExporter();
         const arrayBuf = await new Promise((resolve, reject) => {
-            exporter.parse(group, (res) => resolve(res), (err) => reject(err), { binary: true });
+            try {
+                // Three.js r128 GLTFExporter.parse takes 3 args (input, onDone, options); r135+ takes 4 args!
+                if (exporter.parse.length >= 4) {
+                    exporter.parse(group, (res) => resolve(res), (err) => reject(err), { binary: true });
+                } else {
+                    exporter.parse(group, (res) => resolve(res), { binary: true });
+                }
+            } catch (syncErr) {
+                reject(syncErr);
+            }
         });
+        if (!(arrayBuf instanceof ArrayBuffer) || arrayBuf.byteLength < 32) {
+            throw new Error('GLTFExporter did not return a valid binary GLB ArrayBuffer');
+        }
         const blob = new Blob([arrayBuf], { type: 'model/gltf-binary' });
         const safeTitle = String(typeof currentModelTitle !== 'undefined' ? currentModelTitle : 'StudiosPro_Painted').replace(/[^\w\-]+/g, '_');
         downloadBlob(blob, `${safeTitle}_PBR.glb`);
@@ -1486,6 +1617,7 @@ async function openARPreview() {
     // Compact per-slot indexed PBR group: 65-75% smaller AR payload + true Silk/Matte/Metallic finishes in AR!
     const exportGroup = buildCompactPBRModelGroup();
     if (!exportGroup) return;
+    window._bypassPaywallForAR = true;
     try {
         showToast(t('launchingAR', 'Preparing 3D painted model for AR Viewer...'));
         await window.StudiosProAR.exportSceneAndOpenAR(exportGroup, {
@@ -1498,6 +1630,7 @@ async function openARPreview() {
         console.error('AR export error:', err);
         showToast(currentLang === 'fr' ? 'Erreur lors du lancement AR.' : 'Failed to launch AR preview.');
     } finally {
+        setTimeout(() => { window._bypassPaywallForAR = false; }, 800);
         _disposeCompactPBRGroup(exportGroup);
     }
 }

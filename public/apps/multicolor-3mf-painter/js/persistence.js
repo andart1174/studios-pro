@@ -10,6 +10,10 @@ let autoSaveTimer = null;
 let autoSaveDirty = false;
 let lastSavedGeoGen = -1;
 let currentModelTitle = 'StudiosPro Model';
+let _cachedPainterDB = null;
+let _saveInFlight = false;
+let _quotaWarned = false;
+let _lastSavedBannerMeta = null;
 
 function markProjectDirty(modelTitle) {
     if (modelTitle) currentModelTitle = modelTitle;
@@ -21,6 +25,15 @@ function markProjectDirty(modelTitle) {
 }
 
 function openPainterDB() {
+    if (_cachedPainterDB) {
+        try {
+            if (_cachedPainterDB.objectStoreNames.contains(PAINTER_STORE_NAME)) {
+                return Promise.resolve(_cachedPainterDB);
+            }
+        } catch (_) {
+            _cachedPainterDB = null;
+        }
+    }
     return new Promise((resolve, reject) => {
         if (typeof indexedDB === 'undefined') {
             reject(new Error('IndexedDB unavailable'));
@@ -33,9 +46,44 @@ function openPainterDB() {
                 db.createObjectStore(PAINTER_STORE_NAME);
             }
         };
-        req.onsuccess = (e) => resolve(e.target.result);
+        req.onsuccess = (e) => {
+            const db = e.target.result;
+            db.onclose = () => { if (_cachedPainterDB === db) _cachedPainterDB = null; };
+            db.onversionchange = () => { try { db.close(); } catch (_) {} _cachedPainterDB = null; };
+            _cachedPainterDB = db;
+            resolve(db);
+        };
         req.onerror = (e) => reject(e.target.error);
     });
+}
+
+function serializeFlushMatrixMap() {
+    if (typeof flushMatrixMap === 'undefined' || !flushMatrixMap) return {};
+    if (flushMatrixMap instanceof Map) {
+        const obj = {};
+        flushMatrixMap.forEach((v, k) => {
+            if (typeof v === 'number' && Number.isFinite(v)) obj[String(k)] = v;
+        });
+        return obj;
+    }
+    if (typeof flushMatrixMap === 'object') return { ...flushMatrixMap };
+    return {};
+}
+
+function restoreFlushMatrixMap(raw) {
+    if (typeof flushMatrixMap === 'undefined') return;
+    const nextMap = new Map();
+    if (raw instanceof Map) {
+        raw.forEach((v, k) => {
+            if (typeof v === 'number' && Number.isFinite(v)) nextMap.set(String(k), v);
+        });
+    } else if (raw && typeof raw === 'object') {
+        Object.entries(raw).forEach(([k, v]) => {
+            const num = Number(v);
+            if (Number.isFinite(num) && num >= 0) nextMap.set(String(k), num);
+        });
+    }
+    flushMatrixMap = nextMap;
 }
 
 function formatRelativeTimeAgo(savedAtMs, isFr) {
@@ -50,6 +98,7 @@ function formatRelativeTimeAgo(savedAtMs, isFr) {
 }
 
 async function saveProjectToIndexedDB(silent = false) {
+    if (_saveInFlight) return false;
     if (!currentMesh || !currentMesh.geometry || !triangleColors) return false;
     const posAttr = currentMesh.geometry.attributes.position;
     if (!posAttr || posAttr.count === 0) return false;
@@ -57,14 +106,14 @@ async function saveProjectToIndexedDB(silent = false) {
     // Avoid wasting IDB quota on gigantic >800k tri meshes
     if (triangleColors.length > 800000) return false;
 
-    let db = null;
+    _saveInFlight = true;
     try {
-        db = await openPainterDB();
+        const db = await openPainterDB();
         const curGen = (typeof currentGeoGen === 'number') ? currentGeoGen : 0;
         const needGeoWrite = (curGen !== lastSavedGeoGen);
 
         const v4State = {
-            flushMatrixMap: (typeof flushMatrixMap !== 'undefined' && flushMatrixMap) ? { ...flushMatrixMap } : {},
+            flushMatrixMap: serializeFlushMatrixMap(),
             flushMultiplier: typeof flushMultiplier === 'number' ? flushMultiplier : 1.0,
             flushIntoInfill: typeof flushIntoInfill === 'boolean' ? flushIntoInfill : false,
             activePrintBedId: typeof activePrintBedId === 'string' ? activePrintBedId : 'bambu_x1c',
@@ -73,9 +122,10 @@ async function saveProjectToIndexedDB(silent = false) {
         };
 
         const payload = {
-            version: 4,
+            version: 5,
             savedAt: Date.now(),
             hasUserEdits: true,
+            isCustomModel: typeof isCustomUploadedModel !== 'undefined' ? !!isCustomUploadedModel : false,
             modelTitle: currentModelTitle,
             geoGen: curGen,
             triCount: triangleColors.length,
@@ -88,7 +138,8 @@ async function saveProjectToIndexedDB(silent = false) {
                 type: s.type || 'PLA Basic',
                 brand: s.brand || 'Generic',
                 td: typeof s.td === 'number' ? s.td : undefined,
-                visible: s.visible !== false
+                visible: s.visible !== false,
+                locked: !!s.locked
             })),
             activeSlotIndex: typeof activeSlotIndex === 'number' ? activeSlotIndex : 0,
             cameraPos: camera ? [camera.position.x, camera.position.y, camera.position.z] : null,
@@ -102,6 +153,7 @@ async function saveProjectToIndexedDB(silent = false) {
             if (needGeoWrite) {
                 store.put({
                     geoGen: curGen,
+                    triCount: triangleColors.length,
                     positions: new Float32Array(posAttr.array)
                 }, PAINTER_GEO_KEY);
             }
@@ -113,6 +165,7 @@ async function saveProjectToIndexedDB(silent = false) {
 
         lastSavedGeoGen = curGen;
         autoSaveDirty = false;
+        _quotaWarned = false;
         updateSaveIndicator(payload.savedAt);
         if (!silent && typeof showToast === 'function') {
             showToast(t('projectSaved', 'Project saved to browser storage!'));
@@ -120,17 +173,33 @@ async function saveProjectToIndexedDB(silent = false) {
         return true;
     } catch (err) {
         console.warn('AutoSave warning:', err);
-        if (!silent && typeof showToast === 'function') {
+        if (err && (err.name === 'QuotaExceededError' || String(err.message || '').includes('quota'))) {
+            autoSaveDirty = false; // Stop hammering IDB every 3.5s on quota exceeded
+            if ((!silent || !_quotaWarned) && typeof showToast === 'function') {
+                _quotaWarned = true;
+                const isFr = (typeof currentLang !== 'undefined' && currentLang === 'fr');
+                showToast(isFr
+                    ? 'Stockage navigateur plein — utilisez "Sauvegarder .sp3mf" à la place.'
+                    : 'Browser storage full — use "Save .sp3mf" file instead.');
+            }
+        } else if (!silent && typeof showToast === 'function') {
             const isFr = (typeof currentLang !== 'undefined' && currentLang === 'fr');
             showToast(isFr
-                ? 'Stockage navigateur plein — utilisez "Sauvegarder .sp3mf" à la place.'
-                : 'Browser storage full — use "Save .sp3mf" file instead.');
+                ? 'Erreur de sauvegarde navigateur — utilisez ".sp3mf".'
+                : 'Browser storage error — use "Save .sp3mf" file.');
         }
         return false;
     } finally {
-        if (db) { try { db.close(); } catch (_) {} }
+        _saveInFlight = false;
     }
 }
+
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' && autoSaveDirty) {
+        clearTimeout(autoSaveTimer);
+        saveProjectToIndexedDB(true);
+    }
+});
 
 window.addEventListener('pagehide', () => {
     if (autoSaveDirty) {
@@ -145,8 +214,21 @@ function updateSaveIndicator(timestampMs) {
     const d = new Date(timestampMs || Date.now());
     const hh = String(d.getHours()).padStart(2, '0');
     const mm = String(d.getMinutes()).padStart(2, '0');
+    const isFr = (typeof currentLang !== 'undefined' && currentLang === 'fr');
     el.textContent = `${hh}:${mm}`;
-    el.title = `Last saved at ${hh}:${mm}`;
+    el.title = isFr ? `Dernière sauvegarde à ${hh}:${mm}` : `Last saved at ${hh}:${mm}`;
+    el.dataset.savedAt = String(timestampMs || Date.now());
+}
+
+function refreshRecoveryBannerLanguage() {
+    const banner = document.getElementById('recovery-banner');
+    const msgEl = document.getElementById('recovery-banner-text');
+    if (!banner || !msgEl || !_lastSavedBannerMeta || banner.style.display === 'none') return;
+    const isFr = (typeof currentLang !== 'undefined' && currentLang === 'fr');
+    const relTime = formatRelativeTimeAgo(_lastSavedBannerMeta.savedAt, isFr);
+    msgEl.textContent = isFr
+        ? `Session sauvegardée (${_lastSavedBannerMeta.modelTitle || 'Modèle'}, ${relTime})`
+        : `Saved session found (${_lastSavedBannerMeta.modelTitle || 'Model'}, ${relTime})`;
 }
 
 async function _readSavedSessionAndGeo(db) {
@@ -164,11 +246,13 @@ async function _readSavedSessionAndGeo(db) {
 }
 
 async function checkSavedProjectBanner() {
-    let db = null;
     try {
-        db = await openPainterDB();
+        const db = await openPainterDB();
         const { saved, geoRec } = await _readSavedSessionAndGeo(db);
-        const positions = (saved && saved.positions) ? saved.positions : (geoRec && geoRec.positions ? geoRec.positions : null);
+        const hasInlinePos = !!(saved && saved.positions && saved.positions.length >= 9);
+        const geoMatches = !!(geoRec && geoRec.positions && geoRec.positions.length >= 9 &&
+            (typeof saved?.triCount !== 'number' || Math.floor(geoRec.positions.length / 9) === saved.triCount));
+        const positions = hasInlinePos ? saved.positions : (geoMatches ? geoRec.positions : null);
 
         if (!saved || !positions || !saved.triangleColors || saved.triangleColors.length === 0) return;
         // Only offer restore banner if the session had actual user edits (not untouched default demo!)
@@ -177,34 +261,36 @@ async function checkSavedProjectBanner() {
         for (let i = 0; i < saved.triangleColors.length; i++) {
             if (saved.triangleColors[i] !== 0) { nonZero++; break; }
         }
-        if (nonZero === 0) return;
+        // Allow restore even when all faces use Slot 0 if user uploaded a custom model or modified geometry!
+        const hasGeometryEdits = !!(saved.isCustomModel || (typeof saved.geoGen === 'number' && saved.geoGen > 1));
+        if (nonZero === 0 && !hasGeometryEdits) return;
 
         const banner = document.getElementById('recovery-banner');
         const msgEl = document.getElementById('recovery-banner-text');
         if (banner && msgEl) {
-            const isFr = (typeof currentLang !== 'undefined' && currentLang === 'fr');
-            const relTime = formatRelativeTimeAgo(saved.savedAt, isFr);
-            msgEl.textContent = isFr
-                ? `Session sauvegardée (${saved.modelTitle || 'Modèle'}, ${relTime})`
-                : `Saved session found (${saved.modelTitle || 'Model'}, ${relTime})`;
+            _lastSavedBannerMeta = { savedAt: saved.savedAt, modelTitle: saved.modelTitle };
             banner.style.display = 'flex';
+            refreshRecoveryBannerLanguage();
         }
     } catch (_) {
         // Ignore IDB errors in restricted incognito contexts
-    } finally {
-        if (db) { try { db.close(); } catch (_) {} }
     }
 }
 
 async function restoreSavedProject() {
-    let db = null;
     try {
-        db = await openPainterDB();
+        const db = await openPainterDB();
         const { saved, geoRec } = await _readSavedSessionAndGeo(db);
-        const positions = (saved && saved.positions) ? saved.positions : (geoRec && geoRec.positions ? geoRec.positions : null);
+        const hasInlinePos = !!(saved && saved.positions && saved.positions.length >= 9);
+        const geoMatches = !!(geoRec && geoRec.positions && geoRec.positions.length >= 9 &&
+            (typeof saved?.triCount !== 'number' || Math.floor(geoRec.positions.length / 9) === saved.triCount));
+        const positions = hasInlinePos ? saved.positions : (geoMatches ? geoRec.positions : null);
+        const isFr = (typeof currentLang !== 'undefined' && currentLang === 'fr');
 
-        if (!saved || !positions || !saved.triangleColors) {
-            if (typeof showToast === 'function') showToast('No saved session found');
+        if (!saved || !positions || !saved.triangleColors || positions.length < 9 || (positions.length % 9) !== 0) {
+            if (typeof showToast === 'function') {
+                showToast(isFr ? 'Aucune session sauvegardée valide trouvée.' : 'No valid saved session found.');
+            }
             return false;
         }
 
@@ -219,7 +305,8 @@ async function restoreSavedProject() {
                     name: String(s.name || `Slot #${idx + 1}`).replace(/[<>]/g, '').slice(0, 40),
                     type: String(s.type || 'PLA Basic').slice(0, 32),
                     brand: String(s.brand || 'Generic').slice(0, 32),
-                    visible: s.visible !== false
+                    visible: s.visible !== false,
+                    locked: !!s.locked
                 };
                 if (typeof s.td === 'number' && Number.isFinite(s.td)) slotEntry.td = s.td;
                 filamentSlots.push(slotEntry);
@@ -235,65 +322,72 @@ async function restoreSavedProject() {
         geom.computeBoundingBox();
 
         const triCount = Math.floor(positions.length / 9);
+        const rawCols = (saved.triangleColors instanceof Uint8Array)
+            ? saved.triangleColors
+            : new Uint8Array(saved.triangleColors);
         const restoredColors = new Uint8Array(triCount);
-        restoredColors.set(saved.triangleColors.subarray(0, triCount));
+        restoredColors.set(rawCols.subarray(0, Math.min(triCount, rawCols.length)));
         for (let i = 0; i < restoredColors.length; i++) {
             if (restoredColors[i] >= filamentSlots.length) restoredColors[i] = 0;
         }
 
+        if (typeof isCustomUploadedModel !== 'undefined') {
+            isCustomUploadedModel = !!saved.isCustomModel;
+        }
         if (typeof setLoadedGeometry === 'function') {
             setLoadedGeometry(geom, restoredColors, null, true);
         }
         currentModelTitle = String(saved.modelTitle || 'Restored Model').slice(0, 80);
 
-        // Restore V4 Pro settings (Flush Matrix, Bed Preset, Multi-Copy, PBR Finish)
+        // Restore V4/V5 Pro settings (Flush Matrix as Map, Bed Preset, Multi-Copy, PBR Finish)
         if (saved.v4State && typeof saved.v4State === 'object') {
             const st = saved.v4State;
-            if (typeof flushMatrixMap !== 'undefined' && st.flushMatrixMap && typeof st.flushMatrixMap === 'object') {
-                flushMatrixMap = { ...st.flushMatrixMap };
+            if (st.flushMatrixMap && typeof st.flushMatrixMap === 'object') {
+                restoreFlushMatrixMap(st.flushMatrixMap);
             }
             if (typeof setFlushMultiplier === 'function' && typeof st.flushMultiplier === 'number') {
-                setFlushMultiplier(st.flushMultiplier);
+                setFlushMultiplier(st.flushMultiplier, true);
             }
             if (typeof toggleFlushIntoInfill === 'function' && typeof st.flushIntoInfill === 'boolean') {
-                toggleFlushIntoInfill(st.flushIntoInfill);
+                toggleFlushIntoInfill(st.flushIntoInfill, true);
             }
             if (typeof setPrintBedPreset === 'function' && typeof st.activePrintBedId === 'string') {
                 const sel = document.getElementById('select-print-bed');
                 if (sel) sel.value = st.activePrintBedId;
-                setPrintBedPreset(st.activePrintBedId);
+                setPrintBedPreset(st.activePrintBedId, true);
             }
             if (typeof setMultiCopyCount === 'function' && typeof st.multiCopyCount === 'number') {
                 const sl = document.getElementById('slider-multicopy-count');
                 if (sl) sl.value = st.multiCopyCount;
-                setMultiCopyCount(st.multiCopyCount);
+                setMultiCopyCount(st.multiCopyCount, true);
             }
             if (typeof setActivePBRFinish === 'function' && typeof st.activePBRFinish === 'string') {
                 const sel = document.getElementById('select-pbr-finish');
                 if (sel) sel.value = st.activePBRFinish;
-                setActivePBRFinish(st.activePBRFinish);
+                setActivePBRFinish(st.activePBRFinish, true);
             }
         }
 
-        if (Array.isArray(saved.cameraPos) && saved.cameraPos.length === 3 && camera && controls) {
+        if (Array.isArray(saved.cameraPos) && saved.cameraPos.length === 3 &&
+            saved.cameraPos.every(Number.isFinite) && camera && controls) {
             camera.position.set(saved.cameraPos[0], saved.cameraPos[1], saved.cameraPos[2]);
-            if (Array.isArray(saved.cameraTarget) && saved.cameraTarget.length === 3) {
+            if (Array.isArray(saved.cameraTarget) && saved.cameraTarget.length === 3 && saved.cameraTarget.every(Number.isFinite)) {
                 controls.target.set(saved.cameraTarget[0], saved.cameraTarget[1], saved.cameraTarget[2]);
             }
             controls.update();
         }
 
-        lastSavedGeoGen = (typeof currentGeoGen === 'number') ? currentGeoGen : -1;
+        // CRITICAL Migration Fix: if session came from legacy inline positions (no latest_geo in IDB), force geo write on next save!
+        lastSavedGeoGen = (geoMatches && !hasInlinePos && typeof currentGeoGen === 'number') ? currentGeoGen : -1;
         const banner = document.getElementById('recovery-banner');
         if (banner) banner.style.display = 'none';
         updateSaveIndicator(saved.savedAt);
+        if (typeof updateContextToolbar === 'function') updateContextToolbar();
         if (typeof showToast === 'function') showToast(t('sessionRestored', 'Previous painted session restored!'));
         return true;
     } catch (err) {
         console.error('Restore error:', err);
         return false;
-    } finally {
-        if (db) { try { db.close(); } catch (_) {} }
     }
 }
 
@@ -306,9 +400,8 @@ async function clearSavedProject() {
     clearTimeout(autoSaveTimer);
     autoSaveDirty = false;
     lastSavedGeoGen = -1;
-    let db = null;
     try {
-        db = await openPainterDB();
+        const db = await openPainterDB();
         await new Promise((resolve) => {
             const tx = db.transaction(PAINTER_STORE_NAME, 'readwrite');
             const store = tx.objectStore(PAINTER_STORE_NAME);
@@ -320,10 +413,7 @@ async function clearSavedProject() {
         });
         dismissRecoveryBanner();
         if (typeof showToast === 'function') showToast(t('savedCleared', 'Saved browser session cleared'));
-    } catch (_) {
-    } finally {
-        if (db) { try { db.close(); } catch (_) {} }
-    }
+    } catch (_) {}
 }
 
 // ==========================================
@@ -369,47 +459,64 @@ function initStudiosProBridge() {
         }
     }
     const useHostBridge = isEmbedded && isTrustedHostEmbed && !isEmbedParam;
-
-    const channel = (useHostBridge && typeof BroadcastChannel !== 'undefined')
-        ? new BroadcastChannel('studios_pro_channel')
-        : null;
+    // Keep BroadcastChannel active on same-origin standalone tabs too so Pro users arriving from Filament Studio keep Premium!
+    const allowBroadcastChannel = !isEmbedParam && (!isEmbedded || isTrustedHostEmbed) && typeof BroadcastChannel !== 'undefined';
+    const channel = allowBroadcastChannel ? new BroadcastChannel('studios_pro_channel') : null;
 
     let isAllowed = false;
     let isPremiumUser = false;
     let pendingAction = null;
     let exportInFlight = false;
+    let backInFlight = false;
     let msgSeq = 0;
 
     // Read-only accessor so watermark/UI checks work without allowing console spoofing
     window.isStudiosProPremium = function () { return isPremiumUser === true; };
+    window._clearPendingPaywallAction = function () { pendingAction = null; };
 
     function postToHost(msg) {
-        if (!useHostBridge) return;
+        // CRITICAL: In ?embed=true or 3rd-party iframes, throw on OPEN_AR_VIEWER so frozen ar-bridge.js runs standalone fallback!
+        if (!useHostBridge) {
+            if (msg && msg.type === 'OPEN_AR_VIEWER') {
+                throw new Error('Standalone/embed mode — falling back to direct AR Viewer');
+            }
+            if (channel && msg && msg.type === 'GET_USER_STATUS') {
+                try { channel.postMessage({ ...msg, _msgId: `${STUDIO_REF}_${Date.now()}_${++msgSeq}` }); } catch (_) {}
+            }
+            return;
+        }
         const envelope = {
             ...msg,
             _msgId: `${STUDIO_REF}_${Date.now()}_${++msgSeq}`
         };
-        if (channel) {
-            try { channel.postMessage(envelope); } catch (_) {}
-        }
+        // Avoid double-cloning multi-MB binary AR GLB buffers across BOTH parent & BroadcastChannel!
+        const isHeavyBinary = msg && msg.type === 'OPEN_AR_VIEWER';
         if (window.parent && resolvedParentOrigin) {
             try { window.parent.postMessage(envelope, resolvedParentOrigin); } catch (_) {}
+        }
+        if (channel && !isHeavyBinary) {
+            try { channel.postMessage(envelope); } catch (_) {}
         }
     }
     window.studiosProPostToHost = postToHost;
 
-    // Request current user status immediately when embedded inside Studios-Pro host
+    // Request current user status immediately when inside host OR same-origin standalone tab
     if (useHostBridge) {
         postToHost({ type: 'GET_USER_STATUS' });
+    } else if (channel) {
+        try { channel.postMessage({ type: 'GET_USER_STATUS', _msgId: `${STUDIO_REF}_${Date.now()}_${++msgSeq}` }); } catch (_) {}
     }
 
-    function runExportWithConsumption(act) {
+    function runExportWithConsumption(act, onStandaloneSuccess) {
         if (typeof act !== 'function') return;
         if (exportInFlight) return;
         exportInFlight = true;
         Promise.resolve()
             .then(() => act())
-            .then(() => {
+            .then((res) => {
+                if (res !== false && typeof onStandaloneSuccess === 'function') {
+                    onStandaloneSuccess();
+                }
                 if (!isPremiumUser) {
                     isAllowed = false;
                     if (useHostBridge) postToHost({ type: 'EXPORT_COMPLETED' });
@@ -439,6 +546,40 @@ function initStudiosProBridge() {
             }
         } else if (msg.type === 'USER_STATUS_RESPONSE' || msg.type === 'USER_STATUS_CHANGED') {
             isPremiumUser = !!(msg.payload && msg.payload.isPremium);
+        } else if (msg.type === 'SET_LANGUAGE' && msg.payload && (msg.payload.lang === 'en' || msg.payload.lang === 'fr')) {
+            if (typeof setLang === 'function') setLang(msg.payload.lang);
+        } else if (msg.type === 'LOAD_EXTERNAL_FILE' && msg.payload && typeof loadFile === 'function') {
+            try {
+                const p = msg.payload;
+                if (Array.isArray(p.palette) && p.palette.length >= 2 && typeof applyExternalPalettePayload === 'function') {
+                    applyExternalPalettePayload(p.palette);
+                }
+                let fileObj = null;
+                if (p.file instanceof File || p.file instanceof Blob) {
+                    fileObj = p.file instanceof File ? p.file : new File([p.file], p.filename || 'External_Model.stl', { type: 'application/octet-stream' });
+                } else if (p.buffer instanceof ArrayBuffer || ArrayBuffer.isView(p.buffer)) {
+                    fileObj = new File([p.buffer], p.filename || 'External_Model.stl', { type: 'application/octet-stream' });
+                } else if (typeof p.base64 === 'string') {
+                    const bin = atob(p.base64);
+                    const u8 = new Uint8Array(bin.length);
+                    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+                    fileObj = new File([u8], p.filename || 'External_Model.stl', { type: 'application/octet-stream' });
+                }
+                if (fileObj) loadFile(fileObj);
+            } catch (extErr) {
+                console.warn('LOAD_EXTERNAL_FILE error:', extErr);
+            }
+        } else if (msg.type === 'LOAD_EXTERNAL_URL' && msg.payload && typeof msg.payload.url === 'string' && typeof loadFile === 'function') {
+            const rawUrl = msg.payload.url;
+            if (/^https?:\/\//i.test(rawUrl) || rawUrl.startsWith('/')) {
+                fetch(rawUrl)
+                    .then(r => r.ok ? r.blob() : Promise.reject(new Error('HTTP ' + r.status)))
+                    .then(blob => {
+                        const fname = msg.payload.filename || rawUrl.split('/').pop().split('?')[0] || 'External_Model.stl';
+                        loadFile(new File([blob], fname, { type: blob.type || 'application/octet-stream' }));
+                    })
+                    .catch(e => console.warn('LOAD_EXTERNAL_URL failed:', e));
+            }
         }
     }
 
@@ -458,14 +599,20 @@ function initStudiosProBridge() {
         } else {
             backBtn.onclick = async function (e) {
                 if (e) { e.preventDefault(); e.stopPropagation(); }
-                if (autoSaveDirty) {
-                    clearTimeout(autoSaveTimer);
-                    try { await saveProjectToIndexedDB(true); } catch (_) {}
-                }
-                if (useHostBridge) {
-                    postToHost({ type: 'CLOSE_STUDIO' });
-                } else {
-                    window.location.href = '/';
+                if (backInFlight) return;
+                backInFlight = true;
+                try {
+                    if (autoSaveDirty) {
+                        clearTimeout(autoSaveTimer);
+                        try { await saveProjectToIndexedDB(true); } catch (_) {}
+                    }
+                    if (useHostBridge) {
+                        postToHost({ type: 'CLOSE_STUDIO' });
+                    } else {
+                        window.location.href = '/';
+                    }
+                } finally {
+                    setTimeout(() => { backInFlight = false; }, 1200);
                 }
             };
         }
@@ -481,7 +628,18 @@ function initStudiosProBridge() {
         closeLocalBtn.onclick = () => { if (localModal) localModal.style.display = 'none'; pendingAction = null; };
     }
     if (startFreeBtn) {
-        startFreeBtn.onclick = () => { if (localModal) localModal.style.display = 'none'; pendingAction = null; };
+        startFreeBtn.onclick = () => {
+            if (localModal) localModal.style.display = 'none';
+            pendingAction = null;
+            let used = 0;
+            try { used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0; } catch (_) {}
+            if (used >= 5 && typeof showToast === 'function') {
+                const isFr = (typeof currentLang !== 'undefined' && currentLang === 'fr');
+                showToast(isFr
+                    ? 'Vos 5 exports gratuits sont utilisés — connectez-vous ou passez Pro sur Studios-Pro.com !'
+                    : 'All 5 free exports used — sign in or upgrade to Pro on Studios-Pro.com!');
+            }
+        };
     }
     if (upgradeProBtn) {
         upgradeProBtn.onclick = () => {
@@ -517,20 +675,22 @@ function initStudiosProBridge() {
                 let used = 0;
                 try { used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0; } catch (_) {}
                 if (used < 5) {
-                    used++;
-                    try { localStorage.setItem('freeExportsUsed', used.toString()); } catch (_) {}
-                    const remaining = 5 - used;
-                    if (typeof showToast === 'function') {
-                        const isFr = (typeof currentLang !== 'undefined' && currentLang === 'fr');
-                        showToast(isFr
-                            ? `Export autorisé ! ${remaining} export(s) gratuit(s) restant(s).`
-                            : `Export granted! ${remaining} free export(s) left.`);
-                    }
                     isAllowed = true;
                     if (typeof pendingAction === 'function') {
                         const act = pendingAction;
                         pendingAction = null;
-                        runExportWithConsumption(act);
+                        // Consume credit ONLY AFTER export completes cleanly!
+                        runExportWithConsumption(act, () => {
+                            const nextUsed = used + 1;
+                            try { localStorage.setItem('freeExportsUsed', nextUsed.toString()); } catch (_) {}
+                            const remaining = Math.max(0, 5 - nextUsed);
+                            if (typeof showToast === 'function') {
+                                const isFr = (typeof currentLang !== 'undefined' && currentLang === 'fr');
+                                showToast(isFr
+                                    ? `Export autorisé ! ${remaining} export(s) gratuit(s) restant(s).`
+                                    : `Export granted! ${remaining} free export(s) left.`);
+                            }
+                        });
                     }
                     return;
                 }
@@ -564,9 +724,10 @@ function initStudiosProBridge() {
         }
     });
 
-    // Anchor download interceptor (allows dataset.bypassed === 'true' for FREE items!)
+    // Anchor download interceptor (allows dataset.bypassed === 'true' and free AR standalone fallback!)
     const origAnchorClick = HTMLAnchorElement.prototype.click;
     HTMLAnchorElement.prototype.click = function () {
+        if (window._bypassPaywallForAR) return origAnchorClick.apply(this, arguments);
         if (this.download && this.href && this.dataset.bypassed !== 'true') {
             if (!isPremiumUser && !isAllowed) {
                 const selfAnchor = this;

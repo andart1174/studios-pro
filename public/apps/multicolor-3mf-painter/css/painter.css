@@ -10,10 +10,15 @@
     --accent-emerald: #10b981;
     --text-main: #f8fafc;
     --text-sub: #cbd5e1;
-    --text-dim: #94a3b8;
+    --text-dim: #a3b3c9;
     --radius-sm: 6px;
     --radius-md: 10px;
     --radius-lg: 14px;
+}
+
+:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
 }
 
 * {
@@ -370,7 +375,7 @@ header {
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
 }
 
-/* Z-Slice Layer Scrubber Widget (Right side of viewport — cleared below ViewCube & nav buttons!) */
+/* Z-Slice Layer Scrubber + Z-Swap Spectrum Widget (Right side of viewport — cleared below ViewCube & nav buttons!) */
 .layer-scrubber-box {
     position: absolute;
     right: 14px;
@@ -379,13 +384,13 @@ header {
     backdrop-filter: blur(12px);
     border: 1px solid rgba(56, 189, 248, 0.3);
     border-radius: 12px;
-    padding: 10px 8px;
+    padding: 9px 7px;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     z-index: 18;
-    width: 62px;
+    width: 72px;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 }
 
@@ -399,10 +404,20 @@ header {
 }
 
 .layer-scrubber-slider-wrap {
-    height: 140px;
+    height: 138px;
     display: flex;
     align-items: center;
     justify-content: center;
+    gap: 4px;
+}
+
+#z-swap-spectrum-canvas {
+    width: 10px;
+    height: 132px;
+    border-radius: 5px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(15, 23, 42, 0.8);
+    flex-shrink: 0;
 }
 
 .layer-scrubber-slider {
@@ -454,6 +469,13 @@ header {
 
 .toolbar-left::-webkit-scrollbar {
     display: none;
+}
+
+@media (max-height: 900px) {
+    .toolbar-left {
+        mask-image: linear-gradient(to bottom, #000 90%, rgba(0, 0, 0, 0.2) 100%);
+        -webkit-mask-image: linear-gradient(to bottom, #000 90%, rgba(0, 0, 0, 0.2) 100%);
+    }
 }
 
 .tool-btn {
@@ -583,13 +605,21 @@ header {
 }
 
 .inspector-tab-pane[data-tab="demos"] .demo-grid {
-    max-height: calc(100dvh - 210px);
+    max-height: none;
+    overflow-y: visible;
 }
 
-/* Precision Toggle Pills (v4.0: Smooth Edges, Multi-Shell, Stylus Only) */
+/* Precision Toggle Pills (v4.0 & v5.0: Smooth Edges, Multi-Shell, Stylus, OSL Glow, Radial Symmetry) */
 .v4-toggle-row {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+    margin-bottom: 6px;
+}
+
+.v5-toggle-row {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
     gap: 5px;
     margin-bottom: 10px;
 }
@@ -1034,9 +1064,7 @@ header {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
     gap: 8px;
-    max-height: 310px;
-    overflow-y: auto;
-    padding-right: 4px;
+    padding-right: 2px;
 }
 
 .demo-grid::-webkit-scrollbar {
@@ -1103,10 +1131,60 @@ header {
     width: 530px;
     max-width: 92vw;
     max-height: 90vh;
+    max-height: 90dvh;
     overflow-y: auto;
     padding: 24px;
     box-shadow: 0 25px 60px rgba(0, 0, 0, 0.85);
     position: relative;
+}
+
+.modal-x-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-sub);
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s ease;
+    z-index: 4;
+}
+
+.modal-x-close:hover {
+    background: rgba(239, 68, 68, 0.2);
+    border-color: rgba(248, 113, 113, 0.5);
+    color: #fff;
+}
+
+/* v5.0 Transparent Side-Docked Live-Preview Panels (Unobstructed 3D Viewport while adjusting sliders!) */
+.modal-overlay.live-preview-modal {
+    background: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    pointer-events: none;
+    justify-content: flex-end;
+    align-items: flex-start;
+    padding: 68px 16px 16px 16px;
+}
+
+.modal-overlay.live-preview-modal .modal-card {
+    pointer-events: auto;
+    width: 396px;
+    max-width: 92vw;
+    max-height: calc(100dvh - 84px);
+    padding: 20px;
+    background: rgba(13, 20, 36, 0.94);
+    backdrop-filter: blur(14px);
+    border-color: rgba(56, 189, 248, 0.32);
+    box-shadow: 0 20px 55px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(56, 189, 248, 0.22);
 }
 
 @keyframes spin {
@@ -1114,9 +1192,10 @@ header {
 }
 
 .modal-title {
-    font-size: 1.25rem;
+    font-size: 1.2rem;
     font-weight: 700;
     margin-bottom: 6px;
+    padding-right: 30px;
     color: #fff;
     display: flex;
     align-items: center;
@@ -1461,10 +1540,10 @@ header {
     pointer-events: auto;
 }
 
-/* Floating Color by Numbers HUD */
+/* Floating Color by Numbers HUD (bottom-centered above stats bar — zero overlap with top HUD stack!) */
 #color-by-numbers-bar {
     position: absolute;
-    top: 62px;
+    bottom: 84px;
     left: 50%;
     transform: translateX(-50%);
     background: rgba(13, 20, 36, 0.94);
@@ -1477,7 +1556,7 @@ header {
     gap: 10px;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
     z-index: 500;
-    max-width: 82%;
+    max-width: calc(100% - 160px);
     overflow-x: auto;
 }
 
@@ -1595,6 +1674,7 @@ header {
     backdrop-filter: blur(14px);
     z-index: 100000;
     align-items: center;
+    align-items: safe center;
     justify-content: center;
     overflow-y: auto;
     font-family: 'Outfit', 'Inter', sans-serif;
@@ -1806,7 +1886,7 @@ header {
 
 .recovery-banner {
     position: absolute;
-    top: 58px;
+    bottom: 84px;
     left: 50%;
     transform: translateX(-50%);
     background: rgba(15, 23, 42, 0.96);
@@ -1819,6 +1899,7 @@ header {
     gap: 10px;
     z-index: 60;
     font-size: 0.78rem;
+    max-width: calc(100% - 160px);
     box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55);
 }
 
@@ -1868,6 +1949,70 @@ header {
 .filament-slot.solo-dimmed {
     opacity: 0.38;
     filter: grayscale(0.5);
+}
+
+.filament-slot.slot-locked {
+    border-color: #f59e0b;
+    box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.65), 0 0 10px rgba(245, 158, 11, 0.3);
+}
+
+.filament-slot.dragging {
+    opacity: 0.42;
+    transform: scale(0.95);
+}
+
+.filament-slot.drag-over {
+    border-style: dashed;
+    border-color: #38bdf8;
+    box-shadow: 0 0 14px rgba(56, 189, 248, 0.75);
+    transform: scale(1.05);
+}
+
+.slot-lock-badge {
+    position: absolute;
+    top: 21px;
+    left: 4px;
+    background: rgba(0, 0, 0, 0.52);
+    border-radius: 4px;
+    padding: 2px;
+    color: #cbd5e1;
+    opacity: 0.68;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.filament-slot:hover .slot-lock-badge,
+.slot-lock-badge.active {
+    opacity: 1;
+}
+
+.slot-lock-badge.active {
+    background: #d97706;
+    color: #fff;
+    box-shadow: 0 0 8px rgba(245, 158, 11, 0.65);
+}
+
+.ams-compat-banner {
+    font-size: 0.71rem;
+    line-height: 1.35;
+    padding: 6px 9px;
+    border-radius: 8px;
+    margin: 6px 0 2px 0;
+    font-weight: 600;
+}
+
+.ams-compat-banner.danger {
+    background: rgba(239, 68, 68, 0.16);
+    border: 1px solid rgba(248, 113, 113, 0.5);
+    color: #fecaca;
+}
+
+.ams-compat-banner.info {
+    background: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(251, 191, 36, 0.45);
+    color: #fde68a;
 }
 
 .slot-solo-badge {
@@ -2358,11 +2503,24 @@ header {
         font-size: 0.64rem;
         gap: 8px;
     }
-    .stamp-live-hud, .tape-action-bar {
+    .stamp-live-hud, .tape-action-bar, #color-by-numbers-bar, .recovery-banner {
         bottom: 146px;
         max-width: calc(100% - 20px);
         padding: 6px 10px;
         font-size: 0.7rem;
+    }
+
+    .modal-overlay.live-preview-modal {
+        align-items: flex-end;
+        justify-content: center;
+        padding: 0 8px 66px 8px;
+    }
+
+    .modal-overlay.live-preview-modal .modal-card {
+        width: 96vw !important;
+        max-width: 96vw !important;
+        max-height: 46dvh !important;
+        padding: 14px !important;
     }
 
     .mobile-filament-bar {
@@ -2407,10 +2565,16 @@ header {
     }
 }
 
-/* Narrow phone phones (<= 540px, e.g. iPhone SE / 375px–390px): guarantee Export 3MF stays visible! */
+/* Narrow phones (<= 540px, e.g. iPhone SE / 360px–430px): guarantee ZERO header overlap in EN & FR! */
 @media (max-width: 540px) {
+    header { padding: 0 6px; gap: 4px; }
+    .brand { flex: 0 0 auto; gap: 4px; }
     .brand-title { display: none !important; }
+    #back-btn { padding: 5px 7px; }
     #back-btn span { display: none !important; }
+    .header-actions { gap: 3px; }
+    .lang-btn { padding: 3px 5px; font-size: 0.66rem; }
+    .btn-top { padding: 5px 6px; font-size: 0.7rem; gap: 3px; }
     .btn-timelapse-main, .btn-share-main { display: none !important; }
-    .btn-export-main { padding: 6px 9px; font-size: 0.72rem; }
+    .btn-export-main { padding: 5px 8px; font-size: 0.71rem; }
 }

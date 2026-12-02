@@ -25,18 +25,101 @@ let _deferredStatsTimer = null;
 
 // Print Up-Axis convention in 3D view ('y' is vertical up in Three.js)
 let printUpAxis = 'y';
+let isCustomUploadedModel = false;
+let _topologyDirty = false;
+let _pendingColorMinFace = Infinity;
+let _pendingColorMaxFace = -1;
+let _pendingPbrMinFace = Infinity;
+let _pendingPbrMaxFace = -1;
+
+// Canonical face-index mapper (three-mesh-bvh@0.5.10 permutes geometry.index in place!)
+function mapBvhTriToOrigFace(geom, triIndex) {
+    if (geom && geom.index && geom.index.array) {
+        const arr = geom.index.array;
+        const idx = triIndex * 3;
+        if (idx >= 0 && idx < arr.length) return (arr[idx] / 3) | 0;
+    }
+    return triIndex;
+}
+
+function mapHitFaceIndex(hit, geom) {
+    if (!hit) return -1;
+    if (hit.face && typeof hit.face.a === 'number' && Number.isFinite(hit.face.a)) {
+        return (hit.face.a / 3) | 0;
+    }
+    if (typeof hit.faceIndex === 'number') {
+        return mapBvhTriToOrigFace(geom || (hit.object && hit.object.geometry), hit.faceIndex);
+    }
+    return -1;
+}
+
+// Strip triangles containing NaN/Infinity vertices so alignGeometryToBed never poisons the mesh
+function sanitizeNonIndexedGeometry(geometry, colorsArr = null) {
+    if (!geometry || !geometry.attributes || !geometry.attributes.position) {
+        return { geometry, colors: colorsArr, dropped: 0 };
+    }
+    const pos = geometry.attributes.position.array;
+    const faceCount = (pos.length / 9) | 0;
+    let hasBad = false;
+    for (let i = 0; i < faceCount * 9; i++) {
+        if (!Number.isFinite(pos[i])) { hasBad = true; break; }
+    }
+    if (!hasBad) return { geometry, colors: colorsArr, dropped: 0 };
+
+    const cleanPos = [];
+    const cleanColors = (colorsArr && colorsArr.length >= faceCount) ? [] : null;
+    let dropped = 0;
+    for (let f = 0; f < faceCount; f++) {
+        const b = f * 9;
+        let ok = true;
+        for (let k = 0; k < 9; k++) {
+            if (!Number.isFinite(pos[b + k])) { ok = false; break; }
+        }
+        if (!ok) { dropped++; continue; }
+        cleanPos.push(pos[b], pos[b + 1], pos[b + 2], pos[b + 3], pos[b + 4], pos[b + 5], pos[b + 6], pos[b + 7], pos[b + 8]);
+        if (cleanColors) cleanColors.push(colorsArr[f]);
+    }
+    const nextGeom = new THREE.BufferGeometry();
+    nextGeom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(cleanPos), 3));
+    if (geometry.disposeBoundsTree) geometry.disposeBoundsTree();
+    geometry.dispose();
+    return {
+        geometry: nextGeom,
+        colors: cleanColors ? new Uint8Array(cleanColors) : colorsArr,
+        dropped
+    };
+}
+
+// Reset pending buffer update ranges after a WebGL frame renders
+function resetPendingBufferRanges() {
+    _pendingColorMinFace = Infinity;
+    _pendingColorMaxFace = -1;
+    _pendingPbrMinFace = Infinity;
+    _pendingPbrMaxFace = -1;
+}
 
 // Align geometry horizontally centered on X/Z and sitting flush on print bed Y = 0
 function alignGeometryToBed(geometry) {
     if (!geometry || !geometry.attributes || !geometry.attributes.position) return;
     geometry.computeBoundingBox();
     const box = geometry.boundingBox;
-    if (!box) return;
+    if (!box || !Number.isFinite(box.min.x) || !Number.isFinite(box.min.y) || !Number.isFinite(box.min.z)) return;
     const cx = (box.min.x + box.max.x) * 0.5;
     const cz = (box.min.z + box.max.z) * 0.5;
     const minY = box.min.y;
     geometry.translate(-cx, -minY, -cz);
     geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
+}
+
+// Sync multiCopyGroup clones immediately whenever currentMesh.geometry is swapped (prevents rendering disposed VBOs)
+function syncMultiCopyGeometries(newGeom) {
+    if (typeof multiCopyGroup !== 'undefined' && multiCopyGroup && multiCopyGroup.children && newGeom) {
+        for (let i = 0; i < multiCopyGroup.children.length; i++) {
+            const ch = multiCopyGroup.children[i];
+            if (ch && ch.isMesh) ch.geometry = newGeom;
+        }
+    }
 }
 
 if (typeof MeshBVHLib !== 'undefined') {
@@ -176,17 +259,19 @@ class SpatialGrid {
             _bvhQuerySphere.center.set(lx, ly, lz);
             _bvhQuerySphere.radius = radius;
             const pos = this.geometry.attributes.position.array;
+            const idxArr = this.geometry.index ? this.geometry.index.array : null;
             this.geometry.boundsTree.shapecast({
                 intersectsBounds: (box) => box.intersectsSphere(_bvhQuerySphere),
                 intersectsTriangle: (tri, triIndex) => {
-                    const p = triIndex * 9;
+                    const origFace = idxArr ? ((idxArr[triIndex * 3] / 3) | 0) : triIndex;
+                    const p = origFace * 9;
                     const dSq = pointTriangleDistSq(
                         lx, ly, lz,
                         pos[p], pos[p + 1], pos[p + 2],
                         pos[p + 3], pos[p + 4], pos[p + 5],
                         pos[p + 6], pos[p + 7], pos[p + 8]
                     );
-                    if (dSq <= rSq) cb(triIndex);
+                    if (dSq <= rSq) cb(origFace);
                     return false;
                 }
             });
@@ -229,8 +314,38 @@ class SpatialGrid {
     }
 }
 
+// Universal version-safe BVH local-space raycastFirst helper
+// Uses Three.js Raycaster + MeshBVHLib.acceleratedRaycast (firstHitOnly = true) on a local-space proxy mesh:
+// 100% compatible with three-mesh-bvh 0.5.x–0.7.x AND automatically falls back to standard Three.js raycast if BVH is absent!
+let _bvhDoubleSideMat = null;
+let _bvhProbeRaycaster = null;
+let _bvhProbeMesh = null;
+let _bvhProbeHits = [];
+
+function bvhRaycastFirstLocal(geom, origin, dir, near = 0, far = Infinity) {
+    if (!geom || !geom.attributes || !geom.attributes.position) return null;
+    if (!_bvhDoubleSideMat) _bvhDoubleSideMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+    if (!_bvhProbeRaycaster) {
+        _bvhProbeRaycaster = new THREE.Raycaster();
+        _bvhProbeRaycaster.firstHitOnly = true;
+    }
+    if (!geom.boundingSphere) geom.computeBoundingSphere();
+    if (!_bvhProbeMesh || _bvhProbeMesh.geometry !== geom) {
+        _bvhProbeMesh = new THREE.Mesh(geom, _bvhDoubleSideMat);
+        _bvhProbeMesh.matrixAutoUpdate = false;
+        _bvhProbeMesh.matrixWorld.identity();
+    }
+    _bvhProbeRaycaster.ray.origin.copy(origin);
+    _bvhProbeRaycaster.ray.direction.copy(dir);
+    _bvhProbeRaycaster.near = near;
+    _bvhProbeRaycaster.far = far;
+    _bvhProbeHits.length = 0;
+    _bvhProbeRaycaster.intersectObject(_bvhProbeMesh, false, _bvhProbeHits);
+    return _bvhProbeHits.length > 0 ? _bvhProbeHits[0] : null;
+}
+
 // Fast BVH Ambient Occlusion (AO) & Local Wall Thickness (SDF) for Crevice Wash & Safe Engraving
-function computeFastBVHAmbientOcclusion(samples = 8) {
+function computeFastBVHAmbientOcclusion(samples = 12) {
     if (!currentMesh || !currentMesh.geometry || !meshTopology) return null;
     const geom = currentMesh.geometry;
     const { faceCount, faceCenters, faceNormals } = meshTopology;
@@ -239,14 +354,15 @@ function computeFastBVHAmbientOcclusion(samples = 8) {
     thick.fill(999);
 
     geom.computeBoundingBox();
+    if (!geom.boundingSphere) geom.computeBoundingSphere();
     const bSize = geom.boundingBox.getSize(new THREE.Vector3());
     const maxDim = Math.max(bSize.x, bSize.y, bSize.z, 1);
-    const aoRadius = Math.max(2.5, Math.min(18, maxDim * 0.14));
+    const aoRadius = Math.max(3.5, Math.min(24, maxDim * 0.22));
     const eps = Math.max(0.03, maxDim * 0.0008);
 
     const hasBVH = !!(geom.boundsTree && typeof geom.boundsTree.raycastFirst === 'function');
-    if (!hasBVH) {
-        // Fallback: approximate AO from curvatureScores
+    // Only skip raytracing if BOTH BVH is absent AND mesh is too huge for brute-force Raycaster
+    if (!hasBVH && faceCount > 15000) {
         if (curvatureScores && curvatureScores.length === faceCount) ao.set(curvatureScores);
         aoScores = ao;
         wallThicknessScores = thick;
@@ -257,13 +373,13 @@ function computeFastBVHAmbientOcclusion(samples = 8) {
     const hemiDirs = [];
     const ga = Math.PI * (3 - Math.sqrt(5));
     for (let s = 0; s < samples; s++) {
-        const y = 0.18 + ((s + 0.5) / samples) * 0.78; // Avoid grazing 0-deg self-hits
+        const y = 0.14 + ((s + 0.5) / samples) * 0.80; // Cover grazing crevices + upper dome cleanly
         const r = Math.sqrt(Math.max(0, 1 - y * y));
         const theta = ga * s;
         hemiDirs.push([Math.cos(theta) * r, y, Math.sin(theta) * r]);
     }
 
-    const ray = new THREE.Ray();
+    const orig = new THREE.Vector3();
     const upRef1 = new THREE.Vector3(0, 1, 0);
     const upRef2 = new THREE.Vector3(1, 0, 0);
     const N = new THREE.Vector3(), T = new THREE.Vector3(), B = new THREE.Vector3();
@@ -272,18 +388,26 @@ function computeFastBVHAmbientOcclusion(samples = 8) {
     // Stride if mesh is ultra-dense (>120k faces) and interpolate from neighbors
     const stride = faceCount > 120000 ? 2 : 1;
     const computed = new Uint8Array(faceCount);
+    const posArr = geom.attributes.position.array;
+    const sampleCorners = (faceCount <= 6000); // On coarse/low-poly meshes, also probe near vertices to catch seam crevices!
 
     for (let f = 0; f < faceCount; f += stride) {
         const f3 = f * 3;
         const cx = faceCenters[f3], cy = faceCenters[f3 + 1], cz = faceCenters[f3 + 2];
         const nx = faceNormals[f3], ny = faceNormals[f3 + 1], nz = faceNormals[f3 + 2];
-        N.set(nx, ny, nz);
-        T.crossVectors(Math.abs(ny) < 0.9 ? upRef1 : upRef2, N).normalize();
+        const nMag = Math.hypot(nx, ny, nz);
+        if (nMag < 1e-5) {
+            ao[f] = 0;
+            computed[f] = 1;
+            continue;
+        }
+        N.set(nx / nMag, ny / nMag, nz / nMag);
+        T.crossVectors(Math.abs(N.y) < 0.9 ? upRef1 : upRef2, N).normalize();
         B.crossVectors(N, T).normalize();
 
-        // 1. Hemisphere AO rays
+        // 1. Hemisphere AO rays (using version-safe THREE.Material BVH raycast!)
         let occ = 0;
-        ray.origin.set(cx + nx * eps, cy + ny * eps, cz + nz * eps);
+        orig.set(cx + N.x * eps, cy + N.y * eps, cz + N.z * eps);
         for (let s = 0; s < hemiDirs.length; s++) {
             const hd = hemiDirs[s];
             dir.set(
@@ -291,18 +415,44 @@ function computeFastBVHAmbientOcclusion(samples = 8) {
                 T.y * hd[0] + N.y * hd[1] + B.y * hd[2],
                 T.z * hd[0] + N.z * hd[1] + B.z * hd[2]
             ).normalize();
-            ray.direction.copy(dir);
-            const hit = geom.boundsTree.raycastFirst(ray, THREE.DoubleSide);
+            const hit = bvhRaycastFirstLocal(geom, orig, dir, eps, aoRadius);
             if (hit && hit.distance > eps && hit.distance < aoRadius) {
                 occ += (1 - hit.distance / aoRadius);
             }
         }
-        ao[f] = Math.min(1, (occ / hemiDirs.length) * 1.45);
+        let bestAo = Math.min(1, (occ / hemiDirs.length) * 1.6);
+
+        // Coarse-mesh corner probes (inset 80% toward each vertex) so multi-part seams & joints are captured even on low-poly CAD!
+        if (sampleCorners && bestAo < 0.6) {
+            const p = f * 9;
+            for (let c = 0; c < 3; c++) {
+                const px = cx + (posArr[p + c * 3]     - cx) * 0.8;
+                const py = cy + (posArr[p + c * 3 + 1] - cy) * 0.8;
+                const pz = cz + (posArr[p + c * 3 + 2] - cz) * 0.8;
+                orig.set(px + N.x * eps, py + N.y * eps, pz + N.z * eps);
+                let cOcc = 0;
+                for (let s = 0; s < hemiDirs.length; s += 2) {
+                    const hd = hemiDirs[s];
+                    dir.set(
+                        T.x * hd[0] + N.x * hd[1] + B.x * hd[2],
+                        T.y * hd[0] + N.y * hd[1] + B.y * hd[2],
+                        T.z * hd[0] + N.z * hd[1] + B.z * hd[2]
+                    ).normalize();
+                    const hit = bvhRaycastFirstLocal(geom, orig, dir, eps, aoRadius);
+                    if (hit && hit.distance > eps && hit.distance < aoRadius) {
+                        cOcc += (1 - hit.distance / aoRadius);
+                    }
+                }
+                const cornerAo = Math.min(1, (cOcc / Math.ceil(hemiDirs.length / 2)) * 1.5);
+                if (cornerAo > bestAo) bestAo = cornerAo;
+            }
+        }
+        ao[f] = bestAo;
 
         // 2. Inward ray for local wall thickness (SDF)
-        ray.origin.set(cx - nx * eps, cy - ny * eps, cz - nz * eps);
-        ray.direction.set(-nx, -ny, -nz);
-        const backHit = geom.boundsTree.raycastFirst(ray, THREE.DoubleSide);
+        orig.set(cx - N.x * eps, cy - N.y * eps, cz - N.z * eps);
+        dir.set(-N.x, -N.y, -N.z);
+        const backHit = bvhRaycastFirstLocal(geom, orig, dir, eps, maxDim * 1.2);
         if (backHit && backHit.distance > eps) {
             thick[f] = backHit.distance;
         }
@@ -314,11 +464,20 @@ function computeFastBVHAmbientOcclusion(samples = 8) {
         for (let f = 0; f < faceCount; f++) {
             if (computed[f]) continue;
             const nbs = faceNeighbors[f];
-            let sAo = 0, sTh = 0, c = 0;
+            let sAo = 0, cAo = 0, sTh = 0, cTh = 0;
             for (let k = 0; k < nbs.length; k++) {
-                if (computed[nbs[k]]) { sAo += ao[nbs[k]]; sTh += thick[nbs[k]]; c++; }
+                const nb = nbs[k];
+                if (computed[nb]) {
+                    sAo += ao[nb];
+                    cAo++;
+                    if (thick[nb] < 900) {
+                        sTh += thick[nb];
+                        cTh++;
+                    }
+                }
             }
-            if (c > 0) { ao[f] = sAo / c; thick[f] = sTh / c; }
+            if (cAo > 0) ao[f] = sAo / cAo;
+            if (cTh > 0) thick[f] = sTh / cTh;
         }
     }
 
@@ -405,6 +564,8 @@ function buildMeshTopology(geometry) {
         weldedVertNormals[v1 * 3] += nx; weldedVertNormals[v1 * 3 + 1] += ny; weldedVertNormals[v1 * 3 + 2] += nz;
         weldedVertNormals[v2 * 3] += nx; weldedVertNormals[v2 * 3 + 1] += ny; weldedVertNormals[v2 * 3 + 2] += nz;
 
+        // Skip degenerate self-edges & prevent duplicate neighbor entries
+        if (v0 === v1 || v1 === v2 || v2 === v0) continue;
         const edges = [
             v0 < v1 ? `${v0}_${v1}` : `${v1}_${v0}`,
             v1 < v2 ? `${v1}_${v2}` : `${v2}_${v1}`,
@@ -417,8 +578,9 @@ function buildMeshTopology(geometry) {
             if (list !== undefined) {
                 for (let i = 0; i < list.length; i++) {
                     const other = list[i];
-                    faceNeighbors[f].push(other);
-                    faceNeighbors[other].push(f);
+                    if (other === f) continue;
+                    if (!faceNeighbors[f].includes(other)) faceNeighbors[f].push(other);
+                    if (!faceNeighbors[other].includes(f)) faceNeighbors[other].push(f);
                 }
                 list.push(f);
             } else {
@@ -679,21 +841,32 @@ function subdivideFacesLocal(targetFaceSet, maxIterations = 1, skipCurvature = f
     newGeom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(outPos), 3));
     newGeom.computeVertexNormals();
     newGeom.computeBoundingBox();
+    newGeom.computeBoundingSphere();
     if (newGeom.computeBoundsTree) newGeom.computeBoundsTree();
 
+    currentMesh.geometry = newGeom;
+    syncMultiCopyGeometries(newGeom);
     if (geom.disposeBoundsTree) geom.disposeBoundsTree();
     geom.dispose();
-    currentMesh.geometry = newGeom;
     triangleColors = new Uint8Array(outColors);
     currentGeoGen++;
     aoScores = null;
     wallThicknessScores = null;
+    resetPendingBufferRanges();
 
     spatialGrid = new SpatialGrid(newGeom, 32);
-    meshTopology = buildMeshTopology(newGeom);
-    if (!skipCurvature && !options.deferPostBuild) precomputeGeometryMetrics(newGeom);
+    if (options.deferPostBuild) {
+        _topologyDirty = true;
+    } else {
+        meshTopology = buildMeshTopology(newGeom);
+        _topologyDirty = false;
+        if (!skipCurvature) precomputeGeometryMetrics(newGeom);
+    }
     updateMeshVisualColors(-1, -1, !!options.deferPostBuild);
-    if (!options.deferPostBuild && typeof rebuildMultiCopyClones === 'function') rebuildMultiCopyClones();
+    if (!options.deferPostBuild) {
+        if (typeof rebuildMultiCopyClones === 'function') rebuildMultiCopyClones();
+        if (typeof markShadowMapDirty === 'function') markShadowMapDirty();
+    }
     return true;
 }
 
@@ -863,12 +1036,21 @@ function clipMeshAlongBrushSphere(centerLocal, radius, normalLocal = null, optio
 
     const distSqP = (x, y, z) => (x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2;
 
+    const enforceFrontOnly = options.isBackfaceProtected !== false;
     for (const f of candidates) {
-        if (normalLocal && meshTopology) {
+        if (enforceFrontOnly && normalLocal && meshTopology && meshTopology.faceCount === faceCount) {
             const f3 = f * 3;
             const dot = meshTopology.faceNormals[f3] * normalLocal.x +
                         meshTopology.faceNormals[f3 + 1] * normalLocal.y +
                         meshTopology.faceNormals[f3 + 2] * normalLocal.z;
+            if (dot < 0.05) continue;
+        } else if (enforceFrontOnly && normalLocal) {
+            const b0 = f * 9;
+            const ax = pos[b0 + 3] - pos[b0], ay = pos[b0 + 4] - pos[b0 + 1], az = pos[b0 + 5] - pos[b0 + 2];
+            const bx = pos[b0 + 6] - pos[b0], by = pos[b0 + 7] - pos[b0 + 1], bz = pos[b0 + 8] - pos[b0 + 2];
+            const fnx = ay * bz - az * by, fny = az * bx - ax * bz, fnz = ax * by - ay * bx;
+            const flen = Math.hypot(fnx, fny, fnz) || 1;
+            const dot = (fnx * normalLocal.x + fny * normalLocal.y + fnz * normalLocal.z) / flen;
             if (dot < 0.05) continue;
         }
         const b = f * 9;
@@ -958,19 +1140,32 @@ function clipMeshAlongBrushSphere(centerLocal, radius, normalLocal = null, optio
     newGeom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(outPos), 3));
     newGeom.computeVertexNormals();
     newGeom.computeBoundingBox();
+    newGeom.computeBoundingSphere();
     if (newGeom.computeBoundsTree) newGeom.computeBoundsTree();
 
+    currentMesh.geometry = newGeom;
+    syncMultiCopyGeometries(newGeom);
     if (geom.disposeBoundsTree) geom.disposeBoundsTree();
     geom.dispose();
-    currentMesh.geometry = newGeom;
     triangleColors = new Uint8Array(outColors);
     currentGeoGen++;
     aoScores = null;
     wallThicknessScores = null;
+    resetPendingBufferRanges();
 
     spatialGrid = new SpatialGrid(newGeom, 32);
-    meshTopology = buildMeshTopology(newGeom);
+    if (options.deferPostBuild) {
+        _topologyDirty = true;
+    } else {
+        meshTopology = buildMeshTopology(newGeom);
+        _topologyDirty = false;
+        precomputeGeometryMetrics(newGeom);
+    }
     updateMeshVisualColors(-1, -1, !!options.deferPostBuild);
+    if (!options.deferPostBuild) {
+        if (typeof rebuildMultiCopyClones === 'function') rebuildMultiCopyClones();
+        if (typeof markShadowMapDirty === 'function') markShadowMapDirty();
+    }
     return true;
 }
 
@@ -985,8 +1180,8 @@ function subdivideCurrentMesh() {
     const pos = posAttr.array;
     const faceCount = (pos.length / 9) | 0;
 
-    if (faceCount > 180000) {
-        showToast(currentLang === 'fr' ? "Le maillage a déjà une très haute densité (>180k faces) !" : "Mesh already has very high polygon density (>180k faces)!");
+    if (faceCount > 120000) {
+        showToast(currentLang === 'fr' ? "Le maillage a déjà une très haute densité (>120k faces) !" : "Mesh already has very high polygon density (>120k faces)!");
         return;
     }
 
@@ -1030,21 +1225,26 @@ function subdivideCurrentMesh() {
     newGeom.setAttribute('position', new THREE.BufferAttribute(newPos, 3));
     newGeom.computeVertexNormals();
     newGeom.computeBoundingBox();
+    newGeom.computeBoundingSphere();
     if (newGeom.computeBoundsTree) newGeom.computeBoundsTree();
 
+    currentMesh.geometry = newGeom;
+    syncMultiCopyGeometries(newGeom);
     if (geom.disposeBoundsTree) geom.disposeBoundsTree();
     geom.dispose();
-    currentMesh.geometry = newGeom;
     triangleColors = newColors;
     currentGeoGen++;
     aoScores = null;
     wallThicknessScores = null;
+    resetPendingBufferRanges();
 
     spatialGrid = new SpatialGrid(newGeom, 32);
     meshTopology = buildMeshTopology(newGeom);
+    _topologyDirty = false;
     precomputeGeometryMetrics(newGeom);
     updateMeshVisualColors();
     if (typeof rebuildMultiCopyClones === 'function') rebuildMultiCopyClones();
+    if (typeof markShadowMapDirty === 'function') markShadowMapDirty();
     commitHistory(true);
 
     const tmpl = translations[currentLang].toastMeshSubdivided || "Mesh subdivided: {count} triangles!";
@@ -1056,13 +1256,20 @@ function subdivideCurrentMesh() {
 // ==========================================
 function getSlotPbrValues(slot) {
     const t = String((slot && slot.type) || 'PLA Basic').toLowerCase();
-    if (t.includes('silk')) return [0.16, 0.58];
-    if (t.includes('metal') || t.includes('cf') || t.includes('sparkle') || t.includes('galaxy')) return [0.28, 0.72];
-    if (t.includes('matte') || t.includes('wood') || t.includes('marble')) return [0.84, 0.02];
-    if (t.includes('petg') || t.includes('translucent') || t.includes('clear')) return [0.14, 0.06];
-    if (t.includes('tpu')) return [0.58, 0.03];
-    if (t.includes('abs') || t.includes('asa')) return [0.36, 0.05];
-    return [0.44, 0.08]; // PLA Basic
+    let r = 0.44, m = 0.08, op = 1.0;
+    if (t.includes('silk')) { r = 0.16; m = 0.58; }
+    else if (t.includes('metal') || t.includes('cf') || t.includes('sparkle') || t.includes('galaxy')) { r = 0.28; m = 0.72; }
+    else if (t.includes('matte') || t.includes('wood') || t.includes('marble')) { r = 0.84; m = 0.02; }
+    else if (t.includes('petg') || t.includes('translucent') || t.includes('clear')) { r = 0.14; m = 0.06; op = t.includes('translucent') || t.includes('clear') ? 0.78 : 1.0; }
+    else if (t.includes('tpu')) { r = 0.58; m = 0.03; }
+    else if (t.includes('abs') || t.includes('asa')) { r = 0.36; m = 0.05; }
+    else if (t.includes('support') || t.includes('pva')) { r = 0.72; m = 0.02; }
+    // Hybrid array+object contract: supports BOTH const [r,m] = getSlotPbrValues() AND pbr.roughness/metalness/opacity!
+    const res = [r, m];
+    res.roughness = r;
+    res.metalness = m;
+    res.opacity = op;
+    return res;
 }
 
 function attachPerSlotPBRShader(material) {
@@ -1106,15 +1313,19 @@ function updatePerSlotPBRBuffer(startFace = -1, endFace = -1) {
         arr[b + 4] = rm[0]; arr[b + 5] = rm[1];
     }
     if (!fullInit && startFace >= 0 && endFace >= startFace) {
-        pbrAttr.updateRange = { offset: f0 * 6, count: (f1 - f0 + 1) * 6 };
+        if (f0 < _pendingPbrMinFace) _pendingPbrMinFace = f0;
+        if (f1 > _pendingPbrMaxFace) _pendingPbrMaxFace = f1;
+        pbrAttr.updateRange = { offset: _pendingPbrMinFace * 6, count: (_pendingPbrMaxFace - _pendingPbrMinFace + 1) * 6 };
     } else {
+        _pendingPbrMinFace = 0;
+        _pendingPbrMaxFace = faceCount - 1;
         pbrAttr.updateRange = { offset: 0, count: -1 };
     }
     pbrAttr.needsUpdate = true;
 }
 
 // ==========================================
-// 🔄 BUFFER COLOR UPDATE (DIRTY RANGE!) & DELTA-COMPRESSED HISTORY (<15MB RAM!)
+// 🔄 BUFFER COLOR UPDATE (UNIONED DIRTY RANGE!) & DELTA-COMPRESSED HISTORY (<15MB RAM!)
 // ==========================================
 function updateMeshVisualColors(dirtyMinFace = -1, dirtyMaxFace = -1, deferStats = false) {
     if (!currentMesh || !triangleColors) return;
@@ -1150,12 +1361,17 @@ function updateMeshVisualColors(dirtyMinFace = -1, dirtyMaxFace = -1, deferStats
     }
 
     if (!fullRealloc && dirtyMinFace >= 0 && dirtyMaxFace >= dirtyMinFace) {
-        colorAttr.updateRange = { offset: fStart * 9, count: (fEnd - fStart + 1) * 9 };
+        if (fStart < _pendingColorMinFace) _pendingColorMinFace = fStart;
+        if (fEnd > _pendingColorMaxFace) _pendingColorMaxFace = fEnd;
+        colorAttr.updateRange = { offset: _pendingColorMinFace * 9, count: (_pendingColorMaxFace - _pendingColorMinFace + 1) * 9 };
     } else {
+        _pendingColorMinFace = 0;
+        _pendingColorMaxFace = faceCount - 1;
         colorAttr.updateRange = { offset: 0, count: -1 };
     }
     colorAttr.needsUpdate = true;
     updatePerSlotPBRBuffer(fullRealloc ? -1 : fStart, fullRealloc ? -1 : fEnd);
+    if (typeof requestRender === 'function') requestRender();
 
     if (typeof markCbnDirty === 'function') markCbnDirty();
     if (!deferStats && typeof updateStats === 'function') {
@@ -1178,11 +1394,12 @@ function _materializeHistoryColors(targetIdx) {
     while (baseIdx > 0 && colorHistory[baseIdx].isDelta) baseIdx--;
     const baseEntry = colorHistory[baseIdx];
     if (!baseEntry || !baseEntry.colors) return null;
-    const out = new Uint8Array(baseEntry.colors);
+    let out = new Uint8Array(baseEntry.colors);
     for (let i = baseIdx + 1; i <= targetIdx; i++) {
         const e = colorHistory[i];
         if (!e.isDelta && e.colors) {
-            return new Uint8Array(e.colors);
+            out = new Uint8Array(e.colors);
+            continue;
         }
         if (e.isDelta && e.indices && e.next) {
             for (let k = 0; k < e.indices.length; k++) {
@@ -1346,6 +1563,8 @@ function restoreHistoryEntry(entry, targetIdx) {
         }
         if (posSrc) {
             if (geom.disposeBoundsTree) geom.disposeBoundsTree();
+            // CRITICAL: three-mesh-bvh@0.5.10 attaches a permuted geometry.index — MUST clear it before changing position!
+            geom.setIndex(null);
             geom.deleteAttribute('normal');
             geom.deleteAttribute('color');
             geom.deleteAttribute('aPbrProps');
@@ -1354,12 +1573,15 @@ function restoreHistoryEntry(entry, targetIdx) {
             geom.computeBoundingBox();
             geom.computeBoundingSphere();
             if (geom.computeBoundsTree) geom.computeBoundsTree();
+            resetPendingBufferRanges();
             spatialGrid = new SpatialGrid(geom, 32);
             meshTopology = buildMeshTopology(geom);
+            _topologyDirty = false;
             precomputeGeometryMetrics(geom);
             currentGeoGen = entry.geoGen;
             aoScores = null;
             wallThicknessScores = null;
+            if (typeof markShadowMapDirty === 'function') markShadowMapDirty();
         }
     }
 
@@ -1380,13 +1602,48 @@ function restoreHistoryEntry(entry, targetIdx) {
     if (typeof updateShadowCameraForMesh === 'function') updateShadowCameraForMesh();
     if (typeof updateVirtualPrintBedVisual === 'function') updateVirtualPrintBedVisual();
     if (typeof rebuildMultiCopyClones === 'function') rebuildMultiCopyClones();
+    if (typeof updateContextToolbar === 'function') updateContextToolbar();
     updateMeshVisualColors();
 }
 
 function undoColor() {
     if (historyIndex > 0) {
+        const cur = colorHistory[historyIndex];
         historyIndex--;
-        restoreHistoryEntry(colorHistory[historyIndex], historyIndex);
+        const target = colorHistory[historyIndex];
+        // O(delta) fast path when stepping backward across a pure color delta on same geoGen
+        if (cur && cur.isDelta && cur.prev && cur.indices && target && cur.geoGen === currentGeoGen && target.geoGen === currentGeoGen &&
+            triangleColors && triangleColors.length === cur.baseLen && (!target.slots || target.slots.length === filamentSlots.length)) {
+            let minF = Infinity, maxF = -1;
+            for (let k = 0; k < cur.indices.length; k++) {
+                const f = cur.indices[k];
+                if (f < triangleColors.length) {
+                    triangleColors[f] = cur.prev[k];
+                    if (f < minF) minF = f;
+                    if (f > maxF) maxF = f;
+                }
+            }
+            if (target.slots && target.slots.length >= 2) {
+                filamentSlots = target.slots.map(s => ({ ...s }));
+                if (activeSlotIndex >= filamentSlots.length) activeSlotIndex = 0;
+                refreshSlotRgbFloats();
+                renderFilamentGrid();
+                minF = -1; maxF = -1;
+            }
+            if (typeof isShowingPurgeHeatmap !== 'undefined' && isShowingPurgeHeatmap) {
+                isShowingPurgeHeatmap = false;
+                const hb = document.getElementById('btn-purge-heatmap');
+                if (hb) hb.classList.remove('active');
+                minF = -1; maxF = -1;
+            }
+            if (typeof activePreflightMode !== 'undefined' && activePreflightMode !== 'none' && typeof setPreflightMode === 'function') {
+                setPreflightMode('none', true);
+                minF = -1; maxF = -1;
+            }
+            updateMeshVisualColors(minF, maxF);
+        } else {
+            restoreHistoryEntry(target, historyIndex);
+        }
         showToast(currentLang === 'fr' ? "Annulation appliquée" : "Undo applied");
     } else {
         showToast(currentLang === 'fr' ? "Rien à annuler" : "Nothing to undo");
@@ -1396,7 +1653,30 @@ function undoColor() {
 function redoColor() {
     if (historyIndex < colorHistory.length - 1) {
         historyIndex++;
-        restoreHistoryEntry(colorHistory[historyIndex], historyIndex);
+        const target = colorHistory[historyIndex];
+        // O(delta) fast path when stepping forward across a pure color delta on same geoGen
+        if (target && target.isDelta && target.next && target.indices && target.geoGen === currentGeoGen &&
+            triangleColors && triangleColors.length === target.baseLen && (!target.slots || target.slots.length === filamentSlots.length)) {
+            let minF = Infinity, maxF = -1;
+            for (let k = 0; k < target.indices.length; k++) {
+                const f = target.indices[k];
+                if (f < triangleColors.length) {
+                    triangleColors[f] = target.next[k];
+                    if (f < minF) minF = f;
+                    if (f > maxF) maxF = f;
+                }
+            }
+            if (target.slots && target.slots.length >= 2) {
+                filamentSlots = target.slots.map(s => ({ ...s }));
+                if (activeSlotIndex >= filamentSlots.length) activeSlotIndex = 0;
+                refreshSlotRgbFloats();
+                renderFilamentGrid();
+                minF = -1; maxF = -1;
+            }
+            updateMeshVisualColors(minF, maxF);
+        } else {
+            restoreHistoryEntry(target, historyIndex);
+        }
         showToast(currentLang === 'fr' ? "Rétablissement appliqué" : "Redo applied");
     } else {
         showToast(currentLang === 'fr' ? "Rien à rétablir" : "Nothing to redo");
@@ -1425,10 +1705,11 @@ function vertexClusterSimplify(positions, targetTriangles = 180000, inColors = n
     const spanX = maxX - minX || 1;
     const spanY = maxY - minY || 1;
     const spanZ = maxZ - minZ || 1;
-    // Surface-aware grid resolution (prevents thin/flat meshes from collapsing!)
-    const surfDiag = Math.sqrt((spanX * spanY + spanY * spanZ + spanZ * spanX) / 3) || Math.max(spanX, spanY, spanZ);
+    // Surface-aware grid resolution + maxExtent guard so elongated meshes NEVER hit the 10-bit (1023) clamp!
+    const maxSpan = Math.max(spanX, spanY, spanZ);
+    const surfDiag = Math.sqrt((spanX * spanY + spanY * spanZ + spanZ * spanX) / 3) || maxSpan;
     const gridRes = Math.min(512, Math.max(64, Math.round(Math.sqrt(targetTriangles * 0.35))));
-    const cellSize = surfDiag / gridRes;
+    const cellSize = Math.max(surfDiag / gridRes, maxSpan / 1000);
     const invCell = 1.0 / cellSize;
 
     const clusterMap = new Map();
@@ -1530,7 +1811,9 @@ function vertexClusterSimplify(positions, targetTriangles = 180000, inColors = n
 }
 
 function optimizeMeshForSlicer(posArray, activeColors, targetTriangles = 600000) {
-    if (!posArray || !activeColors) return simplifyCurrentMeshUI();
+    if (!posArray || !activeColors) {
+        return { positions: new Float32Array(0), colors: new Uint8Array(0), triCount: 0, wasOptimized: false };
+    }
     const origTriCount = activeColors.length;
     if (origTriCount <= targetTriangles) {
         return { positions: posArray, colors: activeColors, triCount: origTriCount };
@@ -1616,12 +1899,23 @@ function rotateModel90(axis) {
     geom.computeVertexNormals();
     alignGeometryToBed(geom);
     if (geom.disposeBoundsTree) geom.disposeBoundsTree();
+    geom.setIndex(null);
     if (geom.computeBoundsTree) geom.computeBoundsTree();
     currentGeoGen++;
+    aoScores = null;
+    wallThicknessScores = null;
+    if (typeof capturedBatchHit !== 'undefined') {
+        capturedBatchHit = null;
+        const bBtn = document.getElementById('btn-generate-batch-zip');
+        if (bBtn) bBtn.disabled = true;
+    }
     spatialGrid = new SpatialGrid(geom, 32);
     meshTopology = buildMeshTopology(geom);
+    _topologyDirty = false;
     precomputeGeometryMetrics(geom);
+    if (typeof updateLayerScrubberBounds === 'function') updateLayerScrubberBounds();
     if (typeof updateShadowCameraForMesh === 'function') updateShadowCameraForMesh(geom);
+    if (typeof markShadowMapDirty === 'function') markShadowMapDirty();
     if (typeof updateVirtualPrintBedVisual === 'function') updateVirtualPrintBedVisual();
     if (typeof rebuildMultiCopyClones === 'function') rebuildMultiCopyClones();
     if (typeof updateMirrorPlaneHelper === 'function') updateMirrorPlaneHelper();
@@ -1653,6 +1947,8 @@ function layModelFlatOnBed() {
         new THREE.Vector3(1, 0, 0)
     ];
     const scores = new Float64Array(6);
+    let maxFaceArea = 0;
+    let maxFaceNormal = null;
 
     for (let f = 0; f < faceCount; f++) {
         const b = f * 9;
@@ -1660,6 +1956,10 @@ function layModelFlatOnBed() {
         const bx = pos[b + 6] - pos[b], by = pos[b + 7] - pos[b + 1], bz = pos[b + 8] - pos[b + 2];
         const area = 0.5 * Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx);
         const nx = faceNormals[f * 3], ny = faceNormals[f * 3 + 1], nz = faceNormals[f * 3 + 2];
+        if (area > maxFaceArea && Math.hypot(nx, ny, nz) > 0.5) {
+            maxFaceArea = area;
+            maxFaceNormal = new THREE.Vector3(nx, ny, nz).normalize();
+        }
         for (let d = 0; d < 6; d++) {
             const dot = nx * dirs[d].x + ny * dirs[d].y + nz * dirs[d].z;
             if (dot > 0.94) scores[d] += area;
@@ -1671,23 +1971,48 @@ function layModelFlatOnBed() {
         if (scores[d] > scores[bestD]) bestD = d;
     }
 
+    let fromDir = dirs[bestD];
+    // Handle arbitrary tilted models (e.g. 45° scan) where no cardinal face hit dot > 0.94
+    if (scores[bestD] <= 0 && maxFaceNormal && maxFaceNormal.y > -0.94) {
+        fromDir = maxFaceNormal;
+        bestD = -1;
+    }
+
     if (bestD === 0) {
         alignGeometryToBed(geom);
+        if (geom.disposeBoundsTree) geom.disposeBoundsTree();
+        geom.setIndex(null);
+        if (geom.computeBoundsTree) geom.computeBoundsTree();
+        spatialGrid = new SpatialGrid(geom, 32);
+        meshTopology = buildMeshTopology(geom);
+        if (typeof updateLayerScrubberBounds === 'function') updateLayerScrubberBounds();
+        if (typeof markShadowMapDirty === 'function') markShadowMapDirty();
         showToast(currentLang === 'fr' ? "Le modèle est déjà posé à plat sur le plateau." : "Model is already resting flat on build bed.");
         return;
     }
 
-    const q = new THREE.Quaternion().setFromUnitVectors(dirs[bestD], new THREE.Vector3(0, -1, 0));
+    const q = new THREE.Quaternion().setFromUnitVectors(fromDir, new THREE.Vector3(0, -1, 0));
     geom.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(q));
     geom.computeVertexNormals();
     alignGeometryToBed(geom);
     if (geom.disposeBoundsTree) geom.disposeBoundsTree();
+    geom.setIndex(null);
     if (geom.computeBoundsTree) geom.computeBoundsTree();
     currentGeoGen++;
+    aoScores = null;
+    wallThicknessScores = null;
+    if (typeof capturedBatchHit !== 'undefined') {
+        capturedBatchHit = null;
+        const bBtn = document.getElementById('btn-generate-batch-zip');
+        if (bBtn) bBtn.disabled = true;
+    }
     spatialGrid = new SpatialGrid(geom, 32);
     meshTopology = buildMeshTopology(geom);
+    _topologyDirty = false;
     precomputeGeometryMetrics(geom);
+    if (typeof updateLayerScrubberBounds === 'function') updateLayerScrubberBounds();
     if (typeof updateShadowCameraForMesh === 'function') updateShadowCameraForMesh(geom);
+    if (typeof markShadowMapDirty === 'function') markShadowMapDirty();
     if (typeof updateVirtualPrintBedVisual === 'function') updateVirtualPrintBedVisual();
     if (typeof rebuildMultiCopyClones === 'function') rebuildMultiCopyClones();
     if (typeof updateMirrorPlaneHelper === 'function') updateMirrorPlaneHelper();
@@ -1943,6 +2268,15 @@ function setLoadedGeometry(geometry, existingColors, optInfo, suppressToast = fa
         geometry = nonIdx;
     }
 
+    // Sanitize NaN/Infinity vertices so alignGeometryToBed never poisons the mesh
+    const sanitized = sanitizeNonIndexedGeometry(geometry, existingColors);
+    geometry = sanitized.geometry;
+    existingColors = sanitized.colors;
+    if (!geometry.attributes.position || geometry.attributes.position.count < 3) {
+        showToast(currentLang === 'fr' ? "Maillage vide ou corrompu (sommets NaN)." : "Empty or corrupted mesh (invalid NaN vertices).");
+        return;
+    }
+
     // Reset overlays BEFORE disposing old geometry so active preflight/heatmap hooks never touch disposed buffers
     if (typeof clearExplodedPreview === 'function') clearExplodedPreview();
     if (typeof soloSlotIndex !== 'undefined') soloSlotIndex = -1;
@@ -1958,11 +2292,23 @@ function setLoadedGeometry(geometry, existingColors, optInfo, suppressToast = fa
         if (phud) phud.style.display = 'none';
         const pclean = document.getElementById('btn-preflight-clean-speckles');
         if (pclean) pclean.style.display = 'none';
+        const pthicken = document.getElementById('btn-preflight-thicken-lines');
+        if (pthicken) pthicken.style.display = 'none';
+        const pbleed = document.getElementById('btn-preflight-fix-bleed');
+        if (pbleed) pbleed.style.display = 'none';
     }
     if (typeof clearTapePreview === 'function') clearTapePreview();
     if (typeof cancelStampingMode === 'function') cancelStampingMode();
+    if (typeof lineStartPoint !== 'undefined') lineStartPoint = null;
     if (typeof sculptAccumByVid !== 'undefined' && sculptAccumByVid) sculptAccumByVid.clear();
-    if (typeof capturedBatchHit !== 'undefined') capturedBatchHit = null;
+    if (typeof capturedBatchHit !== 'undefined') {
+        capturedBatchHit = null;
+        const bBtn = document.getElementById('btn-generate-batch-zip');
+        if (bBtn) bBtn.disabled = true;
+        const bStat = document.getElementById('batch-anchor-status');
+        if (bStat) bStat.textContent = '';
+    }
+    if (typeof clearLassoMask === 'function') clearLassoMask(true);
 
     if (currentMesh) {
         if (currentMesh.geometry && currentMesh.geometry.disposeBoundsTree) {
@@ -1990,6 +2336,8 @@ function setLoadedGeometry(geometry, existingColors, optInfo, suppressToast = fa
     currentGeoGen++;
     aoScores = null;
     wallThicknessScores = null;
+    _topologyDirty = false;
+    resetPendingBufferRanges();
 
     if (geometry.computeBoundsTree) geometry.computeBoundsTree();
     spatialGrid = new SpatialGrid(geometry, 32);
@@ -2015,6 +2363,7 @@ function setLoadedGeometry(geometry, existingColors, optInfo, suppressToast = fa
     scene.add(currentMesh);
 
     updateShadowCameraForMesh();
+    if (typeof markShadowMapDirty === 'function') markShadowMapDirty();
     if (typeof layerScrubberReset === 'function') layerScrubberReset();
     if (typeof updateMirrorPlaneHelper === 'function') updateMirrorPlaneHelper();
     if (typeof applyActivePBRMaterialToMesh === 'function') applyActivePBRMaterialToMesh();
@@ -2025,6 +2374,11 @@ function setLoadedGeometry(geometry, existingColors, optInfo, suppressToast = fa
     if (typeof resetCamera === 'function') resetCamera();
     const box = new THREE.Box3().setFromObject(currentMesh);
     const size = box.getSize(new THREE.Vector3());
+    const maxDim = Math.max(size.x, size.y, size.z, 1);
+    if (typeof controls !== 'undefined' && controls) {
+        controls.minDistance = Math.max(0.5, maxDim * 0.08);
+        controls.maxDistance = Math.max(600, maxDim * 12);
+    }
     if (typeof adaptBrushToModel === 'function') adaptBrushToModel(size);
     commitHistory(true, true); // Initial load state (does NOT mark session dirty!)
 
@@ -2038,6 +2392,170 @@ function setLoadedGeometry(geometry, existingColors, optInfo, suppressToast = fa
     }
 }
 
+// Pure-JS Binary + ASCII .PLY Parser (3D Scans, Polycam, ZBrush, MeshLab) with Vertex Color Extraction
+function loadPLYData(arrayBuffer) {
+    try {
+        const bytes = new Uint8Array(arrayBuffer);
+        const decoder = new TextDecoder('ascii');
+        const headerProbe = decoder.decode(bytes.subarray(0, Math.min(bytes.length, 8192)));
+        const endHdrIdx = headerProbe.indexOf('end_header');
+        if (endHdrIdx === -1) throw new Error('Invalid PLY header');
+        let dataStart = endHdrIdx + 'end_header'.length;
+        if (bytes[dataStart] === 13) dataStart++;
+        if (bytes[dataStart] === 10) dataStart++;
+
+        const headerLines = headerProbe.slice(0, endHdrIdx).split(/\r?\n/);
+        let format = 'ascii';
+        let vertCount = 0, faceCount = 0;
+        let currentElem = null;
+        const vertProps = [];
+        let faceListCountType = 'uchar', faceListIdxType = 'int';
+
+        for (const rawLine of headerLines) {
+            const line = rawLine.trim();
+            if (!line || line.startsWith('comment')) continue;
+            const parts = line.split(/\s+/);
+            if (parts[0] === 'format') format = parts[1];
+            else if (parts[0] === 'element') {
+                currentElem = parts[1];
+                if (currentElem === 'vertex') vertCount = parseInt(parts[2], 10) || 0;
+                else if (currentElem === 'face') faceCount = parseInt(parts[2], 10) || 0;
+            } else if (parts[0] === 'property' && currentElem === 'vertex') {
+                vertProps.push({ type: parts[1], name: parts[2] });
+            } else if (parts[0] === 'property' && parts[1] === 'list' && currentElem === 'face') {
+                faceListCountType = parts[2];
+                faceListIdxType = parts[3];
+            }
+        }
+        if (vertCount < 3 || faceCount < 1) throw new Error('Empty PLY geometry');
+
+        const vx = new Float32Array(vertCount), vy = new Float32Array(vertCount), vz = new Float32Array(vertCount);
+        const hasColor = vertProps.some(p => p.name === 'red' || p.name === 'r');
+        const vr = hasColor ? new Float32Array(vertCount) : null;
+        const vg = hasColor ? new Float32Array(vertCount) : null;
+        const vb = hasColor ? new Float32Array(vertCount) : null;
+        const triVertIndices = [];
+
+        if (format === 'ascii') {
+            const textBody = new TextDecoder('utf-8').decode(bytes.subarray(dataStart));
+            const lines = textBody.split(/\r?\n/);
+            const idxX = vertProps.findIndex(p => p.name === 'x');
+            const idxY = vertProps.findIndex(p => p.name === 'y');
+            const idxZ = vertProps.findIndex(p => p.name === 'z');
+            const idxR = vertProps.findIndex(p => p.name === 'red' || p.name === 'r');
+            const idxG = vertProps.findIndex(p => p.name === 'green' || p.name === 'g');
+            const idxB = vertProps.findIndex(p => p.name === 'blue' || p.name === 'b');
+            const colIsFloat = idxR >= 0 && (vertProps[idxR].type === 'float' || vertProps[idxR].type === 'double');
+            let li = 0;
+            for (let v = 0; v < vertCount && li < lines.length; ) {
+                const l = lines[li++].trim();
+                if (!l) continue;
+                const p = l.split(/\s+/);
+                vx[v] = parseFloat(p[idxX]) || 0;
+                vy[v] = parseFloat(p[idxY]) || 0;
+                vz[v] = parseFloat(p[idxZ]) || 0;
+                if (hasColor && idxR >= 0 && idxG >= 0 && idxB >= 0) {
+                    const div = colIsFloat ? 1 : 255;
+                    vr[v] = Math.min(1, Math.max(0, (parseFloat(p[idxR]) || 0) / div));
+                    vg[v] = Math.min(1, Math.max(0, (parseFloat(p[idxG]) || 0) / div));
+                    vb[v] = Math.min(1, Math.max(0, (parseFloat(p[idxB]) || 0) / div));
+                }
+                v++;
+            }
+            for (let f = 0; f < faceCount && li < lines.length; ) {
+                const l = lines[li++].trim();
+                if (!l) continue;
+                const p = l.split(/\s+/);
+                const cnt = parseInt(p[0], 10) || 0;
+                for (let k = 1; k + 1 < cnt; k++) {
+                    triVertIndices.push(parseInt(p[1], 10), parseInt(p[1 + k], 10), parseInt(p[2 + k], 10));
+                }
+                f++;
+            }
+        } else {
+            const le = format === 'binary_little_endian';
+            const dv = new DataView(arrayBuffer);
+            let off = dataStart;
+            const readScalar = (type) => {
+                let val = 0;
+                switch (type) {
+                    case 'char': case 'int8': val = dv.getInt8(off); off += 1; break;
+                    case 'uchar': case 'uint8': val = dv.getUint8(off); off += 1; break;
+                    case 'short': case 'int16': val = dv.getInt16(off, le); off += 2; break;
+                    case 'ushort': case 'uint16': val = dv.getUint16(off, le); off += 2; break;
+                    case 'int': case 'int32': val = dv.getInt32(off, le); off += 4; break;
+                    case 'uint': case 'uint32': val = dv.getUint32(off, le); off += 4; break;
+                    case 'float': case 'float32': val = dv.getFloat32(off, le); off += 4; break;
+                    case 'double': case 'float64': val = dv.getFloat64(off, le); off += 8; break;
+                    default: off += 4; break;
+                }
+                return val;
+            };
+            for (let v = 0; v < vertCount; v++) {
+                for (let p = 0; p < vertProps.length; p++) {
+                    const pr = vertProps[p];
+                    const val = readScalar(pr.type);
+                    if (pr.name === 'x') vx[v] = val;
+                    else if (pr.name === 'y') vy[v] = val;
+                    else if (pr.name === 'z') vz[v] = val;
+                    else if (hasColor && (pr.name === 'red' || pr.name === 'r')) vr[v] = (pr.type.startsWith('float') || pr.type.startsWith('double')) ? val : val / 255;
+                    else if (hasColor && (pr.name === 'green' || pr.name === 'g')) vg[v] = (pr.type.startsWith('float') || pr.type.startsWith('double')) ? val : val / 255;
+                    else if (hasColor && (pr.name === 'blue' || pr.name === 'b')) vb[v] = (pr.type.startsWith('float') || pr.type.startsWith('double')) ? val : val / 255;
+                }
+            }
+            for (let f = 0; f < faceCount; f++) {
+                const cnt = readScalar(faceListCountType);
+                const poly = [];
+                for (let k = 0; k < cnt; k++) poly.push(readScalar(faceListIdxType));
+                for (let k = 1; k + 1 < cnt; k++) triVertIndices.push(poly[0], poly[k], poly[k + 1]);
+            }
+        }
+
+        const outTris = (triVertIndices.length / 3) | 0;
+        if (outTris === 0) throw new Error('No faces in PLY');
+        const positions = new Float32Array(outTris * 9);
+        const triRgbs = hasColor ? new Array(outTris) : null;
+        for (let t = 0; t < outTris; t++) {
+            const a = triVertIndices[t * 3], b = triVertIndices[t * 3 + 1], c = triVertIndices[t * 3 + 2];
+            if (a < 0 || b < 0 || c < 0 || a >= vertCount || b >= vertCount || c >= vertCount) continue;
+            const p = t * 9;
+            positions[p] = vx[a]; positions[p + 1] = vy[a]; positions[p + 2] = vz[a];
+            positions[p + 3] = vx[b]; positions[p + 4] = vy[b]; positions[p + 5] = vz[b];
+            positions[p + 6] = vx[c]; positions[p + 7] = vy[c]; positions[p + 8] = vz[c];
+            if (hasColor) {
+                triRgbs[t] = [(vr[a] + vr[b] + vr[c]) / 3, (vg[a] + vg[b] + vg[c]) / 3, (vb[a] + vb[b] + vb[c]) / 3];
+            }
+        }
+
+        let colors = null;
+        if (hasColor && triRgbs) {
+            const samples = [];
+            const stride = Math.max(1, Math.floor(outTris / 4000));
+            for (let t = 0; t < outTris; t += stride) if (triRgbs[t]) samples.push(triRgbs[t]);
+            const clusters = _kmeansPaletteCIELAB(samples, Math.max(4, Math.min(8, filamentSlots.length || 6)));
+            if (clusters.length >= 2) {
+                filamentSlots = clusters.map((cl, idx) => ({ id: idx + 1, name: `PLY #${idx + 1}`, color: cl.hex, hex: cl.hex, type: 'PLA Basic' }));
+                activeSlotIndex = 0;
+                refreshSlotRgbFloats();
+                renderFilamentGrid();
+            }
+            colors = new Uint8Array(outTris);
+            for (let t = 0; t < outTris; t++) {
+                const c = triRgbs[t];
+                colors[t] = c ? findClosestSlotPerceptual(c[0], c[1], c[2]) : 0;
+            }
+        }
+        const rawGeom = new THREE.BufferGeometry();
+        rawGeom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        rawGeom.rotateX(-Math.PI / 2);
+        const { geom, colors: optColors, optInfo } = simplifyGeometryIfNeeded(rawGeom, colors);
+        setLoadedGeometry(geom, optColors, optInfo);
+    } catch (err) {
+        console.error('PLY parse error:', err);
+        showToast(currentLang === 'fr' ? "Erreur de lecture du fichier PLY." : "Failed to parse PLY file.");
+    }
+}
+
 function loadFile(file) {
     if (!file) return;
     if (file.size > 150 * 1024 * 1024) {
@@ -2045,6 +2563,9 @@ function loadFile(file) {
         return;
     }
     const name = file.name.toLowerCase();
+    const baseTitle = file.name.replace(/\.[^.]+$/, '').trim();
+    if (baseTitle && typeof currentModelTitle !== 'undefined') currentModelTitle = baseTitle;
+    isCustomUploadedModel = true;
     const reader = new FileReader();
     reader.onerror = () => {
         showToast(currentLang === 'fr' ? "Erreur de lecture du fichier sur le disque." : "Failed to read file from disk.");
@@ -2068,7 +2589,7 @@ function loadFile(file) {
         reader.onload = (e) => {
             try {
                 if (typeof THREE.STLLoader === 'undefined') {
-                    showToast("STLLoader unavailable.");
+                    showToast(currentLang === 'fr' ? "Chargeur STL indisponible." : "STLLoader unavailable.");
                     return;
                 }
                 const loader = new THREE.STLLoader();
@@ -2082,10 +2603,41 @@ function loadFile(file) {
                     rawGeom.dispose();
                     rawGeom = tmp;
                 }
+                // Preserve vertex colors from Magics/VisCAM colored binary STLs via CIELAB K-Means++!
+                let stlColors = null;
+                const colAttr = rawGeom.attributes.color;
+                if (colAttr && colAttr.count >= 3) {
+                    const triCnt = (rawGeom.attributes.position.count / 3) | 0;
+                    const samples = [];
+                    const stride = Math.max(1, Math.floor(triCnt / 4000));
+                    for (let t = 0; t < triCnt; t += stride) {
+                        const i = t * 3;
+                        samples.push([
+                            (colAttr.getX(i) + colAttr.getX(i + 1) + colAttr.getX(i + 2)) / 3,
+                            (colAttr.getY(i) + colAttr.getY(i + 1) + colAttr.getY(i + 2)) / 3,
+                            (colAttr.getZ(i) + colAttr.getZ(i + 1) + colAttr.getZ(i + 2)) / 3
+                        ]);
+                    }
+                    const clusters = _kmeansPaletteCIELAB(samples, Math.max(4, Math.min(8, filamentSlots.length || 6)));
+                    if (clusters.length >= 2) {
+                        filamentSlots = clusters.map((cl, idx) => ({ id: idx + 1, name: `STL #${idx + 1}`, color: cl.hex, hex: cl.hex, type: 'PLA Basic' }));
+                        activeSlotIndex = 0;
+                        refreshSlotRgbFloats();
+                        renderFilamentGrid();
+                        stlColors = new Uint8Array(triCnt);
+                        for (let t = 0; t < triCnt; t++) {
+                            const i = t * 3;
+                            const r = (colAttr.getX(i) + colAttr.getX(i + 1) + colAttr.getX(i + 2)) / 3;
+                            const g = (colAttr.getY(i) + colAttr.getY(i + 1) + colAttr.getY(i + 2)) / 3;
+                            const b = (colAttr.getZ(i) + colAttr.getZ(i + 1) + colAttr.getZ(i + 2)) / 3;
+                            stlColors[t] = findClosestSlotPerceptual(r, g, b);
+                        }
+                    }
+                }
                 // Standard CAD STL is Z-up -> convert cleanly to Three.js Y-up matching 3MF/Export!
                 rawGeom.rotateX(-Math.PI / 2);
-                const { geom, optInfo } = simplifyGeometryIfNeeded(rawGeom);
-                setLoadedGeometry(geom, null, optInfo);
+                const { geom, colors: optColors, optInfo } = simplifyGeometryIfNeeded(rawGeom, stlColors);
+                setLoadedGeometry(geom, optColors, optInfo);
             } catch (err) {
                 console.error('STL parse error:', err);
                 showToast(currentLang === 'fr' ? "Erreur de lecture du fichier STL." : "Failed to parse STL file.");
@@ -2095,11 +2647,14 @@ function loadFile(file) {
     } else if (name.endsWith('.obj')) {
         reader.onload = (e) => loadOBJData(e.target.result);
         reader.readAsText(file);
+    } else if (name.endsWith('.ply')) {
+        reader.onload = (e) => loadPLYData(e.target.result);
+        reader.readAsArrayBuffer(file);
     } else if (name.endsWith('.glb') || name.endsWith('.gltf')) {
         reader.onload = (e) => loadGLBData(e.target.result);
         reader.readAsArrayBuffer(file);
     } else {
-        showToast(currentLang === 'fr' ? "Formats supportés : .stl, .3mf, .obj, .glb, .sp3mf" : "Supported formats: .stl, .3mf, .obj, .glb, .sp3mf");
+        showToast(currentLang === 'fr' ? "Formats supportés : .stl, .3mf, .obj, .glb, .ply, .sp3mf" : "Supported formats: .stl, .3mf, .obj, .glb, .ply, .sp3mf");
     }
 }
 
@@ -2179,6 +2734,7 @@ async function parse3MFWithJSZip(arrayBuffer) {
     }
 
     const settingsEntry = findZipFile("Metadata/model_settings.config") || findZipFile("Metadata/Slic3r_PE_model.config");
+    const volumeExtruderRanges = {}; // oid -> [{ firstid, lastid, extruder }]
     if (settingsEntry) {
         try {
             const settingsText = await settingsEntry.async("text");
@@ -2200,8 +2756,19 @@ async function parse3MFWithJSZip(arrayBuffer) {
                     const pid = partNode.getAttribute("id");
                     const pExt = directMetaExtruder(partNode);
                     if (pid && pExt !== undefined) {
-                        partExtruders[pid] = pExt;
+                        partExtruders[`${oid || ''}:${pid}`] = pExt;
+                        if (partExtruders[pid] === undefined) partExtruders[pid] = pExt;
                         if (objectExtruders[pid] === undefined) objectExtruders[pid] = pExt;
+                    }
+                });
+                // PrusaSlicer Slic3r_PE_model.config <volume firstid="..." lastid="..."><metadata key="extruder" value="..."/></volume>
+                objNode.querySelectorAll("volume").forEach(volNode => {
+                    const vExt = directMetaExtruder(volNode);
+                    const fId = parseInt(volNode.getAttribute("firstid"), 10);
+                    const lId = parseInt(volNode.getAttribute("lastid"), 10);
+                    if (oid && vExt !== undefined && !isNaN(fId) && !isNaN(lId)) {
+                        if (!volumeExtruderRanges[oid]) volumeExtruderRanges[oid] = [];
+                        volumeExtruderRanges[oid].push({ firstid: fId, lastid: lId, extruder: vExt });
                     }
                 });
             });
@@ -2272,11 +2839,12 @@ async function parse3MFWithJSZip(arrayBuffer) {
                 globalResourceGroups[rid] = list;
             }
         }
-        const cgElements = doc.querySelectorAll("colorgroup, m\\:colorgroup");
+        // XML-namespace safe <m:colorgroup> / <colorgroup> parsing (3MF Materials Extension)
+        const cgElements = Array.from(doc.getElementsByTagNameNS ? doc.getElementsByTagNameNS('*', 'colorgroup') : doc.getElementsByTagName('colorgroup'));
         cgElements.forEach((cg, i) => {
             const rid = cg.getAttribute("id") || `cg_${i}`;
             const list = [];
-            const cols = cg.querySelectorAll("color, m\\:color");
+            const cols = Array.from(cg.getElementsByTagNameNS ? cg.getElementsByTagNameNS('*', 'color') : cg.getElementsByTagName('color'));
             cols.forEach((cEl, j) => {
                 const dc = cEl.getAttribute("color") || "#ffffff";
                 list.push({ name: `Color #${j + 1}`, color: normalizeHex(dc, "#FFFFFF"), type: "PLA Basic" });
@@ -2292,7 +2860,13 @@ async function parse3MFWithJSZip(arrayBuffer) {
         extractResourcesFromDoc(entry.doc, lowerPath);
     }
 
-    // Determine authoritative palette
+    // Parse 3MF <model unit="..."> scale factor -> millimeters
+    const UNIT_TO_MM = { millimeter: 1, centimeter: 10, meter: 1000, inch: 25.4, foot: 304.8, micron: 0.001 };
+    const rootModelEl = mainDoc.documentElement;
+    const rawUnit = (rootModelEl && rootModelEl.getAttribute('unit') || 'millimeter').toLowerCase().trim();
+    const unitScaleToMm = UNIT_TO_MM[rawUnit] || 1;
+
+    // Determine authoritative palette (do NOT mutate global filamentSlots until triangles succeed!)
     let chosenPalette = [];
     if (configColors.length >= 2) {
         chosenPalette = configColors;
@@ -2307,31 +2881,36 @@ async function parse3MFWithJSZip(arrayBuffer) {
         }
     }
 
+    let candidateSlots = filamentSlots.map(s => ({ ...s }));
     if (chosenPalette.length > 1) {
-        filamentSlots = chosenPalette.slice(0, 16).map((mc, idx) => ({
+        candidateSlots = chosenPalette.slice(0, 16).map((mc, idx) => ({
             id: idx + 1,
             name: mc.name || `Slot #${idx + 1}`,
             color: mc.color,
             hex: mc.color,
             type: mc.type || "PLA Basic"
         }));
-        activeSlotIndex = 0;
-        refreshSlotRgbFloats();
-        renderFilamentGrid();
-    } else if (chosenPalette.length === 1 && filamentSlots.length > 0) {
-        filamentSlots[0].color = chosenPalette[0].color;
-        filamentSlots[0].hex = chosenPalette[0].color;
-        refreshSlotRgbFloats();
-        renderFilamentGrid();
+    } else if (chosenPalette.length === 1 && candidateSlots.length > 0) {
+        candidateSlots[0].color = chosenPalette[0].color;
+        candidateSlots[0].hex = chosenPalette[0].color;
     }
 
     const matchHexToSlot = (hex) => {
         const cleanHex = normalizeHex(hex, '#FFFFFF');
-        for (let i = 0; i < filamentSlots.length; i++) {
-            if (normalizeHex(filamentSlots[i].color, '') === cleanHex) return i;
+        for (let i = 0; i < candidateSlots.length; i++) {
+            if (normalizeHex(candidateSlots[i].color, '') === cleanHex) return i;
         }
         const c = new THREE.Color(cleanHex);
-        return findClosestSlotPerceptual(c.r, c.g, c.b);
+        // Find perceptually closest among candidateSlots
+        const lab = _srgbToLab(c.r, c.g, c.b);
+        let best = 0, bestD = Infinity;
+        for (let i = 0; i < candidateSlots.length; i++) {
+            const sc = new THREE.Color(normalizeHex(candidateSlots[i].color, '#FFFFFF'));
+            const sLab = _srgbToLab(sc.r, sc.g, sc.b);
+            const d = (lab[0] - sLab[0]) ** 2 + (lab[1] - sLab[1]) ** 2 + (lab[2] - sLab[2]) ** 2;
+            if (d < bestD) { bestD = d; best = i; }
+        }
+        return best;
     };
 
     const PROD_NS = "http://schemas.microsoft.com/3dmanufacturing/production/2015/06";
@@ -2370,14 +2949,25 @@ async function parse3MFWithJSZip(arrayBuffer) {
 
                 const triangles = [];
                 const triElements = mesh.getElementsByTagName("triangle");
+                const volRanges = volumeExtruderRanges[id] || null;
                 for (let t = 0; t < triElements.length; t++) {
                     const tri = triElements[t];
                     const v1 = parseInt(tri.getAttribute("v1"), 10);
                     const v2 = parseInt(tri.getAttribute("v2"), 10);
                     const v3 = parseInt(tri.getAttribute("v3"), 10);
 
+                    let triDefaultExt = defaultExtruder;
+                    if (volRanges) {
+                        for (let vr = 0; vr < volRanges.length; vr++) {
+                            if (t >= volRanges[vr].firstid && t <= volRanges[vr].lastid) {
+                                triDefaultExt = volRanges[vr].extruder;
+                                break;
+                            }
+                        }
+                    }
+
                     const paintAttr = tri.getAttribute("paint_color") || tri.getAttribute("slic3rpe:mmu_segmentation");
-                    let slot = defaultExtruder;
+                    let slot = triDefaultExt;
                     let rawPaintTree = null;
                     if (paintAttr) {
                         const cleanP = paintAttr.trim().toUpperCase();
@@ -2385,7 +2975,7 @@ async function parse3MFWithJSZip(arrayBuffer) {
                         if (!isNaN(lastNib) && (lastNib & 0x03) !== 0) {
                             rawPaintTree = cleanP;
                         }
-                        slot = decodeBambuPaintColor(cleanP, defaultExtruder);
+                        slot = decodeBambuPaintColor(cleanP, triDefaultExt);
                     } else {
                         const p1Str = tri.getAttribute("p1") || tri.getAttribute("pindex");
                         const pid = tri.getAttribute("pid") || objPid;
@@ -2401,7 +2991,7 @@ async function parse3MFWithJSZip(arrayBuffer) {
                             }
                         }
                     }
-                    triangles.push({ v1, v2, v3, slot, defaultExtruder, rawPaintTree });
+                    triangles.push({ v1, v2, v3, slot, defaultExtruder: triDefaultExt, rawPaintTree });
                 }
                 map[id] = { type: "mesh", vertices, triangles };
             }
@@ -2464,19 +3054,23 @@ async function parse3MFWithJSZip(arrayBuffer) {
             const verts = obj.vertices;
             const tris = obj.triangles;
             const flipped = parentMatrix.determinant() < 0;
-            const maxSlot = Math.max(0, filamentSlots.length - 1);
             for (let t = 0; t < tris.length; t++) {
                 const tri = tris[t];
+                if (!Number.isInteger(tri.v1) || !Number.isInteger(tri.v2) || !Number.isInteger(tri.v3) ||
+                    tri.v1 < 0 || tri.v2 < 0 || tri.v3 < 0) continue;
                 const i1 = tri.v1 * 3;
-                const i2 = (flipped ? tri.v3 : tri.v2) * 3;
-                const i3 = (flipped ? tri.v2 : tri.v3) * 3;
-                if (i1 + 2 >= verts.length || i2 + 2 >= verts.length || i3 + 2 >= verts.length) continue;
+                const i2Raw = tri.v2 * 3;
+                const i3Raw = tri.v3 * 3;
+                if (i1 + 2 >= verts.length || i2Raw + 2 >= verts.length || i3Raw + 2 >= verts.length) continue;
 
-                v0.set(verts[i1], verts[i1 + 1], verts[i1 + 2]).applyMatrix4(parentMatrix);
-                v1.set(verts[i2], verts[i2 + 1], verts[i2 + 2]).applyMatrix4(parentMatrix);
-                v2.set(verts[i3], verts[i3 + 1], verts[i3 + 2]).applyMatrix4(parentMatrix);
+                // Transform original unflipped vertices FIRST so Bambu paint_color edge indices stay exact!
+                v0.set(verts[i1], verts[i1 + 1], verts[i1 + 2]).applyMatrix4(parentMatrix).multiplyScalar(unitScaleToMm);
+                v1.set(verts[i2Raw], verts[i2Raw + 1], verts[i2Raw + 2]).applyMatrix4(parentMatrix).multiplyScalar(unitScaleToMm);
+                v2.set(verts[i3Raw], verts[i3Raw + 1], verts[i3Raw + 2]).applyMatrix4(parentMatrix).multiplyScalar(unitScaleToMm);
+                if (!Number.isFinite(v0.x) || !Number.isFinite(v1.x) || !Number.isFinite(v2.x)) continue;
 
                 if (tri.rawPaintTree && expandBudget.remaining > 0) {
+                    const prevPosLen = combinedPositions.length;
                     const prevLen = combinedColors.length;
                     expandBambuPaintColorTree(
                         v0.x, v0.y, v0.z,
@@ -2488,13 +3082,26 @@ async function parse3MFWithJSZip(arrayBuffer) {
                         combinedColors,
                         expandBudget
                     );
+                    if (flipped) {
+                        for (let p = prevPosLen; p + 8 < combinedPositions.length; p += 9) {
+                            const tx = combinedPositions[p + 3], ty = combinedPositions[p + 4], tz = combinedPositions[p + 5];
+                            combinedPositions[p + 3] = combinedPositions[p + 6];
+                            combinedPositions[p + 4] = combinedPositions[p + 7];
+                            combinedPositions[p + 5] = combinedPositions[p + 8];
+                            combinedPositions[p + 6] = tx; combinedPositions[p + 7] = ty; combinedPositions[p + 8] = tz;
+                        }
+                    }
                     for (let k = prevLen; k < combinedColors.length; k++) {
-                        if (combinedColors[k] > maxSlot) combinedColors[k] = maxSlot;
-                        else if (combinedColors[k] < 0) combinedColors[k] = 0;
+                        if (combinedColors[k] < 0) combinedColors[k] = 0;
+                        else if (combinedColors[k] > 15) combinedColors[k] = 15;
                     }
                 } else {
-                    combinedPositions.push(v0.x, v0.y, v0.z, v1.x, v1.y, v1.z, v2.x, v2.y, v2.z);
-                    combinedColors.push(Math.max(0, Math.min(maxSlot, tri.slot || 0)));
+                    if (flipped) {
+                        combinedPositions.push(v0.x, v0.y, v0.z, v2.x, v2.y, v2.z, v1.x, v1.y, v1.z);
+                    } else {
+                        combinedPositions.push(v0.x, v0.y, v0.z, v1.x, v1.y, v1.z, v2.x, v2.y, v2.z);
+                    }
+                    combinedColors.push(Math.max(0, Math.min(15, tri.slot || 0)));
                 }
             }
         } else if (obj.type === "components") {
@@ -2516,6 +3123,28 @@ async function parse3MFWithJSZip(arrayBuffer) {
     }
 
     if (combinedPositions.length === 0) throw new Error("No triangles found in 3MF file");
+
+    // Auto-expand palette ONLY AFTER verifying valid triangles, preserving >4 painted AMS slots!
+    let maxUsedSlot = 0;
+    for (let i = 0; i < combinedColors.length; i++) {
+        if (combinedColors[i] > maxUsedSlot) maxUsedSlot = combinedColors[i];
+    }
+    const fallbackPaletteHex = ['#F8FAFC', '#1E293B', '#EF4444', '#10B981', '#3B82F6', '#F59E0B', '#A855F7', '#EC4899', '#06B6D4', '#84CC16', '#F97316', '#6366F1', '#14B8A6', '#EAB308', '#D946EF', '#94A3B8'];
+    while (candidateSlots.length <= maxUsedSlot && candidateSlots.length < 16) {
+        const idx = candidateSlots.length;
+        const hex = fallbackPaletteHex[idx % fallbackPaletteHex.length];
+        candidateSlots.push({ id: idx + 1, name: `Slot #${idx + 1}`, color: hex, hex, type: 'PLA Basic' });
+    }
+    const maxSlotIdx = candidateSlots.length - 1;
+    for (let i = 0; i < combinedColors.length; i++) {
+        if (combinedColors[i] > maxSlotIdx) combinedColors[i] = maxSlotIdx;
+    }
+    if (chosenPalette.length >= 1 || candidateSlots.length !== filamentSlots.length) {
+        filamentSlots = candidateSlots;
+        activeSlotIndex = 0;
+        refreshSlotRgbFloats();
+        renderFilamentGrid();
+    }
 
     const geom = new THREE.BufferGeometry();
     geom.setAttribute('position', new THREE.Float32BufferAttribute(combinedPositions, 3));
@@ -2646,6 +3275,7 @@ function loadOBJData(text) {
     try {
         const loader = new THREE.OBJLoader();
         const group = loader.parse(text);
+        group.updateMatrixWorld(true);
         const meshes = [];
         group.traverse(c => { if (c.isMesh && c.geometry) meshes.push(c); });
         if (meshes.length === 0) {
@@ -2654,7 +3284,7 @@ function loadOBJData(text) {
         }
 
         const combinedPositions = [];
-        const combinedColors = [];
+        const triRgbs = [];
         let hasAnyColor = false;
         const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
 
@@ -2668,7 +3298,6 @@ function loadOBJData(text) {
             const hasRealMatColor = !!(mat && mat.color && (mat.color.getHex() !== 0xffffff || (mat.name && mat.name.trim() !== '')));
             const matCol = hasRealMatColor ? mat.color : null;
             if (colAttr || matCol) hasAnyColor = true;
-            mesh.updateMatrixWorld(true);
             const flipped = mesh.matrixWorld.determinant() < 0;
             for (let i = 0; i + 2 < pos.count; i += 3) {
                 v0.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
@@ -2679,15 +3308,34 @@ function loadOBJData(text) {
                     const r = (colAttr.getX(i) + colAttr.getX(i + 1) + colAttr.getX(i + 2)) / 3;
                     const g = (colAttr.getY(i) + colAttr.getY(i + 1) + colAttr.getY(i + 2)) / 3;
                     const b = (colAttr.getZ(i) + colAttr.getZ(i + 1) + colAttr.getZ(i + 2)) / 3;
-                    combinedColors.push(findClosestSlotPerceptual(r, g, b));
+                    triRgbs.push([r, g, b]);
                 } else if (matCol) {
-                    combinedColors.push(findClosestSlotPerceptual(matCol.r, matCol.g, matCol.b));
+                    triRgbs.push([matCol.r, matCol.g, matCol.b]);
                 } else {
-                    combinedColors.push(0);
+                    triRgbs.push(null);
                 }
             }
             if (geom !== mesh.geometry) geom.dispose();
         });
+
+        let combinedColors = null;
+        if (hasAnyColor && triRgbs.length > 0) {
+            const samples = [];
+            const stride = Math.max(1, Math.floor(triRgbs.length / 4000));
+            for (let t = 0; t < triRgbs.length; t += stride) if (triRgbs[t]) samples.push(triRgbs[t]);
+            const clusters = _kmeansPaletteCIELAB(samples, Math.max(4, Math.min(8, filamentSlots.length || 6)));
+            if (clusters.length >= 2) {
+                filamentSlots = clusters.map((cl, idx) => ({ id: idx + 1, name: `OBJ #${idx + 1}`, color: cl.hex, hex: cl.hex, type: 'PLA Basic' }));
+                activeSlotIndex = 0;
+                refreshSlotRgbFloats();
+                renderFilamentGrid();
+            }
+            combinedColors = new Uint8Array(triRgbs.length);
+            for (let t = 0; t < triRgbs.length; t++) {
+                const rgb = triRgbs[t];
+                combinedColors[t] = rgb ? findClosestSlotPerceptual(rgb[0], rgb[1], rgb[2]) : 0;
+            }
+        }
 
         group.traverse(c => {
             if (c.isMesh) {
@@ -2859,228 +3507,227 @@ function _kmeansPaletteCIELAB(rgbSamples, maxK = 6) {
 }
 
 function loadGLBData(arrayBuffer) {
+    let dracoLoader = null;
+    const disposeDraco = () => {
+        if (dracoLoader) {
+            try { dracoLoader.dispose(); } catch (_) {}
+            dracoLoader = null;
+        }
+    };
     try {
         const loader = new THREE.GLTFLoader();
-        // Wire DRACOLoader automatically for Draco-compressed Meshy/Sketchfab/Tripo GLBs
+        // Wire DRACOLoader automatically for Draco-compressed Meshy/Sketchfab/Tripo GLBs (disposed after parse!)
         if (typeof THREE.DRACOLoader !== 'undefined') {
-            const dracoLoader = new THREE.DRACOLoader();
-            dracoLoader.setDecoderPath('https://unpkg.com/three@0.128.0/examples/js/libs/draco/gltf/');
+            dracoLoader = new THREE.DRACOLoader();
+            dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/draco/gltf/');
             loader.setDRACOLoader(dracoLoader);
         }
 
         loader.parse(arrayBuffer, '', (gltf) => {
-            const meshes = [];
-            gltf.scene.traverse(c => { if (c.isMesh && c.geometry) meshes.push(c); });
-            if (meshes.length === 0) {
-                showToast(currentLang === 'fr' ? "Aucun maillage dans le fichier GLB." : "No mesh found in GLB file.");
-                return;
-            }
+            try {
+                // CRITICAL: Update ROOT scene world matrices BEFORE traversing leaf meshes so parent transforms are preserved!
+                gltf.scene.updateMatrixWorld(true);
+                const meshes = [];
+                gltf.scene.traverse(c => { if (c.isMesh && c.geometry) meshes.push(c); });
+                if (meshes.length === 0) {
+                    showToast(currentLang === 'fr' ? "Aucun maillage dans le fichier GLB." : "No mesh found in GLB file.");
+                    return;
+                }
 
-            // Pre-extract mesh buffers & UV textures
-            const prepared = [];
-            let hasTexture = false;
-            let hasVertexColor = false;
-            let totalRawTris = 0;
+                // Pre-extract mesh buffers & UV textures
+                const prepared = [];
+                let hasTexture = false;
+                let hasVertexColor = false;
+                let totalRawTris = 0;
 
-            meshes.forEach(mesh => {
-                let geom = mesh.geometry;
-                if (geom.index) geom = geom.toNonIndexed();
-                const pos = geom.attributes.position;
-                if (!pos || pos.count < 3) { if (geom !== mesh.geometry) geom.dispose(); return; }
-                const uvAttr = geom.attributes.uv || null;
-                const colAttr = geom.attributes.color || null;
-                const mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
-                const matCol = (mat && mat.color) ? mat.color : null;
-                const tintR = matCol ? _linearToSrgbCh(matCol.r) : 1;
-                const tintG = matCol ? _linearToSrgbCh(matCol.g) : 1;
-                const tintB = matCol ? _linearToSrgbCh(matCol.b) : 1;
-                const texInfo = (mat && mat.map && uvAttr) ? _sampleTextureData(mat.map) : null;
-                if (texInfo) hasTexture = true;
-                if (colAttr) hasVertexColor = true;
-                mesh.updateMatrixWorld(true);
-                const triCount = (pos.count / 3) | 0;
-                totalRawTris += triCount;
-                prepared.push({
-                    mesh, geom, pos, uvAttr, colAttr, mat, texInfo,
-                    tintR, tintG, tintB,
-                    flipped: mesh.matrixWorld.determinant() < 0,
-                    triCount
+                meshes.forEach(mesh => {
+                    let geom = mesh.geometry;
+                    if (geom.index) geom = geom.toNonIndexed();
+                    const pos = geom.attributes.position;
+                    if (!pos || pos.count < 3) { if (geom !== mesh.geometry) geom.dispose(); return; }
+                    const uvAttr = geom.attributes.uv || null;
+                    const colAttr = geom.attributes.color || null;
+                    const mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+                    const matCol = (mat && mat.color) ? mat.color : null;
+                    const tintR = matCol ? _linearToSrgbCh(matCol.r) : 1;
+                    const tintG = matCol ? _linearToSrgbCh(matCol.g) : 1;
+                    const tintB = matCol ? _linearToSrgbCh(matCol.b) : 1;
+                    const texInfo = (mat && mat.map && uvAttr) ? _sampleTextureData(mat.map) : null;
+                    if (texInfo) hasTexture = true;
+                    if (colAttr) hasVertexColor = true;
+                    const triCount = (pos.count / 3) | 0;
+                    totalRawTris += triCount;
+                    prepared.push({
+                        mesh, geom, pos, uvAttr, colAttr, mat, texInfo,
+                        tintR, tintG, tintB,
+                        flipped: mesh.matrixWorld.determinant() < 0,
+                        triCount
+                    });
                 });
-            });
 
-            // 1. Build optimal AMS palette via CIELAB K-Means++ (for UV-textured or vertex-colored GLBs) or distinct materials
-            let extractedFromTexture = false;
-            if (hasTexture || hasVertexColor) {
-                const samples = [];
-                const sampleStride = Math.max(1, Math.floor(totalRawTris / 4500));
-                for (const p of prepared) {
-                    for (let t = 0; t < p.triCount; t += sampleStride) {
-                        const i = t * 3;
-                        let r = p.tintR, g = p.tintG, b = p.tintB;
-                        if (p.texInfo && p.uvAttr) {
-                            const u = (p.uvAttr.getX(i) + p.uvAttr.getX(i + 1) + p.uvAttr.getX(i + 2)) / 3;
-                            const v = (p.uvAttr.getY(i) + p.uvAttr.getY(i + 1) + p.uvAttr.getY(i + 2)) / 3;
-                            const rgb = _readTexRGB(p.texInfo, u, v, p.tintR, p.tintG, p.tintB);
-                            r = rgb[0]; g = rgb[1]; b = rgb[2];
-                        } else if (p.colAttr) {
-                            r = _linearToSrgbCh((p.colAttr.getX(i) + p.colAttr.getX(i + 1) + p.colAttr.getX(i + 2)) / 3);
-                            g = _linearToSrgbCh((p.colAttr.getY(i) + p.colAttr.getY(i + 1) + p.colAttr.getY(i + 2)) / 3);
-                            b = _linearToSrgbCh((p.colAttr.getZ(i) + p.colAttr.getZ(i + 1) + p.colAttr.getZ(i + 2)) / 3);
+                // 1. Build optimal AMS palette via CIELAB K-Means++ (only mutate filamentSlots after geometry builds cleanly)
+                let extractedFromTexture = false;
+                let nextSlots = null;
+                if (hasTexture || hasVertexColor) {
+                    const samples = [];
+                    const sampleStride = Math.max(1, Math.floor(totalRawTris / 4500));
+                    for (const p of prepared) {
+                        for (let t = 0; t < p.triCount; t += sampleStride) {
+                            const i = t * 3;
+                            let r = p.tintR, g = p.tintG, b = p.tintB;
+                            if (p.texInfo && p.uvAttr) {
+                                const u = (p.uvAttr.getX(i) + p.uvAttr.getX(i + 1) + p.uvAttr.getX(i + 2)) / 3;
+                                const v = (p.uvAttr.getY(i) + p.uvAttr.getY(i + 1) + p.uvAttr.getY(i + 2)) / 3;
+                                const rgb = _readTexRGB(p.texInfo, u, v, p.tintR, p.tintG, p.tintB);
+                                r = rgb[0]; g = rgb[1]; b = rgb[2];
+                            } else if (p.colAttr) {
+                                r = _linearToSrgbCh((p.colAttr.getX(i) + p.colAttr.getX(i + 1) + p.colAttr.getX(i + 2)) / 3);
+                                g = _linearToSrgbCh((p.colAttr.getY(i) + p.colAttr.getY(i + 1) + p.colAttr.getY(i + 2)) / 3);
+                                b = _linearToSrgbCh((p.colAttr.getZ(i) + p.colAttr.getZ(i + 1) + p.colAttr.getZ(i + 2)) / 3);
+                            }
+                            samples.push([r, g, b]);
                         }
-                        samples.push([r, g, b]);
+                    }
+                    const targetSlots = Math.max(4, Math.min(8, filamentSlots.length || 6));
+                    const clusters = _kmeansPaletteCIELAB(samples, targetSlots);
+                    if (clusters.length >= 2) {
+                        nextSlots = clusters.map((cl, idx) => ({
+                            id: idx + 1,
+                            name: (hasTexture ? `Tex #${idx + 1}` : `GLB #${idx + 1}`),
+                            color: cl.hex,
+                            hex: cl.hex,
+                            type: "PLA Basic"
+                        }));
+                        extractedFromTexture = true;
+                    }
+                } else {
+                    const matHexes = [];
+                    prepared.forEach(p => {
+                        const r = Math.min(255, Math.max(0, Math.round(p.tintR * 255)));
+                        const g = Math.min(255, Math.max(0, Math.round(p.tintG * 255)));
+                        const b = Math.min(255, Math.max(0, Math.round(p.tintB * 255)));
+                        const h = '#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1).toUpperCase();
+                        if (!matHexes.includes(h)) matHexes.push(h);
+                    });
+                    if (matHexes.length > 1) {
+                        nextSlots = matHexes.slice(0, 16).map((hex, idx) => ({
+                            id: idx + 1, name: `GLB #${idx + 1}`, color: hex, hex: hex, type: "PLA Basic"
+                        }));
                     }
                 }
-                const targetSlots = Math.max(4, Math.min(8, filamentSlots.length || 6));
-                const clusters = _kmeansPaletteCIELAB(samples, targetSlots);
-                if (clusters.length >= 2) {
-                    filamentSlots = clusters.map((cl, idx) => ({
-                        id: idx + 1,
-                        name: (hasTexture ? `Tex #${idx + 1}` : `GLB #${idx + 1}`),
-                        color: cl.hex,
-                        hex: cl.hex,
-                        type: "PLA Basic"
-                    }));
-                    activeSlotIndex = 0;
-                    refreshSlotRgbFloats();
-                    renderFilamentGrid();
-                    extractedFromTexture = true;
-                }
-            } else {
-                const matHexes = [];
-                prepared.forEach(p => {
-                    const r = Math.min(255, Math.max(0, Math.round(p.tintR * 255)));
-                    const g = Math.min(255, Math.max(0, Math.round(p.tintG * 255)));
-                    const b = Math.min(255, Math.max(0, Math.round(p.tintB * 255)));
-                    const h = '#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1).toUpperCase();
-                    if (!matHexes.includes(h)) matHexes.push(h);
+
+                const activeSlotList = nextSlots || filamentSlots;
+                const slotLabs = activeSlotList.map(s => {
+                    const hex = normalizeHex(s.color, '#FFFFFF');
+                    const r = parseInt(hex.slice(1, 3), 16) / 255;
+                    const g = parseInt(hex.slice(3, 5), 16) / 255;
+                    const b = parseInt(hex.slice(5, 7), 16) / 255;
+                    return _srgbToLab(r, g, b);
                 });
-                if (matHexes.length > 1) {
-                    filamentSlots = matHexes.slice(0, 16).map((hex, idx) => ({
-                        id: idx + 1, name: `GLB #${idx + 1}`, color: hex, hex: hex, type: "PLA Basic"
-                    }));
-                    activeSlotIndex = 0;
-                    refreshSlotRgbFloats();
-                    renderFilamentGrid();
-                }
-            }
+                const matchSrgbToSlotLab = (r, g, b) => {
+                    const lab = _srgbToLab(r, g, b);
+                    let best = 0, bestD = Infinity;
+                    for (let k = 0; k < slotLabs.length; k++) {
+                        const dL = lab[0] - slotLabs[k][0], da = lab[1] - slotLabs[k][1], db = lab[2] - slotLabs[k][2];
+                        const d = dL * dL + da * da + db * db;
+                        if (d < bestD) { bestD = d; best = k; }
+                    }
+                    return best;
+                };
 
-            // Precompute slot CIELAB vectors for blazing-fast perceptual texture quantization
-            const slotLabs = filamentSlots.map(s => {
-                const hex = normalizeHex(s.color, '#FFFFFF');
-                const r = parseInt(hex.slice(1, 3), 16) / 255;
-                const g = parseInt(hex.slice(3, 5), 16) / 255;
-                const b = parseInt(hex.slice(5, 7), 16) / 255;
-                return _srgbToLab(r, g, b);
-            });
-            const matchSrgbToSlotLab = (r, g, b) => {
-                const lab = _srgbToLab(r, g, b);
-                let best = 0, bestD = Infinity;
-                for (let k = 0; k < slotLabs.length; k++) {
-                    const dL = lab[0] - slotLabs[k][0], da = lab[1] - slotLabs[k][1], db = lab[2] - slotLabs[k][2];
-                    const d = dL * dL + da * da + db * db;
-                    if (d < bestD) { bestD = d; best = k; }
-                }
-                return best;
-            };
+                const combinedPositions = [];
+                const combinedColors = [];
+                let hasAnyColor = hasTexture || hasVertexColor || activeSlotList.length > 1;
+                const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
 
-            const combinedPositions = [];
-            const combinedColors = [];
-            let hasAnyColor = hasTexture || hasVertexColor || filamentSlots.length > 1;
-            const allowSeamSubdiv = hasTexture && totalRawTris < 90000;
-            let seamSubdivBudget = 80000;
+                // Watertight uniform sampling (no isolated 1->4 T-junction cracks! Users can refine seams crack-free with Rivara)
+                prepared.forEach(p => {
+                    const { mesh, geom, pos, uvAttr, colAttr, texInfo, tintR, tintG, tintB, flipped } = p;
+                    const fallbackSlot = matchSrgbToSlotLab(tintR, tintG, tintB);
+                    for (let i = 0; i + 2 < pos.count; i += 3) {
+                        const i0 = i, i1 = flipped ? i + 2 : i + 1, i2 = flipped ? i + 1 : i + 2;
+                        v0.fromBufferAttribute(pos, i0).applyMatrix4(mesh.matrixWorld);
+                        v1.fromBufferAttribute(pos, i1).applyMatrix4(mesh.matrixWorld);
+                        v2.fromBufferAttribute(pos, i2).applyMatrix4(mesh.matrixWorld);
+                        if (!Number.isFinite(v0.x) || !Number.isFinite(v1.x) || !Number.isFinite(v2.x)) continue;
 
-            const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
-
-            prepared.forEach(p => {
-                const { mesh, geom, pos, uvAttr, colAttr, texInfo, tintR, tintG, tintB, flipped } = p;
-                const fallbackSlot = matchSrgbToSlotLab(tintR, tintG, tintB);
-                for (let i = 0; i + 2 < pos.count; i += 3) {
-                    const i0 = i, i1 = flipped ? i + 2 : i + 1, i2 = flipped ? i + 1 : i + 2;
-                    v0.fromBufferAttribute(pos, i0).applyMatrix4(mesh.matrixWorld);
-                    v1.fromBufferAttribute(pos, i1).applyMatrix4(mesh.matrixWorld);
-                    v2.fromBufferAttribute(pos, i2).applyMatrix4(mesh.matrixWorld);
-
-                    if (texInfo && uvAttr) {
-                        const u0 = uvAttr.getX(i0), vv0 = uvAttr.getY(i0);
-                        const u1 = uvAttr.getX(i1), vv1 = uvAttr.getY(i1);
-                        const u2 = uvAttr.getX(i2), vv2 = uvAttr.getY(i2);
-                        const rgb0 = _readTexRGB(texInfo, u0, vv0, tintR, tintG, tintB);
-                        const rgb1 = _readTexRGB(texInfo, u1, vv1, tintR, tintG, tintB);
-                        const rgb2 = _readTexRGB(texInfo, u2, vv2, tintR, tintG, tintB);
-                        const s0 = matchSrgbToSlotLab(rgb0[0], rgb0[1], rgb0[2]);
-                        const s1 = matchSrgbToSlotLab(rgb1[0], rgb1[1], rgb1[2]);
-                        const s2 = matchSrgbToSlotLab(rgb2[0], rgb2[1], rgb2[2]);
-
-                        // Auto 1-pass midpoint refinement on texture color seams for razor-sharp Meshy/Tripo prints!
-                        if (allowSeamSubdiv && seamSubdivBudget > 0 && (s0 !== s1 || s1 !== s2)) {
-                            seamSubdivBudget -= 3;
-                            const m01x = (v0.x + v1.x) * 0.5, m01y = (v0.y + v1.y) * 0.5, m01z = (v0.z + v1.z) * 0.5;
-                            const m12x = (v1.x + v2.x) * 0.5, m12y = (v1.y + v2.y) * 0.5, m12z = (v1.z + v2.z) * 0.5;
-                            const m20x = (v2.x + v0.x) * 0.5, m20y = (v2.y + v0.y) * 0.5, m20z = (v2.z + v0.z) * 0.5;
-                            const mu01 = (u0 + u1) * 0.5, mv01 = (vv0 + vv1) * 0.5;
-                            const mu12 = (u1 + u2) * 0.5, mv12 = (vv1 + vv2) * 0.5;
-                            const mu20 = (u2 + u0) * 0.5, mv20 = (vv2 + vv0) * 0.5;
-
-                            const subTris = [
-                                [v0.x, v0.y, v0.z, m01x, m01y, m01z, m20x, m20y, m20z, (u0 + mu01 + mu20) / 3, (vv0 + mv01 + mv20) / 3],
-                                [m01x, m01y, m01z, v1.x, v1.y, v1.z, m12x, m12y, m12z, (mu01 + u1 + mu12) / 3, (mv01 + vv1 + mv12) / 3],
-                                [m20x, m20y, m20z, m12x, m12y, m12z, v2.x, v2.y, v2.z, (mu20 + mu12 + u2) / 3, (mv20 + mv12 + vv2) / 3],
-                                [m01x, m01y, m01z, m12x, m12y, m12z, m20x, m20y, m20z, (mu01 + mu12 + mu20) / 3, (mv01 + mv12 + mv20) / 3]
-                            ];
-                            for (let st = 0; st < 4; st++) {
-                                const tr = subTris[st];
-                                combinedPositions.push(tr[0], tr[1], tr[2], tr[3], tr[4], tr[5], tr[6], tr[7], tr[8]);
-                                const cRgb = _readTexRGB(texInfo, tr[9], tr[10], tintR, tintG, tintB);
-                                combinedColors.push(matchSrgbToSlotLab(cRgb[0], cRgb[1], cRgb[2]));
-                            }
-                        } else {
-                            combinedPositions.push(v0.x, v0.y, v0.z, v1.x, v1.y, v1.z, v2.x, v2.y, v2.z);
+                        combinedPositions.push(v0.x, v0.y, v0.z, v1.x, v1.y, v1.z, v2.x, v2.y, v2.z);
+                        if (texInfo && uvAttr) {
+                            const u0 = uvAttr.getX(i0), vv0 = uvAttr.getY(i0);
+                            const u1 = uvAttr.getX(i1), vv1 = uvAttr.getY(i1);
+                            const u2 = uvAttr.getX(i2), vv2 = uvAttr.getY(i2);
                             const cRgb = _readTexRGB(texInfo, (u0 + u1 + u2) / 3, (vv0 + vv1 + vv2) / 3, tintR, tintG, tintB);
                             combinedColors.push(matchSrgbToSlotLab(cRgb[0], cRgb[1], cRgb[2]));
+                        } else if (colAttr) {
+                            const r = _linearToSrgbCh((colAttr.getX(i0) + colAttr.getX(i1) + colAttr.getX(i2)) / 3);
+                            const g = _linearToSrgbCh((colAttr.getY(i0) + colAttr.getY(i1) + colAttr.getY(i2)) / 3);
+                            const b = _linearToSrgbCh((colAttr.getZ(i0) + colAttr.getZ(i1) + colAttr.getZ(i2)) / 3);
+                            combinedColors.push(matchSrgbToSlotLab(r, g, b));
+                        } else {
+                            combinedColors.push(fallbackSlot);
                         }
-                    } else if (colAttr) {
-                        combinedPositions.push(v0.x, v0.y, v0.z, v1.x, v1.y, v1.z, v2.x, v2.y, v2.z);
-                        const r = _linearToSrgbCh((colAttr.getX(i0) + colAttr.getX(i1) + colAttr.getX(i2)) / 3);
-                        const g = _linearToSrgbCh((colAttr.getY(i0) + colAttr.getY(i1) + colAttr.getY(i2)) / 3);
-                        const b = _linearToSrgbCh((colAttr.getZ(i0) + colAttr.getZ(i1) + colAttr.getZ(i2)) / 3);
-                        combinedColors.push(matchSrgbToSlotLab(r, g, b));
-                    } else {
-                        combinedPositions.push(v0.x, v0.y, v0.z, v1.x, v1.y, v1.z, v2.x, v2.y, v2.z);
-                        combinedColors.push(fallbackSlot);
+                    }
+                    if (geom !== mesh.geometry) geom.dispose();
+                });
+
+                // Dispose ALL temporary GLTF scene GPU resources (textures, maps, materials, geometries)
+                gltf.scene.traverse(c => {
+                    if (c.isMesh) {
+                        if (c.geometry) c.geometry.dispose();
+                        const mats = Array.isArray(c.material) ? c.material : [c.material];
+                        mats.forEach(m => {
+                            if (!m) return;
+                            ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap', 'bumpMap'].forEach(k => {
+                                if (m[k] && typeof m[k].dispose === 'function') m[k].dispose();
+                            });
+                            m.dispose();
+                        });
+                    }
+                });
+
+                if (combinedPositions.length < 9) {
+                    showToast(currentLang === 'fr' ? "Aucun triangle valide dans le GLB." : "No valid triangles found in GLB.");
+                    return;
+                }
+
+                if (nextSlots) {
+                    filamentSlots = nextSlots;
+                    activeSlotIndex = 0;
+                    refreshSlotRgbFloats();
+                    renderFilamentGrid();
+                }
+
+                const rawGeom = new THREE.BufferGeometry();
+                rawGeom.setAttribute('position', new THREE.Float32BufferAttribute(combinedPositions, 3));
+                // Auto-normalize glTF 2.0 meter-scale models (< 2.2 units, e.g. 0.08m Blender/Meshy/Tripo) -> millimeters!
+                rawGeom.computeBoundingBox();
+                const bbSize = rawGeom.boundingBox ? rawGeom.boundingBox.getSize(new THREE.Vector3()) : null;
+                let autoScaledMeters = false;
+                if (bbSize) {
+                    const maxDim = Math.max(bbSize.x, bbSize.y, bbSize.z);
+                    if (maxDim > 0.0005 && maxDim < 2.2) {
+                        rawGeom.scale(1000, 1000, 1000);
+                        autoScaledMeters = true;
                     }
                 }
-                if (geom !== mesh.geometry) geom.dispose();
-            });
-
-            // Dispose ALL temporary GLTF scene GPU resources (textures, maps, materials, geometries)
-            gltf.scene.traverse(c => {
-                if (c.isMesh) {
-                    if (c.geometry) c.geometry.dispose();
-                    const mats = Array.isArray(c.material) ? c.material : [c.material];
-                    mats.forEach(m => {
-                        if (!m) return;
-                        ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap', 'bumpMap'].forEach(k => {
-                            if (m[k] && typeof m[k].dispose === 'function') m[k].dispose();
-                        });
-                        m.dispose();
-                    });
+                const { geom, colors, optInfo } = simplifyGeometryIfNeeded(rawGeom, hasAnyColor ? combinedColors : null);
+                setLoadedGeometry(geom, colors, optInfo, extractedFromTexture || autoScaledMeters);
+                if (extractedFromTexture || autoScaledMeters) {
+                    const scaleNote = autoScaledMeters ? (currentLang === 'fr' ? ' (mètres ➔ mm)' : ' (meters ➔ mm)') : '';
+                    showToast(currentLang === 'fr'
+                        ? `🌈 GLB converti en ${filamentSlots.length} couleurs AMS${scaleNote} !`
+                        : `🌈 GLB converted into ${filamentSlots.length} print-ready AMS colors${scaleNote}!`);
                 }
-            });
-
-            const rawGeom = new THREE.BufferGeometry();
-            rawGeom.setAttribute('position', new THREE.Float32BufferAttribute(combinedPositions, 3));
-            const { geom, colors, optInfo } = simplifyGeometryIfNeeded(rawGeom, hasAnyColor ? combinedColors : null);
-            setLoadedGeometry(geom, colors, optInfo, extractedFromTexture);
-            if (extractedFromTexture) {
-                showToast(currentLang === 'fr'
-                    ? `🌈 GLB texturé converti en ${filamentSlots.length} couleurs AMS prêtes à imprimer !`
-                    : `🌈 Textured GLB converted into ${filamentSlots.length} print-ready AMS colors!`);
+            } finally {
+                disposeDraco();
             }
         }, (err) => {
+            disposeDraco();
             console.error("GLTF parse error:", err);
             showToast(currentLang === 'fr' ? "Erreur de lecture GLB/GLTF." : "Failed to parse GLB/GLTF file.");
         });
     } catch (e) {
+        disposeDraco();
         console.error(e);
         showToast(currentLang === 'fr' ? "Erreur de lecture GLB/GLTF." : "Failed to parse GLB/GLTF file.");
     }

@@ -12,13 +12,39 @@ let layerSliceRatio = 1.0;
 // Web Worker Bridge for off-thread 26-axis orientation & slicer analysis (zero UI freeze!)
 let _slicerWorker = null;
 let _slicerWorkerSeq = 0;
+let _slicerWorkerFailed = false;
+let _lastAxisAnalysis = null;
 const _slicerWorkerPending = new Map();
 
+function _resolveSlicerWorkerUrl() {
+    try {
+        const base = window.location.href.endsWith('/') || window.location.pathname.endsWith('.html')
+            ? window.location.href
+            : (window.location.origin + window.location.pathname + '/');
+        return new URL('js/slicer-worker.js', base).href;
+    } catch (_) {
+        return 'js/slicer-worker.js';
+    }
+}
+
+function cancelSlicerWorkerJobs() {
+    if (_slicerWorkerPending.size > 0) {
+        for (const [, entry] of _slicerWorkerPending.entries()) {
+            try { entry.resolve(null); } catch (_) {}
+        }
+        _slicerWorkerPending.clear();
+    }
+    if (_slicerWorker) {
+        try { _slicerWorker.terminate(); } catch (_) {}
+        _slicerWorker = null;
+    }
+}
+
 function _getSlicerWorker() {
-    if (typeof Worker === 'undefined') return null;
+    if (_slicerWorkerFailed || typeof Worker === 'undefined') return null;
     if (_slicerWorker) return _slicerWorker;
     try {
-        _slicerWorker = new Worker('js/slicer-worker.js');
+        _slicerWorker = new Worker(_resolveSlicerWorkerUrl());
         _slicerWorker.onmessage = (e) => {
             const msg = e.data || {};
             const entry = _slicerWorkerPending.get(msg.id);
@@ -31,14 +57,18 @@ function _getSlicerWorker() {
             if (msg.type === 'error') entry.reject(new Error(msg.error || 'Worker error'));
             else entry.resolve(msg.result);
         };
-        _slicerWorker.onerror = (err) => {
+        const failAll = (err) => {
+            _slicerWorkerFailed = true;
             for (const [, entry] of _slicerWorkerPending.entries()) entry.reject(err);
             _slicerWorkerPending.clear();
-            try { _slicerWorker.terminate(); } catch (_) {}
+            try { if (_slicerWorker) _slicerWorker.terminate(); } catch (_) {}
             _slicerWorker = null;
         };
+        _slicerWorker.onerror = failAll;
+        _slicerWorker.onmessageerror = failAll;
         return _slicerWorker;
     } catch (_) {
+        _slicerWorkerFailed = true;
         return null;
     }
 }
@@ -64,18 +94,23 @@ function _getActiveFilamentKgPrice() {
     return (!isNaN(val) && val > 0) ? val : 24;
 }
 
-// Held-Karp exact TSP per-layer minimum-flush sequencing (exact for k <= 8, greedy for k > 8)
+// Held-Karp exact TSP per-layer minimum-flush sequencing (locks prevSlot first when present — zero phantom extra swaps!)
 function _orderLayerSlotsMinFlush(activeSlots, prevSlot, costFn) {
     const k = activeSlots.length;
     if (k <= 1) return activeSlots;
+    const startIdx = prevSlot >= 0 ? activeSlots.indexOf(prevSlot) : -1;
     if (k <= 8) {
         const fullMask = (1 << k) - 1;
         const size = (1 << k) * k;
         const dp = new Float64Array(size).fill(Infinity);
         const parent = new Int8Array(size).fill(-1);
-        for (let i = 0; i < k; i++) {
-            const initCost = (prevSlot === -1 || prevSlot === activeSlots[i]) ? 0 : costFn(prevSlot, activeSlots[i]);
-            dp[((1 << i) * k) + i] = initCost;
+        if (startIdx >= 0) {
+            dp[((1 << startIdx) * k) + startIdx] = 0;
+        } else {
+            for (let i = 0; i < k; i++) {
+                const initCost = (prevSlot === -1) ? 0 : costFn(prevSlot, activeSlots[i]);
+                dp[((1 << i) * k) + i] = initCost;
+            }
         }
         for (let mask = 1; mask <= fullMask; mask++) {
             for (let last = 0; last < k; last++) {
@@ -161,11 +196,13 @@ function getSlotLum(slotIdx) {
  * with Held-Karp exact TSP per-layer minimum-flush sequencing, TD-aware purge mass, real Prime Tower,
  * layer-height-scaled print time, and exact per-layer cumulative swap tracking!
  */
-function analyzePrintForAxis(nx, ny, nz, layerHeightMm = 0.2) {
+function analyzePrintForAxis(nxIn, nyIn, nzIn, layerHeightMm = 0.2) {
     if (!currentMesh || !currentMesh.geometry || !triangleColors) return null;
     const geom = currentMesh.geometry;
     const pos = geom.attributes.position;
     if (!pos) return null;
+    const nLen = Math.hypot(nxIn, nyIn, nzIn) || 1;
+    const nx = nxIn / nLen, ny = nyIn / nLen, nz = nzIn / nLen;
 
     const triCount = Math.floor(pos.count / 3);
     const triProjMin = new Float32Array(triCount);
@@ -249,6 +286,8 @@ function analyzePrintForAxis(nx, ny, nz, layerHeightMm = 0.2) {
     let prevActiveSlot = -1;
     let multiColorLayers = 0;
     let lastMultiColorLayer = -1;
+    let lastSwapLayer = -1;
+    const layerSwapCounts = new Uint8Array(layerCount);
     const highContrastPairs = new Map();
     const slotOrderVotes = new Float32Array(nSlots);
 
@@ -303,11 +342,12 @@ function analyzePrintForAxis(nx, ny, nz, layerHeightMm = 0.2) {
                 }
             }
         }
+        if (swapsThisLayer > 0) lastSwapLayer = l;
+        layerSwapCounts[l] = Math.min(255, swapsThisLayer);
         totalSwaps += swapsThisLayer;
         cumulativeSwaps[l] = totalSwaps;
     }
 
-    geom.computeBoundingBox();
     const closedVolMm3 = Math.abs(signedVol6) / 6.0;
     const shellVolMm3 = totalArea * 0.96;
     let printedVolCm3;
@@ -334,9 +374,10 @@ function analyzePrintForAxis(nx, ny, nz, layerHeightMm = 0.2) {
         if (slotTris[s] > 0) usedSlots.push(s);
     }
 
-    // Real Prime Tower mass: Bambu/Orca stops building Prime Tower right after lastMultiColorLayer!
-    const primeTowerHeightMm = (usedSlots.length > 1 && lastMultiColorLayer >= 0)
-        ? (lastMultiColorLayer + 1) * actualLayerH : 0;
+    // Real Prime Tower mass: built up to lastSwapLayer (covers BOTH multi-color layers AND pure horizontal Z-band swaps!)
+    const towerTopLayer = Math.max(lastMultiColorLayer, lastSwapLayer);
+    const primeTowerHeightMm = (usedSlots.length > 1 && totalSwaps > 0 && towerTopLayer >= 0)
+        ? (towerTopLayer + 1) * actualLayerH : 0;
     const primeTowerGrams = primeTowerHeightMm > 0
         ? +(Math.max(1.2, primeTowerHeightMm * 0.24 * (weightedDensity / 1.24))).toFixed(1)
         : 0;
@@ -368,15 +409,17 @@ function analyzePrintForAxis(nx, ny, nz, layerHeightMm = 0.2) {
         return Math.abs(lumDiff) > 0.08 ? lumDiff : (slotOrderVotes[b] - slotOrderVotes[a]);
     });
 
-    return {
+    const resultObj = {
         spanMm,
         layerCount,
         actualLayerH,
         multiColorLayers,
         lastMultiColorLayer,
+        lastSwapLayer,
         totalSwaps,
         purgeGrams: +purgeGrams.toFixed(1),
         primeTowerGrams,
+        primeTowerMin,
         partGrams: +partGrams.toFixed(1),
         totalGrams: +(partGrams + purgeGrams + primeTowerGrams).toFixed(1),
         volumeCm3: +(closedVolMm3 / 1000.0).toFixed(2),
@@ -388,11 +431,14 @@ function analyzePrintForAxis(nx, ny, nz, layerHeightMm = 0.2) {
         totalArea,
         layerSlotMasks,
         layerUniqueColors,
+        layerSwapCounts,
         cumulativeSwaps,
         minH,
         maxH,
         warnings
     };
+    if (nx === 0 && ny === 1 && nz === 0) _lastAxisAnalysis = resultObj;
+    return resultObj;
 }
 
 function getSwapFlushGrams(fromSlot, toSlot) {
@@ -439,9 +485,13 @@ function updateStats() {
     const kgPrice = _getActiveFilamentKgPrice();
     if (analysis) {
         if (elSwaps) {
+            const isFr = (typeof currentLang !== 'undefined' && currentLang === 'fr');
             const wasteG = +(analysis.purgeGrams + (analysis.primeTowerGrams || 0)).toFixed(1);
-            elSwaps.textContent = `${analysis.totalSwaps} swaps (~${wasteG}g)`;
+            elSwaps.textContent = isFr
+                ? `${analysis.totalSwaps} chang. (~${wasteG}g)`
+                : `${analysis.totalSwaps} swaps (~${wasteG}g)`;
         }
+        if (typeof renderZSwapSpectrumBar === 'function') renderZSwapSpectrumBar(analysis);
         if (typeof slotUsageStats !== 'undefined') {
             const totalA = Math.max(1e-4, analysis.totalArea || 1);
             const rawPcts = filamentSlots.map((_, s) => ((analysis.slotArea[s] || 0) / totalA) * 100);
@@ -528,8 +578,16 @@ function scaleModel(factor) {
     if (typeof wallThicknessScores !== 'undefined') wallThicknessScores = null;
     if (typeof updateMirrorPlaneHelper === 'function') updateMirrorPlaneHelper();
     if (typeof updateShadowCameraForMesh === 'function') updateShadowCameraForMesh(geom);
+    if (typeof markShadowMapDirty === 'function') markShadowMapDirty();
     if (typeof updateVirtualPrintBedVisual === 'function') updateVirtualPrintBedVisual();
     if (typeof rebuildMultiCopyClones === 'function') rebuildMultiCopyClones();
+    if (typeof updateMirrorPlaneHelper === 'function') updateMirrorPlaneHelper();
+    if (typeof updateLayerScrubberBounds === 'function') updateLayerScrubberBounds();
+    if (typeof capturedBatchHit !== 'undefined') {
+        capturedBatchHit = null;
+        const bBtn = document.getElementById('btn-generate-batch-zip');
+        if (bBtn) bBtn.disabled = true;
+    }
 
     const size = new THREE.Vector3();
     geom.boundingBox.getSize(size);
@@ -629,7 +687,7 @@ function refreshPurgeOptimizerReport() {
 
     if (orientNote) {
         const candidates = [
-            { label: '+Y (Current)', dir: [0, 1, 0] },
+            { label: '+Y (Current)', dir: [0, 1, 0], pre: report },
             { label: '-Y (Upside Down)', dir: [0, -1, 0] },
             { label: '+Z (Front Up)', dir: [0, 0, 1] },
             { label: '-Z (Back Up)', dir: [0, 0, -1] },
@@ -638,7 +696,7 @@ function refreshPurgeOptimizerReport() {
         ];
         let best = null;
         for (const c of candidates) {
-            const res = analyzePrintForAxis(c.dir[0], c.dir[1], c.dir[2], layerH);
+            const res = c.pre || analyzePrintForAxis(c.dir[0], c.dir[1], c.dir[2], layerH);
             if (res && (!best || res.totalSwaps < best.res.totalSwaps)) {
                 best = { label: c.label, res };
             }
@@ -703,11 +761,14 @@ function applyBestMinPurgeOrientation() {
     if (typeof updateMirrorPlaneHelper === 'function') updateMirrorPlaneHelper();
     if (typeof updateLayerScrubberBounds === 'function') updateLayerScrubberBounds();
 
-    updateStats();
+    if (typeof updateStats === 'function') updateStats();
     if (typeof commitHistory === 'function') commitHistory(true);
     refreshPurgeOptimizerReport();
     if (typeof resetCamera === 'function') resetCamera();
-    showToast(`Min-Purge Orientation: ${best.name} (${best.res.totalSwaps} swaps)`);
+    const isFr = (typeof currentLang !== 'undefined' && currentLang === 'fr');
+    showToast(isFr
+        ? `Orientation purges min : ${best.name} (${best.res.totalSwaps} chang.)`
+        : `Min-Purge Orientation: ${best.name} (${best.res.totalSwaps} swaps)`);
 }
 
 function snapToCleanZBands() {
@@ -847,8 +908,13 @@ function scanExpensiveAMSSpeckles() {
     for (let t = 0; t < triCount; t++) {
         const i3 = t * 3;
         const y0 = pos.getY(i3), y1 = pos.getY(i3 + 1), y2 = pos.getY(i3 + 2);
-        const l0 = Math.max(0, Math.min(layerCount - 1, Math.floor((Math.min(y0, y1, y2) - minY) / actualLH)));
-        const l1 = Math.max(l0, Math.min(layerCount - 1, Math.floor((Math.max(y0, y1, y2) - minY - 1e-5) / actualLH)));
+        const lo = Math.min(y0, y1, y2) - minY;
+        const hi = Math.max(y0, y1, y2) - minY;
+        let l0 = Math.max(0, Math.min(layerCount - 1, Math.ceil(lo / actualLH - 0.5)));
+        let l1 = Math.max(0, Math.min(layerCount - 1, Math.floor(hi / actualLH - 0.5)));
+        if (l1 < l0) {
+            l0 = l1 = Math.max(0, Math.min(layerCount - 1, Math.floor((lo + hi) * 0.5 / actualLH)));
+        }
         triL0[t] = l0; triL1[t] = l1;
         const s = Math.max(0, Math.min(filamentSlots.length - 1, triangleColors[t] || 0));
         for (let l = l0; l <= l1; l++) layerSlotFaceCount[s][l]++;
@@ -902,7 +968,10 @@ function scanExpensiveAMSSpeckles() {
         }
         let swapsSaved = 0;
         patchLayerCounts.forEach((cnt, l) => {
-            if (layerSlotFaceCount[slot][l] <= cnt) swapsSaved++;
+            // Only saves a real AMS swap if removing `slot` from layer `l` actually eliminates `slot` AND `domSlot` is already on layer `l`!
+            if (layerSlotFaceCount[slot][l] <= cnt && layerSlotFaceCount[domSlot][l] > 0) {
+                swapsSaved++;
+            }
         });
 
         if (swapsSaved > 0 || tris.length <= 8) {
@@ -1001,7 +1070,7 @@ function fixAllExpensiveSpeckles() {
 // PURGE HEATMAP OVERLAY
 // ==========================================
 
-function togglePurgeHeatmap() {
+function togglePurgeHeatmap(silent = false) {
     isShowingPurgeHeatmap = !isShowingPurgeHeatmap;
     const btn = document.getElementById('btn-purge-heatmap');
     if (btn) btn.classList.toggle('active', isShowingPurgeHeatmap);
@@ -1009,7 +1078,7 @@ function togglePurgeHeatmap() {
     if (!currentMesh || !currentMesh.geometry) return;
     if (!isShowingPurgeHeatmap) {
         if (typeof updateMeshVisualColors === 'function') updateMeshVisualColors();
-        showToast(t('heatmapOff', 'Purge Heatmap off'));
+        if (!silent) showToast(t('heatmapOff', 'Purge Heatmap off'));
         return;
     }
 
@@ -1024,6 +1093,7 @@ function togglePurgeHeatmap() {
     const geom = currentMesh.geometry;
     const pos = geom.attributes.position;
     const colAttr = geom.attributes.color;
+    if (!pos || !colAttr) return;
     const triCount = Math.floor(pos.count / 3);
 
     const cLow = new THREE.Color('#10B981');  // 1 color = zero swaps
@@ -1040,13 +1110,139 @@ function togglePurgeHeatmap() {
             colAttr.setXYZ(i3 + v, col.r, col.g, col.b);
         }
     }
+    colAttr.updateRange = { offset: 0, count: -1 };
     colAttr.needsUpdate = true;
-    showToast(t('heatmapOn', 'Purge Heatmap: Green=1 color, Amber=2, Red=3+ swaps/layer'));
+    if (typeof requestRender === 'function') requestRender();
+    if (!silent) showToast(t('heatmapOn', 'Purge Heatmap: Green=1 color, Amber=2, Red=3+ swaps/layer'));
 }
 
 // ==========================================
-// INTERACTIVE Z-SLICE LAYER SCRUBBER HUD
+// INTERACTIVE Z-SLICE LAYER SCRUBBER & v5.0 Z-SWAP SPECTRUM TIMELINE
 // ==========================================
+
+function renderZSwapSpectrumBar(analysis) {
+    const cvs = document.getElementById('z-swap-spectrum-canvas');
+    if (!cvs || !analysis || !analysis.layerUniqueColors) return;
+    const ctx = cvs.getContext('2d');
+    if (!ctx) return;
+    const w = cvs.width, h = cvs.height;
+    ctx.clearRect(0, 0, w, h);
+    const nLayers = analysis.layerCount || 1;
+    for (let y = 0; y < h; y++) {
+        // Top of bar = top layer (maxY), Bottom = layer 0 (bed)
+        const ratio = 1 - y / Math.max(1, h - 1);
+        const l = Math.max(0, Math.min(nLayers - 1, Math.floor(ratio * nLayers)));
+        const cCount = analysis.layerUniqueColors[l] || 1;
+        const swaps = analysis.layerSwapCounts ? analysis.layerSwapCounts[l] : (cCount - 1);
+        if (cCount >= 3 || swaps >= 2) ctx.fillStyle = '#EF4444';
+        else if (cCount === 2 || swaps === 1) ctx.fillStyle = '#F59E0B';
+        else ctx.fillStyle = '#10B981';
+        ctx.fillRect(0, y, w, 1);
+    }
+    // Highlight current slice position
+    const curY = Math.round((1 - layerSliceRatio) * (h - 1));
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, Math.max(0, curY - 1), w, 2);
+}
+
+function killSwapAtCurrentSliceLayer() {
+    if (!currentMesh || !currentMesh.geometry || !triangleColors) return;
+    const isFr = (typeof currentLang !== 'undefined' && currentLang === 'fr');
+    const geom = currentMesh.geometry;
+    geom.computeBoundingBox();
+    const minY = geom.boundingBox.min.y;
+    const span = Math.max(0.2, geom.boundingBox.max.y - minY);
+    const layerH = Math.max(0.08, Math.min(1.0, parseFloat(document.getElementById('purge-layer-height')?.value || '0.2') || 0.2));
+    const totalLayers = Math.max(1, Math.min(2500, Math.ceil(span / layerH)));
+    const actualLH = span / totalLayers;
+
+    // Pick either the currently sliced layer OR the hottest multi-color peak layer if scrubber is at 100%
+    const report = analyzePrintForAxis(0, 1, 0, layerH);
+    if (!report) return;
+    let targetLayer = Math.max(0, Math.min(totalLayers - 1, Math.floor(layerSliceRatio * totalLayers)));
+    if (layerSliceRatio >= 0.99 || (report.layerUniqueColors[targetLayer] || 1) <= 1) {
+        let bestL = -1, bestC = 1;
+        for (let l = 0; l < report.layerCount; l++) {
+            const c = report.layerUniqueColors[l] || 1;
+            if (c > bestC) { bestC = c; bestL = l; }
+        }
+        if (bestL < 0) {
+            showToast(isFr ? '✅ Aucune couche multicouleur à simplifier !' : '✅ Zero multi-color swap bands to merge!');
+            return;
+        }
+        targetLayer = bestL;
+        setLayerSliceRatio((targetLayer + 0.5) / totalLayers);
+        const sl = document.getElementById('layer-scrubber-slider');
+        if (sl) sl.value = layerSliceRatio.toFixed(3);
+    }
+
+    // Merge ALL unlocked minority faces whose Y-extent intersects [targetLayer-2 .. targetLayer+2]
+    // (including tall vertical triangles spanning that slice plane) so clicking Kill visibly eliminates AMS swaps!
+    const bandLo = minY + Math.max(0, targetLayer - 2) * actualLH;
+    const bandHi = minY + Math.min(totalLayers, targetLayer + 3) * actualLH;
+    const pos = geom.attributes.position;
+    const triCount = triangleColors.length;
+    const bandFaces = [];
+    const slotCounts = new Int32Array(filamentSlots.length);
+
+    for (let f = 0; f < triCount; f++) {
+        const i3 = f * 3;
+        const y0 = pos.getY(i3), y1 = pos.getY(i3 + 1), y2 = pos.getY(i3 + 2);
+        const triLo = y0 < y1 ? (y0 < y2 ? y0 : y2) : (y1 < y2 ? y1 : y2);
+        const triHi = y0 > y1 ? (y0 > y2 ? y0 : y2) : (y1 > y2 ? y1 : y2);
+        if (triHi >= bandLo && triLo <= bandHi) {
+            const s = triangleColors[f] || 0;
+            bandFaces.push(f);
+            if (s < slotCounts.length) slotCounts[s]++;
+        }
+    }
+    if (bandFaces.length === 0) return;
+
+    let domSlot = 0, domCount = -1;
+    let minSlot = -1, minCount = Infinity;
+    for (let s = 0; s < slotCounts.length; s++) {
+        if (slotCounts[s] > domCount) { domCount = slotCounts[s]; domSlot = s; }
+        if (slotCounts[s] > 0 && slotCounts[s] < minCount && !(filamentSlots[s] && filamentSlots[s].locked)) {
+            minCount = slotCounts[s];
+            minSlot = s;
+        }
+    }
+    if (minSlot < 0 || minSlot === domSlot) {
+        showToast(isFr ? 'Cette couche est déjà monochrome (ou protégée par verrou).' : 'This layer is already single-color (or slot-locked).');
+        return;
+    }
+
+    const beforeSwaps = report.totalSwaps;
+    let changed = 0;
+    for (let i = 0; i < bandFaces.length; i++) {
+        const f = bandFaces[i];
+        if (triangleColors[f] === minSlot) {
+            triangleColors[f] = domSlot;
+            changed++;
+        }
+    }
+    let afterReport = analyzePrintForAxis(0, 1, 0, layerH);
+    // If that layer had 3+ colors and removing just 1 minority slot left the same swap count, unify remaining unlocked colors in this band
+    if (afterReport && afterReport.totalSwaps >= beforeSwaps) {
+        for (let i = 0; i < bandFaces.length; i++) {
+            const f = bandFaces[i];
+            const s = triangleColors[f];
+            if (s !== domSlot && !(filamentSlots[s] && filamentSlots[s].locked)) {
+                triangleColors[f] = domSlot;
+                changed++;
+            }
+        }
+        afterReport = analyzePrintForAxis(0, 1, 0, layerH);
+    }
+    if (changed > 0) {
+        if (typeof updateMeshVisualColors === 'function') updateMeshVisualColors();
+        if (typeof commitHistory === 'function') commitHistory(false);
+        const saved = Math.max(0, beforeSwaps - (afterReport ? afterReport.totalSwaps : beforeSwaps));
+        showToast(isFr
+            ? `⚡ Bande couche #${targetLayer + 1} nettoyée (${changed} faces fusionnées, -${saved} chang. AMS) !`
+            : `⚡ Layer #${targetLayer + 1} swap band merged (${changed} faces, -${saved} AMS swaps)!`);
+    }
+}
 
 function updateLayerScrubberBounds() {
     if (!currentMesh || !currentMesh.geometry) return;
@@ -1055,7 +1251,7 @@ function updateLayerScrubberBounds() {
     const maxY = currentMesh.geometry.boundingBox.max.y;
     const span = Math.max(0.2, maxY - minY);
     const layerH = Math.max(0.08, Math.min(1.0, parseFloat(document.getElementById('purge-layer-height')?.value || '0.2') || 0.2));
-    const totalLayers = Math.max(1, Math.round(span / layerH));
+    const totalLayers = Math.max(1, Math.min(2500, Math.ceil(span / layerH)));
     const currentY = minY + span * layerSliceRatio;
     const curLayer = Math.max(1, Math.min(totalLayers, Math.round(totalLayers * layerSliceRatio)));
     const isFr = (typeof currentLang !== 'undefined' && currentLang === 'fr');
@@ -1064,17 +1260,21 @@ function updateLayerScrubberBounds() {
     const label = document.getElementById('layer-scrubber-label');
     if (label) {
         label.textContent = layerSliceRatio >= 0.999
+            ? (isFr ? `${totalLayers} c. (${span.toFixed(0)}mm)` : `${totalLayers}L (${span.toFixed(0)}mm)`)
+            : (isFr ? `C.${curLayer}/${totalLayers}` : `L${curLayer}/${totalLayers}`);
+        label.title = layerSliceRatio >= 0.999
             ? (isFr ? `Toutes ${totalLayers} couches (${span.toFixed(1)}mm)` : `All ${totalLayers} layers (${span.toFixed(1)}mm)`)
             : (isFr ? `Couche ${curLayer}/${totalLayers} (${(currentY - minY).toFixed(1)}mm)` : `Layer ${curLayer}/${totalLayers} (${(currentY - minY).toFixed(1)}mm)`);
     }
+    if (_lastAxisAnalysis) renderZSwapSpectrumBar(_lastAxisAnalysis);
 }
 
-function _applyClippingToMultiCopies(planes) {
+function _applyClippingToMultiCopies(planes, toggled) {
     if (typeof multiCopyGroup === 'undefined' || !multiCopyGroup) return;
     multiCopyGroup.traverse((o) => {
         if (o && o.isMesh && o.material) {
             o.material.clippingPlanes = planes;
-            o.material.needsUpdate = true;
+            if (toggled) o.material.needsUpdate = true;
         }
     });
 }
@@ -1082,10 +1282,12 @@ function _applyClippingToMultiCopies(planes) {
 function setLayerSliceRatio(val) {
     const parsed = parseFloat(val);
     if (isNaN(parsed)) return;
-    layerSliceRatio = Math.max(0.02, Math.min(1.0, parsed));
+    layerSliceRatio = Math.max(0.005, Math.min(1.0, parsed));
     if (!currentMesh || !currentMesh.material) return;
 
     const enableClip = layerSliceRatio < 0.999;
+    const wasEnabled = !!(currentMesh.material.clippingPlanes && currentMesh.material.clippingPlanes.length > 0);
+    const toggled = (enableClip !== wasEnabled);
     isLayerScrubberActive = enableClip;
     if (renderer) renderer.localClippingEnabled = true;
 
@@ -1093,8 +1295,10 @@ function setLayerSliceRatio(val) {
     const planes = enableClip ? [layerSlicePlane] : null;
     currentMesh.material.clippingPlanes = planes;
     currentMesh.material.side = THREE.DoubleSide;
-    currentMesh.material.needsUpdate = true;
-    _applyClippingToMultiCopies(planes);
+    // ONLY recompile WebGL PBR shader when clipping toggles ON <-> OFF (zero stutter while dragging!)
+    if (toggled) currentMesh.material.needsUpdate = true;
+    _applyClippingToMultiCopies(planes, toggled);
+    if (typeof requestRender === 'function') requestRender();
 }
 
 function layerScrubberReset() {
@@ -1103,12 +1307,14 @@ function layerScrubberReset() {
     const slider = document.getElementById('layer-scrubber-slider');
     if (slider) slider.value = 1;
     if (currentMesh && currentMesh.material) {
+        const hadClip = !!(currentMesh.material.clippingPlanes && currentMesh.material.clippingPlanes.length > 0);
         currentMesh.material.clippingPlanes = null;
         currentMesh.material.side = THREE.DoubleSide;
-        currentMesh.material.needsUpdate = true;
+        if (hadClip) currentMesh.material.needsUpdate = true;
+        _applyClippingToMultiCopies(null, hadClip);
     }
-    _applyClippingToMultiCopies(null);
     updateLayerScrubberBounds();
+    if (typeof requestRender === 'function') requestRender();
 }
 
 // ==========================================
@@ -1284,6 +1490,10 @@ function previewHeightGradient() {
 
     if (heightPreviewRaf) cancelAnimationFrame(heightPreviewRaf);
     heightPreviewRaf = requestAnimationFrame(() => {
+        heightPreviewRaf = null;
+        const modal = document.getElementById('height-color-modal');
+        if (!modal || !modal.classList.contains('open') || !currentMesh || !currentMesh.geometry) return;
+        const curGeom = currentMesh.geometry;
         const bottomRaw = parseInt(document.getElementById('height-bottom-slot')?.value, 10);
         const topRaw = parseInt(document.getElementById('height-top-slot')?.value, 10);
         const bottomSlot = isNaN(bottomRaw) ? 0 : bottomRaw;
@@ -1291,8 +1501,8 @@ function previewHeightGradient() {
         const rgbBot = slotRgbFloats[bottomSlot] || slotRgbFloats[0];
         const rgbTop = slotRgbFloats[topSlot] || slotRgbFloats[0];
 
-        const pos = geom.attributes.position;
-        const colorAttr = geom.attributes.color;
+        const pos = curGeom.attributes.position;
+        const colorAttr = curGeom.attributes.color;
         if (!pos || !colorAttr) return;
         const colArr = colorAttr.array;
         const triCount = Math.floor(pos.count / 3);
@@ -1307,7 +1517,9 @@ function previewHeightGradient() {
             colArr[base + 3] = rgb[0]; colArr[base + 4] = rgb[1]; colArr[base + 5] = rgb[2];
             colArr[base + 6] = rgb[0]; colArr[base + 7] = rgb[1]; colArr[base + 8] = rgb[2];
         }
+        colorAttr.updateRange = { offset: 0, count: -1 };
         colorAttr.needsUpdate = true;
+        if (typeof requestRender === 'function') requestRender();
     });
 }
 
@@ -1315,29 +1527,38 @@ function applyHeightGradient() {
     if (!currentMesh || !currentMesh.geometry || !triangleColors) return;
     const bottomRaw = parseInt(document.getElementById('height-bottom-slot')?.value, 10);
     const topRaw = parseInt(document.getElementById('height-top-slot')?.value, 10);
-    const bottomSlot = isNaN(bottomRaw) ? 0 : bottomRaw;
-    const topSlot = isNaN(topRaw) ? Math.min(1, filamentSlots.length - 1) : topRaw;
+    const bottomSlot = Math.max(0, Math.min(filamentSlots.length - 1, isNaN(bottomRaw) ? 0 : bottomRaw));
+    const topSlot = Math.max(0, Math.min(filamentSlots.length - 1, isNaN(topRaw) ? Math.min(1, filamentSlots.length - 1) : topRaw));
     const ratio = parseFloat(document.getElementById('height-split-ratio')?.value || '0.5');
 
-    const geom = currentMesh.geometry;
+    let geom = currentMesh.geometry;
     geom.computeBoundingBox();
     const minY = geom.boundingBox.min.y;
     const spanY = Math.max(1e-4, geom.boundingBox.max.y - minY);
-    const pos = geom.attributes.position;
-    const triCount = Math.floor(pos.count / 3);
+    const cutY = minY + spanY * ratio;
 
-    for (let t = 0; t < triCount; t++) {
-        const i3 = t * 3;
-        const cy = (pos.getY(i3) + pos.getY(i3 + 1) + pos.getY(i3 + 2)) / 3;
-        const rel = (cy - minY) / spanY;
-        triangleColors[t] = rel >= ratio ? topSlot : bottomSlot;
+    // LASER-CRISP PLANE CUT: split triangles crossing cutY so horizontal color bands have ZERO sawtooth zig-zags!
+    let didCut = false;
+    if (typeof splitMeshAlongPlanesBatch === 'function' && ratio > 0.01 && ratio < 0.99) {
+        didCut = splitMeshAlongPlanesBatch([{ nx: 0, ny: 1, nz: 0, d: cutY }], true);
+        geom = currentMesh.geometry;
     }
 
-    if (heightPreviewRaf) cancelAnimationFrame(heightPreviewRaf);
+    const pos = geom.attributes.position;
+    const triCount = Math.floor(pos.count / 3);
+    for (let t = 0; t < triCount; t++) {
+        const existingSlot = triangleColors[t] || 0;
+        if (filamentSlots[existingSlot] && filamentSlots[existingSlot].locked) continue;
+        const i3 = t * 3;
+        const cy = (pos.getY(i3) + pos.getY(i3 + 1) + pos.getY(i3 + 2)) / 3;
+        triangleColors[t] = cy >= cutY ? topSlot : bottomSlot;
+    }
+
+    if (heightPreviewRaf) { cancelAnimationFrame(heightPreviewRaf); heightPreviewRaf = null; }
     const modal = document.getElementById('height-color-modal');
     if (modal) modal.classList.remove('open');
     if (typeof updateMeshVisualColors === 'function') updateMeshVisualColors();
-    if (typeof commitHistory === 'function') commitHistory(false);
+    if (typeof commitHistory === 'function') commitHistory(didCut);
     showToast(t('heightApplied', 'Height layer split applied!'));
 }
 
@@ -1372,7 +1593,8 @@ function applyLoadedSpoolsRemap() {
     const boxes = Array.from(document.querySelectorAll('.spool-checkbox'));
     const allowed = boxes.filter(b => b.checked).map(b => parseInt(b.value, 10));
     if (allowed.length === 0) {
-        showToast('Select at least 1 loaded spool');
+        const isFr = (typeof currentLang !== 'undefined' && currentLang === 'fr');
+        showToast(isFr ? 'Sélectionnez au moins 1 bobine chargée' : 'Select at least 1 loaded spool');
         return;
     }
     loadedSpoolsIndices = new Set(allowed);

@@ -305,22 +305,42 @@ const _V3_CATALOG_RAW = [
     ['VoxelPLA', 'PLA Pro Black', '#0e1014', 0.5],
     ['VoxelPLA', 'PLA Pro White', '#f7f8fa', 5.0],
     ['VoxelPLA', 'PLA Pro Red', '#c92a2a', 3.8],
-    ['VoxelPLA', 'PLA Pro Blue', '#1c4ed8', 3.5]
+    ['VoxelPLA', 'PLA Pro Blue', '#1c4ed8', 3.5],
+    // --- ENGINEERING / SUPPORT / FLEX (10) ---
+    ['Bambu Support', 'Support for PLA White', '#f1f5f9', 4.5],
+    ['Bambu Support', 'PVA Water-Soluble Natural', '#e7e0c9', 8.0],
+    ['Bambu ABS', 'ABS Black', '#14171c', 0.6],
+    ['Bambu ABS', 'ABS White', '#f8fafc', 4.2],
+    ['Bambu ABS', 'ABS Red', '#c92a2a', 3.2],
+    ['Bambu ASA', 'ASA Gray', '#6b7280', 1.8],
+    ['Bambu ASA', 'ASA Black', '#111317', 0.5],
+    ['Bambu ASA', 'ASA Aero White', '#f3f4f6', 4.0],
+    ['Bambu TPU', 'TPU 95A HF Black', '#18181b', 0.7],
+    ['Bambu TPU', 'TPU 95A HF Blue', '#2563eb', 3.4]
 ];
 
-const V3_COMMERCIAL_CATALOG = _V3_CATALOG_RAW.map((item, idx) => ({
-    id: `cat_${idx}_${item[0].toLowerCase().replace(/[^a-z0-9]+/g, '_')}_${item[1].toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
-    brand: item[0],
-    name: `${item[0]} ${item[1]}`,
-    shortName: item[1],
-    color: item[2],
-    hex: item[2],
-    td: item[3],
-    type: /silk/i.test(item[0] + ' ' + item[1]) ? 'PLA Silk'
-        : (/matte|polyterra/i.test(item[0] + ' ' + item[1]) ? 'PLA Matte'
-        : (/metal/i.test(item[0] + ' ' + item[1]) ? 'PLA Metallic'
-        : (/petg/i.test(item[0] + ' ' + item[1]) ? 'PETG' : 'PLA Basic')))
-}));
+const V3_COMMERCIAL_CATALOG = _V3_CATALOG_RAW.map((item, idx) => {
+    const label = item[0] + ' ' + item[1];
+    const type = /support|pva/i.test(label) ? 'Support PLA'
+        : (/tpu/i.test(label) ? 'TPU 95A'
+        : (/\basa\b/i.test(label) ? 'ASA'
+        : (/\babs\b/i.test(label) ? 'ABS'
+        : (/translucent|clear/i.test(label) ? 'PETG Translucent'
+        : (/silk/i.test(label) ? 'PLA Silk'
+        : (/matte|polyterra/i.test(label) ? 'PLA Matte'
+        : (/metal/i.test(label) ? 'PLA Metallic'
+        : (/petg/i.test(label) ? 'PETG' : 'PLA Basic'))))))));
+    return {
+        id: `cat_${idx}_${item[0].toLowerCase().replace(/[^a-z0-9]+/g, '_')}_${item[1].toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
+        brand: item[0],
+        name: `${item[0]} ${item[1]}`,
+        shortName: item[1],
+        color: item[2],
+        hex: item[2],
+        td: item[3],
+        type
+    };
+});
 
 let v3OwnedSpoolIds = new Set();
 let v3CustomSpools = [];
@@ -399,19 +419,35 @@ function applyActivePBRMaterialToMesh() {
     currentMesh.material.metalness = p.metalness;
     currentMesh.material.opacity = p.opacity;
     currentMesh.material.transparent = p.transparent;
+    // CRITICAL v5.0 FIX: Toggle GLSL per-slot PBR override so Silk / Matte / Metallic / Translucent presets ACTUALLY apply!
+    if (currentMesh.material.userData && currentMesh.material.userData.usePerSlotPbr) {
+        currentMesh.material.userData.usePerSlotPbr.value = (activePBRFinish === 'auto') ? 1.0 : 0.0;
+    }
     currentMesh.material.needsUpdate = true;
-    // Sync per-slot PBR vertex attribute buffer (Silk Gold beside Matte Charcoal!)
+    // Sync per-slot PBR vertex attribute buffer (Silk Gold beside Matte Charcoal in 'auto' mode!)
     if (typeof updatePerSlotPBRBuffer === 'function') updatePerSlotPBRBuffer();
+    if (multiCopyGroup) {
+        multiCopyGroup.traverse(o => {
+            if (o.isMesh && o.material) {
+                o.material.roughness = p.roughness;
+                o.material.metalness = p.metalness;
+                o.material.needsUpdate = true;
+            }
+        });
+    }
+    if (typeof window.requestRender === 'function') window.requestRender();
 }
 
-function setActivePBRFinish(mode) {
+function setActivePBRFinish(mode, silent = false) {
     activePBRFinish = mode || 'auto';
     const sel = document.getElementById('select-pbr-finish');
     if (sel) sel.value = activePBRFinish;
     applyActivePBRMaterialToMesh();
-    showToast(_v3IsFr()
-        ? `✨ Finition PBR : ${activePBRFinish.toUpperCase()}`
-        : `✨ PBR Filament Finish: ${activePBRFinish.toUpperCase()}`);
+    if (!silent) {
+        showToast(_v3IsFr()
+            ? `✨ Finition PBR : ${activePBRFinish.toUpperCase()}`
+            : `✨ PBR Filament Finish: ${activePBRFinish.toUpperCase()}`);
+    }
 }
 
 let _spoolRackLimit = 120;
@@ -587,6 +623,28 @@ function importSpoolRackFile(e) {
         try {
             const raw = String(ev.target.result || '').trim();
             let count = 0;
+            const existingKeys = new Set(v3CustomSpools.map(s => `${s.brand.toLowerCase()}|${s.shortName.toLowerCase()}|${s.hex.toLowerCase()}`));
+            const addUnique = (brand, shortName, hex, td, type) => {
+                const cleanHex = hex.toUpperCase();
+                const key = `${brand.toLowerCase()}|${shortName.toLowerCase()}|${cleanHex.toLowerCase()}`;
+                if (existingKeys.has(key)) return;
+                existingKeys.add(key);
+                const entry = {
+                    id: `custom_${Date.now()}_${count}_${Math.random().toString(36).slice(2, 5)}`,
+                    brand,
+                    name: `${brand} ${shortName}`,
+                    shortName,
+                    color: cleanHex,
+                    hex: cleanHex,
+                    td: parseFloat(td) || 2.0,
+                    type: String(type || 'PLA Basic'),
+                    isCustom: true
+                };
+                v3CustomSpools.unshift(entry);
+                v3OwnedSpoolIds.add(entry.id);
+                count++;
+            };
+
             if (raw.startsWith('{') || raw.startsWith('[')) {
                 const obj = JSON.parse(raw);
                 const list = obj.filament_set || obj.filaments || obj.ownedSpools || obj.spools || (Array.isArray(obj) ? obj : []);
@@ -597,50 +655,47 @@ function importSpoolRackFile(e) {
                     if (!hex || !/^#[0-9a-f]{6}$/i.test(hex)) return;
                     const brand = String(item.Brand || item.brand || 'Imported').slice(0, 32);
                     const shortName = String(item.shortName || item.Name || item.name || `Spool ${idx + 1}`).slice(0, 40);
-                    const entry = {
-                        id: `custom_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
-                        brand,
-                        name: `${brand} ${shortName}`,
-                        shortName,
-                        color: hex,
-                        hex,
-                        td: parseFloat(item.td || item.Transmissivity) || 2.0,
-                        type: String(item.type || 'PLA Basic'),
-                        isCustom: true
-                    };
-                    v3CustomSpools.unshift(entry);
-                    v3OwnedSpoolIds.add(entry.id);
-                    count++;
+                    // Also re-star matching catalog spools cleanly without duplicating them into customSpools!
+                    const catMatch = V3_COMMERCIAL_CATALOG.find(c => c.id === item.id || (c.brand.toLowerCase() === brand.toLowerCase() && c.shortName.toLowerCase() === shortName.toLowerCase()));
+                    if (catMatch) {
+                        v3OwnedSpoolIds.add(catMatch.id);
+                        count++;
+                        return;
+                    }
+                    addUnique(brand, shortName, hex, item.td || item.Transmissivity, item.type);
                 });
             } else {
                 raw.split(/\r?\n/).forEach((line, idx) => {
-                    if (idx === 0 && /brand|name|hex/i.test(line)) return;
+                    if (!line.trim()) return;
+                    if (idx === 0 && /brand|name|hex|color/i.test(line)) return;
                     const cols = line.split(/[;,]/).map(c => c.trim().replace(/^"|"$/g, ''));
-                    if (cols.length < 3) return;
-                    const [brand, shortName, rawHex] = cols.length >= 4 ? cols : ['Imported', cols[0], cols[1]];
-                    let hex = rawHex.startsWith('#') ? rawHex : ('#' + rawHex);
-                    if (!/^#[0-9a-f]{6}$/i.test(hex)) return;
-                    const entry = {
-                        id: `custom_${Date.now()}_${idx}`,
-                        brand,
-                        name: `${brand} ${shortName}`,
-                        shortName,
-                        color: hex,
-                        hex,
-                        td: 2.0,
-                        type: 'PLA Basic',
-                        isCustom: true
-                    };
-                    v3CustomSpools.unshift(entry);
-                    v3OwnedSpoolIds.add(entry.id);
-                    count++;
+                    if (cols.length < 2) return;
+                    // Auto-detect hex column so 2-col (Name,#HEX), 3-col (Brand,Name,#HEX), & 4-col (Brand,Name,#HEX,TD) ALL work!
+                    const hexIdx = cols.findIndex(c => /^#?[0-9a-f]{6}$/i.test(c));
+                    if (hexIdx < 0) return;
+                    const rawHex = cols[hexIdx];
+                    const hex = rawHex.startsWith('#') ? rawHex : ('#' + rawHex);
+                    let brand = 'Imported', shortName = `Spool ${idx + 1}`, td = 2.0, type = 'PLA Basic';
+                    if (hexIdx === 2) {
+                        brand = cols[0] || 'Imported';
+                        shortName = cols[1] || shortName;
+                        if (cols[3]) td = parseFloat(cols[3]) || 2.0;
+                        if (cols[4]) type = cols[4];
+                    } else if (hexIdx === 1) {
+                        shortName = cols[0] || shortName;
+                        if (cols[2]) td = parseFloat(cols[2]) || 2.0;
+                    } else {
+                        brand = cols[0] || 'Imported';
+                        shortName = cols[1] || shortName;
+                    }
+                    addUnique(brand.slice(0, 32), shortName.slice(0, 40), hex, td, type);
                 });
             }
             saveV3SpoolRack();
             renderSpoolRackList();
             showToast(_v3IsFr()
-                ? `✅ ${count} bobines importées dans My Spool Rack !`
-                : `✅ Imported ${count} spools into My Spool Rack!`);
+                ? `✅ ${count} bobine(s) importée(s) dans My Spool Rack !`
+                : `✅ Imported ${count} spool(s) into My Spool Rack!`);
         } catch (err) {
             console.error(err);
             showToast(_v3IsFr() ? 'Format .hfp/JSON/CSV invalide.' : 'Invalid .hfp / JSON / CSV file.');
@@ -665,6 +720,8 @@ function matchModelToOwnedSpools() {
     });
 
     const usedOwned = new Set();
+    // Strong duplicate penalty (12000 in ΔE² space) guarantees unique owned spools are assigned whenever enough exist!
+    const dupPenalty = owned.length >= filamentSlots.length ? 12000 : 1200;
     for (let i = 0; i < filamentSlots.length; i++) {
         const rgb = typeof hexToRgb === 'function' ? hexToRgb(filamentSlots[i].color) : { r: 255, g: 255, b: 255 };
         const lab = typeof srgb01ToLab === 'function' ? srgb01ToLab(rgb.r / 255, rgb.g / 255, rgb.b / 255) : [50, 0, 0];
@@ -673,7 +730,7 @@ function matchModelToOwnedSpools() {
         for (let k = 0; k < ownedLabs.length; k++) {
             const cand = ownedLabs[k];
             const d = (lab[0] - cand.lab[0]) ** 2 + (lab[1] - cand.lab[1]) ** 2 + (lab[2] - cand.lab[2]) ** 2;
-            const penalty = usedOwned.has(cand.spool.id) ? 140 : 0;
+            const penalty = usedOwned.has(cand.spool.id) ? dupPenalty : 0;
             if (d + penalty < bestD) {
                 bestD = d + penalty;
                 best = cand.spool;
@@ -690,6 +747,7 @@ function matchModelToOwnedSpools() {
         }
     }
 
+    flushMatrixMap = new Map();
     if (typeof refreshSlotRgbFloats === 'function') refreshSlotRgbFloats();
     if (typeof renderFilamentGrid === 'function') renderFilamentGrid();
     if (typeof updateMeshVisualColors === 'function') updateMeshVisualColors();
@@ -743,23 +801,31 @@ function computeDefaultFlushMm3(fromSlot, toSlot) {
     return Math.max(80, Math.min(850, Math.round(base / 10) * 10));
 }
 
-function getFlushVolumeMm3(fromSlot, toSlot) {
+function getFlushBaseVolumeMm3(fromSlot, toSlot) {
     if (fromSlot === toSlot) return 0;
     const key = `${fromSlot}_${toSlot}`;
     const hasCustom = (flushMatrixMap instanceof Map) ? flushMatrixMap.has(key) : (flushMatrixMap && flushMatrixMap[key] !== undefined);
-    const raw = hasCustom
+    return hasCustom
         ? ((flushMatrixMap instanceof Map) ? flushMatrixMap.get(key) : flushMatrixMap[key])
         : computeDefaultFlushMm3(fromSlot, toSlot);
+}
+
+function getFlushVolumeMm3(fromSlot, toSlot) {
+    if (fromSlot === toSlot) return 0;
+    const raw = getFlushBaseVolumeMm3(fromSlot, toSlot);
     const infillFactor = flushIntoInfill ? 0.65 : 1.0;
     return Math.round(raw * flushMultiplier * infillFactor);
 }
 
-function getBambuFlushMatrixFlatArray(slotCount) {
+// When unscaledBase === true (used by 3MF slicer export), export RAW unscaled mm³ base values so
+// Bambu Studio / OrcaSlicer apply flush_multiplier & flush_into_infill ONCE (no double-scaling!)
+function getBambuFlushMatrixFlatArray(slotCount, unscaledBase = false) {
     const n = Math.max(2, slotCount || filamentSlots.length);
     const flat = [];
     for (let r = 0; r < n; r++) {
         for (let c = 0; c < n; c++) {
-            flat.push(String(r === c ? 0 : getFlushVolumeMm3(r, c)));
+            const val = (r === c) ? 0 : (unscaledBase ? Math.round(getFlushBaseVolumeMm3(r, c)) : getFlushVolumeMm3(r, c));
+            flat.push(String(Math.max(0, Math.min(999, val))));
         }
     }
     return flat;
@@ -772,6 +838,12 @@ function getFlushSettingsForSlicer() {
 function openFlushMatrixModal() {
     const modal = document.getElementById('flush-matrix-modal');
     if (!modal) return;
+    const sl = document.getElementById('flush-multiplier-slider');
+    if (sl) sl.value = flushMultiplier;
+    const lbl = document.getElementById('val-flush-mult');
+    if (lbl) lbl.textContent = `${flushMultiplier.toFixed(2)}×`;
+    const chk = document.getElementById('flush-into-infill-check');
+    if (chk) chk.checked = !!flushIntoInfill;
     renderFlushMatrixTable();
     modal.classList.add('open');
     if (typeof refreshIcons === 'function') refreshIcons();
@@ -790,29 +862,39 @@ function autoCalculateBambuFlushMatrix() {
     showToast(_v3IsFr() ? 'Matrice de purge Bambu (TD physique) recalculée !' : 'TD-aware Bambu Flush Matrix auto-calculated!');
 }
 
-function setFlushMultiplier(val) {
-    flushMultiplier = Math.max(0.4, Math.min(1.5, parseFloat(val) || 1.0));
+function setFlushMultiplier(val, silent = false) {
+    flushMultiplier = Math.max(0.4, Math.min(1.8, parseFloat(val) || 1.0));
+    const sl = document.getElementById('flush-multiplier-slider');
+    if (sl) sl.value = flushMultiplier;
     const lbl = document.getElementById('val-flush-mult');
     if (lbl) lbl.textContent = `${flushMultiplier.toFixed(2)}×`;
-    renderFlushMatrixTable();
-    if (typeof updateStats === 'function') updateStats();
+    if (!silent) {
+        renderFlushMatrixTable();
+        if (typeof updateStats === 'function') updateStats();
+    }
 }
 
-function toggleFlushIntoInfill(checked) {
+function toggleFlushIntoInfill(checked, silent = false) {
     flushIntoInfill = !!checked;
-    renderFlushMatrixTable();
-    if (typeof updateStats === 'function') updateStats();
+    const chk = document.getElementById('flush-into-infill-check');
+    if (chk) chk.checked = flushIntoInfill;
+    if (!silent) {
+        renderFlushMatrixTable();
+        if (typeof updateStats === 'function') updateStats();
+    }
 }
 
 function updateFlushMatrixCell(fromSlot, toSlot, rawVal) {
     if (!(flushMatrixMap instanceof Map)) flushMatrixMap = new Map(Object.entries(flushMatrixMap || {}));
     const mm3 = Math.max(0, Math.min(999, parseInt(rawVal, 10) || 0));
-    const base = Math.min(999, Math.round(mm3 / Math.max(0.1, flushMultiplier * (flushIntoInfill ? 0.65 : 1.0))));
+    const effFactor = Math.max(0.15, flushMultiplier * (flushIntoInfill ? 0.65 : 1.0));
+    const base = Math.min(2000, Math.round(mm3 / effFactor));
     flushMatrixMap.set(`${fromSlot}_${toSlot}`, base);
     if (typeof updateStats === 'function') updateStats();
     const sumEl = document.getElementById('flush-matrix-summary');
     if (sumEl && typeof analyzePrintForAxis === 'function') {
-        const rep = analyzePrintForAxis(0, 1, 0, 0.2);
+        const layerH = parseFloat(document.getElementById('purge-layer-height')?.value || '0.2') || 0.2;
+        const rep = analyzePrintForAxis(0, 1, 0, layerH);
         if (rep) {
             sumEl.textContent = _v3IsFr()
                 ? `Purge estimée : ${rep.purgeGrams}g + Tour ${rep.primeTowerGrams || 0}g (${rep.totalSwaps} changements AMS)`
@@ -825,15 +907,20 @@ function optimizeSlotOrderLightToDark() {
     if (!Array.isArray(filamentSlots) || filamentSlots.length < 2 || !triangleColors) return;
     const order = filamentSlots.map((s, idx) => ({ idx, slot: s, lum: typeof getSlotLum === 'function' ? getSlotLum(idx) : 0.5 }));
     order.sort((a, b) => b.lum - a.lum);
-    const oldToNew = new Int32Array(filamentSlots.length);
+    const oldToNew = new Array(filamentSlots.length);
     order.forEach((o, newIdx) => { oldToNew[o.idx] = newIdx; });
 
     filamentSlots = order.map((o, newIdx) => ({ ...o.slot, id: newIdx + 1 }));
     for (let f = 0; f < triangleColors.length; f++) {
         triangleColors[f] = oldToNew[triangleColors[f]] ?? 0;
     }
-    if (flushMatrixMap instanceof Map) flushMatrixMap.clear();
-    else flushMatrixMap = new Map();
+    if (typeof _permuteFlushMatrix === 'function') {
+        _permuteFlushMatrix(oldToNew);
+    } else if (flushMatrixMap instanceof Map) {
+        flushMatrixMap.clear();
+    } else {
+        flushMatrixMap = new Map();
+    }
     activeSlotIndex = oldToNew[activeSlotIndex] ?? 0;
     if (typeof soloSlotIndex === 'number' && soloSlotIndex >= 0) {
         soloSlotIndex = oldToNew[soloSlotIndex] ?? -1;
@@ -841,6 +928,8 @@ function optimizeSlotOrderLightToDark() {
     if (typeof refreshSlotRgbFloats === 'function') refreshSlotRgbFloats();
     if (typeof renderFilamentGrid === 'function') renderFilamentGrid();
     if (typeof updateMeshVisualColors === 'function') updateMeshVisualColors();
+    if (typeof updatePerSlotPBRBuffer === 'function') updatePerSlotPBRBuffer();
+    if (typeof updateContextToolbar === 'function') updateContextToolbar();
     if (typeof commitHistory === 'function') commitHistory(false);
     renderFlushMatrixTable();
     showToast(_v3IsFr()
@@ -905,16 +994,19 @@ function getActivePrintBedDims() {
     return PRINT_BED_PRESETS[activePrintBedId] || PRINT_BED_PRESETS.bambu_x1c;
 }
 
-function setPrintBedPreset(presetId) {
+function setPrintBedPreset(presetId, silent = false) {
     if (!PRINT_BED_PRESETS[presetId]) return;
     activePrintBedId = presetId;
     const sel = document.getElementById('select-print-bed');
     if (sel) sel.value = presetId;
     updateVirtualPrintBedVisual();
     rebuildMultiCopyClones();
-    showToast(_v3IsFr()
-        ? `🖨️ Plateau : ${PRINT_BED_PRESETS[presetId].label}`
-        : `🖨️ Build Plate: ${PRINT_BED_PRESETS[presetId].label}`);
+    if (typeof window.requestRender === 'function') window.requestRender();
+    if (!silent) {
+        showToast(_v3IsFr()
+            ? `🖨️ Plateau : ${PRINT_BED_PRESETS[presetId].label}`
+            : `🖨️ Build Plate: ${PRINT_BED_PRESETS[presetId].label}`);
+    }
 }
 
 function getMultiCopyPlateOffsets() {
@@ -1060,7 +1152,7 @@ function fitModelToPrintBed() {
     }
 }
 
-function setMultiCopyCount(n) {
+function setMultiCopyCount(n, silent = false) {
     multiCopyCount = Math.max(1, Math.min(9, parseInt(n, 10) || 1));
     const lbl = document.getElementById('val-multicopy-count');
     if (lbl) lbl.textContent = `${multiCopyCount}×`;
@@ -1069,8 +1161,10 @@ function setMultiCopyCount(n) {
     rebuildMultiCopyClones();
     updateVirtualPrintBedVisual();
     if (typeof analyzePrintForAxis === 'function') {
-        updateMultiCopySavingsUI(analyzePrintForAxis(0, 1, 0, 0.2));
+        const layerH = parseFloat(document.getElementById('purge-layer-height')?.value || '0.2') || 0.2;
+        updateMultiCopySavingsUI(analyzePrintForAxis(0, 1, 0, layerH));
     }
+    if (typeof window.requestRender === 'function') window.requestRender();
 }
 
 function rebuildMultiCopyClones() {
@@ -1081,20 +1175,25 @@ function rebuildMultiCopyClones() {
         scene.remove(multiCopyGroup);
         multiCopyGroup = null;
     }
-    if (multiCopyCount <= 1 || !currentMesh || !currentMesh.geometry || !scene) return;
+    if (multiCopyCount <= 1 || !currentMesh || !currentMesh.geometry || !scene) {
+        if (typeof window.requestRender === 'function') window.requestRender();
+        return;
+    }
 
     const offsets = getMultiCopyPlateOffsets();
-    // Sort offsets by distance from (0,0) so primary mesh stays visually centered on plate while clones radiate symmetrically!
+    // Place clones symmetrically around bed center while keeping primary editable currentMesh at (0,0,0)!
+    // Pick the offset closest to origin for primary mesh; shift clones relative to origin while clamping within bed!
     const sortedOff = offsets.slice().sort((a, b) => (a.x * a.x + a.y * a.y) - (b.x * b.x + b.y * b.y));
     const originOff = sortedOff[0] || { x: 0, y: 0 };
     multiCopyGroup = new THREE.Group();
     const activeClip = (currentMesh.material && currentMesh.material.clippingPlanes) ? currentMesh.material.clippingPlanes : null;
+    const pbr = getActivePBRParams();
     const ghostMat = new THREE.MeshStandardMaterial({
         vertexColors: true,
-        roughness: 0.45,
-        metalness: 0.08,
+        roughness: pbr.roughness,
+        metalness: pbr.metalness,
         transparent: true,
-        opacity: 0.55,
+        opacity: 0.56,
         side: THREE.DoubleSide,
         clippingPlanes: activeClip
     });
@@ -1105,6 +1204,7 @@ function rebuildMultiCopyClones() {
         multiCopyGroup.add(m);
     }
     scene.add(multiCopyGroup);
+    if (typeof window.requestRender === 'function') window.requestRender();
 }
 
 function updateMultiCopySavingsUI(analysis) {
@@ -1241,7 +1341,11 @@ function openSmartOrientModal() {
     if (typeof refreshIcons === 'function') refreshIcons();
 }
 
+let _smartOrientReqId = 0;
+
 function closeSmartOrientModal() {
+    _smartOrientReqId++;
+    if (typeof cancelSlicerWorkerJobs === 'function') cancelSlicerWorkerJobs();
     const modal = document.getElementById('smart-orient-modal');
     if (modal) modal.classList.remove('open');
 }
@@ -1252,10 +1356,18 @@ async function runSmart26AxisAutoOrient() {
     if (!listEl || !currentMesh || !currentMesh.geometry || !triangleColors) return;
     const layerH = parseFloat(document.getElementById('purge-layer-height')?.value || '0.2') || 0.2;
 
+    const myReqId = ++_smartOrientReqId;
+    const myGeoGen = (typeof currentGeoGen === 'number') ? currentGeoGen : 0;
+    if (typeof cancelSlicerWorkerJobs === 'function') cancelSlicerWorkerJobs();
+
     const current = analyzePrintForAxis(0, 1, 0, layerH);
     if (!current) return;
 
-    // Run off-thread inside Web Worker (zero UI freeze on high-poly models!), with clean sync fallback!
+    // Serialize Map -> plain Object so Web Worker customMatrix lookup works 100%!
+    const serializedMatrix = (typeof serializeFlushMatrixMap === 'function')
+        ? serializeFlushMatrixMap()
+        : (flushMatrixMap instanceof Map ? Object.fromEntries(flushMatrixMap.entries()) : (flushMatrixMap || {}));
+
     let ranked = null;
     if (typeof runSlicerWorkerTask === 'function') {
         if (summaryEl) {
@@ -1272,25 +1384,30 @@ async function runSmart26AxisAutoOrient() {
                 slotsMeta: filamentSlots.map((s, idx) => ({
                     idx, hex: s.color, type: s.type, td: _getSlotTD(idx)
                 })),
-                customMatrix: flushMatrixMap,
+                customMatrix: serializedMatrix,
                 flushMultiplier,
                 flushIntoInfill,
                 enablePrimeTower: true,
                 layerHeightMm: layerH,
                 isFr: _v3IsFr()
             }, (done, total) => {
+                if (myReqId !== _smartOrientReqId) return;
                 if (summaryEl) {
                     summaryEl.innerHTML = _v3IsFr()
                         ? `⏳ Analyse 26 axes en arrière-plan... <b>${done}/${total}</b>`
                         : `⏳ Evaluating 26 orientations off-thread... <b>${done}/${total}</b>`;
                 }
             });
+            if (myReqId !== _smartOrientReqId) return;
+            if (typeof currentGeoGen === 'number' && currentGeoGen !== myGeoGen) return;
             if (Array.isArray(workerRes) && workerRes.length > 0) ranked = workerRes;
         } catch (err) {
+            if (myReqId !== _smartOrientReqId) return;
             console.warn('Slicer Worker fallback to sync:', err);
         }
     }
 
+    if (myReqId !== _smartOrientReqId) return;
     if (!ranked) {
         ranked = _evaluate26Axes(layerH);
     }
@@ -1304,8 +1421,8 @@ async function runSmart26AxisAutoOrient() {
 
     if (summaryEl) {
         summaryEl.innerHTML = _v3IsFr()
-            ? `Actuel : <b>${current.totalSwaps} swaps (~${current.purgeGrams}g)</b> ➔ Meilleur (26 axes) : <b style="color:#34d399;">${best.swaps} swaps (~${best.purgeGrams}g)</b> • Économie : <b style="color:#fbbf24;">-${swapsSaved} swaps (-${gramsSaved}g)</b>`
-            : `Current: <b>${current.totalSwaps} swaps (~${current.purgeGrams}g)</b> ➔ Best (26-axis): <b style="color:#34d399;">${best.swaps} swaps (~${best.purgeGrams}g)</b> • Savings: <b style="color:#fbbf24;">-${swapsSaved} swaps (-${gramsSaved}g)</b>`;
+            ? `Actuel : <b>${current.totalSwaps} swaps (~${current.purgeGrams}g purge)</b> ➔ Meilleur (26 axes) : <b style="color:#34d399;">${best.swaps} swaps (~${best.purgeGrams}g)</b> • Économie : <b style="color:#fbbf24;">-${swapsSaved} swaps (-${gramsSaved}g)</b>`
+            : `Current: <b>${current.totalSwaps} swaps (~${current.purgeGrams}g flush)</b> ➔ Best (26-axis): <b style="color:#34d399;">${best.swaps} swaps (~${best.purgeGrams}g)</b> • Savings: <b style="color:#fbbf24;">-${swapsSaved} swaps (-${gramsSaved}g)</b>`;
     }
 
     listEl.innerHTML = lastSmartOrientCandidates.map((c, idx) => `
@@ -1339,28 +1456,44 @@ function applySmartOrientationByIndex(idx = 0) {
     const targetUp = new THREE.Vector3(0, 1, 0);
     const dot = fromDir.dot(targetUp);
     if (dot < 0.9999) {
+        const prevPreflight = activePreflightMode;
+        const prevHeatmap = (typeof isShowingPurgeHeatmap !== 'undefined' && isShowingPurgeHeatmap);
+        if (typeof _clearActiveOverlaysForPaint === 'function') _clearActiveOverlaysForPaint();
+
         const q = new THREE.Quaternion();
         if (dot < -0.9999) {
             q.setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI);
         } else {
             q.setFromUnitVectors(fromDir, targetUp);
         }
+        if (geom.index) geom.setIndex(null);
         geom.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(q));
         geom.computeVertexNormals();
         if (typeof alignGeometryToBed === 'function') alignGeometryToBed(geom);
+        geom.computeBoundingSphere();
         if (geom.disposeBoundsTree) geom.disposeBoundsTree();
         if (geom.computeBoundsTree) geom.computeBoundsTree();
         if (typeof currentGeoGen !== 'undefined') currentGeoGen++;
+        if (typeof aoScores !== 'undefined') aoScores = null;
+        if (typeof wallThicknessScores !== 'undefined') wallThicknessScores = null;
+        if (typeof capturedBatchHit !== 'undefined') capturedBatchHit = null;
+
         spatialGrid = new SpatialGrid(geom, 32);
         meshTopology = buildMeshTopology(geom);
         precomputeGeometryMetrics(geom);
         if (typeof updateShadowCameraForMesh === 'function') updateShadowCameraForMesh(geom);
+        if (typeof markShadowMapDirty === 'function') markShadowMapDirty();
+        if (typeof updateLayerScrubberBounds === 'function') updateLayerScrubberBounds();
         updateVirtualPrintBedVisual();
         rebuildMultiCopyClones();
         if (typeof updateMirrorPlaneHelper === 'function') updateMirrorPlaneHelper();
+        if (typeof updateMeshVisualColors === 'function') updateMeshVisualColors();
         if (typeof updateStats === 'function') updateStats();
         if (typeof resetCamera === 'function') resetCamera();
+        if (prevHeatmap && typeof togglePurgeHeatmap === 'function') togglePurgeHeatmap(true);
+        else if (prevPreflight && prevPreflight !== 'none') setPreflightMode(prevPreflight, true);
         if (typeof commitHistory === 'function') commitHistory(true);
+        if (typeof window.requestRender === 'function') window.requestRender();
     }
     closeSmartOrientModal();
     showToast(_v3IsFr()
@@ -1369,10 +1502,12 @@ function applySmartOrientationByIndex(idx = 0) {
 }
 
 // =========================================================================
-// #6 3D PRINTABILITY PREFLIGHT INSPECTOR (OVERHANGS / <0.4mm SPECKLES / FLOATING)
+// #6 3D PRINTABILITY PREFLIGHT INSPECTOR v5.0
+// Overhangs • <0.4mm Speckles + Detail Widener • Floating Shells • 🔬 TD Color-Bleed X-Ray!
 // =========================================================================
-let activePreflightMode = 'none'; // 'none' | 'overhang' | 'speckle' | 'floating'
+let activePreflightMode = 'none'; // 'none' | 'overhang' | 'speckle' | 'floating' | 'bleed'
 let preflightSubNozzleIslands = [];
+let preflightBleedFaces = [];
 
 function setPreflightMode(mode, silent = false) {
     const next = (mode === activePreflightMode && mode !== 'none') ? 'none' : (mode || 'none');
@@ -1383,13 +1518,18 @@ function setPreflightMode(mode, silent = false) {
     });
     const banner = document.getElementById('preflight-status-box');
     const cleanBtn = document.getElementById('btn-preflight-clean-speckles');
+    const thickenBtn = document.getElementById('btn-preflight-thicken-lines');
+    const bleedFixBtn = document.getElementById('btn-preflight-fix-bleed');
     if (cleanBtn) cleanBtn.style.display = 'none';
+    if (thickenBtn) thickenBtn.style.display = 'none';
+    if (bleedFixBtn) bleedFixBtn.style.display = 'none';
 
     if (!currentMesh || !currentMesh.geometry || !triangleColors) return;
 
     if (activePreflightMode === 'none') {
         if (banner) banner.style.display = 'none';
         if (!silent && typeof updateMeshVisualColors === 'function') updateMeshVisualColors();
+        if (typeof window.requestRender === 'function') window.requestRender();
         return;
     }
 
@@ -1404,6 +1544,7 @@ function setPreflightMode(mode, silent = false) {
     const minY = geom.boundingBox.min.y;
     const pos = geom.attributes.position.array;
     const colAttr = geom.attributes.color;
+    if (!colAttr) return;
     const triCount = (pos.length / 9) | 0;
     if (!meshTopology || meshTopology.faceCount !== triCount) {
         meshTopology = buildMeshTopology(geom);
@@ -1421,39 +1562,47 @@ function setPreflightMode(mode, silent = false) {
 
     if (activePreflightMode === 'overhang') {
         let warnCnt = 0, critCnt = 0;
-        // Overhang angle alpha from vertical axis = arcsin(-ny) for downward-facing normals
+        let totalArea = 0, critArea = 0;
         const sin45 = Math.sin((45 * Math.PI) / 180);
         const sin55 = Math.sin((55 * Math.PI) / 180);
 
         for (let f = 0; f < triCount; f++) {
             const b = f * 9;
-            const minFaceY = Math.min(pos[b + 1], pos[b + 4], pos[b + 7]);
+            const ax = pos[b + 3] - pos[b], ay = pos[b + 4] - pos[b + 1], az = pos[b + 5] - pos[b + 2];
+            const bx = pos[b + 6] - pos[b], by = pos[b + 7] - pos[b + 1], bz = pos[b + 8] - pos[b + 2];
+            const area = 0.5 * Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx);
+            totalArea += area;
+
+            // FIXED: Only faces whose ENTIRE triangle lies on the bed (maxY <= minY + 0.45) are flat bed contact!
+            const maxFaceY = Math.max(pos[b + 1], pos[b + 4], pos[b + 7]);
             const ny = fn[f * 3 + 1];
-            if (minFaceY <= minY + 0.45) {
-                paintFace(f, 0.08, 0.72, 0.50); // Flat bed contact = safe emerald
+            if (maxFaceY <= minY + 0.45) {
+                paintFace(f, 0.08, 0.72, 0.50);
             } else if (-ny >= sin55) {
-                paintFace(f, 0.94, 0.25, 0.25); // >55° critical overhang = red
+                paintFace(f, 0.94, 0.25, 0.25);
                 critCnt++;
+                critArea += area;
             } else if (-ny >= sin45) {
-                paintFace(f, 0.96, 0.62, 0.07); // 45–55° caution = amber
+                paintFace(f, 0.96, 0.62, 0.07);
                 warnCnt++;
             } else {
-                paintFace(f, 0.16, 0.56, 0.48); // Safe printable angle
+                paintFace(f, 0.16, 0.56, 0.48);
             }
         }
         colAttr.needsUpdate = true;
+        const critPct = totalArea > 1e-4 ? ((critArea / totalArea) * 100).toFixed(1) : '0.0';
         if (banner) {
             banner.style.display = 'block';
             banner.innerHTML = _v3IsFr()
-                ? `⚠️ <b>Porte-à-faux :</b> <span style="color:#f87171;">${critCnt} faces >55°</span> • <span style="color:#fbbf24;">${warnCnt} faces 45–55°</span>`
-                : `⚠️ <b>Overhangs:</b> <span style="color:#f87171;">${critCnt} faces >55°</span> • <span style="color:#fbbf24;">${warnCnt} faces 45–55°</span>`;
+                ? `⚠️ <b>Porte-à-faux :</b> <span style="color:#f87171;">${critCnt} faces >55° (${critPct}% surface)</span> • <span style="color:#fbbf24;">${warnCnt} faces 45–55°</span>`
+                : `⚠️ <b>Overhangs:</b> <span style="color:#f87171;">${critCnt} faces >55° (${critPct}% area)</span> • <span style="color:#fbbf24;">${warnCnt} faces 45–55°</span>`;
         }
     } else if (activePreflightMode === 'speckle') {
         const visited = new Uint8Array(triCount);
         const q = new Int32Array(triCount);
         preflightSubNozzleIslands = [];
         const speckleFlag = new Uint8Array(triCount);
-        const nozzleThreshMm = 0.48; // Anything < 0.48mm across cannot be cleanly extruded with 0.4mm nozzle
+        const nozzleThreshMm = 0.48;
 
         for (let start = 0; start < triCount; start++) {
             if (visited[start]) continue;
@@ -1464,11 +1613,15 @@ function setPreflightMode(mode, silent = false) {
             const tris = [];
             const borderVotes = new Map();
             let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+            let islandArea = 0;
 
             while (head < tail) {
                 const f = q[head++];
                 tris.push(f);
                 const p = f * 9;
+                const ax = pos[p + 3] - pos[p], ay = pos[p + 4] - pos[p + 1], az = pos[p + 5] - pos[p + 2];
+                const bx = pos[p + 6] - pos[p], by = pos[p + 7] - pos[p + 1], bz = pos[p + 8] - pos[p + 2];
+                islandArea += 0.5 * Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx);
                 for (let k = 0; k < 3; k++) {
                     const vx = pos[p + k * 3], vy = pos[p + k * 3 + 1], vz = pos[p + k * 3 + 2];
                     if (vx < x0) x0 = vx; if (vx > x1) x1 = vx;
@@ -1488,17 +1641,19 @@ function setPreflightMode(mode, silent = false) {
 
             if (borderVotes.size === 0) continue;
             const diag = Math.hypot(x1 - x0, y1 - y0, z1 - z0);
-            if (diag < nozzleThreshMm || (tris.length <= 3 && diag < 1.1)) {
+            // Also detect razor-thin painted stripes whose effective width (area / length) < 0.40mm nozzle!
+            const effWidth = diag > 1e-4 ? (islandArea / diag) : 0;
+            if (diag < nozzleThreshMm || (tris.length <= 3 && diag < 1.1) || (effWidth < 0.36 && islandArea < 4.5)) {
                 let domSlot = slot, bestV = -1;
                 borderVotes.forEach((cnt, s) => { if (cnt > bestV) { bestV = cnt; domSlot = s; } });
-                preflightSubNozzleIslands.push({ tris, domSlot });
+                preflightSubNozzleIslands.push({ tris, slot, domSlot, area: islandArea });
                 for (let i = 0; i < tris.length; i++) speckleFlag[tris[i]] = 1;
             }
         }
 
         for (let f = 0; f < triCount; f++) {
             if (speckleFlag[f]) {
-                paintFace(f, 0.96, 0.12, 0.78); // Neon Magenta highlight!
+                paintFace(f, 0.96, 0.12, 0.78);
             } else {
                 const rgb = slotRgbFloats[triangleColors[f]] || [0.5, 0.5, 0.5];
                 paintFace(f, rgb[0] * 0.38, rgb[1] * 0.38, rgb[2] * 0.38);
@@ -1506,15 +1661,77 @@ function setPreflightMode(mode, silent = false) {
         }
         colAttr.needsUpdate = true;
         if (cleanBtn) cleanBtn.style.display = preflightSubNozzleIslands.length > 0 ? 'flex' : 'none';
+        if (thickenBtn) thickenBtn.style.display = preflightSubNozzleIslands.length > 0 ? 'flex' : 'none';
         if (banner) {
             banner.style.display = 'block';
             banner.innerHTML = preflightSubNozzleIslands.length > 0
                 ? (_v3IsFr()
-                    ? `🔍 <b style="color:#f472b6;">${preflightSubNozzleIslands.length} micro-points &lt;0.4mm</b> détectés (trop fins pour buse 0.4mm).`
-                    : `🔍 <b style="color:#f472b6;">${preflightSubNozzleIslands.length} sub-nozzle speckles (&lt;0.4mm)</b> detected.`)
+                    ? `🔍 <b style="color:#f472b6;">${preflightSubNozzleIslands.length} détails/points &lt;0.4mm</b> — nettoyez-les OU épaississez-les à 0.45mm !`
+                    : `🔍 <b style="color:#f472b6;">${preflightSubNozzleIslands.length} sub-nozzle details (&lt;0.4mm)</b> — clean OR widen to 0.45mm!`)
                 : (_v3IsFr()
-                    ? `✅ <span style="color:#34d399;">Aucun micro-point &lt;0.4mm — prêt pour buse 0.4mm !</span>`
+                    ? `✅ <span style="color:#34d399;">Aucun micro-détail &lt;0.4mm — prêt pour buse 0.4mm !</span>`
                     : `✅ <span style="color:#34d399;">Zero sub-nozzle speckles — 0.4mm nozzle clean!</span>`);
+        }
+    } else if (activePreflightMode === 'bleed') {
+        // 🔬 WORLD-FIRST PHYSICAL TD COLOR-BLEED & THIN-WALL X-RAY PREFLIGHT
+        // Beer-Lambert optical bleed check: translucent light filaments over dark/thin walls!
+        if ((!wallThicknessScores || wallThicknessScores.length !== triCount) && typeof computeFastBVHAmbientOcclusion === 'function') {
+            computeFastBVHAmbientOcclusion(6);
+        }
+        preflightBleedFaces = [];
+        let highRisk = 0, medRisk = 0;
+        const fcArr = meshTopology.faceCenters;
+
+        // Precompute luminance & TD per slot
+        const slotLums = filamentSlots.map((_, s) => (typeof getSlotLuminance01 === 'function') ? getSlotLuminance01(s) : 0.5);
+        const slotTds = filamentSlots.map((_, s) => _getSlotTD(s));
+
+        for (let f = 0; f < triCount; f++) {
+            const s = triangleColors[f] || 0;
+            const lum = slotLums[s] ?? 0.5;
+            const td = slotTds[s] ?? 2.5;
+            const wallMm = (wallThicknessScores && f < wallThicknessScores.length && wallThicknessScores[f] < 900)
+                ? wallThicknessScores[f] : 4.0;
+
+            // Check if any adjacent neighbor or nearby wall has a much darker filament that can bleed through
+            let darkContrast = 0;
+            const nbs = adj[f];
+            for (let k = 0; k < nbs.length; k++) {
+                const nbS = triangleColors[nbs[k]] || 0;
+                if (nbS !== s) {
+                    const diff = lum - (slotLums[nbS] ?? 0.5);
+                    if (diff > darkContrast) darkContrast = diff;
+                }
+            }
+            // Beer-Lambert light transmission through wall thickness: T = exp(-wallMm / td)
+            const trans = Math.exp(-wallMm / Math.max(0.35, td));
+            const isLightTranslucent = (lum > 0.52 && td >= 2.8) || td >= 5.5;
+            const bleedScore = isLightTranslucent ? trans * (0.68 + darkContrast * 1.15) : (trans * darkContrast * 0.85);
+
+            if (bleedScore >= 0.52 && wallMm < td * 0.78) {
+                paintFace(f, 0.96, 0.24, 0.14); // High TD bleed risk: red-orange!
+                highRisk++;
+                preflightBleedFaces.push(f);
+            } else if (bleedScore >= 0.34 && wallMm < td * 0.98) {
+                paintFace(f, 0.98, 0.72, 0.12); // Moderate translucent glow: amber
+                medRisk++;
+                preflightBleedFaces.push(f);
+            } else {
+                const rgb = slotRgbFloats[s] || [0.5, 0.5, 0.5];
+                paintFace(f, 0.08 + rgb[0] * 0.25, 0.42 + rgb[1] * 0.28, 0.35 + rgb[2] * 0.25);
+            }
+        }
+        colAttr.needsUpdate = true;
+        if (bleedFixBtn) bleedFixBtn.style.display = (highRisk > 0 || medRisk > 0) ? 'flex' : 'none';
+        if (banner) {
+            banner.style.display = 'block';
+            banner.innerHTML = (highRisk > 0 || medRisk > 0)
+                ? (_v3IsFr()
+                    ? `🔬 <b>Transparence TD :</b> <span style="color:#fb7185;">${highRisk} faces risque élevé</span> • <span style="color:#fbbf24;">${medRisk} translucides fines</span>`
+                    : `🔬 <b>TD Bleed X-Ray:</b> <span style="color:#fb7185;">${highRisk} high bleed-risk</span> • <span style="color:#fbbf24;">${medRisk} thin translucent</span>`)
+                : (_v3IsFr()
+                    ? `✅ <span style="color:#34d399;">Aucune bavure optique TD critique détectée !</span>`
+                    : `✅ <span style="color:#34d399;">Zero critical TD color-bleed thin walls detected!</span>`);
         }
     } else if (activePreflightMode === 'floating') {
         const visited = new Uint8Array(triCount);
@@ -1548,25 +1765,33 @@ function setPreflightMode(mode, silent = false) {
             shells.push({ tris, x0, x1, y0, y1, z0, z1, grounded: y0 <= minY + 0.65 });
         }
 
-        // Propagate groundedness to multi-shell sub-parts that intersect/touch a grounded shell
-        // (prevents false positives on valid multi-body CAD / Boolean assemblies & embossed logos!)
-        const tol = 0.25;
+        // Propagate groundedness using actual triangle-centroid proximity (eliminates false positives on arches/overhangs!)
+        const fcArr = meshTopology.faceCenters;
+        const shellContactTolSq = 1.8 * 1.8;
+        const shellsTouch = (a, b) => {
+            if (a.x0 - 1.8 > b.x1 || a.x1 + 1.8 < b.x0 || a.y0 - 1.8 > b.y1 || a.y1 + 1.8 < b.y0 || a.z0 - 1.8 > b.z1 || a.z1 + 1.8 < b.z0) return false;
+            const stepA = Math.max(1, Math.floor(a.tris.length / 80));
+            const stepB = Math.max(1, Math.floor(b.tris.length / 80));
+            for (let ia = 0; ia < a.tris.length; ia += stepA) {
+                const fa = a.tris[ia] * 3;
+                const ax = fcArr[fa], ay = fcArr[fa + 1], az = fcArr[fa + 2];
+                for (let ib = 0; ib < b.tris.length; ib += stepB) {
+                    const fb = b.tris[ib] * 3;
+                    const dSq = (ax - fcArr[fb]) ** 2 + (ay - fcArr[fb + 1]) ** 2 + (az - fcArr[fb + 2]) ** 2;
+                    if (dSq <= shellContactTolSq) return true;
+                }
+            }
+            return false;
+        };
+
         const gQueue = [];
-        for (let i = 0; i < shells.length; i++) {
-            if (shells[i].grounded) gQueue.push(i);
-        }
+        for (let i = 0; i < shells.length; i++) if (shells[i].grounded) gQueue.push(i);
         let gHead = 0;
         while (gHead < gQueue.length) {
             const a = shells[gQueue[gHead++]];
             for (let j = 0; j < shells.length; j++) {
-                const b = shells[j];
-                if (b.grounded) continue;
-                const overlap =
-                    (a.x0 - tol <= b.x1 && a.x1 + tol >= b.x0) &&
-                    (a.y0 - tol <= b.y1 && a.y1 + tol >= b.y0) &&
-                    (a.z0 - tol <= b.z1 && a.z1 + tol >= b.z0);
-                if (overlap) {
-                    b.grounded = true;
+                if (!shells[j].grounded && shellsTouch(a, shells[j])) {
+                    shells[j].grounded = true;
                     gQueue.push(j);
                 }
             }
@@ -1595,18 +1820,46 @@ function setPreflightMode(mode, silent = false) {
                     : `✅ <span style="color:#34d399;">${shellCount} shell(s) — 100% grounded / anchored!</span>`);
         }
     }
+    if (typeof window.requestRender === 'function') window.requestRender();
 }
 
 function autoCleanSubNozzleSpeckles() {
     if (!preflightSubNozzleIslands.length || !triangleColors) return;
+    // Sort smallest islands first & re-evaluate neighbor majority cleanly (prevents 2-island color ping-pong!)
+    const sorted = preflightSubNozzleIslands.slice().sort((a, b) => a.tris.length - b.tris.length);
+    const adj = meshTopology ? meshTopology.faceNeighbors : null;
     let fixedTris = 0;
-    preflightSubNozzleIslands.forEach(isl => {
-        for (let i = 0; i < isl.tris.length; i++) {
-            triangleColors[isl.tris[i]] = isl.domSlot;
-            fixedTris++;
+    let cleanedIslands = 0;
+
+    for (let idx = 0; idx < sorted.length; idx++) {
+        const isl = sorted[idx];
+        const votes = new Map();
+        if (adj) {
+            const inSet = new Set(isl.tris);
+            for (let i = 0; i < isl.tris.length; i++) {
+                const nbs = adj[isl.tris[i]];
+                for (let k = 0; k < nbs.length; k++) {
+                    if (!inSet.has(nbs[k])) {
+                        const s = triangleColors[nbs[k]];
+                        votes.set(s, (votes.get(s) || 0) + 1);
+                    }
+                }
+            }
         }
-    });
-    const cleanedIslands = preflightSubNozzleIslands.length;
+        let targetSlot = isl.domSlot;
+        let bestV = -1;
+        votes.forEach((cnt, s) => { if (cnt > bestV) { bestV = cnt; targetSlot = s; } });
+        let changed = false;
+        for (let i = 0; i < isl.tris.length; i++) {
+            const f = isl.tris[i];
+            if (typeof canPaintFace === 'function' && !canPaintFace(f)) continue;
+            triangleColors[f] = targetSlot;
+            fixedTris++;
+            changed = true;
+        }
+        if (changed) cleanedIslands++;
+    }
+
     preflightSubNozzleIslands = [];
     activePreflightMode = 'none';
     setPreflightMode('none');
@@ -1614,6 +1867,85 @@ function autoCleanSubNozzleSpeckles() {
     showToast(_v3IsFr()
         ? `✨ ${cleanedIslands} micro-points (${fixedTris} tris) nettoyés !`
         : `✨ Auto-cleaned ${cleanedIslands} sub-nozzle speckles (${fixedTris} tris)!`);
+}
+
+// 🎯 WORLD-FIRST NOZZLE-SAFE DETAIL WIDENER (Geodesic 0.45mm Morphological Dilation!)
+// Preserves fine eyes/stripes/emblems by expanding them to printable 0.45mm width instead of deleting them!
+function thickenSubNozzleDetails(targetRadiusMm = 0.45) {
+    if (!preflightSubNozzleIslands.length || !triangleColors || !spatialGrid) return;
+    const fcArr = meshTopology ? meshTopology.faceCenters : spatialGrid.faceCenters;
+    const fnArr = meshTopology ? meshTopology.faceNormals : null;
+    const dilatedPairs = [];
+
+    for (let idx = 0; idx < preflightSubNozzleIslands.length; idx++) {
+        const isl = preflightSubNozzleIslands[idx];
+        const slot = isl.slot;
+        for (let i = 0; i < isl.tris.length; i++) {
+            const f = isl.tris[i];
+            const f3 = f * 3;
+            const cx = fcArr[f3], cy = fcArr[f3 + 1], cz = fcArr[f3 + 2];
+            const nx = fnArr ? fnArr[f3] : 0, ny = fnArr ? fnArr[f3 + 1] : 1, nz = fnArr ? fnArr[f3 + 2] : 0;
+            spatialGrid.querySphere(cx, cy, cz, targetRadiusMm, (nb) => {
+                if (triangleColors[nb] === slot) return;
+                if (typeof canPaintFace === 'function' && !canPaintFace(nb)) return;
+                if (fnArr) {
+                    const n3 = nb * 3;
+                    const dot = nx * fnArr[n3] + ny * fnArr[n3 + 1] + nz * fnArr[n3 + 2];
+                    if (dot < 0.45) return; // Don't wrap across sharp 90° edges onto back walls!
+                }
+                dilatedPairs.push([nb, slot]);
+            });
+        }
+    }
+
+    let widenedFaces = 0;
+    for (let i = 0; i < dilatedPairs.length; i++) {
+        const [f, s] = dilatedPairs[i];
+        if (triangleColors[f] !== s) {
+            triangleColors[f] = s;
+            widenedFaces++;
+        }
+    }
+
+    const islandCount = preflightSubNozzleIslands.length;
+    preflightSubNozzleIslands = [];
+    activePreflightMode = 'none';
+    setPreflightMode('none');
+    if (widenedFaces > 0 && typeof commitHistory === 'function') commitHistory(false);
+    showToast(_v3IsFr()
+        ? `🎯 ${islandCount} détails fins élargis à ≥0.45mm (+${widenedFaces} faces imprimables) !`
+        : `🎯 Widened ${islandCount} fine details to ≥0.45mm (+${widenedFaces} printable faces)!`);
+}
+
+// 🔬 1-CLICK AUTO-PROTECT TD BLEED: switches high-TD bleed slots to lower-TD Matte finish or adjusts flush!
+function autoProtectTDBleed() {
+    if (!preflightBleedFaces.length || !triangleColors) return;
+    const affectedSlots = new Set();
+    for (let i = 0; i < preflightBleedFaces.length; i++) {
+        affectedSlots.add(triangleColors[preflightBleedFaces[i]]);
+    }
+    let adjusted = 0;
+    affectedSlots.forEach(sIdx => {
+        const s = filamentSlots[sIdx];
+        if (!s) return;
+        // Recommend Matte high-opacity variant (lower TD ~2.2mm vs glossy 5.5mm!)
+        if (!String(s.type || '').toLowerCase().includes('matte')) {
+            s.type = 'PLA Matte';
+            s.td = Math.min(s.td || 3.5, 2.2);
+            adjusted++;
+        }
+    });
+    // Also bump flush multiplier slightly (+15%) if < 1.15 to stop dark pigment bleed in nozzle
+    if (flushMultiplier < 1.15) setFlushMultiplier(1.15, true);
+    if (typeof renderFilamentGrid === 'function') renderFilamentGrid();
+    if (typeof updatePerSlotPBRBuffer === 'function') updatePerSlotPBRBuffer();
+    if (typeof commitHistory === 'function') commitHistory(false);
+    // Re-run bleed X-Ray so user sees immediate improvement!
+    activePreflightMode = 'none';
+    setPreflightMode('bleed');
+    showToast(_v3IsFr()
+        ? `🛡️ Protection TD appliquée : ${adjusted} bobine(s) passées en PLA Matte opaque + purge 1.15× !`
+        : `🛡️ TD Bleed Protection applied: ${adjusted} spool(s) switched to opaque PLA Matte + 1.15× flush!`);
 }
 
 // =========================================================================
@@ -1641,7 +1973,8 @@ function closeCostCalculatorModal() {
 function updateCostCalculatorUI(cachedAnalysis) {
     const outEl = document.getElementById('cost-calc-output');
     if (!outEl || !currentMesh || !currentMesh.geometry) return;
-    const analysis = cachedAnalysis || (typeof analyzePrintForAxis === 'function' ? analyzePrintForAxis(0, 1, 0, 0.2) : null);
+    const layerH = parseFloat(document.getElementById('purge-layer-height')?.value || '0.2') || 0.2;
+    const analysis = cachedAnalysis || (typeof analyzePrintForAxis === 'function' ? analyzePrintForAxis(0, 1, 0, layerH) : null);
     if (!analysis) return;
 
     const copies = Math.max(1, multiCopyCount || 1);
@@ -1652,13 +1985,15 @@ function updateCostCalculatorUI(cachedAnalysis) {
     const feePct = Math.max(0, Math.min(45, parseFloat(document.getElementById('cost-etsy-fee')?.value || '12') || 12));
     const marginMult = Math.max(1.2, parseFloat(document.getElementById('cost-markup')?.value || '3.0') || 3.0);
 
-    const primeTowerG = analysis.usedSlots.length > 1 ? Math.max(6, +(analysis.spanMm * 0.22).toFixed(1)) : 0;
+    const primeTowerG = (typeof analysis.primeTowerGrams === 'number')
+        ? analysis.primeTowerGrams
+        : (analysis.usedSlots.length > 1 ? Math.max(6, +(analysis.spanMm * 0.22).toFixed(1)) : 0);
     const totalPlateModelG = analysis.partGrams * copies;
     const totalPlateWasteG = analysis.purgeGrams + primeTowerG;
     const totalPlateG = totalPlateModelG + totalPlateWasteG;
     const gramsPerUnit = totalPlateG / copies;
 
-    const totalHours = ((analysis.partGrams * 1.8 * copies) + (analysis.totalSwaps * 1.35)) / 60;
+    const totalHours = ((analysis.partGrams * 1.8 * copies) + (analysis.totalSwaps * 1.35) + (primeTowerG * 0.6)) / 60;
     const filamentCostPerUnit = (gramsPerUnit / 1000) * kgPrice;
     const elecCostPerUnit = ((totalHours * (watts / 1000)) * kwhPrice) / copies;
     const unitProdCost = filamentCostPerUnit + elecCostPerUnit + packCost;
@@ -1724,6 +2059,25 @@ function copyCostQuote() {
 // Shows Layer-by-Layer Z Build + Glowing Active AMS Spool Bar + Z-Timeline + 360° Spin!
 // =========================================================================
 let isRecordingTimelapse = false;
+let _activeTimelapseCleanup = null;
+let _activeTimelapseRecorder = null;
+
+function cancelActiveTimelapseRecording() {
+    if (!isRecordingTimelapse) return;
+    isRecordingTimelapse = false;
+    try {
+        if (_activeTimelapseRecorder && _activeTimelapseRecorder.state !== 'inactive') {
+            _activeTimelapseRecorder.onstop = null;
+            _activeTimelapseRecorder.stop();
+        }
+    } catch (_) {}
+    _activeTimelapseRecorder = null;
+    if (typeof _activeTimelapseCleanup === 'function') {
+        const fn = _activeTimelapseCleanup;
+        _activeTimelapseCleanup = null;
+        fn();
+    }
+}
 
 function openTimelapseModal() {
     if (!currentMesh || !currentMesh.geometry || !triangleColors) {
@@ -1733,17 +2087,19 @@ function openTimelapseModal() {
     const modal = document.getElementById('timelapse-modal');
     if (!modal) return;
     const infoEl = document.getElementById('timelapse-preview-stats');
-    const analysis = typeof analyzePrintForAxis === 'function' ? analyzePrintForAxis(0, 1, 0, 0.2) : null;
+    const layerH = parseFloat(document.getElementById('purge-layer-height')?.value || '0.2') || 0.2;
+    const analysis = typeof analyzePrintForAxis === 'function' ? analyzePrintForAxis(0, 1, 0, layerH) : null;
     if (infoEl && analysis) {
         infoEl.innerHTML = _v3IsFr()
-            ? `<b>${analysis.layerCount} couches</b> • <b>${analysis.usedSlots.length} bobines AMS</b> • <b>${analysis.totalSwaps} changements</b> • Durée vidéo : <b>7.5s</b>`
-            : `<b>${analysis.layerCount} layers</b> • <b>${analysis.usedSlots.length} AMS spools</b> • <b>${analysis.totalSwaps} swaps</b> • Video duration: <b>7.5s</b>`;
+            ? `<b>${analysis.layerCount} couches</b> (${layerH}mm) • <b>${analysis.usedSlots.length} bobines AMS</b> • <b>${analysis.totalSwaps} changements</b> • Durée : <b>7.5s</b>`
+            : `<b>${analysis.layerCount} layers</b> (${layerH}mm) • <b>${analysis.usedSlots.length} AMS spools</b> • <b>${analysis.totalSwaps} swaps</b> • Duration: <b>7.5s</b>`;
     }
     modal.classList.add('open');
     if (typeof refreshIcons === 'function') refreshIcons();
 }
 
 function closeTimelapseModal() {
+    cancelActiveTimelapseRecording();
     const modal = document.getElementById('timelapse-modal');
     if (modal) modal.classList.remove('open');
 }
@@ -1832,25 +2188,39 @@ function recordAMSLayerBuildTimelapse(aspect = '9:16') {
     compCanvas.height = outH;
     const ctx = compCanvas.getContext('2d');
 
-    const analysis = analyzePrintForAxis(0, 1, 0, 0.2);
+    const layerH = parseFloat(document.getElementById('purge-layer-height')?.value || '0.2') || 0.2;
+    const analysis = analyzePrintForAxis(0, 1, 0, layerH);
     if (!analysis) { isRecordingTimelapse = false; return; }
 
-    // Save viewport state so user's view & slice are 100% restored afterward!
+    // Save viewport state so user's view, helpers & slice are 100% restored afterward!
     const prevCamPos = camera.position.clone();
     const prevTarget = controls.target.clone();
     const prevControlsEnabled = controls.enabled;
     const prevClipPlanes = currentMesh.material.clippingPlanes;
     const prevLocalClip = renderer.localClippingEnabled;
-    const prevRingVis = typeof brushHelperRing !== 'undefined' && brushHelperRing ? brushHelperRing.visible : false;
-    const prevCopiesVis = multiCopyGroup ? multiCopyGroup.visible : false;
     const prevHeatmap = typeof isShowingPurgeHeatmap !== 'undefined' && isShowingPurgeHeatmap;
     const prevPreflight = activePreflightMode;
+    const prevSolo = (typeof soloSlotIndex !== 'undefined') ? soloSlotIndex : -1;
 
-    if (prevHeatmap || prevPreflight !== 'none') {
+    const hiddenHelpers = [];
+    const hideHelper = (o) => { if (o && o.visible) { hiddenHelpers.push(o); o.visible = false; } };
+    if (typeof brushHelperRing !== 'undefined') hideHelper(brushHelperRing);
+    if (typeof mirrorBrushHelperRing !== 'undefined') hideHelper(mirrorBrushHelperRing);
+    if (typeof stampGhostMesh !== 'undefined') hideHelper(stampGhostMesh);
+    if (typeof gridHelper !== 'undefined') hideHelper(gridHelper);
+    if (typeof bedOutline !== 'undefined') hideHelper(bedOutline);
+    if (typeof virtualBedGroup !== 'undefined') hideHelper(virtualBedGroup);
+    if (typeof multiCopyGroup !== 'undefined') hideHelper(multiCopyGroup);
+    if (typeof mirrorPlaneHelper !== 'undefined') hideHelper(mirrorPlaneHelper);
+    if (typeof tapePreviewGroup !== 'undefined') hideHelper(tapePreviewGroup);
+    if (typeof linePreviewLine !== 'undefined') hideHelper(linePreviewLine);
+
+    if (prevHeatmap || prevPreflight !== 'none' || prevSolo >= 0) {
+        if (typeof isShowingPurgeHeatmap !== 'undefined') isShowingPurgeHeatmap = false;
+        activePreflightMode = 'none';
+        if (typeof soloSlotIndex !== 'undefined') soloSlotIndex = -1;
         if (typeof updateMeshVisualColors === 'function') updateMeshVisualColors();
     }
-    if (typeof brushHelperRing !== 'undefined' && brushHelperRing) brushHelperRing.visible = false;
-    if (multiCopyGroup) multiCopyGroup.visible = false;
     controls.enabled = false;
     renderer.localClippingEnabled = true;
 
@@ -1862,7 +2232,9 @@ function recordAMSLayerBuildTimelapse(aspect = '9:16') {
     box.getSize(size);
     const maxDim = Math.max(size.x, size.y, size.z, 12);
     const fov = camera.fov * (Math.PI / 180);
-    const camDist = Math.max(24, (maxDim / 2) / Math.tan(fov / 2) * 1.75);
+    // In 9:16 portrait, pull back camera slightly so wide models never crop horizontally!
+    const fitMult = isPortrait ? 2.15 : 1.78;
+    const camDist = Math.max(24, (maxDim / 2) / Math.tan(fov / 2) * fitMult);
 
     // Glowing cyan build-plane laser ring tracking active print Z-height!
     const ringRadius = Math.max(size.x, size.z) * 0.62 + 2.5;
@@ -1905,6 +2277,8 @@ function recordAMSLayerBuildTimelapse(aspect = '9:16') {
     let stream = null;
     const cleanup = () => {
         isRecordingTimelapse = false;
+        _activeTimelapseCleanup = null;
+        _activeTimelapseRecorder = null;
         scene.remove(scanRing);
         scanGeo.dispose();
         scanMat.dispose();
@@ -1915,12 +2289,14 @@ function recordAMSLayerBuildTimelapse(aspect = '9:16') {
         controls.target.copy(prevTarget);
         controls.enabled = prevControlsEnabled;
         controls.update();
-        if (typeof brushHelperRing !== 'undefined' && brushHelperRing) brushHelperRing.visible = prevRingVis;
-        if (multiCopyGroup) multiCopyGroup.visible = prevCopiesVis;
+        hiddenHelpers.forEach(o => { o.visible = true; });
+        if (typeof soloSlotIndex !== 'undefined') soloSlotIndex = prevSolo;
         if (prevHeatmap && typeof togglePurgeHeatmap === 'function') {
-            isShowingPurgeHeatmap = false; togglePurgeHeatmap();
+            isShowingPurgeHeatmap = false; togglePurgeHeatmap(true);
         } else if (prevPreflight !== 'none') {
-            const m = prevPreflight; activePreflightMode = 'none'; setPreflightMode(m);
+            activePreflightMode = 'none'; setPreflightMode(prevPreflight, true);
+        } else if (prevSolo >= 0 && typeof updateMeshVisualColors === 'function') {
+            updateMeshVisualColors();
         }
         if (stream) {
             stream.getTracks().forEach(tr => tr.stop());
@@ -1928,7 +2304,9 @@ function recordAMSLayerBuildTimelapse(aspect = '9:16') {
         }
         if (progressEl) progressEl.style.width = '0%';
         if (statusEl) statusEl.textContent = '';
+        if (typeof window.requestRender === 'function') window.requestRender();
     };
+    _activeTimelapseCleanup = cleanup;
 
     try {
         stream = compCanvas.captureStream(30);
@@ -1938,8 +2316,9 @@ function recordAMSLayerBuildTimelapse(aspect = '9:16') {
                 ? 'video/webm'
                 : (MediaRecorder.isTypeSupported('video/mp4') ? 'video/mp4' : ''));
         const recorder = mime
-            ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4500000 })
+            ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5500000 })
             : new MediaRecorder(stream);
+        _activeTimelapseRecorder = recorder;
         const chunks = [];
         recorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
 
@@ -1954,8 +2333,9 @@ function recordAMSLayerBuildTimelapse(aspect = '9:16') {
             cleanup();
             const blob = new Blob(chunks, { type: actualMime });
             const tag = isPortrait ? '9x16_Reels' : '1x1_Square';
-            downloadBlob(blob, `StudiosPro_AMS_Timelapse_${tag}.${ext}`, true); // 100% FREE!
-            closeTimelapseModal();
+            downloadBlob(blob, `StudiosPro_AMS_Timelapse_${tag}.${ext}`, true);
+            const m = document.getElementById('timelapse-modal');
+            if (m) m.classList.remove('open');
             showToast(_v3IsFr()
                 ? `🎬 Vidéo Time-Lapse AMS (${aspect}) téléchargée !`
                 : `🎬 AMS Layer-Build Time-Lapse (${aspect}) downloaded!`);
@@ -1967,10 +2347,11 @@ function recordAMSLayerBuildTimelapse(aspect = '9:16') {
         recorder.start();
 
         const durationMs = 7500;
-        const buildPhaseEnd = 0.66; // 0..66% = Z layer-by-layer build; 66..100% = full 360° hero spin!
+        const buildPhaseEnd = 0.66;
         const startTime = performance.now();
 
         function renderFrame(now) {
+            if (!isRecordingTimelapse) return;
             const elapsed = now - startTime;
             const p = Math.min(1, elapsed / durationMs);
 
@@ -1985,7 +2366,7 @@ function recordAMSLayerBuildTimelapse(aspect = '9:16') {
             let orbitAngle = 0;
             if (p <= buildPhaseEnd) {
                 layerFrac = Math.max(0.02, p / buildPhaseEnd);
-                orbitAngle = layerFrac * Math.PI * 0.75; // Smooth slow orbit during print build
+                orbitAngle = layerFrac * Math.PI * 0.75;
                 const curY = box.min.y + size.y * layerFrac;
                 tlPlane.constant = curY + 0.05;
                 currentMesh.material.clippingPlanes = [tlPlane];
@@ -1998,7 +2379,6 @@ function recordAMSLayerBuildTimelapse(aspect = '9:16') {
                 scanRing.visible = false;
             }
 
-            // Orbit camera smoothly around model center
             camera.position.set(
                 center.x + Math.sin(orbitAngle + 0.65) * camDist,
                 center.y + camDist * 0.38,
@@ -2015,7 +2395,6 @@ function recordAMSLayerBuildTimelapse(aspect = '9:16') {
             ctx.fillStyle = bgGrad;
             ctx.fillRect(0, 0, outW, outH);
 
-            // Stage region for 3D render
             const topBarH = isPortrait ? 148 : 112;
             const twoRowRack = usedSlotInfos.length > 8;
             const botBarH = isPortrait ? (twoRowRack ? 290 : 260) : (twoRowRack ? 245 : 210);
@@ -2024,7 +2403,6 @@ function recordAMSLayerBuildTimelapse(aspect = '9:16') {
             const stageX = 16;
             const stageY = topBarH;
 
-            // Draw cropped WebGL viewport centered cleanly inside stage with rounded clip
             ctx.save();
             ctx.beginPath();
             ctx.roundRect ? ctx.roundRect(stageX, stageY, stageW, stageH, 20) : ctx.rect(stageX, stageY, stageW, stageH);
@@ -2046,10 +2424,12 @@ function recordAMSLayerBuildTimelapse(aspect = '9:16') {
             ctx.drawImage(srcCanvas, dx, dy, drawW, drawH);
             ctx.restore();
 
-            // Subtle stage frame border
-            ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
+            // Clean rounded stage border matching clip radius (zero square-corner artifact!)
+            ctx.beginPath();
+            ctx.roundRect ? ctx.roundRect(stageX, stageY, stageW, stageH, 20) : ctx.rect(stageX, stageY, stageW, stageH);
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.30)';
             ctx.lineWidth = 2;
-            ctx.strokeRect(stageX, stageY, stageW, stageH);
+            ctx.stroke();
 
             // Current layer stats (exact cumulative swaps per Z layer!)
             const curLayerIdx = Math.max(0, Math.min(analysis.layerCount - 1, Math.floor(layerFrac * (analysis.layerCount - 1))));
@@ -2197,20 +2577,30 @@ function recordAMSLayerBuildTimelapse(aspect = '9:16') {
 }
 
 // =========================================================================
-// #9 INTERACTIVE STANDALONE OFFLINE HTML 3D CLIENT PROOF & 4K STUDIO MOCKUPS
+// #9 INTERACTIVE STANDALONE OFFLINE HTML 3D CLIENT PROOF (Int16 Binary Base64 ~10x Smaller + Per-Slot PBR + BOM!)
+// & 4K STUDIO MOCKUPS
 // =========================================================================
+function _uint8ToBase64(u8) {
+    let bin = '';
+    const CHUNK = 0x8000;
+    for (let i = 0; i < u8.length; i += CHUNK) {
+        bin += String.fromCharCode.apply(null, u8.subarray(i, Math.min(i + CHUNK, u8.length)));
+    }
+    return btoa(bin);
+}
+
 function exportStandaloneHTML3D() {
     if (!currentMesh || !currentMesh.geometry || !triangleColors) {
         showToast(t('aiNoModel', 'Load a 3D model first.'));
         return;
     }
 
-    // Keep offline HTML fast (<2.2MB) & silky 60 FPS WebGL on phones
+    // Keep offline HTML compact & silky 60 FPS WebGL on phones
     let posArr = currentMesh.geometry.attributes.position.array;
     let colArr = triangleColors;
     const origTris = colArr.length;
-    if (origTris > 24000 && typeof vertexClusterSimplify === 'function') {
-        const sim = vertexClusterSimplify(posArr, 20000, colArr, true);
+    if (origTris > 30000 && typeof vertexClusterSimplify === 'function') {
+        const sim = vertexClusterSimplify(posArr, 26000, colArr, true);
         if (sim && sim.wasOptimized && sim.triCount > 0) {
             posArr = sim.positions;
             colArr = sim.colors || new Uint8Array(sim.triCount);
@@ -2225,33 +2615,42 @@ function exportStandaloneHTML3D() {
     box.getSize(size);
     const scaleNorm = 1.0 / Math.max(size.x, size.y, size.z, 1);
 
+    // Int16 Quantized Binary Encoding (19 bytes/tri vs ~120 bytes JSON = ~8x smaller HTML file!)
     const triCount = (posArr.length / 9) | 0;
-    const compactTris = [];
+    const qVerts = new Int16Array(triCount * 9);
+    const qSlots = new Uint8Array(triCount);
+    const QSCALE = 32000;
     for (let f = 0; f < triCount; f++) {
         const b = f * 9;
-        compactTris.push([
-            +((posArr[b] - center.x) * scaleNorm).toFixed(4),
-            +((posArr[b + 1] - center.y) * scaleNorm).toFixed(4),
-            +((posArr[b + 2] - center.z) * scaleNorm).toFixed(4),
-            +((posArr[b + 3] - center.x) * scaleNorm).toFixed(4),
-            +((posArr[b + 4] - center.y) * scaleNorm).toFixed(4),
-            +((posArr[b + 5] - center.z) * scaleNorm).toFixed(4),
-            +((posArr[b + 6] - center.x) * scaleNorm).toFixed(4),
-            +((posArr[b + 7] - center.y) * scaleNorm).toFixed(4),
-            +((posArr[b + 8] - center.z) * scaleNorm).toFixed(4),
-            colArr[f] || 0
-        ]);
+        for (let k = 0; k < 3; k++) {
+            const o = b + k * 3;
+            qVerts[o]     = Math.max(-32767, Math.min(32767, Math.round((posArr[o]     - center.x) * scaleNorm * QSCALE)));
+            qVerts[o + 1] = Math.max(-32767, Math.min(32767, Math.round((posArr[o + 1] - center.y) * scaleNorm * QSCALE)));
+            qVerts[o + 2] = Math.max(-32767, Math.min(32767, Math.round((posArr[o + 2] - center.z) * scaleNorm * QSCALE)));
+        }
+        qSlots[f] = colArr[f] || 0;
     }
+    const vertsB64 = _uint8ToBase64(new Uint8Array(qVerts.buffer));
+    const slotsB64 = _uint8ToBase64(qSlots);
 
     const isFr = _v3IsFr();
-    const analysis = typeof analyzePrintForAxis === 'function' ? analyzePrintForAxis(0, 1, 0, 0.2) : null;
+    const layerH = parseFloat(document.getElementById('purge-layer-height')?.value || '0.2') || 0.2;
+    const analysis = typeof analyzePrintForAxis === 'function' ? analyzePrintForAxis(0, 1, 0, layerH) : null;
     const safeTitle = _v3Esc(typeof currentModelTitle !== 'undefined' ? currentModelTitle : 'Studios-Pro 3D Proof');
-    const paletteJson = JSON.stringify(filamentSlots.map(s => ({
-        name: String(s.name || 'Filament').slice(0, 32),
-        color: s.color || '#ffffff',
-        type: s.type || 'PLA'
-    }))).replace(/</g, '\\u003c');
-    const trisJson = JSON.stringify(compactTris);
+    const totalA = analysis ? Math.max(1e-4, analysis.totalArea || 1) : 1;
+    const paletteJson = JSON.stringify(filamentSlots.map((s, idx) => {
+        const pbr = (typeof getSlotPbrValues === 'function') ? getSlotPbrValues(s) : { roughness: 0.42, metalness: 0.08 };
+        const grams = analysis ? +(analysis.partGrams * ((analysis.slotArea[idx] || 0) / totalA)).toFixed(1) : 0;
+        return {
+            name: String(s.name || 'Filament').slice(0, 32),
+            color: s.color || '#ffffff',
+            type: s.type || 'PLA Basic',
+            roughness: +(pbr.roughness ?? pbr[0] ?? 0.42).toFixed(2),
+            metalness: +(pbr.metalness ?? pbr[1] ?? 0.08).toFixed(2),
+            grams
+        };
+    })).replace(/</g, '\\u003c');
+
     const dimsStr = `${size.x.toFixed(1)} × ${size.y.toFixed(1)} × ${size.z.toFixed(1)} mm`;
     const metaSummary = analysis
         ? (isFr
@@ -2261,8 +2660,10 @@ function exportStandaloneHTML3D() {
     const lblSpinOn = isFr ? 'Rotation : ON' : 'Auto-Spin: ON';
     const lblSpinOff = isFr ? 'Rotation : OFF' : 'Auto-Spin: OFF';
     const lblReset = isFr ? 'Réinitialiser' : 'Reset View';
+    const lblApprove = isFr ? '✓ Approuver ce Design' : '✓ Approve Design';
+    const lblApproved = isFr ? '✅ Design Approuvé !' : '✅ Design Approved!';
     const lblFooter = isFr
-        ? 'Glisser pour tourner • Molette/Pincer pour zoomer • Aperçu 3D WebGL hors-ligne par Studios-Pro.com'
+        ? 'Glisser pour tourner • Molette/Pincer pour zoomer • Preuve 3D WebGL hors-ligne par Studios-Pro.com'
         : 'Drag to rotate • Scroll/Pinch to zoom • Offline WebGL 3D Proof by Studios-Pro.com';
 
     const html = `<!DOCTYPE html>
@@ -2271,15 +2672,17 @@ function exportStandaloneHTML3D() {
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:radial-gradient(circle at 50% 35%,#13203d,#050914 78%);color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;height:100dvh;overflow:hidden;display:flex;flex-direction:column}
-header{padding:12px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid rgba(255,255,255,0.08);background:rgba(5,9,20,0.85)}
+header{padding:12px 18px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border-bottom:1px solid rgba(255,255,255,0.08);background:rgba(5,9,20,0.88)}
 h1{font-size:1rem;font-weight:800;letter-spacing:0.3px}
-.sub{font-size:0.76rem;color:#94a3b8;margin-top:2px}
-.controls{display:flex;gap:8px;align-items:center;flex-shrink:0}
-button{background:rgba(56,189,248,0.16);border:1px solid rgba(56,189,248,0.45);color:#e0f2fe;padding:6px 12px;border-radius:8px;font-weight:700;font-size:0.75rem;cursor:pointer}
+.sub{font-size:0.75rem;color:#94a3b8;margin-top:2px}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button{background:rgba(56,189,248,0.16);border:1px solid rgba(56,189,248,0.45);color:#e0f2fe;padding:6px 12px;border-radius:8px;font-weight:700;font-size:0.74rem;cursor:pointer}
 button:hover{background:rgba(56,189,248,0.3)}
+button.approve{background:linear-gradient(135deg,#059669,#10b981);border-color:#34d399;color:#fff}
+button.approve.done{background:#166534;border-color:#4ade80}
 #stage{flex:1;width:100%;display:block;cursor:grab;touch-action:none}
 #stage:active{cursor:grabbing}
-footer{padding:10px 18px;background:rgba(5,9,20,0.9);border-top:1px solid rgba(255,255,255,0.08);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+footer{padding:10px 18px;background:rgba(5,9,20,0.92);border-top:1px solid rgba(255,255,255,0.08);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
 .swatches{display:flex;flex-wrap:wrap;gap:6px}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);font-size:0.72rem}
 .dot{width:11px;height:11px;border-radius:50%;border:1px solid rgba(255,255,255,0.5)}
@@ -2290,6 +2693,7 @@ footer{padding:10px 18px;background:rgba(5,9,20,0.9);border-top:1px solid rgba(2
   <div class="controls">
     <button id="btnSpin">${lblSpinOn}</button>
     <button id="btnReset">${lblReset}</button>
+    <button id="btnApprove" class="approve">${lblApprove}</button>
   </div>
 </header>
 <canvas id="stage"></canvas>
@@ -2299,8 +2703,14 @@ footer{padding:10px 18px;background:rgba(5,9,20,0.9);border-top:1px solid rgba(2
 </footer>
 <script>
 const PALETTE=${paletteJson};
-const TRIS=${trisJson};
-const LBL_ON=${JSON.stringify(lblSpinOn)},LBL_OFF=${JSON.stringify(lblSpinOff)};
+const VERTS_B64="${vertsB64}";
+const SLOTS_B64="${slotsB64}";
+const TRI_COUNT=${triCount};
+const LBL_ON=${JSON.stringify(lblSpinOn)},LBL_OFF=${JSON.stringify(lblSpinOff)},LBL_APP=${JSON.stringify(lblApproved)};
+function b64ToU8(b){const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u;}
+const QVERTS=new Int16Array(b64ToU8(VERTS_B64).buffer);
+const QSLOTS=b64ToU8(SLOTS_B64);
+const INV_Q=1/32000;
 function parseHexRgb(hex){
   let h=String(hex||'').replace('#','').trim();
   if(h.length===3)h=h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
@@ -2309,8 +2719,8 @@ function parseHexRgb(hex){
   return[(n>>16)&255,(n>>8)&255,n&255];
 }
 const sb=document.getElementById('swatchBar');
-const usedSet=new Set();for(let i=0;i<TRIS.length;i++)usedSet.add(TRIS[i][9]||0);
-PALETTE.forEach((s,i)=>{if(usedSet.size>0&&!usedSet.has(i))return;const d=document.createElement('span');d.className='chip';const dot=document.createElement('span');dot.className='dot';dot.style.background=s.color;d.appendChild(dot);d.appendChild(document.createTextNode('#'+(i+1)+' '+s.name));sb.appendChild(d);});
+const usedSet=new Set();for(let i=0;i<TRI_COUNT;i++)usedSet.add(QSLOTS[i]||0);
+PALETTE.forEach((s,i)=>{if(usedSet.size>0&&!usedSet.has(i))return;const d=document.createElement('span');d.className='chip';const dot=document.createElement('span');dot.className='dot';dot.style.background=s.color;d.appendChild(dot);d.appendChild(document.createTextNode('#'+(i+1)+' '+s.name+(s.grams>0?' ('+s.grams+'g)':'')+' • '+s.type));sb.appendChild(d);});
 const PAL_RGB=PALETTE.map(s=>parseHexRgb(s.color));
 const cv=document.getElementById('stage');
 let rx=-0.38,ry=0.65,zoom=1.35,spin=true;
@@ -2322,25 +2732,30 @@ cv.addEventListener('pointerup',upPtr);cv.addEventListener('pointercancel',upPtr
 cv.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(0.45,Math.min(4.0,zoom*(e.deltaY>0?0.92:1.08)));},{passive:false});
 document.getElementById('btnSpin').onclick=()=>{spin=!spin;document.getElementById('btnSpin').textContent=spin?LBL_ON:LBL_OFF;};
 document.getElementById('btnReset').onclick=()=>{rx=-0.38;ry=0.65;zoom=1.35;};
+document.getElementById('btnApprove').onclick=function(){this.classList.add('done');this.textContent=LBL_APP+' ('+new Date().toLocaleDateString()+')';};
 
 const gl=cv.getContext('webgl',{antialias:true,alpha:true})||cv.getContext('experimental-webgl',{antialias:true,alpha:true});
 if(gl){
-  const vsSrc='attribute vec3 aPos,aNorm,aCol;uniform mat4 uMvp;uniform mat3 uNmat;varying vec3 vN,vC,vPos;void main(){vec4 p=uMvp*vec4(aPos,1.0);vN=normalize(uNmat*aNorm);vC=aCol;vPos=aPos;gl_Position=p;}';
-  const fsSrc='precision mediump float;varying vec3 vN,vC;void main(){vec3 n=normalize(gl_FrontFacing?vN:-vN);vec3 l1=normalize(vec3(0.45,0.72,0.53));vec3 l2=normalize(vec3(-0.65,0.25,-0.5));vec3 h1=normalize(l1+vec3(0.0,0.0,1.0));float d1=max(dot(n,l1),0.0);float d2=max(dot(n,l2),0.0)*0.32;float hemi=0.26+0.14*(n.y*0.5+0.5);float spec=pow(max(dot(n,h1),0.0),28.0)*0.22;vec3 col=vC*(hemi+d1*0.68+d2)+vec3(spec);gl_FragColor=vec4(min(col,1.0),1.0);}';
+  const vsSrc='attribute vec3 aPos,aNorm,aCol;attribute vec2 aPbr;uniform mat4 uMvp;uniform mat3 uNmat;varying vec3 vN,vC;varying vec2 vPbr;void main(){vec4 p=uMvp*vec4(aPos,1.0);vN=normalize(uNmat*aNorm);vC=aCol;vPbr=aPbr;gl_Position=p;}';
+  const fsSrc='precision mediump float;varying vec3 vN,vC;varying vec2 vPbr;void main(){vec3 n=normalize(gl_FrontFacing?vN:-vN);vec3 l1=normalize(vec3(0.45,0.72,0.53));vec3 l2=normalize(vec3(-0.65,0.25,-0.5));vec3 h1=normalize(l1+vec3(0.0,0.0,1.0));float rough=clamp(vPbr.x,0.12,0.95);float metal=clamp(vPbr.y,0.0,0.85);float shininess=mix(72.0,10.0,rough);float d1=max(dot(n,l1),0.0);float d2=max(dot(n,l2),0.0)*0.34;float hemi=0.25+0.15*(n.y*0.5+0.5);float spec=pow(max(dot(n,h1),0.0),shininess)*mix(0.48,0.05,rough);vec3 specCol=mix(vec3(1.0),vC,metal);vec3 col=vC*(hemi+d1*0.68+d2)*(1.0-metal*0.25)+specCol*spec;gl_FragColor=vec4(min(col,1.0),1.0);}';
   const mk=(t,s)=>{const sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);return sh;};
   const prog=gl.createProgram();gl.attachShader(prog,mk(gl.VERTEX_SHADER,vsSrc));gl.attachShader(prog,mk(gl.FRAGMENT_SHADER,fsSrc));gl.linkProgram(prog);gl.useProgram(prog);
-  const N=TRIS.length*3,posD=new Float32Array(N*3),nrmD=new Float32Array(N*3),colD=new Float32Array(N*3);
-  for(let i=0;i<TRIS.length;i++){
-    const t=TRIS[i],ax=t[0],ay=t[1],az=t[2],bx=t[3],by=t[4],bz=t[5],cx=t[6],cy=t[7],cz=t[8];
+  const N=TRI_COUNT*3,posD=new Float32Array(N*3),nrmD=new Float32Array(N*3),colD=new Float32Array(N*3),pbrD=new Float32Array(N*2);
+  for(let i=0;i<TRI_COUNT;i++){
+    const o=i*9;
+    const ax=QVERTS[o]*INV_Q,ay=QVERTS[o+1]*INV_Q,az=QVERTS[o+2]*INV_Q;
+    const bx=QVERTS[o+3]*INV_Q,by=QVERTS[o+4]*INV_Q,bz=QVERTS[o+5]*INV_Q;
+    const cx=QVERTS[o+6]*INV_Q,cy=QVERTS[o+7]*INV_Q,cz=QVERTS[o+8]*INV_Q;
     const ux=bx-ax,uy=by-ay,uz=bz-az,vx=cx-ax,vy=cy-ay,vz=cz-az;
     let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const nl=Math.hypot(nx,ny,nz)||1;nx/=nl;ny/=nl;nz/=nl;
-    const rgb=PAL_RGB[t[9]]||PAL_RGB[0];const r=rgb[0]/255,g=rgb[1]/255,b=rgb[2]/255;
-    const o=i*9;
+    const si=QSLOTS[i]||0;
+    const rgb=PAL_RGB[si]||PAL_RGB[0];const r=rgb[0]/255,g=rgb[1]/255,b=rgb[2]/255;
+    const sp=PALETTE[si]||PALETTE[0];const ro=sp.roughness||0.42,me=sp.metalness||0.08;
     posD[o]=ax;posD[o+1]=ay;posD[o+2]=az;posD[o+3]=bx;posD[o+4]=by;posD[o+5]=bz;posD[o+6]=cx;posD[o+7]=cy;posD[o+8]=cz;
-    for(let k=0;k<3;k++){nrmD[o+k*3]=nx;nrmD[o+k*3+1]=ny;nrmD[o+k*3+2]=nz;colD[o+k*3]=r;colD[o+k*3+1]=g;colD[o+k*3+2]=b;}
+    for(let k=0;k<3;k++){nrmD[o+k*3]=nx;nrmD[o+k*3+1]=ny;nrmD[o+k*3+2]=nz;colD[o+k*3]=r;colD[o+k*3+1]=g;colD[o+k*3+2]=b;const p2=(i*3+k)*2;pbrD[p2]=ro;pbrD[p2+1]=me;}
   }
-  const bind=(name,data)=>{const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);const loc=gl.getAttribLocation(prog,name);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,3,gl.FLOAT,false,0,0);};
-  bind('aPos',posD);bind('aNorm',nrmD);bind('aCol',colD);
+  const bind=(name,data,sz)=>{const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);const loc=gl.getAttribLocation(prog,name);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,sz,gl.FLOAT,false,0,0);};
+  bind('aPos',posD,3);bind('aNorm',nrmD,3);bind('aCol',colD,3);bind('aPbr',pbrD,2);
   const uMvp=gl.getUniformLocation(prog,'uMvp'),uNmat=gl.getUniformLocation(prog,'uNmat');
   gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0);
   function resize(){const dpr=Math.min(window.devicePixelRatio||1,2);cv.width=Math.max(1,cv.clientWidth*dpr|0);cv.height=Math.max(1,cv.clientHeight*dpr|0);gl.viewport(0,0,cv.width,cv.height);}
@@ -2350,18 +2765,10 @@ if(gl){
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     const asp=cv.width/Math.max(1,cv.height),fov=0.68,f=1/Math.tan(fov/2),nf=1/(0.1-20.0);
     const cyA=Math.cos(ry),syA=Math.sin(ry),cxA=Math.cos(rx),sxA=Math.sin(rx);
-    const r00=cyA,r01=0,r02=syA;
-    const r10=sxA*syA,r11=cxA,r12=-sxA*cyA;
-    const r20=-cxA*syA,r21=sxA,r22=cxA*cyA;
+    const r00=cyA,r01=0,r02=syA,r10=sxA*syA,r11=cxA,r12=-sxA*cyA,r20=-cxA*syA,r21=sxA,r22=cxA*cyA;
     const dist=2.35/zoom;
-    // Column-major MVP = P * T(0,0,-dist) * Rx * Ry
     const p00=f/asp,p11=f,p22=(20.0+0.1)*nf,p23=2*20.0*0.1*nf;
-    const mvp=new Float32Array([
-      p00*r00, p11*r10, p22*r20, -r20,
-      p00*r01, p11*r11, p22*r21, -r21,
-      p00*r02, p11*r12, p22*r22, -r22,
-      0,       0,       -dist*p22+p23, dist
-    ]);
+    const mvp=new Float32Array([p00*r00,p11*r10,p22*r20,-r20,p00*r01,p11*r11,p22*r21,-r21,p00*r02,p11*r12,p22*r22,-r22,0,0,-dist*p22+p23,dist]);
     const nmat=new Float32Array([r00,r10,r20,r01,r11,r21,r02,r12,r22]);
     gl.uniformMatrix4fv(uMvp,false,mvp);gl.uniformMatrix3fv(uNmat,false,nmat);
     gl.drawArrays(gl.TRIANGLES,0,N);
@@ -2370,7 +2777,7 @@ if(gl){
   requestAnimationFrame(drawGL);
 }else{
   const ctx=cv.getContext('2d');
-  function resize(){cv.width=cv.clientWidth*devicePixelRatio;cv.height=cv.clientHeight*devicePixelRatio;}
+  function resize(){const dpr=Math.min(window.devicePixelRatio||1,2);cv.width=Math.max(1,cv.clientWidth*dpr|0);cv.height=Math.max(1,cv.clientHeight*dpr|0);}
   window.addEventListener('resize',resize);resize();
   function draw2D(){
     if(spin)ry+=0.008;
@@ -2378,10 +2785,10 @@ if(gl){
     ctx.clearRect(0,0,W,H);
     const cyA=Math.cos(ry),syA=Math.sin(ry),cxA=Math.cos(rx),sxA=Math.sin(rx);
     const proj=[];
-    for(let i=0;i<TRIS.length;i++){
-      const t=TRIS[i],p=[];let zSum=0;
+    for(let i=0;i<TRI_COUNT;i++){
+      const o=i*9,p=[];let zSum=0;
       for(let k=0;k<3;k++){
-        const x0=t[k*3],y0=t[k*3+1],z0=t[k*3+2];
+        const x0=QVERTS[o+k*3]*INV_Q,y0=QVERTS[o+k*3+1]*INV_Q,z0=QVERTS[o+k*3+2]*INV_Q;
         const x1=x0*cyA+z0*syA,z1=-x0*syA+z0*cyA;
         const y2=y0*cxA-z1*sxA,z2=y0*sxA+z1*cxA;
         const persp=2.6/(2.6-z2);
@@ -2393,7 +2800,7 @@ if(gl){
       if(nz<0)continue;
       const nl=Math.hypot(nx,ny,nz)||1;nx/=nl;ny/=nl;nz/=nl;
       const light=0.34+0.66*Math.max(0,nx*0.42+ny*0.62+nz*0.66);
-      proj.push({z:zSum,p,c:PAL_RGB[t[9]]||PAL_RGB[0],l:light});
+      proj.push({z:zSum,p,c:PAL_RGB[QSLOTS[i]||0]||PAL_RGB[0],l:light});
     }
     proj.sort((a,b)=>a.z-b.z);
     for(let i=0;i<proj.length;i++){
@@ -2412,8 +2819,8 @@ if(gl){
     if (typeof downloadBlob === 'function') downloadBlob(blob, `${safeFile}_ClientProof_3D.html`);
     if (typeof closeExportModal === 'function') closeExportModal();
     showToast(isFr
-        ? '🌐 Preuve Client HTML 3D WebGL autonome exportée !'
-        : '🌐 Offline Interactive WebGL HTML 3D Client Proof exported!');
+        ? '🌐 Preuve Client HTML 3D WebGL compacte (binaire Int16 + PBR) exportée !'
+        : '🌐 Compact Offline HTML 3D Client Proof (Int16 Binary + PBR) exported!');
 }
 
 function openMockupModal() {
@@ -2438,17 +2845,18 @@ function render4KStudioMockup(sceneType = 'gallery') {
         return Promise.resolve(false);
     }
 
-    const W = 3840, H = 2160;
+    const isMobileGPU = (window.innerWidth <= 900) || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || '');
+    const W = isMobileGPU ? 2560 : 3840;
+    const H = isMobileGPU ? 1440 : 2160;
+    const sc = W / 3840;
     const out = document.createElement('canvas');
     out.width = W;
     out.height = H;
     const ctx = out.getContext('2d');
 
-    // Save viewport, material overlays, clipping & renderer clear state for spotless commercial render!
-    const prevRing = typeof brushHelperRing !== 'undefined' && brushHelperRing ? brushHelperRing.visible : false;
-    const prevGrid = typeof gridHelper !== 'undefined' && gridHelper ? gridHelper.visible : false;
-    const prevBed = virtualBedGroup ? virtualBedGroup.visible : false;
-    const prevCopies = multiCopyGroup ? multiCopyGroup.visible : false;
+    const hiddenHelpers = [];
+    const hideHelper = (o) => { if (o && o.visible) { hiddenHelpers.push(o); o.visible = false; } };
+
     const prevBg = scene.background;
     const prevClearColor = new THREE.Color();
     renderer.getClearColor(prevClearColor);
@@ -2464,12 +2872,17 @@ function render4KStudioMockup(sceneType = 'gallery') {
     const prevSolo = typeof soloSlotIndex !== 'undefined' ? soloSlotIndex : -1;
 
     try {
-        if (typeof brushHelperRing !== 'undefined' && brushHelperRing) brushHelperRing.visible = false;
-        if (typeof gridHelper !== 'undefined' && gridHelper) gridHelper.visible = false;
-        if (virtualBedGroup) virtualBedGroup.visible = false;
-        if (multiCopyGroup) multiCopyGroup.visible = false;
+        if (typeof brushHelperRing !== 'undefined') hideHelper(brushHelperRing);
+        if (typeof mirrorBrushHelperRing !== 'undefined') hideHelper(mirrorBrushHelperRing);
+        if (typeof stampGhostMesh !== 'undefined') hideHelper(stampGhostMesh);
+        if (typeof gridHelper !== 'undefined') hideHelper(gridHelper);
+        if (typeof bedOutline !== 'undefined') hideHelper(bedOutline);
+        if (typeof virtualBedGroup !== 'undefined') hideHelper(virtualBedGroup);
+        if (typeof multiCopyGroup !== 'undefined') hideHelper(multiCopyGroup);
+        if (typeof mirrorPlaneHelper !== 'undefined') hideHelper(mirrorPlaneHelper);
+        if (typeof tapePreviewGroup !== 'undefined') hideHelper(tapePreviewGroup);
+        if (typeof linePreviewLine !== 'undefined') hideHelper(linePreviewLine);
 
-        // Strip analytical overlays & Z-slice clipping so commercial photo is 100% pure painted filament
         if (prevHeatmap || prevPreflight !== 'none' || prevSolo >= 0) {
             if (typeof isShowingPurgeHeatmap !== 'undefined') isShowingPurgeHeatmap = false;
             activePreflightMode = 'none';
@@ -2482,19 +2895,19 @@ function render4KStudioMockup(sceneType = 'gallery') {
         }
         renderer.localClippingEnabled = false;
 
-        // Render native high-res transparent frame of the 3D painted model (true 4K if GPU supports it!)
         scene.background = null;
         renderer.setClearColor(0x000000, 0);
         renderer.setPixelRatio(1);
         const maxTex = (renderer.capabilities && renderer.capabilities.maxTextureSize) ? renderer.capabilities.maxTextureSize : 2048;
-        const capW = maxTex >= 4096 ? 3840 : 2560;
-        const capH = maxTex >= 4096 ? 2160 : 1440;
-        renderer.setSize(capW, capH, false);
-        camera.aspect = capW / capH;
+        const capW = (maxTex >= 4096 && !isMobileGPU) ? 3840 : 2560;
+        const capH = (maxTex >= 4096 && !isMobileGPU) ? 2160 : 1440;
+        // For Etsy split-card, render at exact left-column aspect (0.62*W x H) so wide models NEVER clip!
+        const renderW = (sceneType === 'etsy') ? Math.round(capW * 0.62) : capW;
+        renderer.setSize(renderW, capH, false);
+        camera.aspect = renderW / capH;
         camera.updateProjectionMatrix();
         renderer.render(scene, camera);
 
-        // Background scenes
         if (sceneType === 'desk') {
             const g = ctx.createLinearGradient(0, 0, 0, H);
             g.addColorStop(0, '#f3efe6');
@@ -2504,7 +2917,7 @@ function render4KStudioMockup(sceneType = 'gallery') {
             ctx.fillStyle = g;
             ctx.fillRect(0, 0, W, H);
         } else if (sceneType === 'spotlight') {
-            const g = ctx.createRadialGradient(W * 0.5, H * 0.35, 120, W * 0.5, H * 0.5, W * 0.65);
+            const g = ctx.createRadialGradient(W * 0.5, H * 0.35, 120 * sc, W * 0.5, H * 0.5, W * 0.65);
             g.addColorStop(0, '#1e3a8a');
             g.addColorStop(0.45, '#090d1f');
             g.addColorStop(1, '#02040a');
@@ -2517,8 +2930,7 @@ function render4KStudioMockup(sceneType = 'gallery') {
             ctx.fillStyle = g;
             ctx.fillRect(0, 0, W, H);
         } else {
-            // 'gallery' Modern Dark Studio
-            const g = ctx.createRadialGradient(W * 0.5, H * 0.42, 100, W * 0.5, H * 0.52, W * 0.6);
+            const g = ctx.createRadialGradient(W * 0.5, H * 0.42, 100 * sc, W * 0.5, H * 0.52, W * 0.6);
             g.addColorStop(0, '#1e293b');
             g.addColorStop(0.6, '#0f172a');
             g.addColorStop(1, '#020617');
@@ -2526,84 +2938,85 @@ function render4KStudioMockup(sceneType = 'gallery') {
             ctx.fillRect(0, 0, W, H);
         }
 
-        // Soft studio floor pedestal shadow
-        const modelX = sceneType === 'etsy' ? W * 0.34 : W * 0.5;
-        const pedGrad = ctx.createRadialGradient(modelX, H * 0.78, 30, modelX, H * 0.78, W * 0.24);
+        const modelX = sceneType === 'etsy' ? W * 0.31 : W * 0.5;
+        const pedGrad = ctx.createRadialGradient(modelX, H * 0.78, 30 * sc, modelX, H * 0.78, W * 0.24);
         pedGrad.addColorStop(0, 'rgba(0,0,0,0.55)');
         pedGrad.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = pedGrad;
         ctx.fillRect(0, H * 0.55, W, H * 0.45);
 
-        // Draw crisp 3D model render
         if (sceneType === 'etsy') {
-            ctx.drawImage(renderer.domElement, -W * 0.14, H * 0.04, W * 0.96, H * 0.96);
-            // Right-hand Etsy/MakerWorld Commercial Listing Card!
+            ctx.drawImage(renderer.domElement, 0, 0, Math.round(W * 0.62), H);
             const cardX = W * 0.64, cardY = H * 0.12, cardW = W * 0.31, cardH = H * 0.76;
-            ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.90)';
             ctx.fillRect(cardX, cardY, cardW, cardH);
-            ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)';
-            ctx.lineWidth = 4;
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+            ctx.lineWidth = Math.max(2, 4 * sc);
             ctx.strokeRect(cardX, cardY, cardW, cardH);
 
             ctx.fillStyle = '#38bdf8';
-            ctx.font = '800 42px Outfit, Inter, sans-serif';
-            ctx.fillText('MULTI-COLOR 3D PRINT', cardX + 64, cardY + 115);
+            ctx.font = `800 ${Math.round(42 * sc)}px Outfit, Inter, sans-serif`;
+            ctx.fillText('MULTI-COLOR 3D PRINT', cardX + 64 * sc, cardY + 115 * sc);
 
             ctx.fillStyle = '#f8fafc';
-            ctx.font = '900 72px Outfit, Inter, sans-serif';
+            ctx.font = `900 ${Math.round(70 * sc)}px Outfit, Inter, sans-serif`;
             const titleTxt = String(currentModelTitle || 'Custom 3MF Model').replace(/^Demo_/i, '').slice(0, 18);
-            ctx.fillText(titleTxt, cardX + 64, cardY + 215);
+            ctx.fillText(titleTxt, cardX + 64 * sc, cardY + 215 * sc);
 
-            const analysis = typeof analyzePrintForAxis === 'function' ? analyzePrintForAxis(0, 1, 0, 0.2) : null;
+            const layerH = parseFloat(document.getElementById('purge-layer-height')?.value || '0.2') || 0.2;
+            const analysis = typeof analyzePrintForAxis === 'function' ? analyzePrintForAxis(0, 1, 0, layerH) : null;
             currentMesh.geometry.computeBoundingBox();
             const sz = new THREE.Vector3();
             currentMesh.geometry.boundingBox.getSize(sz);
             ctx.fillStyle = '#cbd5e1';
-            ctx.font = '600 40px Inter, sans-serif';
-            ctx.fillText(`${sz.x.toFixed(0)} × ${sz.y.toFixed(0)} × ${sz.z.toFixed(0)} mm`, cardX + 64, cardY + 300);
+            ctx.font = `600 ${Math.round(40 * sc)}px Inter, sans-serif`;
+            ctx.fillText(`${sz.x.toFixed(0)} × ${sz.y.toFixed(0)} × ${sz.z.toFixed(0)} mm`, cardX + 64 * sc, cardY + 300 * sc);
             if (analysis) {
-                ctx.fillText(`${analysis.usedSlots.length} AMS Filaments • ~${analysis.partGrams}g`, cardX + 64, cardY + 365);
+                ctx.fillText(`${analysis.usedSlots.length} AMS Filaments • ~${analysis.partGrams}g`, cardX + 64 * sc, cardY + 365 * sc);
             }
 
-            // Swatches list
             const activeSlots = analysis && analysis.usedSlots.length ? analysis.usedSlots : [0, 1, 2];
             activeSlots.slice(0, 6).forEach((sIdx, i) => {
                 const sp = filamentSlots[sIdx];
                 if (!sp) return;
-                const sy = cardY + 470 + i * 110;
+                const sy = cardY + (470 + i * 110) * sc;
                 ctx.fillStyle = sp.color || '#fff';
                 ctx.beginPath();
-                ctx.arc(cardX + 95, sy, 32, 0, Math.PI * 2);
+                ctx.arc(cardX + 95 * sc, sy, 32 * sc, 0, Math.PI * 2);
                 ctx.fill();
                 ctx.strokeStyle = 'rgba(255,255,255,0.6)';
-                ctx.lineWidth = 3;
+                ctx.lineWidth = Math.max(2, 3 * sc);
                 ctx.stroke();
 
                 ctx.fillStyle = '#f8fafc';
-                ctx.font = '700 38px Inter, sans-serif';
-                ctx.fillText(sp.name.slice(0, 22), cardX + 150, sy + 12);
+                ctx.font = `700 ${Math.round(38 * sc)}px Inter, sans-serif`;
+                ctx.fillText(sp.name.slice(0, 22), cardX + 150 * sc, sy + 12 * sc);
             });
         } else {
             ctx.drawImage(renderer.domElement, 0, 0, W, H);
-            // Minimal gallery caption bottom-left
-            ctx.fillStyle = sceneType === 'desk' ? '#1e293b' : '#f8fafc';
-            ctx.font = '800 54px Outfit, Inter, sans-serif';
-            ctx.fillText(String(currentModelTitle || 'MultiColor 3D Creation').replace(/^Demo_/i, ''), 90, H - 135);
-            ctx.fillStyle = sceneType === 'desk' ? '#475569' : '#94a3b8';
-            ctx.font = '600 34px Inter, sans-serif';
-            ctx.fillText('Bambu AMS / OrcaSlicer Ready • 4K Studio Render', 90, H - 80);
+            // High-contrast readable badge on oak 'desk' floor AND dark studio floors!
+            if (sceneType === 'desk') {
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+                ctx.fillRect(60 * sc, H - 205 * sc, 1180 * sc, 155 * sc);
+            }
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = `800 ${Math.round(54 * sc)}px Outfit, Inter, sans-serif`;
+            ctx.fillText(String(currentModelTitle || 'MultiColor 3D Creation').replace(/^Demo_/i, ''), 90 * sc, H - 135 * sc);
+            ctx.fillStyle = '#cbd5e1';
+            ctx.font = `600 ${Math.round(34 * sc)}px Inter, sans-serif`;
+            ctx.fillText('Bambu AMS / OrcaSlicer Ready • Studio Render', 90 * sc, H - 80 * sc);
         }
 
         return new Promise((resolve) => {
             out.toBlob((blob) => {
                 if (!blob) { resolve(false); return; }
                 if (typeof downloadBlob === 'function') {
-                    downloadBlob(blob, `StudiosPro_4K_Mockup_${sceneType}.png`);
+                    downloadBlob(blob, `StudiosPro_${W}x${H}_Mockup_${sceneType}.png`);
                 }
                 closeMockupModal();
                 showToast(_v3IsFr()
-                    ? `📸 Mockup 4K (${sceneType}) exporté (3840×2160) !`
-                    : `📸 4K Studio Mockup (${sceneType}) exported (3840×2160)!`);
+                    ? `📸 Mockup Studio (${sceneType}) exporté (${W}×${H}) !`
+                    : `📸 Studio Mockup (${sceneType}) exported (${W}×${H})!`);
                 resolve(true);
             }, 'image/png');
         });
@@ -2621,16 +3034,13 @@ function render4KStudioMockup(sceneType = 'gallery') {
         renderer.localClippingEnabled = prevLocalClip;
         if (typeof soloSlotIndex !== 'undefined') soloSlotIndex = prevSolo;
         if (prevHeatmap && typeof togglePurgeHeatmap === 'function') {
-            isShowingPurgeHeatmap = false; togglePurgeHeatmap();
+            isShowingPurgeHeatmap = false; togglePurgeHeatmap(true);
         } else if (prevPreflight !== 'none') {
-            activePreflightMode = 'none'; setPreflightMode(prevPreflight);
+            activePreflightMode = 'none'; setPreflightMode(prevPreflight, true);
         } else if (prevSolo >= 0 && typeof updateMeshVisualColors === 'function') {
             updateMeshVisualColors();
         }
-        if (typeof brushHelperRing !== 'undefined' && brushHelperRing) brushHelperRing.visible = prevRing;
-        if (typeof gridHelper !== 'undefined' && gridHelper) gridHelper.visible = prevGrid;
-        if (virtualBedGroup) virtualBedGroup.visible = prevBed;
-        if (multiCopyGroup) multiCopyGroup.visible = prevCopies;
+        hiddenHelpers.forEach(o => { o.visible = true; });
         renderer.render(scene, camera);
     }
 }

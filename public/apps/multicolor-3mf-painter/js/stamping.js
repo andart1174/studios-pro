@@ -82,7 +82,7 @@ const stencilGlyphs = {
 };
 
 // ==========================================
-// 👻 LIVE 3D INTERACTIVE STAMP GHOST PREVIEW
+// 👻 LIVE 3D INTERACTIVE STAMP GHOST PREVIEW (Flat / Conformal / Curved Cylindrical + Mobile Tap-to-Aim)
 // ==========================================
 function clearStampGhost() {
     if (stampGhostMesh && scene) {
@@ -99,6 +99,9 @@ function clearStampGhost() {
     lastStampHit = null;
     const hud = document.getElementById('stamp-live-hud');
     if (hud) hud.style.display = 'none';
+    const confirmBtn = document.getElementById('btn-stamp-confirm-here');
+    if (confirmBtn) confirmBtn.style.display = 'none';
+    if (typeof window.requestRender === 'function') window.requestRender();
 }
 
 function cancelStampingMode(silent = false, skipSelectTool = false) {
@@ -118,29 +121,59 @@ function cancelStampingMode(silent = false, skipSelectTool = false) {
     }
 }
 
+function _getActiveStampWrapMode() {
+    if (isTextStampingMode) return pendingTextConfig.wrap || 'conformal';
+    if (isStencilStampingMode) return pendingStencilConfig.wrap || 'conformal';
+    if (typeof isQRStampingMode !== 'undefined' && isQRStampingMode && typeof pendingQRConfig !== 'undefined') return pendingQRConfig.wrap || 'flat';
+    if (typeof isBatchPlacementMode !== 'undefined' && isBatchPlacementMode && typeof pendingBatchConfig !== 'undefined') return pendingBatchConfig.wrap || 'conformal';
+    return 'flat';
+}
+
+function _buildGhostGeometry(physW, physH, wrapMode, cylRadiusHint) {
+    if (wrapMode === 'cylindrical') {
+        const r = Math.max(5, cylRadiusHint || 22);
+        const segX = Math.max(12, Math.min(40, Math.round(physW * 1.2)));
+        const geom = new THREE.PlaneGeometry(physW, physH, segX, 1);
+        const pos = geom.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+            const x = pos.getX(i);
+            const theta = x / r;
+            const nx = Math.sin(theta) * (r + 0.35);
+            const nz = (Math.cos(theta) - 1) * (r + 0.35);
+            pos.setXYZ(i, nx, pos.getY(i), nz);
+        }
+        pos.needsUpdate = true;
+        geom.computeVertexNormals();
+        return geom;
+    }
+    return new THREE.PlaneGeometry(physW, physH);
+}
+
 function buildStampGhostFromCanvas(canvas, physW, physH, kind) {
     clearStampGhost();
     if (!scene || !canvas) return;
     stampGhostActiveKind = kind;
     stampGhostTex = new THREE.CanvasTexture(canvas);
     stampGhostTex.needsUpdate = true;
-    const geom = new THREE.PlaneGeometry(physW, physH);
+    const wrapMode = _getActiveStampWrapMode();
+    const geom = _buildGhostGeometry(physW, physH, wrapMode, 22);
     const mat = new THREE.MeshBasicMaterial({
         map: stampGhostTex,
         transparent: true,
-        opacity: 0.82,
+        opacity: 0.84,
         side: THREE.DoubleSide,
         depthTest: false
     });
     stampGhostMesh = new THREE.Mesh(geom, mat);
     stampGhostMesh.visible = false;
     stampGhostMesh.renderOrder = 999;
-    stampGhostMesh.userData = { physW, physH };
+    stampGhostMesh.userData = { physW, physH, wrapMode, cylRadius: 22 };
     scene.add(stampGhostMesh);
 
     const hud = document.getElementById('stamp-live-hud');
     if (hud) hud.style.display = 'flex';
     updateStampHudLabel();
+    if (typeof window.requestRender === 'function') window.requestRender();
 }
 
 function updateStampHudLabel() {
@@ -152,12 +185,40 @@ function updateStampHudLabel() {
     else if (typeof isQRStampingMode !== 'undefined' && isQRStampingMode && typeof pendingQRConfig !== 'undefined') { sz = pendingQRConfig.size; rot = pendingQRConfig.rotation || 0; }
     else if (typeof isBatchPlacementMode !== 'undefined' && isBatchPlacementMode && typeof pendingBatchConfig !== 'undefined') { sz = pendingBatchConfig.size; rot = pendingBatchConfig.rotation || 0; }
 
-    el.textContent = currentLang === 'fr'
-        ? `Cliquez sur le modèle • ${sz.toFixed(1)}mm | ${rot}° • Q/E: Pivoter • +/-: Taille • Échap: Annuler`
-        : `Click on model to place • ${sz.toFixed(1)}mm | ${rot}° • Q/E: Rotate • +/-: Scale • Esc: Cancel`;
+    const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+    if (isTouch && window.innerWidth <= 900) {
+        el.textContent = currentLang === 'fr'
+            ? `Touchez pour viser • ${sz.toFixed(1)}mm | ${rot}°`
+            : `Tap model to aim • ${sz.toFixed(1)}mm | ${rot}°`;
+    } else {
+        el.textContent = currentLang === 'fr'
+            ? `Cliquez sur le modèle • ${sz.toFixed(1)}mm | ${rot}° • Q/E: Pivoter • +/-: Taille • Échap: Annuler`
+            : `Click on model to place • ${sz.toFixed(1)}mm | ${rot}° • Q/E: Rotate • +/-: Scale • Esc: Cancel`;
+    }
+    const confirmBtn = document.getElementById('btn-stamp-confirm-here');
+    if (confirmBtn) {
+        confirmBtn.style.display = lastStampHit ? 'inline-flex' : 'none';
+    }
 }
 
 let lastStampHit = null;
+
+function confirmActiveStampAtLastHit() {
+    if (!lastStampHit) {
+        showToast(currentLang === 'fr' ? "Touchez d'abord le modèle 3D pour positionner l'aperçu." : "Tap the 3D model first to position the preview.");
+        return;
+    }
+    const hit = lastStampHit;
+    if (isTextStampingMode) {
+        applyTextStampAtHit(hit);
+    } else if (isStencilStampingMode) {
+        applyStencilStampAtHit(hit);
+    } else if (typeof isQRStampingMode !== 'undefined' && isQRStampingMode && typeof applyQRStampAtHit === 'function') {
+        applyQRStampAtHit(hit);
+    } else if (typeof isBatchPlacementMode !== 'undefined' && isBatchPlacementMode && typeof captureBatchAnchorAtHit === 'function') {
+        captureBatchAnchorAtHit(hit);
+    }
+}
 
 function adjustActiveStampTransform(deltaRotDeg, scaleMult) {
     // Preserve lastStampHit across buildStampGhostFromCanvas() -> clearStampGhost() so 3D ghost stays visible!
@@ -176,9 +237,11 @@ function adjustActiveStampTransform(deltaRotDeg, scaleMult) {
             const ratio = stampGhostMesh.userData.physW / Math.max(0.1, stampGhostMesh.userData.physH);
             const nH = pendingStencilConfig.size;
             const nW = nH * ratio;
+            const wm = stampGhostMesh.userData.wrapMode || 'conformal';
+            const cr = stampGhostMesh.userData.cylRadius || 22;
             stampGhostMesh.geometry.dispose();
-            stampGhostMesh.geometry = new THREE.PlaneGeometry(nW, nH);
-            stampGhostMesh.userData = { physW: nW, physH: nH };
+            stampGhostMesh.geometry = _buildGhostGeometry(nW, nH, wm, cr);
+            stampGhostMesh.userData = { physW: nW, physH: nH, wrapMode: wm, cylRadius: cr };
         }
         updateStampHudLabel();
     } else if (typeof isQRStampingMode !== 'undefined' && isQRStampingMode && typeof pendingQRConfig !== 'undefined') {
@@ -187,8 +250,8 @@ function adjustActiveStampTransform(deltaRotDeg, scaleMult) {
         pendingQRConfig.size = Math.max(8, Math.min(80, +(pendingQRConfig.size * scaleMult).toFixed(1)));
         if (stampGhostMesh) {
             stampGhostMesh.geometry.dispose();
-            stampGhostMesh.geometry = new THREE.PlaneGeometry(pendingQRConfig.size, pendingQRConfig.size);
-            stampGhostMesh.userData = { physW: pendingQRConfig.size, physH: pendingQRConfig.size };
+            stampGhostMesh.geometry = _buildGhostGeometry(pendingQRConfig.size, pendingQRConfig.size, 'flat', 22);
+            stampGhostMesh.userData = { physW: pendingQRConfig.size, physH: pendingQRConfig.size, wrapMode: 'flat', cylRadius: 22 };
         }
         updateStampHudLabel();
     } else if (typeof isBatchPlacementMode !== 'undefined' && isBatchPlacementMode && typeof pendingBatchConfig !== 'undefined') {
@@ -208,8 +271,17 @@ function adjustActiveStampTransform(deltaRotDeg, scaleMult) {
 function computeStampBasis(hit, rotationDeg = 0) {
     const N = (hit.face ? hit.face.normal.clone() : new THREE.Vector3(0, 0, 1)).normalize();
     const invMat = new THREE.Matrix4().copy(currentMesh.matrixWorld).invert();
-    const camRightLocal = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).transformDirection(invMat);
 
+    // Backface Guard (DoubleSide meshes): flip N toward the viewer so stamps never extrude inward or invert!
+    if (camera && hit.point) {
+        const hitLocal = hit.point.clone().applyMatrix4(invMat);
+        const camLocal = camera.position.clone().applyMatrix4(invMat);
+        if (camLocal.sub(hitLocal).dot(N) < 0) {
+            N.negate();
+        }
+    }
+
+    const camRightLocal = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).transformDirection(invMat);
     let T = camRightLocal.clone().addScaledVector(N, -camRightLocal.dot(N));
     if (T.lengthSq() < 0.001) {
         const camUpLocal = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion).transformDirection(invMat);
@@ -234,6 +306,7 @@ function updateStampGhostAtHit(hit) {
     if (!stampGhostMesh || !currentMesh) return;
     if (!hit || !hit.face) {
         stampGhostMesh.visible = false;
+        if (typeof window.requestRender === 'function') window.requestRender();
         return;
     }
     lastStampHit = hit;
@@ -244,239 +317,224 @@ function updateStampGhostAtHit(hit) {
     else if (typeof isBatchPlacementMode !== 'undefined' && isBatchPlacementMode && typeof pendingBatchConfig !== 'undefined') rotDeg = pendingBatchConfig.rotation || 0;
 
     const { T, B, N } = computeStampBasis(hit, rotDeg);
+
+    // If cylindrical wrap is active, curve the live ghost to match the detected cylinder radius!
+    if (stampGhostMesh.userData && stampGhostMesh.userData.wrapMode === 'cylindrical') {
+        const hitLoc = currentMesh.worldToLocal(hit.point.clone());
+        const cyl = detectCylinderInfoForHit(hitLoc, N, stampGhostMesh.userData.physH || 10);
+        if (Math.abs((stampGhostMesh.userData.cylRadius || 22) - cyl.radius) > 1.5) {
+            stampGhostMesh.geometry.dispose();
+            stampGhostMesh.geometry = _buildGhostGeometry(stampGhostMesh.userData.physW, stampGhostMesh.userData.physH, 'cylindrical', cyl.radius);
+            stampGhostMesh.userData.cylRadius = cyl.radius;
+        }
+    }
+
     const basisMat = new THREE.Matrix4().makeBasis(T, B, N);
     stampGhostMesh.quaternion.setFromRotationMatrix(basisMat);
     stampGhostMesh.position.copy(hit.point).addScaledVector(N, 0.35);
     stampGhostMesh.visible = true;
+    const confirmBtn = document.getElementById('btn-stamp-confirm-here');
+    if (confirmBtn) confirmBtn.style.display = 'inline-flex';
+    if (typeof window.requestRender === 'function') window.requestRender();
 }
 
 // ==========================================
-// 🧱 CORE WATERTIGHT STAMP ENGINE v4.0 (EMBOSS / 0mm FLUSH PEI INLAY / SURFACE PAINT / SDF-SAFE ENGRAVE)
-// ZERO internal coplanar walls on flat Greedy Meshing, local-normal Conformal Wrap,
-// trimmed-core Cylindrical 360° Wrap, SDF thin-wall engraving protection, and ultra-fast Batch mode!
+// 🧱 CORE WATERTIGHT STAMP ENGINE v5.0 (EMBOSS / 0mm FLUSH PEI INLAY / SURFACE PAINT / SDF-SAFE ENGRAVE)
+// T-junction-free watertight greedy meshing, inward radial BVH Cylindrical 360° wrap (X/Y/Z auto-axis),
+// shared base-mesh Conformal grid for Multi-Color SVG, anti-bleed thin-wall protection, & Per-Slot Lock respect!
 // ==========================================
-function applyBinaryMaskStampToSurface(maskBits, W, H, physW, physH, opts, hit, successToast) {
-    const mode = opts.mode || 'emboss'; // 'emboss' | 'inlay' | 'surface' | 'paint' | 'engrave'
-    const targetSlot = opts.slot !== undefined ? opts.slot : activeSlotIndex;
-    const depthMm = Math.max(0.2, Math.min(4.0, parseFloat(opts.depth) || 1.2));
-    const rotationDeg = parseFloat(opts.rotation) || 0;
-    const wrapMode = opts.wrap || 'conformal'; // 'flat' | 'conformal' | 'cylindrical'
-    const skipHistoryCommit = !!opts.skipHistoryCommit;
-    const suppressToast = !!opts.suppressToast;
-    const fastBatch = !!opts.fastBatch; // Returns { positions, colors } without rebuilding scene/BVH/topology!
+function detectCylinderInfoForHit(hitLocalPoint, N, physH) {
+    const geom = currentMesh.geometry;
+    if (!geom.boundingBox) geom.computeBoundingBox();
+    const box = geom.boundingBox;
+    const sz = new THREE.Vector3();
+    box.getSize(sz);
 
-    if (!fastBatch && typeof _clearActiveOverlaysForPaint === 'function') {
-        _clearActiveOverlaysForPaint();
+    // Choose cylinder axis perpendicular to surface normal N (prefer Y for upright mugs/vases when valid)
+    const candidates = [
+        { axis: 'y', span: sz.y, dot: Math.abs(N.y) },
+        { axis: 'z', span: sz.z, dot: Math.abs(N.z) },
+        { axis: 'x', span: sz.x, dot: Math.abs(N.x) }
+    ].filter(c => c.dot < 0.55);
+
+    let axis = 'y';
+    if (candidates.length > 0) {
+        const yCand = candidates.find(c => c.axis === 'y');
+        if (yCand && yCand.span >= Math.max(sz.x, sz.z) * 0.45) {
+            axis = 'y';
+        } else {
+            candidates.sort((a, b) => b.span - a.span);
+            axis = candidates[0].axis;
+        }
     }
 
-    const hitLocalPoint = currentMesh.worldToLocal(hit.point.clone());
-    const { T, B, N } = computeStampBasis(hit, rotationDeg);
-    const isSolid = (px, py) => (px >= 0 && px < W && py >= 0 && py < H) && maskBits[py * W + px] === 1;
+    // Map (uIdx, vIdx, axisIdx) so u & v are the 2 radial coordinates perpendicular to the cylinder axis
+    const axisIdx = axis === 'x' ? 0 : (axis === 'y' ? 1 : 2);
+    const uIdx = axis === 'y' ? 0 : (axis === 'x' ? 1 : 0);
+    const vIdx = axis === 'y' ? 2 : (axis === 'x' ? 2 : 1);
+    const hitAxisCoord = axisIdx === 0 ? hitLocalPoint.x : (axisIdx === 1 ? hitLocalPoint.y : hitLocalPoint.z);
+    const hitU = uIdx === 0 ? hitLocalPoint.x : (uIdx === 1 ? hitLocalPoint.y : hitLocalPoint.z);
+    const hitV = vIdx === 0 ? hitLocalPoint.x : (vIdx === 1 ? hitLocalPoint.y : hitLocalPoint.z);
 
-    // ---------------------------------------------------------
-    // MODE A: 'surface' / 'paint' / 'engrave' -> Rivara Local Refinement + Paint / SDF-Safe Welded Carve
-    // ---------------------------------------------------------
-    if (mode === 'surface' || mode === 'paint' || mode === 'engrave') {
-        const stampRad = Math.hypot(physW * 0.5, physH * 0.5) * 1.12;
-        let didSubdivide = false;
-        if (!fastBatch && spatialGrid) {
-            const targetEdge = Math.max(0.24, Math.min(physW, physH) * 0.045, 0.32);
-            const maxESq = targetEdge * targetEdge;
-            for (let pass = 0; pass < 4; pass++) {
-                const curPos = currentMesh.geometry.attributes.position.array;
-                const faceCount = (curPos.length / 9) | 0;
-                if (faceCount > 240000) break;
-                const toSplit = new Set();
-                spatialGrid.querySphere(hitLocalPoint.x, hitLocalPoint.y, hitLocalPoint.z, stampRad, (f) => {
-                    const f3 = f * 3;
-                    if (meshTopology && meshTopology.faceNormals) {
-                        const dot = meshTopology.faceNormals[f3] * N.x + meshTopology.faceNormals[f3 + 1] * N.y + meshTopology.faceNormals[f3 + 2] * N.z;
-                        if (dot < 0.25) return;
-                    }
-                    const p = f * 9;
-                    const e0 = (curPos[p + 3] - curPos[p]) ** 2 + (curPos[p + 4] - curPos[p + 1]) ** 2 + (curPos[p + 5] - curPos[p + 2]) ** 2;
-                    const e1 = (curPos[p + 6] - curPos[p + 3]) ** 2 + (curPos[p + 7] - curPos[p + 4]) ** 2 + (curPos[p + 8] - curPos[p + 5]) ** 2;
-                    const e2 = (curPos[p] - curPos[p + 6]) ** 2 + (curPos[p + 1] - curPos[p + 7]) ** 2 + (curPos[p + 2] - curPos[p + 8]) ** 2;
-                    if (e0 > maxESq || e1 > maxESq || e2 > maxESq) toSplit.add(f);
-                });
-                if (toSplit.size === 0 || !subdivideFacesLocal(toSplit, 1, true)) break;
-                didSubdivide = true;
-            }
+    // Estimate core cylinder center from a trimmed slice around hitAxisCoord (ignores mug handles/arms!)
+    const gPos = geom.attributes.position.array;
+    const bandH = Math.max(2.0, (physH || 10) * 0.35);
+    const us = [], vs = [];
+    const step = Math.max(3, Math.floor((gPos.length / 3) / 1800) * 3);
+    for (let i = 0; i < gPos.length; i += step) {
+        if (Math.abs(gPos[i + axisIdx] - hitAxisCoord) <= bandH) {
+            us.push(gPos[i + uIdx]);
+            vs.push(gPos[i + vIdx]);
         }
-
-        const geom = currentMesh.geometry;
-        const posAttr = geom.attributes.position;
-        const pos = fastBatch ? new Float32Array(posAttr.array) : posAttr.array;
-        const outColors = fastBatch ? new Uint8Array(triangleColors) : triangleColors;
-        const faceCount = (pos.length / 9) | 0;
-        if (!meshTopology || meshTopology.faceCount !== faceCount) {
-            meshTopology = buildMeshTopology(geom);
-        }
-
-        // Compute SDF wall thickness once for thin-wall-safe engraving (prevents punching through 2mm mug/shell walls!)
-        if (mode === 'engrave' && (!wallThicknessScores || wallThicknessScores.length !== faceCount) && typeof computeFastBVHAmbientOcclusion === 'function') {
-            computeFastBVHAmbientOcclusion(6);
-        }
-
-        const fn = meshTopology.faceNormals;
-        const engravedVidDepth = new Map();
-        let paintedFaces = 0;
-
-        const evalPointInMask = (vx, vy, vz) => {
-            const dx = vx - hitLocalPoint.x;
-            const dy = vy - hitLocalPoint.y;
-            const dz = vz - hitLocalPoint.z;
-            const depthOff = Math.abs(dx * N.x + dy * N.y + dz * N.z);
-            if (depthOff > Math.max(physW, physH) * 0.45 + 3.0) return false;
-            const lx = dx * T.x + dy * T.y + dz * T.z;
-            const ly = dx * B.x + dy * B.y + dz * B.z;
-            const px = Math.floor((lx / physW + 0.5) * W);
-            const py = Math.floor((0.5 - ly / physH) * H);
-            return isSolid(px, py);
-        };
-
-        spatialGrid.querySphere(hitLocalPoint.x, hitLocalPoint.y, hitLocalPoint.z, stampRad, (f) => {
-            const f3 = f * 3;
-            const dot = fn[f3] * N.x + fn[f3 + 1] * N.y + fn[f3 + 2] * N.z;
-            if (dot < 0.25) return;
-
-            const p = f * 9;
-            const cx = (pos[p] + pos[p + 3] + pos[p + 6]) * 0.3333333333;
-            const cy = (pos[p + 1] + pos[p + 4] + pos[p + 7]) * 0.3333333333;
-            const cz = (pos[p + 2] + pos[p + 5] + pos[p + 8]) * 0.3333333333;
-            const votes = (evalPointInMask(cx, cy, cz) ? 2 : 0)
-                + (evalPointInMask(pos[p], pos[p + 1], pos[p + 2]) ? 1 : 0)
-                + (evalPointInMask(pos[p + 3], pos[p + 4], pos[p + 5]) ? 1 : 0)
-                + (evalPointInMask(pos[p + 6], pos[p + 7], pos[p + 8]) ? 1 : 0);
-
-            if (votes >= 2) {
-                outColors[f] = targetSlot;
-                paintedFaces++;
-                if (mode === 'engrave' && meshTopology.vertIds) {
-                    let localSafe = depthMm;
-                    if (wallThicknessScores && f < wallThicknessScores.length) {
-                        localSafe = Math.min(depthMm, Math.max(0.12, wallThicknessScores[f] * 0.35));
-                    }
-                    for (let k = 0; k < 3; k++) {
-                        const vid = meshTopology.vertIds[f * 3 + k];
-                        const prev = engravedVidDepth.get(vid);
-                        if (prev === undefined || localSafe < prev) engravedVidDepth.set(vid, localSafe);
-                    }
-                }
-            }
-        });
-
-        if (mode === 'engrave' && engravedVidDepth.size > 0 && meshTopology.weldedVertIndices) {
-            geom.computeBoundingBox();
-            const bSize = new THREE.Vector3();
-            geom.boundingBox.getSize(bSize);
-            const globalCap = Math.min(depthMm, Math.max(0.35, Math.min(bSize.x, bSize.y, bSize.z) * 0.22));
-            for (const [vid, localSafe] of engravedVidDepth.entries()) {
-                const safeDepth = Math.min(globalCap, localSafe);
-                const copies = meshTopology.weldedVertIndices[vid];
-                const dx = -N.x * safeDepth;
-                const dy = -N.y * safeDepth;
-                const dz = -N.z * safeDepth;
-                for (let c = 0; c < copies.length; c++) {
-                    const vi = copies[c] * 3;
-                    pos[vi] += dx; pos[vi + 1] += dy; pos[vi + 2] += dz;
-                }
-            }
-            if (!fastBatch) {
-                posAttr.needsUpdate = true;
-                geom.computeVertexNormals();
-                if (geom.disposeBoundsTree) geom.disposeBoundsTree();
-                if (geom.computeBoundsTree) geom.computeBoundsTree();
-                spatialGrid = new SpatialGrid(geom, 32);
-                meshTopology = buildMeshTopology(geom);
-                aoScores = null;
-                wallThicknessScores = null;
-                currentGeoGen++;
-            }
-        }
-
-        if (fastBatch) {
-            return { ok: paintedFaces > 0, positions: pos, colors: outColors };
-        }
-
-        if (didSubdivide || mode === 'engrave') precomputeGeometryMetrics(geom);
-
-        if (paintedFaces === 0) {
-            // Keep Undo history consistent if subdivision already mutated geometry!
-            if (didSubdivide) {
-                updateMeshVisualColors();
-                if (!skipHistoryCommit) commitHistory(true);
-            }
-            if (!suppressToast) showToast(currentLang === 'fr' ? "Zone trop petite ou hors surface pour imprimer ce motif." : "Area too small or off-surface to stamp motif.");
-            return false;
-        }
-        updateMeshVisualColors();
-        if (!skipHistoryCommit) commitHistory(true);
-        if (!suppressToast && successToast) showToast(successToast);
-        return true;
+    }
+    let centerU, centerV;
+    if (us.length >= 16) {
+        us.sort((a, b) => a - b);
+        vs.sort((a, b) => a - b);
+        const lo = Math.floor(us.length * 0.10);
+        const hi = Math.max(lo + 1, Math.floor(us.length * 0.90) - 1);
+        centerU = (us[lo] + us[hi]) * 0.5;
+        centerV = (vs[lo] + vs[hi]) * 0.5;
+    } else {
+        const minArr = [box.min.x, box.min.y, box.min.z];
+        const maxArr = [box.max.x, box.max.y, box.max.z];
+        centerU = (minArr[uIdx] + maxArr[uIdx]) * 0.5;
+        centerV = (minArr[vIdx] + maxArr[vIdx]) * 0.5;
     }
 
-    // ---------------------------------------------------------
-    // MODE B: 'emboss' (+depthMm raised) OR 'inlay' (0mm Flush PEI Inlay — ZERO Z-Fighting!)
-    // 100% MANIFOLD OUTER-PERIMETER GREEDY MESHING (ZERO INTERNAL WALLS!)
-    // ---------------------------------------------------------
-    const isInlay = (mode === 'inlay');
-    const extrudeZ = (typeof opts.exactExtrudeZ === 'number')
-        ? opts.exactExtrudeZ
-        : (isInlay ? 0.015 : depthMm);
-    const baseEmbedZ = (typeof opts.exactBaseZ === 'number')
-        ? opts.exactBaseZ
-        : (isInlay ? -Math.min(0.8, Math.max(0.45, depthMm * 0.55)) : -0.18);
+    const ru = hitU - centerU;
+    const rv = hitV - centerV;
+    const radius = Math.max(4.0, Math.hypot(ru, rv));
+    const angle0 = Math.atan2(ru, rv);
+    return { axis, axisIdx, uIdx, vIdx, centerU, centerV, hitAxisCoord, radius, angle0 };
+}
 
-    // 1. Sample surface depth & local normal grid safely (flat / conformal / cylindrical)
+function precomputeStampSurfaceGrid(W, H, physW, physH, hitLocalPoint, T, B, N, wrapMode, rotationDeg) {
     const gridN = (W + 1) * (H + 1);
     const surfOffsets = new Float32Array(gridN);
     const surfNorms = new Float32Array(gridN * 3);
+    const surfPoints = (wrapMode === 'cylindrical') ? new Float32Array(gridN * 3) : null;
     for (let i = 0; i < gridN; i++) {
         surfNorms[i * 3] = N.x; surfNorms[i * 3 + 1] = N.y; surfNorms[i * 3 + 2] = N.z;
     }
     const validCorner = new Uint8Array(gridN);
     validCorner.fill(1);
+    const cylInfo = (wrapMode === 'cylindrical') ? detectCylinderInfoForHit(hitLocalPoint, N, physH) : null;
 
-    // For cylindrical wrap (#6), estimate TRUE core cylinder center from horizontal slice near hitLocalPoint.y
-    // (avoids skew from mug handles, arms, or side protrusions!)
-    let cylCenterX = 0, cylCenterZ = 0, cylRadius = 15, cylAngle0 = 0;
-    if (wrapMode === 'cylindrical') {
-        const gPos = currentMesh.geometry.attributes.position.array;
-        const bandH = Math.max(2.0, physH * 0.35);
-        const xs = [], zs = [];
-        const step = Math.max(3, Math.floor((gPos.length / 3) / 1800) * 3);
-        for (let i = 0; i < gPos.length; i += step) {
-            if (Math.abs(gPos[i + 1] - hitLocalPoint.y) <= bandH) {
-                xs.push(gPos[i]);
-                zs.push(gPos[i + 2]);
+    if (wrapMode === 'cylindrical' && cylInfo) {
+        // Inward radial BVH raycast so tapered tumblers, vases, and ovals hug the real surface seamlessly!
+        const geom = currentMesh.geometry;
+        const hasBVH = !!(geom.boundsTree && typeof geom.boundsTree.raycastFirst === 'function');
+        const bvhRay = hasBVH ? new THREE.Ray() : null;
+        const fallbackRay = !hasBVH ? new THREE.Raycaster() : null;
+        if (fallbackRay) fallbackRay.firstHitOnly = true;
+
+        const rotRad = ((rotationDeg || 0) * Math.PI) / 180;
+        const cosR = Math.cos(rotRad), sinR = Math.sin(rotRad);
+        const startR = cylInfo.radius * 1.45 + 6.0;
+        const maxRadialDelta = Math.max(3.5, cylInfo.radius * 0.45);
+        const axPos = [0, 0, 0];
+        const radDir = [0, 0, 0];
+        const tmpOrig = new THREE.Vector3();
+        const tmpDir = new THREE.Vector3();
+
+        for (let gy = 0; gy <= H; gy++) {
+            for (let gx = 0; gx <= W; gx++) {
+                const idx = gy * (W + 1) + gx;
+                const lx = (gx / W - 0.5) * physW;
+                const ly = (0.5 - gy / H) * physH;
+                const rx = lx * cosR - ly * sinR;
+                const ry = lx * sinR + ly * cosR;
+                const theta = cylInfo.angle0 + (rx / cylInfo.radius);
+                const sinT = Math.sin(theta), cosT = Math.cos(theta);
+
+                axPos[cylInfo.axisIdx] = cylInfo.hitAxisCoord + ry;
+                axPos[cylInfo.uIdx] = cylInfo.centerU;
+                axPos[cylInfo.vIdx] = cylInfo.centerV;
+
+                radDir[cylInfo.axisIdx] = 0;
+                radDir[cylInfo.uIdx] = sinT;
+                radDir[cylInfo.vIdx] = cosT;
+
+                let hitR = cylInfo.radius;
+                let nx = radDir[0], ny = radDir[1], nz = radDir[2];
+                let ok = false;
+
+                tmpOrig.set(axPos[0] + radDir[0] * startR, axPos[1] + radDir[1] * startR, axPos[2] + radDir[2] * startR);
+                tmpDir.set(-radDir[0], -radDir[1], -radDir[2]);
+
+                let h = null;
+                if (typeof bvhRaycastFirstLocal === 'function') {
+                    h = bvhRaycastFirstLocal(geom, tmpOrig, tmpDir, 0, startR * 2.2);
+                } else if (hasBVH) {
+                    bvhRay.origin.copy(tmpOrig);
+                    bvhRay.direction.copy(tmpDir);
+                    h = geom.boundsTree.raycastFirst(bvhRay, THREE.DoubleSide);
+                } else {
+                    const wOrig = tmpOrig.clone().applyMatrix4(currentMesh.matrixWorld);
+                    const wDir = tmpDir.clone().transformDirection(currentMesh.matrixWorld).normalize();
+                    fallbackRay.set(wOrig, wDir);
+                    const hits = fallbackRay.intersectObject(currentMesh);
+                    if (hits.length > 0) {
+                        h = {
+                            point: currentMesh.worldToLocal(hits[0].point.clone()),
+                            face: hits[0].face
+                        };
+                    }
+                }
+
+                if (h && h.point) {
+                    const du = (cylInfo.uIdx === 0 ? h.point.x : (cylInfo.uIdx === 1 ? h.point.y : h.point.z)) - cylInfo.centerU;
+                    const dv = (cylInfo.vIdx === 0 ? h.point.x : (cylInfo.vIdx === 1 ? h.point.y : h.point.z)) - cylInfo.centerV;
+                    const measuredR = Math.hypot(du, dv);
+                    if (Math.abs(measuredR - cylInfo.radius) <= maxRadialDelta) {
+                        hitR = measuredR;
+                        ok = true;
+                        if (h.face && h.face.normal) {
+                            let hnx = h.face.normal.x, hny = h.face.normal.y, hnz = h.face.normal.z;
+                            if (hnx * radDir[0] + hny * radDir[1] + hnz * radDir[2] < 0) {
+                                hnx = -hnx; hny = -hny; hnz = -hnz;
+                            }
+                            const bx = hnx * 0.65 + radDir[0] * 0.35;
+                            const by = hny * 0.65 + radDir[1] * 0.35;
+                            const bz = hnz * 0.65 + radDir[2] * 0.35;
+                            const bl = Math.hypot(bx, by, bz) || 1;
+                            nx = bx / bl; ny = by / bl; nz = bz / bl;
+                        }
+                    }
+                }
+
+                surfOffsets[idx] = hitR - cylInfo.radius;
+                surfPoints[idx * 3] = axPos[0] + radDir[0] * hitR;
+                surfPoints[idx * 3 + 1] = axPos[1] + radDir[1] * hitR;
+                surfPoints[idx * 3 + 2] = axPos[2] + radDir[2] * hitR;
+                surfNorms[idx * 3] = nx;
+                surfNorms[idx * 3 + 1] = ny;
+                surfNorms[idx * 3 + 2] = nz;
+                validCorner[idx] = ok ? 1 : 0;
             }
         }
-        if (xs.length >= 16) {
-            xs.sort((a, b) => a - b);
-            zs.sort((a, b) => a - b);
-            // Trimmed midrange (10%..90%) ignores thin side handles cleanly!
-            const lo = Math.floor(xs.length * 0.10);
-            const hi = Math.max(lo + 1, Math.floor(xs.length * 0.90) - 1);
-            cylCenterX = (xs[lo] + xs[hi]) * 0.5;
-            cylCenterZ = (zs[lo] + zs[hi]) * 0.5;
-        } else {
-            currentMesh.geometry.computeBoundingBox();
-            const box = currentMesh.geometry.boundingBox;
-            cylCenterX = (box.min.x + box.max.x) * 0.5;
-            cylCenterZ = (box.min.z + box.max.z) * 0.5;
+
+        // Fill isolated radial misses cleanly using smooth nominal radius so closed logos never crack
+        let validCount = 0;
+        for (let i = 0; i < gridN; i++) if (validCorner[i]) validCount++;
+        if (validCount < gridN * 0.15) {
+            validCorner.fill(1);
+            surfOffsets.fill(0);
         }
-        const rx = hitLocalPoint.x - cylCenterX;
-        const rz = hitLocalPoint.z - cylCenterZ;
-        cylRadius = Math.max(4.0, Math.hypot(rx, rz));
-        cylAngle0 = Math.atan2(rx, rz);
+        return { surfOffsets, surfNorms, surfPoints, validCorner, cylInfo };
     }
 
     if (wrapMode === 'conformal') {
-        const localRay = new THREE.Raycaster();
-        localRay.firstHitOnly = true;
+        const geom = currentMesh.geometry;
+        const hasBVH = !!(geom.boundsTree && typeof geom.boundsTree.raycastFirst === 'function');
+        const bvhRay = hasBVH ? new THREE.Ray() : null;
+        const localRay = !hasBVH ? new THREE.Raycaster() : null;
+        if (localRay) localRay.firstHitOnly = true;
+
         const tmpOrigin = new THREE.Vector3();
-        const rayDirWorld = N.clone().negate().transformDirection(currentMesh.matrixWorld).normalize();
+        const rayDirLocal = N.clone().negate();
+        const rayDirWorld = !hasBVH ? rayDirLocal.clone().transformDirection(currentMesh.matrixWorld).normalize() : null;
         const probeDist = Math.max(physW, physH) * 0.45 + 4.0;
         const maxJumpFromHit = Math.max(2.5, Math.max(physW, physH) * 0.45);
 
@@ -486,20 +544,47 @@ function applyBinaryMaskStampToSurface(maskBits, W, H, physW, physH, opts, hit, 
                 const lx = (gx / W - 0.5) * physW;
                 const ly = (0.5 - gy / H) * physH;
                 tmpOrigin.copy(hitLocalPoint).addScaledVector(T, lx).addScaledVector(B, ly).addScaledVector(N, probeDist);
-                const worldOrig = tmpOrigin.clone().applyMatrix4(currentMesh.matrixWorld);
-                localRay.set(worldOrig, rayDirWorld);
-                const hits = localRay.intersectObject(currentMesh);
-                if (hits.length > 0) {
-                    const hLoc = currentMesh.worldToLocal(hits[0].point.clone());
-                    const relZ = hLoc.sub(hitLocalPoint).dot(N);
-                    const hNorm = hits[0].face ? hits[0].face.normal : N;
-                    const nDot = hNorm.x * N.x + hNorm.y * N.y + hNorm.z * N.z;
+
+                let hPt = null, hFaceNorm = null;
+                if (typeof bvhRaycastFirstLocal === 'function') {
+                    const hitBVH = bvhRaycastFirstLocal(geom, tmpOrigin, rayDirLocal, 0, probeDist * 2.5);
+                    if (hitBVH) {
+                        hPt = hitBVH.point;
+                        hFaceNorm = hitBVH.face ? hitBVH.face.normal : null;
+                    }
+                } else if (hasBVH) {
+                    bvhRay.origin.copy(tmpOrigin);
+                    bvhRay.direction.copy(rayDirLocal);
+                    const hitBVH = geom.boundsTree.raycastFirst(bvhRay, THREE.DoubleSide);
+                    if (hitBVH) {
+                        hPt = hitBVH.point;
+                        hFaceNorm = hitBVH.face ? hitBVH.face.normal : null;
+                    }
+                } else {
+                    const worldOrig = tmpOrigin.clone().applyMatrix4(currentMesh.matrixWorld);
+                    localRay.set(worldOrig, rayDirWorld);
+                    const hits = localRay.intersectObject(currentMesh);
+                    if (hits.length > 0) {
+                        hPt = currentMesh.worldToLocal(hits[0].point.clone());
+                        hFaceNorm = hits[0].face ? hits[0].face.normal : null;
+                    }
+                }
+
+                if (hPt) {
+                    const relZ = (hPt.x - hitLocalPoint.x) * N.x + (hPt.y - hitLocalPoint.y) * N.y + (hPt.z - hitLocalPoint.z) * N.z;
+                    let hnx = hFaceNorm ? hFaceNorm.x : N.x;
+                    let hny = hFaceNorm ? hFaceNorm.y : N.y;
+                    let hnz = hFaceNorm ? hFaceNorm.z : N.z;
+                    let nDot = hnx * N.x + hny * N.y + hnz * N.z;
+                    // On DoubleSide meshes, flip hit normal toward N if backface hit is on same front surface
+                    if (nDot < -0.30) {
+                        hnx = -hnx; hny = -hny; hnz = -hnz; nDot = -nDot;
+                    }
                     if (Math.abs(relZ) <= maxJumpFromHit && nDot >= 0.30) {
                         surfOffsets[idx] = relZ;
-                        // Blend 65% local surface normal + 35% hit normal so curved extrusions stay rock-solid & unsheared!
-                        const bx = hNorm.x * 0.65 + N.x * 0.35;
-                        const by = hNorm.y * 0.65 + N.y * 0.35;
-                        const bz = hNorm.z * 0.65 + N.z * 0.35;
+                        const bx = hnx * 0.65 + N.x * 0.35;
+                        const by = hny * 0.65 + N.y * 0.35;
+                        const bz = hnz * 0.65 + N.z * 0.35;
                         const bLen = Math.hypot(bx, by, bz) || 1;
                         surfNorms[idx * 3] = bx / bLen;
                         surfNorms[idx * 3 + 1] = by / bLen;
@@ -536,6 +621,253 @@ function applyBinaryMaskStampToSurface(maskBits, W, H, physW, physH, opts, hit, 
         surfOffsets.set(smoothed);
     }
 
+    return { surfOffsets, surfNorms, surfPoints, validCorner, cylInfo };
+}
+
+function applyBinaryMaskStampToSurface(maskBits, W, H, physW, physH, opts, hit, successToast) {
+    const mode = opts.mode || 'emboss'; // 'emboss' | 'inlay' | 'surface' | 'paint' | 'engrave'
+    const rawSlot = (opts.slot !== undefined && !isNaN(parseInt(opts.slot, 10))) ? parseInt(opts.slot, 10) : activeSlotIndex;
+    const targetSlot = Math.max(0, Math.min(filamentSlots.length - 1, rawSlot));
+    const depthMm = Math.max(0.2, Math.min(4.0, parseFloat(opts.depth) || 1.2));
+    const rotationDeg = parseFloat(opts.rotation) || 0;
+    const wrapMode = opts.wrap || 'conformal'; // 'flat' | 'conformal' | 'cylindrical'
+    const skipHistoryCommit = !!opts.skipHistoryCommit;
+    const suppressToast = !!opts.suppressToast;
+    const fastBatch = !!opts.fastBatch; // Returns { positions, colors } without rebuilding scene/BVH/topology!
+
+    if (!fastBatch && typeof _clearActiveOverlaysForPaint === 'function') {
+        _clearActiveOverlaysForPaint();
+    }
+
+    const hitLocalPoint = currentMesh.worldToLocal(hit.point.clone());
+    const { T, B, N } = computeStampBasis(hit, rotationDeg);
+    const isSolid = (px, py) => (px >= 0 && px < W && py >= 0 && py < H) && maskBits[py * W + px] === 1;
+
+    // ---------------------------------------------------------
+    // MODE A: 'surface' / 'paint' / 'engrave' -> Rivara Local Refinement + Paint / SDF-Safe Welded Carve
+    // Supports Flat, Conformal, AND Cylindrical 360° wrap + Anti-Bleed Thin-Wall Protection!
+    // ---------------------------------------------------------
+    if (mode === 'surface' || mode === 'paint' || mode === 'engrave') {
+        const cylInfoA = (wrapMode === 'cylindrical') ? detectCylinderInfoForHit(hitLocalPoint, N, physH) : null;
+        const stampRad = (wrapMode === 'cylindrical' && cylInfoA)
+            ? Math.max(Math.hypot(physW * 0.5, physH * 0.5) * 1.18, cylInfoA.radius * 1.4)
+            : Math.hypot(physW * 0.5, physH * 0.5) * 1.12;
+        const rotRadA = (rotationDeg * Math.PI) / 180;
+        const cosRA = Math.cos(rotRadA), sinRA = Math.sin(rotRadA);
+
+        let didSubdivide = false;
+        if (!fastBatch && spatialGrid) {
+            const targetEdge = Math.max(0.24, Math.min(physW, physH) * 0.045, 0.32);
+            const maxESq = targetEdge * targetEdge;
+            for (let pass = 0; pass < 4; pass++) {
+                const curPos = currentMesh.geometry.attributes.position.array;
+                const faceCount = (curPos.length / 9) | 0;
+                if (faceCount > 240000) break;
+                const toSplit = new Set();
+                spatialGrid.querySphere(hitLocalPoint.x, hitLocalPoint.y, hitLocalPoint.z, stampRad, (f) => {
+                    if (typeof canPaintFace === 'function' && !canPaintFace(f)) return;
+                    const f3 = f * 3;
+                    if (wrapMode !== 'cylindrical' && meshTopology && meshTopology.faceNormals) {
+                        const dot = meshTopology.faceNormals[f3] * N.x + meshTopology.faceNormals[f3 + 1] * N.y + meshTopology.faceNormals[f3 + 2] * N.z;
+                        if (dot < 0.30) return;
+                    }
+                    const p = f * 9;
+                    const e0 = (curPos[p + 3] - curPos[p]) ** 2 + (curPos[p + 4] - curPos[p + 1]) ** 2 + (curPos[p + 5] - curPos[p + 2]) ** 2;
+                    const e1 = (curPos[p + 6] - curPos[p + 3]) ** 2 + (curPos[p + 7] - curPos[p + 4]) ** 2 + (curPos[p + 8] - curPos[p + 5]) ** 2;
+                    const e2 = (curPos[p] - curPos[p + 6]) ** 2 + (curPos[p + 1] - curPos[p + 7]) ** 2 + (curPos[p + 2] - curPos[p + 8]) ** 2;
+                    if (e0 > maxESq || e1 > maxESq || e2 > maxESq) toSplit.add(f);
+                });
+                if (toSplit.size === 0 || !subdivideFacesLocal(toSplit, 1, true)) break;
+                didSubdivide = true;
+            }
+        }
+
+        const geom = currentMesh.geometry;
+        const posAttr = geom.attributes.position;
+        const pos = fastBatch ? new Float32Array(posAttr.array) : posAttr.array;
+        const outColors = fastBatch ? new Uint8Array(triangleColors) : triangleColors;
+        const faceCount = (pos.length / 9) | 0;
+        if (!meshTopology || meshTopology.faceCount !== faceCount) {
+            meshTopology = buildMeshTopology(geom);
+        }
+
+        // Compute SDF wall thickness once for thin-wall-safe engraving & anti-bleed
+        if ((mode === 'engrave' || wrapMode !== 'cylindrical') && (!wallThicknessScores || wallThicknessScores.length !== faceCount) && typeof computeFastBVHAmbientOcclusion === 'function') {
+            computeFastBVHAmbientOcclusion(6);
+        }
+
+        const fn = meshTopology.faceNormals;
+        const engravedVidDepth = new Map();
+        let paintedFaces = 0;
+        const hitThickness = (wallThicknessScores && hit.faceIndex >= 0 && hit.faceIndex < wallThicknessScores.length && wallThicknessScores[hit.faceIndex] < 900)
+            ? wallThicknessScores[hit.faceIndex] : 999;
+        const maxDepthOff = (wrapMode === 'flat')
+            ? Math.min(1.6, Math.max(0.5, hitThickness * 0.45))
+            : Math.min(3.2, Math.max(1.2, Math.min(Math.max(physW, physH) * 0.22 + 1.0, hitThickness * 0.48)));
+
+        const evalPointInMask = (vx, vy, vz) => {
+            if (wrapMode === 'cylindrical' && cylInfoA) {
+                const vArr = [vx, vy, vz];
+                const du = vArr[cylInfoA.uIdx] - cylInfoA.centerU;
+                const dv = vArr[cylInfoA.vIdx] - cylInfoA.centerV;
+                const r = Math.hypot(du, dv);
+                if (Math.abs(r - cylInfoA.radius) > Math.max(3.5, cylInfoA.radius * 0.45)) return false;
+                let dTheta = Math.atan2(du, dv) - cylInfoA.angle0;
+                while (dTheta > Math.PI) dTheta -= Math.PI * 2;
+                while (dTheta < -Math.PI) dTheta += Math.PI * 2;
+                const rx = dTheta * cylInfoA.radius;
+                const ry = vArr[cylInfoA.axisIdx] - cylInfoA.hitAxisCoord;
+                // Inverse rotate by -rotationDeg
+                const lx = rx * cosRA + ry * sinRA;
+                const ly = -rx * sinRA + ry * cosRA;
+                const px = Math.floor((lx / physW + 0.5) * W);
+                const py = Math.floor((0.5 - ly / physH) * H);
+                return isSolid(px, py);
+            }
+            const dx = vx - hitLocalPoint.x;
+            const dy = vy - hitLocalPoint.y;
+            const dz = vz - hitLocalPoint.z;
+            const depthOff = Math.abs(dx * N.x + dy * N.y + dz * N.z);
+            if (depthOff > maxDepthOff) return false;
+            const lx = dx * T.x + dy * T.y + dz * T.z;
+            const ly = dx * B.x + dy * B.y + dz * B.z;
+            const px = Math.floor((lx / physW + 0.5) * W);
+            const py = Math.floor((0.5 - ly / physH) * H);
+            return isSolid(px, py);
+        };
+
+        const queryCenter = (wrapMode === 'cylindrical' && cylInfoA)
+            ? new THREE.Vector3(
+                cylInfoA.axisIdx === 0 ? cylInfoA.hitAxisCoord : cylInfoA.centerU,
+                cylInfoA.axisIdx === 1 ? cylInfoA.hitAxisCoord : (cylInfoA.uIdx === 1 ? cylInfoA.centerU : cylInfoA.centerV),
+                cylInfoA.axisIdx === 2 ? cylInfoA.hitAxisCoord : cylInfoA.centerV
+            ) : hitLocalPoint;
+
+        spatialGrid.querySphere(queryCenter.x, queryCenter.y, queryCenter.z, stampRad, (f) => {
+            if (!fastBatch && typeof canPaintFace === 'function' && !canPaintFace(f)) return;
+            const f3 = f * 3;
+            const p = f * 9;
+            const cx = (pos[p] + pos[p + 3] + pos[p + 6]) * 0.3333333333;
+            const cy = (pos[p + 1] + pos[p + 4] + pos[p + 7]) * 0.3333333333;
+            const cz = (pos[p + 2] + pos[p + 5] + pos[p + 8]) * 0.3333333333;
+
+            if (wrapMode === 'cylindrical' && cylInfoA) {
+                const cArr = [cx, cy, cz];
+                const du = cArr[cylInfoA.uIdx] - cylInfoA.centerU;
+                const dv = cArr[cylInfoA.vIdx] - cylInfoA.centerV;
+                const rLen = Math.hypot(du, dv) || 1;
+                const rDot = (fn[f3 + cylInfoA.uIdx] * du + fn[f3 + cylInfoA.vIdx] * dv) / rLen;
+                if (rDot < 0.25) return;
+            } else {
+                const dot = fn[f3] * N.x + fn[f3 + 1] * N.y + fn[f3 + 2] * N.z;
+                if (dot < 0.35) return;
+            }
+
+            const votes = (evalPointInMask(cx, cy, cz) ? 2 : 0)
+                + (evalPointInMask(pos[p], pos[p + 1], pos[p + 2]) ? 1 : 0)
+                + (evalPointInMask(pos[p + 3], pos[p + 4], pos[p + 5]) ? 1 : 0)
+                + (evalPointInMask(pos[p + 6], pos[p + 7], pos[p + 8]) ? 1 : 0);
+
+            if (votes >= 2) {
+                outColors[f] = targetSlot;
+                paintedFaces++;
+                if (mode === 'engrave' && meshTopology.vertIds) {
+                    let localSafe = depthMm;
+                    if (wallThicknessScores && f < wallThicknessScores.length && wallThicknessScores[f] < 900) {
+                        localSafe = Math.min(depthMm, Math.max(0.12, wallThicknessScores[f] * 0.35));
+                    }
+                    const carveNx = (wrapMode === 'cylindrical') ? fn[f3] : N.x;
+                    const carveNy = (wrapMode === 'cylindrical') ? fn[f3 + 1] : N.y;
+                    const carveNz = (wrapMode === 'cylindrical') ? fn[f3 + 2] : N.z;
+                    for (let k = 0; k < 3; k++) {
+                        const vid = meshTopology.vertIds[f * 3 + k];
+                        const prev = engravedVidDepth.get(vid);
+                        if (!prev) {
+                            engravedVidDepth.set(vid, { safe: localSafe, nx: carveNx, ny: carveNy, nz: carveNz, cnt: 1 });
+                        } else {
+                            if (localSafe < prev.safe) prev.safe = localSafe;
+                            prev.nx += carveNx; prev.ny += carveNy; prev.nz += carveNz; prev.cnt++;
+                        }
+                    }
+                }
+            }
+        });
+
+        if (mode === 'engrave' && engravedVidDepth.size > 0 && meshTopology.weldedVertIndices) {
+            geom.computeBoundingBox();
+            const bSize = new THREE.Vector3();
+            geom.boundingBox.getSize(bSize);
+            const globalCap = Math.min(depthMm, Math.max(0.35, Math.min(bSize.x, bSize.y, bSize.z) * 0.22));
+            for (const [vid, info] of engravedVidDepth.entries()) {
+                const safeDepth = Math.min(globalCap, info.safe);
+                const nl = Math.hypot(info.nx, info.ny, info.nz) || 1;
+                const copies = meshTopology.weldedVertIndices[vid];
+                const dx = -(info.nx / nl) * safeDepth;
+                const dy = -(info.ny / nl) * safeDepth;
+                const dz = -(info.nz / nl) * safeDepth;
+                for (let c = 0; c < copies.length; c++) {
+                    const vi = copies[c] * 3;
+                    pos[vi] += dx; pos[vi + 1] += dy; pos[vi + 2] += dz;
+                }
+            }
+            if (!fastBatch) {
+                posAttr.needsUpdate = true;
+                geom.computeVertexNormals();
+                geom.computeBoundingBox();
+                geom.computeBoundingSphere();
+                if (geom.disposeBoundsTree) geom.disposeBoundsTree();
+                if (geom.computeBoundsTree) geom.computeBoundsTree();
+                spatialGrid = new SpatialGrid(geom, 32);
+                meshTopology = buildMeshTopology(geom);
+                aoScores = null;
+                wallThicknessScores = null;
+                currentGeoGen++;
+                if (typeof markShadowMapDirty === 'function') markShadowMapDirty();
+            }
+        }
+
+        if (fastBatch) {
+            return { ok: paintedFaces > 0, positions: pos, colors: outColors };
+        }
+
+        if (didSubdivide || mode === 'engrave') precomputeGeometryMetrics(geom);
+
+        if (paintedFaces === 0) {
+            if (didSubdivide) {
+                updateMeshVisualColors();
+                if (!skipHistoryCommit) commitHistory(true);
+            }
+            if (!suppressToast) showToast(currentLang === 'fr' ? "Zone trop petite, verrouillée ou hors surface pour imprimer ce motif." : "Area too small, locked, or off-surface to stamp motif.");
+            return false;
+        }
+        updateMeshVisualColors();
+        if (!skipHistoryCommit) commitHistory(true);
+        if (!suppressToast && successToast) showToast(successToast);
+        return true;
+    }
+
+    // ---------------------------------------------------------
+    // MODE B: 'emboss' (+depthMm raised) OR 'inlay' (0mm Flush PEI Inlay — ZERO Z-Fighting!)
+    // 100% MANIFOLD, ZERO T-JUNCTIONS, ZERO INTERNAL WALLS!
+    // ---------------------------------------------------------
+    const isInlay = (mode === 'inlay');
+    const extrudeZ = (typeof opts.exactExtrudeZ === 'number')
+        ? opts.exactExtrudeZ
+        : (isInlay ? 0.015 : depthMm);
+
+    // Clamp baseEmbedZ by local SDF wall thickness so Flush Inlay NEVER pokes out the back of a thin keychain/coin!
+    let wallClampEmbed = 0.80;
+    if (wallThicknessScores && hit.faceIndex >= 0 && hit.faceIndex < wallThicknessScores.length && wallThicknessScores[hit.faceIndex] < 900) {
+        wallClampEmbed = Math.max(0.15, Math.min(0.80, wallThicknessScores[hit.faceIndex] * 0.42));
+    }
+    const baseEmbedZ = (typeof opts.exactBaseZ === 'number')
+        ? opts.exactBaseZ
+        : (isInlay ? -Math.min(wallClampEmbed, Math.max(0.25, depthMm * 0.55)) : -Math.min(0.18, wallClampEmbed));
+
+    // 1. Sample (or reuse precomputed) surface depth & local normal grid safely (flat / conformal / cylindrical)
+    const surfData = opts.precomputedSurface || precomputeStampSurfaceGrid(W, H, physW, physH, hitLocalPoint, T, B, N, wrapMode, rotationDeg);
+    const { surfOffsets, surfNorms, surfPoints, validCorner, cylInfo } = surfData;
+
     // Resolution-independent slope guard (fixes narrow text clipping on curved models!)
     const cellMm = Math.max(physW / Math.max(1, W), physH / Math.max(1, H));
     const maxCellSlope = Math.max(0.95, cellMm * 2.8);
@@ -561,28 +893,37 @@ function applyBinaryMaskStampToSurface(maskBits, W, H, physW, physH, opts, hit, 
 
     const useFlatFallback = (wrapMode === 'conformal' && !anyValidSolid);
     if (useFlatFallback) {
-        surfOffsets.fill(0);
         for (let i = 0; i < W * H; i++) effSolid[i] = maskBits[i];
     }
     const isEffSolid = (px, py) => (px >= 0 && px < W && py >= 0 && py < H) && effSolid[py * W + px] === 1;
 
     const getLocal3D = (px, py, pz) => {
-        const cx = Math.max(0, Math.min(W, px));
-        const cy = Math.max(0, Math.min(H, py));
+        const cx = Math.max(0, Math.min(W, Math.round(px)));
+        const cy = Math.max(0, Math.min(H, Math.round(py)));
         const lx = (px / W - 0.5) * physW;
         const ly = (0.5 - py / H) * physH;
 
-        if (wrapMode === 'cylindrical') {
+        if (wrapMode === 'cylindrical' && cylInfo) {
+            if (surfPoints) {
+                const idx = cy * (W + 1) + cx;
+                const p3 = idx * 3;
+                const nx = surfNorms[p3], ny = surfNorms[p3 + 1], nz = surfNorms[p3 + 2];
+                return new THREE.Vector3(
+                    surfPoints[p3] + nx * pz,
+                    surfPoints[p3 + 1] + ny * pz,
+                    surfPoints[p3 + 2] + nz * pz
+                );
+            }
             const rotRad = (rotationDeg * Math.PI) / 180;
             const rx = lx * Math.cos(rotRad) - ly * Math.sin(rotRad);
             const ry = lx * Math.sin(rotRad) + ly * Math.cos(rotRad);
-            const theta = cylAngle0 + (rx / cylRadius);
-            const r = cylRadius + pz;
-            return new THREE.Vector3(
-                cylCenterX + Math.sin(theta) * r,
-                hitLocalPoint.y + ry,
-                cylCenterZ + Math.cos(theta) * r
-            );
+            const theta = cylInfo.angle0 + (rx / cylInfo.radius);
+            const r = cylInfo.radius + pz;
+            const out = [0, 0, 0];
+            out[cylInfo.axisIdx] = cylInfo.hitAxisCoord + ry;
+            out[cylInfo.uIdx] = cylInfo.centerU + Math.sin(theta) * r;
+            out[cylInfo.vIdx] = cylInfo.centerV + Math.cos(theta) * r;
+            return new THREE.Vector3(out[0], out[1], out[2]);
         }
 
         if (wrapMode === 'flat' || useFlatFallback) {
@@ -605,6 +946,9 @@ function applyBinaryMaskStampToSurface(maskBits, W, H, physW, physH, opts, hit, 
     };
 
     const newPositions = [];
+    const addTri = (a, b, c) => {
+        newPositions.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+    };
     const addQuad = (p0, p1, p2, p3) => {
         newPositions.push(
             p0.x, p0.y, p0.z, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z,
@@ -612,10 +956,16 @@ function applyBinaryMaskStampToSurface(maskBits, W, H, physW, physH, opts, hit, 
         );
     };
 
-    // v4.0 100% MANIFOLD GREEDY MESHING (FLAT):
-    // Greedy top+bottom caps + contiguous outer-perimeter-only side walls -> ZERO internal coplanar walls!
+    // v5.0 100% T-JUNCTION-FREE WATERTIGHT GREEDY MESHING (FLAT):
+    // Step 1: Decompose solid mask into maximal rectangles and record every shared grid vertex.
+    // Step 2: Fan-triangulate any rectangle edge containing neighbor vertices + split side walls at those exact vertices!
+    // Result: ZERO internal walls, ZERO T-junctions, 100% 2-manifold in Bambu Studio / OrcaSlicer / PrusaSlicer!
     if (wrapMode === 'flat' || useFlatFallback) {
         const visited = new Uint8Array(W * H);
+        const rects = [];
+        const neededCorner = new Uint8Array((W + 1) * (H + 1));
+        const markCorner = (gx, gy) => { neededCorner[gy * (W + 1) + gx] = 1; };
+
         for (let y = 0; y < H; y++) {
             for (let x = 0; x < W; x++) {
                 const startIdx = y * W + x;
@@ -635,17 +985,50 @@ function applyBinaryMaskStampToSurface(maskBits, W, H, physW, physH, opts, hit, 
                     for (let dx = 0; dx < rw; dx++) visited[rowBase + dx] = 1;
                 }
                 const x1 = x + rw, y1 = y + rh;
-                addQuad(getLocal3D(x, y1, extrudeZ), getLocal3D(x1, y1, extrudeZ), getLocal3D(x1, y, extrudeZ), getLocal3D(x, y, extrudeZ));
-                addQuad(getLocal3D(x, y, baseEmbedZ), getLocal3D(x1, y, baseEmbedZ), getLocal3D(x1, y1, baseEmbedZ), getLocal3D(x, y1, baseEmbedZ));
+                rects.push({ x0: x, y0: y, x1, y1 });
+                markCorner(x, y); markCorner(x1, y);
+                markCorner(x1, y1); markCorner(x, y1);
             }
         }
-        // Merge contiguous horizontal perimeter walls (Top +B & Bottom -B) — ZERO internal seams!
+
+        // Emit T-junction-free top (+N) and bottom (-N) caps for each greedy rectangle
+        for (let ri = 0; ri < rects.length; ri++) {
+            const { x0, y0, x1, y1 } = rects[ri];
+            const perim = [];
+            // Bottom edge (y = y1, x0 -> x1)
+            for (let gx = x0; gx < x1; gx++) if (neededCorner[y1 * (W + 1) + gx]) perim.push([gx, y1]);
+            // Right edge (x = x1, y1 -> y0)
+            for (let gy = y1; gy > y0; gy--) if (neededCorner[gy * (W + 1) + x1]) perim.push([x1, gy]);
+            // Top edge (y = y0, x1 -> x0)
+            for (let gx = x1; gx > x0; gx--) if (neededCorner[y0 * (W + 1) + gx]) perim.push([gx, y0]);
+            // Left edge (x = x0, y0 -> y1)
+            for (let gy = y0; gy < y1; gy++) if (neededCorner[gy * (W + 1) + x0]) perim.push([x0, gy]);
+
+            if (perim.length === 4) {
+                addQuad(getLocal3D(x0, y1, extrudeZ), getLocal3D(x1, y1, extrudeZ), getLocal3D(x1, y0, extrudeZ), getLocal3D(x0, y0, extrudeZ));
+                addQuad(getLocal3D(x0, y0, baseEmbedZ), getLocal3D(x1, y0, baseEmbedZ), getLocal3D(x1, y1, baseEmbedZ), getLocal3D(x0, y1, baseEmbedZ));
+            } else {
+                const cx = (x0 + x1) * 0.5, cy = (y0 + y1) * 0.5;
+                const topC = getLocal3D(cx, cy, extrudeZ);
+                const botC = getLocal3D(cx, cy, baseEmbedZ);
+                const nPts = perim.length;
+                for (let pi = 0; pi < nPts; pi++) {
+                    const a = perim[pi];
+                    const b = perim[(pi + 1) % nPts];
+                    addTri(topC, getLocal3D(a[0], a[1], extrudeZ), getLocal3D(b[0], b[1], extrudeZ));
+                    addTri(botC, getLocal3D(b[0], b[1], baseEmbedZ), getLocal3D(a[0], a[1], baseEmbedZ));
+                }
+            }
+        }
+
+        // Emit outer perimeter side walls split at every exact neededCorner vertex -> ZERO T-junctions!
         for (let y = 0; y < H; y++) {
             let x = 0;
             while (x < W) {
                 if (isEffSolid(x, y) && !isEffSolid(x, y - 1)) {
                     const x0 = x;
-                    while (x < W && isEffSolid(x, y) && !isEffSolid(x, y - 1)) x++;
+                    x++;
+                    while (x < W && isEffSolid(x, y) && !isEffSolid(x, y - 1) && !neededCorner[y * (W + 1) + x]) x++;
                     addQuad(getLocal3D(x0, y, extrudeZ), getLocal3D(x, y, extrudeZ), getLocal3D(x, y, baseEmbedZ), getLocal3D(x0, y, baseEmbedZ));
                 } else x++;
             }
@@ -653,18 +1036,19 @@ function applyBinaryMaskStampToSurface(maskBits, W, H, physW, physH, opts, hit, 
             while (x < W) {
                 if (isEffSolid(x, y) && !isEffSolid(x, y + 1)) {
                     const x0 = x;
-                    while (x < W && isEffSolid(x, y) && !isEffSolid(x, y + 1)) x++;
+                    x++;
+                    while (x < W && isEffSolid(x, y) && !isEffSolid(x, y + 1) && !neededCorner[(y + 1) * (W + 1) + x]) x++;
                     addQuad(getLocal3D(x, y + 1, extrudeZ), getLocal3D(x0, y + 1, extrudeZ), getLocal3D(x0, y + 1, baseEmbedZ), getLocal3D(x, y + 1, baseEmbedZ));
                 } else x++;
             }
         }
-        // Merge contiguous vertical perimeter walls (Left -T & Right +T) — ZERO internal seams!
         for (let x = 0; x < W; x++) {
             let y = 0;
             while (y < H) {
                 if (isEffSolid(x, y) && !isEffSolid(x - 1, y)) {
                     const y0 = y;
-                    while (y < H && isEffSolid(x, y) && !isEffSolid(x - 1, y)) y++;
+                    y++;
+                    while (y < H && isEffSolid(x, y) && !isEffSolid(x - 1, y) && !neededCorner[y * (W + 1) + x]) y++;
                     addQuad(getLocal3D(x, y, extrudeZ), getLocal3D(x, y0, extrudeZ), getLocal3D(x, y0, baseEmbedZ), getLocal3D(x, y, baseEmbedZ));
                 } else y++;
             }
@@ -672,7 +1056,8 @@ function applyBinaryMaskStampToSurface(maskBits, W, H, physW, physH, opts, hit, 
             while (y < H) {
                 if (isEffSolid(x, y) && !isEffSolid(x + 1, y)) {
                     const y0 = y;
-                    while (y < H && isEffSolid(x, y) && !isEffSolid(x + 1, y)) y++;
+                    y++;
+                    while (y < H && isEffSolid(x, y) && !isEffSolid(x + 1, y) && !neededCorner[y * (W + 1) + (x + 1)]) y++;
                     addQuad(getLocal3D(x + 1, y0, extrudeZ), getLocal3D(x + 1, y, extrudeZ), getLocal3D(x + 1, y, baseEmbedZ), getLocal3D(x + 1, y0, baseEmbedZ));
                 } else y++;
             }
@@ -722,16 +1107,22 @@ function applyBinaryMaskStampToSurface(maskBits, W, H, physW, physH, opts, hit, 
     newTriangleColors.set(triangleColors, 0);
     for (let i = 0; i < addedTris; i++) newTriangleColors[oldFaceCount + i] = targetSlot;
 
-    // If Flush PEI Inlay mode, also paint underlying faces inside mask so zero coplanar color flicker occurs!
-    if (isInlay && spatialGrid) {
+    // If Flush PEI Inlay mode, also paint underlying front-facing faces inside mask (with normal dot & lock guard!)
+    if (isInlay && spatialGrid && wrapMode !== 'cylindrical') {
         const stampRad = Math.hypot(physW * 0.5, physH * 0.5) * 1.05;
         const fcArr = spatialGrid.faceCenters;
+        const fnArr = (meshTopology && meshTopology.faceNormals) ? meshTopology.faceNormals : null;
         spatialGrid.querySphere(hitLocalPoint.x, hitLocalPoint.y, hitLocalPoint.z, stampRad, (f) => {
+            if (!fastBatch && typeof canPaintFace === 'function' && !canPaintFace(f)) return;
             const f3 = f * 3;
+            if (fnArr) {
+                const dot = fnArr[f3] * N.x + fnArr[f3 + 1] * N.y + fnArr[f3 + 2] * N.z;
+                if (dot < 0.35) return; // Prevents bleeding onto the back face of a thin keychain!
+            }
             const dx = fcArr[f3] - hitLocalPoint.x;
             const dy = fcArr[f3 + 1] - hitLocalPoint.y;
             const dz = fcArr[f3 + 2] - hitLocalPoint.z;
-            if (Math.abs(dx * N.x + dy * N.y + dz * N.z) > 1.2) return;
+            if (Math.abs(dx * N.x + dy * N.y + dz * N.z) > 0.9) return;
             const lx = dx * T.x + dy * T.y + dz * T.z;
             const ly = dx * B.x + dy * B.y + dz * B.z;
             const px = Math.floor((lx / physW + 0.5) * W);
@@ -750,6 +1141,7 @@ function applyBinaryMaskStampToSurface(maskBits, W, H, physW, physH, opts, hit, 
     newGeom.setAttribute('position', new THREE.BufferAttribute(combinedPositions, 3));
     newGeom.computeVertexNormals();
     newGeom.computeBoundingBox();
+    newGeom.computeBoundingSphere();
     if (newGeom.computeBoundsTree) newGeom.computeBoundsTree();
 
     if (geom.disposeBoundsTree) geom.disposeBoundsTree();
@@ -763,6 +1155,7 @@ function applyBinaryMaskStampToSurface(maskBits, W, H, physW, physH, opts, hit, 
     meshTopology = buildMeshTopology(newGeom);
     precomputeGeometryMetrics(newGeom);
     if (typeof updateShadowCameraForMesh === 'function') updateShadowCameraForMesh(newGeom);
+    if (typeof markShadowMapDirty === 'function') markShadowMapDirty();
     if (typeof rebuildMultiCopyClones === 'function') rebuildMultiCopyClones();
     updateMeshVisualColors();
     if (!skipHistoryCommit) commitHistory(true);
@@ -806,16 +1199,16 @@ function renderTextToBitmapCanvas(cfg) {
     let maxLineW = 12;
     lines.forEach(l => { maxLineW = Math.max(maxLineW, Math.ceil(measureLine(l, fontPx))); });
 
-    let padX = Math.round(lineH * 0.16);
-    let padY = Math.round(lineH * 0.12);
-    const MAX_CANVAS_W = 260;
+    let padX = Math.round(lineH * 0.18);
+    let padY = Math.round(lineH * 0.28);
+    const MAX_CANVAS_W = 512;
     if (maxLineW + padX * 2 > MAX_CANVAS_W) {
         const shrink = (MAX_CANVAS_W - 8) / (maxLineW + padX * 2);
         fontPx = Math.max(10, Math.floor(fontPx * shrink));
-        lineH = Math.max(13, Math.floor(lineH * shrink));
+        lineH = Math.max(14, Math.floor(lineH * shrink));
         lineGap = Math.max(2, Math.floor(lineGap * shrink));
         padX = Math.max(3, Math.floor(padX * shrink));
-        padY = Math.max(2, Math.floor(padY * shrink));
+        padY = Math.max(4, Math.floor(padY * shrink));
         maxLineW = 12;
         lines.forEach(l => { maxLineW = Math.max(maxLineW, Math.ceil(measureLine(l, fontPx))); });
     }
@@ -965,10 +1358,11 @@ function startTextStampingMode() {
     const rotation = parseFloat(document.getElementById('slider-text-rotation')?.value) || 0;
     const wrap = document.getElementById('text-stamp-wrap')?.value || 'conformal';
     const font = document.getElementById('text-stamp-font')?.value || 'Outfit, Inter, sans-serif';
+    const letterSpacing = parseFloat(document.getElementById('slider-text-spacing')?.value) || 0;
     const hex = filamentSlots[slot] ? filamentSlots[slot].color : selectedTextColorHex;
     const rgbObj = hexToRgb(hex);
 
-    pendingTextConfig = { text: txt, mode, slot, size, depth, rotation, wrap, font, hex, rgb: [rgbObj.r / 255, rgbObj.g / 255, rgbObj.b / 255] };
+    pendingTextConfig = { text: txt, mode, slot, size, depth, rotation, wrap, font, letterSpacing, hex, rgb: [rgbObj.r / 255, rgbObj.g / 255, rgbObj.b / 255] };
     closeTextModal();
     if (window.innerWidth <= 900 && typeof setMobileView === 'function') setMobileView('canvas');
 
@@ -1032,23 +1426,28 @@ function renderStencilGlyphGrid(cat) {
     });
 }
 
-// Parse CSS color string to normalized #RRGGBB
+// Parse CSS color string to normalized #RRGGBB (immune to url(#grad) / currentColor via dual-sentinel test!)
 function parseCssColorToHex(raw) {
-    if (!raw || raw === 'none' || raw === 'transparent') return null;
+    if (!raw) return null;
     const s = raw.trim();
+    const low = s.toLowerCase();
+    if (!s || low === 'none' || low === 'transparent' || low === 'currentcolor' || low.startsWith('url(')) return null;
     if (s.startsWith('#')) return normalizeHex(s, null);
     const m = s.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
     if (m) return rgbToHex(parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10));
-    // Resolve named SVG colors cleanly using offscreen canvas
     const tmp = document.createElement('canvas').getContext('2d');
     tmp.fillStyle = '#010203';
     tmp.fillStyle = s;
-    const resolved = tmp.fillStyle;
-    if (resolved && resolved.startsWith('#')) return normalizeHex(resolved, null);
+    const r1 = tmp.fillStyle;
+    tmp.fillStyle = '#040506';
+    tmp.fillStyle = s;
+    const r2 = tmp.fillStyle;
+    if (r1 !== r2) return null;
+    if (r1 && r1.startsWith('#')) return normalizeHex(r1, null);
     return null;
 }
 
-// #10 Pro Multi-Color SVG Parser v4.0: parses <style> CSS classes, skips hidden elements, & preserves full <g transform>!
+// #10 Pro Multi-Color SVG Parser v5.0: True Painter's Z-order runs, <style> fill+stroke classes, hidden skip, full <g transform>!
 function parseMultiColorSvgText(svgText, filename) {
     try {
         const parser = new DOMParser();
@@ -1056,8 +1455,10 @@ function parseMultiColorSvgText(svgText, filename) {
         const svgEl = doc.querySelector('svg');
         if (!svgEl) return null;
 
-        // Parse <style> CSS rules (Illustrator / Figma / Inkscape export `.cls-1 { fill: #ff0000; }`)
+        // Parse <style> CSS rules (Illustrator / Figma / Inkscape export `.cls-1 { fill: #ff0000; stroke: #000; }`)
         const cssClassFills = {};
+        const cssClassStrokes = {};
+        const cssClassStrokeWidths = {};
         const cssHiddenClasses = new Set();
         svgEl.querySelectorAll('style').forEach(st => {
             const css = st.textContent || '';
@@ -1067,12 +1468,18 @@ function parseMultiColorSvgText(svgText, filename) {
                 const selectors = m[1].split(',').map(s => s.trim());
                 const body = m[2];
                 const fillM = body.match(/(?:^|;|\s)fill\s*:\s*([^;!\s]+)/i);
-                const hideM = /display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(?:\.0+)?(?:\s|;|$)|fill-opacity\s*:\s*0(?:\.0+)?(?:\s|;|$)/i.test(body);
+                const strokeM = body.match(/(?:^|;|\s)stroke\s*:\s*([^;!\s]+)/i);
+                const swM = body.match(/(?:^|;|\s)stroke-width\s*:\s*([^;!\s]+)/i);
+                const hideM = /display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(?:\.0+)?(?:\s|;|$)/i.test(body);
                 selectors.forEach(sel => {
                     const clsM = sel.match(/^\.([\w-]+)$/);
                     if (clsM) {
                         if (hideM) cssHiddenClasses.add(clsM[1]);
-                        else if (fillM) cssClassFills[clsM[1]] = fillM[1];
+                        else {
+                            if (fillM) cssClassFills[clsM[1]] = fillM[1];
+                            if (strokeM) cssClassStrokes[clsM[1]] = strokeM[1];
+                            if (swM) cssClassStrokeWidths[clsM[1]] = swM[1];
+                        }
                     }
                 });
             }
@@ -1082,9 +1489,9 @@ function parseMultiColorSvgText(svgText, filename) {
             let cur = el;
             while (cur && cur !== svgEl.parentElement) {
                 if (cur.getAttribute('display') === 'none' || cur.getAttribute('visibility') === 'hidden') return true;
-                if (cur.getAttribute('opacity') === '0' || cur.getAttribute('fill-opacity') === '0') return true;
+                if (cur.getAttribute('opacity') === '0') return true;
                 const st = cur.getAttribute('style') || '';
-                if (/display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(?:\.0+)?(?:\s|;|$)|fill-opacity\s*:\s*0(?:\.0+)?(?:\s|;|$)/i.test(st)) return true;
+                if (/display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(?:\.0+)?(?:\s|;|$)/i.test(st)) return true;
                 const cls = (cur.getAttribute('class') || '').trim().split(/\s+/);
                 if (cls.some(c => cssHiddenClasses.has(c))) return true;
                 cur = cur.parentElement;
@@ -1092,24 +1499,25 @@ function parseMultiColorSvgText(svgText, filename) {
             return false;
         };
 
-        const getInheritedFill = (el) => {
+        const getInheritedProp = (el, prop, classMap, defaultVal) => {
             let cur = el;
             while (cur && cur !== svgEl.parentElement) {
-                let f = cur.getAttribute('fill');
-                if (!f && cur.getAttribute('style')) {
-                    const sm = cur.getAttribute('style').match(/(?:^|;|\s)fill\s*:\s*([^;]+)/i);
-                    if (sm) f = sm[1].trim();
+                let v = cur.getAttribute(prop);
+                if (!v && cur.getAttribute('style')) {
+                    const rx = new RegExp(`(?:^|;|\\s)${prop}\\s*:\\s*([^;]+)`, 'i');
+                    const sm = cur.getAttribute('style').match(rx);
+                    if (sm) v = sm[1].trim();
                 }
-                if (!f && cur.getAttribute('class')) {
+                if (!v && cur.getAttribute('class')) {
                     const cls = cur.getAttribute('class').trim().split(/\s+/);
                     for (let ci = 0; ci < cls.length; ci++) {
-                        if (cssClassFills[cls[ci]]) { f = cssClassFills[cls[ci]]; break; }
+                        if (classMap[cls[ci]]) { v = classMap[cls[ci]]; break; }
                     }
                 }
-                if (f) return f;
+                if (v) return v;
                 cur = cur.parentElement;
             }
-            return '#000000';
+            return defaultVal;
         };
 
         const getAncestorTransforms = (el) => {
@@ -1123,44 +1531,86 @@ function parseMultiColorSvgText(svgText, filename) {
             return chain;
         };
 
-        const shapes = svgEl.querySelectorAll('path, polygon, polyline, rect, circle, ellipse');
-        const colorGroups = new Map(); // hex -> [{ el, transforms }]
+        const shapes = svgEl.querySelectorAll('path, polygon, polyline, rect, circle, ellipse, line');
+        const drawOps = []; // Ordered strictly in SVG Painter's Z-order!
+        const uniqueHexes = [];
+        const hexToColorIdx = new Map();
+        const getColorIdx = (hex) => {
+            if (!hexToColorIdx.has(hex)) {
+                hexToColorIdx.set(hex, uniqueHexes.length);
+                uniqueHexes.push(hex);
+            }
+            return hexToColorIdx.get(hex);
+        };
+
         shapes.forEach(el => {
             if (isHiddenEl(el)) return;
-            const fill = getInheritedFill(el);
-            if (!fill || fill.trim().toLowerCase() === 'none' || fill.trim().toLowerCase() === 'transparent') return;
-            const hex = parseCssColorToHex(fill);
-            if (!hex) return;
-            if (!colorGroups.has(hex)) colorGroups.set(hex, []);
-            colorGroups.get(hex).push({ el, transforms: getAncestorTransforms(el) });
+            const transforms = getAncestorTransforms(el);
+            const tag = el.tagName.toLowerCase();
+            const fillOpacityZero = (el.getAttribute('fill-opacity') === '0') || /fill-opacity\s*:\s*0(?:\.0+)?(?:\s|;|$)/i.test(el.getAttribute('style') || '');
+            const strokeOpacityZero = (el.getAttribute('stroke-opacity') === '0') || /stroke-opacity\s*:\s*0(?:\.0+)?(?:\s|;|$)/i.test(el.getAttribute('style') || '');
+
+            if (tag !== 'line' && !fillOpacityZero) {
+                const fill = getInheritedProp(el, 'fill', cssClassFills, '#000000');
+                const fillHex = parseCssColorToHex(fill);
+                if (fillHex) {
+                    drawOps.push({ el, transforms, colorIdx: getColorIdx(fillHex), hex: fillHex, isStroke: false });
+                }
+            }
+            if (!strokeOpacityZero) {
+                const stroke = getInheritedProp(el, 'stroke', cssClassStrokes, 'none');
+                const strokeHex = parseCssColorToHex(stroke);
+                if (strokeHex) {
+                    const sw = getInheritedProp(el, 'stroke-width', cssClassStrokeWidths, '1.5');
+                    drawOps.push({ el, transforms, colorIdx: getColorIdx(strokeHex), hex: strokeHex, isStroke: true, strokeWidth: sw });
+                }
+            }
         });
 
-        if (colorGroups.size < 2) return null;
+        if (uniqueHexes.length < 2) return null;
 
         const vb = svgEl.getAttribute('viewBox') || `0 0 ${parseFloat(svgEl.getAttribute('width')) || 100} ${parseFloat(svgEl.getAttribute('height')) || 100}`;
         const parts = vb.trim().split(/[\s,]+/).map(Number);
         const vbW = parts[2] || 100, vbH = parts[3] || 100;
         const serializer = new XMLSerializer();
-        const layers = [];
-        for (const [hex, items] of colorGroups.entries()) {
-            const inner = items.map(({ el, transforms }) => {
-                const clone = el.cloneNode(true);
+
+        // Group ONLY contiguous same-color Z-order runs so exact Painter's Z-order is 100% preserved!
+        const runs = [];
+        for (let i = 0; i < drawOps.length; i++) {
+            const op = drawOps[i];
+            const clone = op.el.cloneNode(true);
+            clone.removeAttribute('class');
+            clone.removeAttribute('style');
+            if (op.isStroke) {
+                clone.setAttribute('fill', 'none');
+                clone.setAttribute('stroke', '#FFFFFF');
+                clone.setAttribute('stroke-width', op.strokeWidth || '1.5');
+                clone.setAttribute('stroke-linecap', op.el.getAttribute('stroke-linecap') || 'round');
+                clone.setAttribute('stroke-linejoin', op.el.getAttribute('stroke-linejoin') || 'round');
+            } else {
                 clone.setAttribute('fill', '#FFFFFF');
-                clone.removeAttribute('class');
-                if (clone.getAttribute('style')) {
-                    clone.setAttribute('style', clone.getAttribute('style').replace(/fill\s*:\s*[^;]+;?/gi, 'fill:#FFFFFF;'));
-                }
                 clone.removeAttribute('stroke');
-                let xmlStr = serializer.serializeToString(clone);
-                for (let ti = transforms.length - 1; ti >= 0; ti--) {
-                    xmlStr = `<g transform="${transforms[ti].replace(/"/g, '&quot;')}">${xmlStr}</g>`;
-                }
-                return xmlStr;
-            }).join('');
-            const layerSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}">${inner}</svg>`;
-            layers.push({ hex, svgString: layerSvg });
+            }
+            let xmlStr = serializer.serializeToString(clone);
+            for (let ti = op.transforms.length - 1; ti >= 0; ti--) {
+                xmlStr = `<g transform="${op.transforms[ti].replace(/"/g, '&quot;')}">${xmlStr}</g>`;
+            }
+            const prevRun = runs.length > 0 ? runs[runs.length - 1] : null;
+            if (prevRun && prevRun.colorIdx === op.colorIdx) {
+                prevRun.xmlParts.push(xmlStr);
+            } else {
+                runs.push({ colorIdx: op.colorIdx, hex: op.hex, xmlParts: [xmlStr] });
+            }
         }
-        return { type: 'multisvg', name: filename, layers, aspect: vbW / Math.max(1, vbH), rawSvg: svgText };
+
+        const zRuns = runs.map(r => ({
+            colorIdx: r.colorIdx,
+            hex: r.hex,
+            svgString: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}">${r.xmlParts.join('')}</svg>`
+        }));
+        const layers = uniqueHexes.map((hex, idx) => ({ hex, colorIdx: idx }));
+
+        return { type: 'multisvg', name: filename, layers, zRuns, aspect: vbW / Math.max(1, vbH), rawSvg: svgText };
     } catch (_) {
         return null;
     }
@@ -1261,11 +1711,12 @@ function extractCustomImageMask(img, targetS, threshold = 128, invertMask = fals
     }
 
     const maskBits = new Uint8Array(W * H);
+    const alphaThr = Math.max(10, Math.min(245, threshold));
     for (let i = 0; i < W * H; i++) {
         const p = i * 4;
         let solid = false;
         if (hasAlpha) {
-            solid = data[p + 3] >= 80;
+            solid = data[p + 3] >= alphaThr;
         } else {
             const lum = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
             solid = bgIsLight ? (lum < threshold) : (lum >= threshold);
@@ -1290,7 +1741,11 @@ function renderCustomStencilPreview() {
         const url = URL.createObjectURL(blob);
         const img = new Image();
         img.onload = () => {
-            ctx.drawImage(img, 2, 2, canvas.width - 4, canvas.height - 4);
+            const asp = activeStencilData.aspect || ((img.naturalWidth || 1) / Math.max(1, img.naturalHeight || 1));
+            const availW = canvas.width - 6, availH = canvas.height - 6;
+            const drawW = asp >= 1 ? availW : availH * asp;
+            const drawH = asp >= 1 ? availW / asp : availH;
+            ctx.drawImage(img, (canvas.width - drawW) * 0.5, (canvas.height - drawH) * 0.5, drawW, drawH);
             URL.revokeObjectURL(url);
         };
         img.onerror = () => { URL.revokeObjectURL(url); };
@@ -1480,27 +1935,31 @@ function startStencilStampingMode() {
     isStencilStampingMode = true;
 
     if (activeStencilData && activeStencilData.type === 'multisvg') {
+        const asp = activeStencilData.aspect || 1;
+        const pW = asp >= 1 ? 160 : Math.max(48, Math.round(160 * asp));
+        const pH = asp >= 1 ? Math.max(48, Math.round(160 / asp)) : 160;
         const previewC = document.createElement('canvas');
-        previewC.width = 128; previewC.height = 128;
+        previewC.width = pW; previewC.height = pH;
         const pCtx = previewC.getContext('2d');
         pCtx.strokeStyle = '#38bdf8';
         pCtx.lineWidth = 2;
-        pCtx.strokeRect(2, 2, 124, 124);
+        pCtx.strokeRect(1, 1, pW - 2, pH - 2);
         const blob = new Blob([activeStencilData.rawSvg], { type: 'image/svg+xml;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         const img = new Image();
         img.onload = () => {
-            pCtx.drawImage(img, 4, 4, 120, 120);
+            pCtx.drawImage(img, 3, 3, pW - 6, pH - 6);
             URL.revokeObjectURL(url);
             if (isStencilStampingMode) {
                 const physH = size;
-                const physW = size * (activeStencilData.aspect || 1);
+                const physW = size * asp;
                 buildStampGhostFromCanvas(previewC, physW, physH, 'stencil');
             }
         };
+        img.onerror = () => { URL.revokeObjectURL(url); };
         img.src = url;
     } else {
-        const rendered = renderActiveStencilToCanvas(64, hex);
+        const rendered = renderActiveStencilToCanvas(72, hex);
         const physH = size;
         const physW = size * rendered.aspect;
         buildStampGhostFromCanvas(rendered.previewCanvas, physW, physH, 'stencil');
@@ -1513,84 +1972,110 @@ function startStencilStampingMode() {
     showToast(translations[currentLang].toastStencilReady);
 }
 
+let _svgStampInFlight = false;
+
 async function applyMultiColorSvgStampAtHit(hit) {
-    const data = activeStencilData;
-    const S = 72;
-    const aspect = data.aspect || 1;
-    const W = aspect >= 1 ? S : Math.max(12, Math.round(S * aspect));
-    const H = aspect >= 1 ? Math.max(12, Math.round(S / aspect)) : S;
-    const physH = Math.max(4, pendingStencilConfig.size || 14);
-    const physW = physH * aspect;
+    if (_svgStampInFlight) return;
+    _svgStampInFlight = true;
+    try {
+        const data = activeStencilData;
+        const aspect = data.aspect || 1;
+        const physH = Math.max(4, pendingStencilConfig.size || 14);
+        const physW = physH * aspect;
+        const S = Math.max(84, Math.min(144, Math.round(Math.max(physW, physH) * 4.5)));
+        const W = aspect >= 1 ? S : Math.max(16, Math.round(S * aspect));
+        const H = aspect >= 1 ? Math.max(16, Math.round(S / aspect)) : S;
 
-    // Pre-rasterize all layers so top SVG layers cleanly carve out lower layers in Flush Inlay / Emboss (ZERO overlap!)
-    const rasterized = [];
-    for (let li = 0; li < data.layers.length; li++) {
-        const layer = data.layers[li];
-        let targetSlot = 0;
-        if (pendingStencilConfig.autoAddSvgSlots) {
-            targetSlot = addColorAsNewSlot(layer.hex, `SVG #${li + 1}`, /*skipHistory=*/true);
-        } else {
-            const c = hexToRgb(layer.hex);
-            targetSlot = findClosestSlotPerceptual(c.r / 255, c.g / 255, c.b / 255);
-        }
-
-        const maskBits = await new Promise((resolve) => {
-            const blob = new Blob([layer.svgString], { type: 'image/svg+xml;charset=utf-8' });
-            const url = URL.createObjectURL(blob);
-            const img = new Image();
-            img.onload = () => {
-                URL.revokeObjectURL(url);
-                const c = document.createElement('canvas');
-                c.width = W; c.height = H;
-                const ctx = c.getContext('2d');
-                ctx.clearRect(0, 0, W, H);
-                ctx.drawImage(img, 2, 2, W - 4, H - 4);
-                const rgba = ctx.getImageData(0, 0, W, H).data;
-                const bits = new Uint8Array(W * H);
-                for (let i = 0; i < W * H; i++) bits[i] = rgba[i * 4 + 3] > 90 ? 1 : 0;
-                resolve(bits);
-            };
-            img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
-            img.src = url;
-        });
-        if (maskBits) rasterized.push({ maskBits, targetSlot, li });
-    }
-
-    // Subtract upper-layer pixels from lower-layer masks so multi-color SVG layers interlock like jigsaw puzzles (ZERO Z-fighting!)
-    const claimed = new Uint8Array(W * H);
-    for (let idx = rasterized.length - 1; idx >= 0; idx--) {
-        const bits = rasterized[idx].maskBits;
-        for (let p = 0; p < bits.length; p++) {
-            if (bits[p]) {
-                if (claimed[p]) bits[p] = 0;
-                else claimed[p] = 1;
+        // 1. Resolve target filament slot for each unique SVG color
+        const colorSlots = [];
+        for (let ci = 0; ci < data.layers.length; ci++) {
+            const layer = data.layers[ci];
+            if (pendingStencilConfig.autoAddSvgSlots) {
+                colorSlots.push(addColorAsNewSlot(layer.hex, `SVG #${ci + 1}`, /*skipHistory=*/true));
+            } else {
+                const c = hexToRgb(layer.hex);
+                colorSlots.push(findClosestSlotPerceptual(c.r / 255, c.g / 255, c.b / 255));
             }
         }
-    }
 
-    let stampedLayers = 0;
-    const isInlay = (pendingStencilConfig.mode === 'inlay');
-    for (let idx = 0; idx < rasterized.length; idx++) {
-        const { maskBits, targetSlot } = rasterized[idx];
-        const ok = applyBinaryMaskStampToSurface(maskBits, W, H, physW, physH, {
-            ...pendingStencilConfig,
-            slot: targetSlot,
-            depth: isInlay ? (pendingStencilConfig.depth || 0.8) : (pendingStencilConfig.depth || 1.2),
-            exactExtrudeZ: isInlay ? (0.015 + idx * 0.002) : undefined,
-            skipHistoryCommit: true,
-            suppressToast: true
-        }, hit, null);
-        if (ok) stampedLayers++;
-    }
+        // 2. Rasterize Z-order runs sequentially onto an exclusive pixel ownerIndex buffer (EXACT SVG Painter's Z-order!)
+        const ownerIndex = new Uint16Array(W * H); // 0 = empty, (ci + 1) = color index ci
+        const runs = data.zRuns || [];
+        const tmpCanvas = document.createElement('canvas');
+        tmpCanvas.width = W; tmpCanvas.height = H;
+        const tmpCtx = tmpCanvas.getContext('2d');
 
-    if (stampedLayers > 0) {
-        if (typeof updateStats === 'function') updateStats();
-        commitHistory(true);
-        showToast(currentLang === 'fr'
-            ? `Logo SVG Multi-Couleur estampé (${stampedLayers} couches AMS sans chevauchement) !`
-            : `Multi-Color SVG stamped (${stampedLayers} interlocking AMS layers)!`);
-    } else {
-        showToast(currentLang === 'fr' ? "Aucune couche SVG valide." : "No valid SVG layers generated.");
+        for (let ri = 0; ri < runs.length; ri++) {
+            const run = runs[ri];
+            const okRun = await new Promise((resolve) => {
+                const blob = new Blob([run.svgString], { type: 'image/svg+xml;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const img = new Image();
+                img.onload = () => {
+                    URL.revokeObjectURL(url);
+                    tmpCtx.clearRect(0, 0, W, H);
+                    tmpCtx.drawImage(img, 2, 2, W - 4, H - 4);
+                    const rgba = tmpCtx.getImageData(0, 0, W, H).data;
+                    const tag = run.colorIdx + 1;
+                    for (let p = 0; p < W * H; p++) {
+                        if (rgba[p * 4 + 3] > 90) ownerIndex[p] = tag;
+                    }
+                    resolve(true);
+                };
+                img.onerror = () => { URL.revokeObjectURL(url); resolve(false); };
+                img.src = url;
+            });
+            if (!okRun) continue;
+        }
+
+        // 3. Extract strictly disjoint binary masks per unique color (ZERO overlap, ZERO Z-fighting!)
+        const colorMasks = [];
+        for (let ci = 0; ci < data.layers.length; ci++) {
+            const tag = ci + 1;
+            const bits = new Uint8Array(W * H);
+            let count = 0;
+            for (let p = 0; p < W * H; p++) {
+                if (ownerIndex[p] === tag) { bits[p] = 1; count++; }
+            }
+            if (count > 0) colorMasks.push({ maskBits: bits, targetSlot: colorSlots[ci] });
+        }
+
+        // 4. Sample conformal/cylindrical base surface ONCE against unmodified base mesh (eliminates inter-layer height spikes!)
+        const wrapMode = pendingStencilConfig.wrap || 'conformal';
+        const rotationDeg = parseFloat(pendingStencilConfig.rotation) || 0;
+        const hitLocalPoint = currentMesh.worldToLocal(hit.point.clone());
+        const { T, B, N } = computeStampBasis(hit, rotationDeg);
+        const sharedSurface = (pendingStencilConfig.mode === 'emboss' || pendingStencilConfig.mode === 'inlay')
+            ? precomputeStampSurfaceGrid(W, H, physW, physH, hitLocalPoint, T, B, N, wrapMode, rotationDeg)
+            : null;
+
+        let stampedLayers = 0;
+        const isInlay = (pendingStencilConfig.mode === 'inlay');
+        for (let idx = 0; idx < colorMasks.length; idx++) {
+            const { maskBits, targetSlot } = colorMasks[idx];
+            const ok = applyBinaryMaskStampToSurface(maskBits, W, H, physW, physH, {
+                ...pendingStencilConfig,
+                slot: targetSlot,
+                depth: isInlay ? (pendingStencilConfig.depth || 0.8) : (pendingStencilConfig.depth || 1.2),
+                exactExtrudeZ: isInlay ? 0.015 : undefined,
+                precomputedSurface: sharedSurface,
+                skipHistoryCommit: true,
+                suppressToast: true
+            }, hit, null);
+            if (ok) stampedLayers++;
+        }
+
+        if (stampedLayers > 0) {
+            if (typeof updateStats === 'function') updateStats();
+            commitHistory(true);
+            showToast(currentLang === 'fr'
+                ? `Logo SVG Multi-Couleur estampé (${stampedLayers} couches AMS sans chevauchement) !`
+                : `Multi-Color SVG stamped (${stampedLayers} interlocking AMS layers)!`);
+        } else {
+            showToast(currentLang === 'fr' ? "Aucune couche SVG valide." : "No valid SVG layers generated.");
+        }
+    } finally {
+        _svgStampInFlight = false;
     }
 }
 
@@ -1606,7 +2091,8 @@ function applyStencilStampAtHit(hit) {
     }
 
     const sizeMm = Math.max(4, pendingStencilConfig.size || 12);
-    const rendered = renderActiveStencilToCanvas(64, pendingStencilConfig.hex || '#38bdf8');
+    const adaptiveS = Math.max(72, Math.min(144, Math.round(sizeMm * 5)));
+    const rendered = renderActiveStencilToCanvas(adaptiveS, pendingStencilConfig.hex || '#38bdf8');
     const physH = sizeMm;
     const physW = sizeMm * rendered.aspect;
 
@@ -1684,7 +2170,7 @@ function autoDetectReliefPlate() {
         bins[(ratio * 50) | 0]++;
     }
     let maxBin = 0, maxVal = 0;
-    for (let i = 0; i < 35; i++) {
+    for (let i = 0; i < 48; i++) {
         if (bins[i] > maxVal) { maxVal = bins[i]; maxBin = i; }
     }
     const detectedPct = Math.min(95, Math.max(5, Math.round(((maxBin + 2) / 50) * 100)));
@@ -1716,6 +2202,8 @@ function previewReliefThreshold(pct) {
     if (reliefPreviewRaf) cancelAnimationFrame(reliefPreviewRaf);
     reliefPreviewRaf = requestAnimationFrame(() => {
         if (!currentMesh) return;
+        const rm = document.getElementById('relief-modal');
+        if (rm && rm.style.display !== 'flex') return;
         const geom = currentMesh.geometry;
         const posAttr = geom.attributes.position;
         const colorAttr = geom.attributes.color;
@@ -1724,22 +2212,23 @@ function previewReliefThreshold(pct) {
         const faceCount = (posAttr.count / 3) | 0;
         const getter = reliefDepthAxis === 'x' ? 'getX' : (reliefDepthAxis === 'y' ? 'getY' : 'getZ');
 
-        // FIXED: Slot #1 (index 0) is now selectable without falling back to 1!
-        const baseSlot = parseSlotSelectSafe('relief-base-slot', 0);
-        const embossSlot = parseSlotSelectSafe('relief-emboss-slot', 1);
+        const baseSlot = Math.max(0, Math.min(filamentSlots.length - 1, parseSlotSelectSafe('relief-base-slot', 0)));
+        const embossSlot = Math.max(0, Math.min(filamentSlots.length - 1, parseSlotSelectSafe('relief-emboss-slot', Math.min(1, filamentSlots.length - 1))));
         const rgbBase = slotRgbFloats[baseSlot] || slotRgbFloats[0];
         const rgbEmboss = slotRgbFloats[embossSlot] || slotRgbFloats[0];
 
         for (let f = 0; f < faceCount; f++) {
             const idx = f * 3;
             const avg = (posAttr[getter](idx) + posAttr[getter](idx + 1) + posAttr[getter](idx + 2)) * 0.3333333;
-            const rgb = avg > threshold ? rgbEmboss : rgbBase;
+            const locked = (typeof canPaintFace === 'function' && !canPaintFace(f));
+            const rgb = locked ? (slotRgbFloats[triangleColors[f]] || slotRgbFloats[0]) : (avg > threshold ? rgbEmboss : rgbBase);
             const base = f * 9;
             colArr[base]     = rgb[0]; colArr[base + 1] = rgb[1]; colArr[base + 2] = rgb[2];
             colArr[base + 3] = rgb[0]; colArr[base + 4] = rgb[1]; colArr[base + 5] = rgb[2];
             colArr[base + 6] = rgb[0]; colArr[base + 7] = rgb[1]; colArr[base + 8] = rgb[2];
         }
         colorAttr.needsUpdate = true;
+        if (typeof window.requestRender === 'function') window.requestRender();
     });
 }
 
@@ -1748,15 +2237,23 @@ function applyReliefColoring() {
     if (typeof _clearActiveOverlaysForPaint === 'function') _clearActiveOverlaysForPaint();
     const pct = parseFloat(document.getElementById('slider-relief-depth').value);
     const threshold = reliefMinVal + reliefSpan * (pct / 100);
+
+    // Exact razor-sharp plane split along relief boundary so relief text/emblems never stair-step!
+    let didGeoChange = false;
+    if (typeof splitMeshAlongPlanesBatch === 'function') {
+        didGeoChange = !!splitMeshAlongPlanesBatch(reliefDepthAxis, [threshold]);
+    }
+
     const geom = currentMesh.geometry;
     const posAttr = geom.attributes.position;
     const faceCount = (posAttr.count / 3) | 0;
     const getter = reliefDepthAxis === 'x' ? 'getX' : (reliefDepthAxis === 'y' ? 'getY' : 'getZ');
 
-    const baseSlot = parseSlotSelectSafe('relief-base-slot', 0);
-    const embossSlot = parseSlotSelectSafe('relief-emboss-slot', 1);
+    const baseSlot = Math.max(0, Math.min(filamentSlots.length - 1, parseSlotSelectSafe('relief-base-slot', 0)));
+    const embossSlot = Math.max(0, Math.min(filamentSlots.length - 1, parseSlotSelectSafe('relief-emboss-slot', Math.min(1, filamentSlots.length - 1))));
 
     for (let f = 0; f < faceCount; f++) {
+        if (typeof canPaintFace === 'function' && !canPaintFace(f)) continue;
         const idx = f * 3;
         const avg = (posAttr[getter](idx) + posAttr[getter](idx + 1) + posAttr[getter](idx + 2)) * 0.3333333;
         triangleColors[f] = avg > threshold ? embossSlot : baseSlot;
@@ -1766,12 +2263,15 @@ function applyReliefColoring() {
     const rm = document.getElementById('relief-modal');
     if (rm) rm.style.display = '';
     updateMeshVisualColors();
-    commitHistory(false);
+    commitHistory(didGeoChange);
     showToast(translations[currentLang].toastReliefApplied);
 }
 
 function openCavityModal() {
     if (!currentMesh) { showToast(currentLang === 'fr' ? "Chargez un modèle !" : "Please load a 3D model first!"); return; }
+    if (!curvatureScores || curvatureScores.length !== triangleColors.length) {
+        if (typeof precomputeGeometryMetrics === 'function') precomputeGeometryMetrics(currentMesh.geometry);
+    }
     populateSlotDropdowns();
     document.getElementById('slider-cavity-depth').value = 40;
     previewCavityLines(40);
@@ -1791,20 +2291,26 @@ function previewCavityLines(pct) {
 
     if (cavityPreviewRaf) cancelAnimationFrame(cavityPreviewRaf);
     cavityPreviewRaf = requestAnimationFrame(() => {
-        if (!currentMesh || !curvatureScores) return;
+        if (!currentMesh) return;
+        const cm = document.getElementById('cavity-modal');
+        if (cm && cm.style.display !== 'flex') return;
+        if (!curvatureScores || curvatureScores.length !== triangleColors.length) {
+            if (typeof precomputeGeometryMetrics === 'function') precomputeGeometryMetrics(currentMesh.geometry);
+        }
+        if (!curvatureScores) return;
         const geom = currentMesh.geometry;
         const colorAttr = geom.attributes.color;
         if (!colorAttr) return;
 
         const colArr = colorAttr.array;
-        const faceCount = curvatureScores.length;
-        // FIXED: Slot #1 (index 0) works cleanly now!
-        const targetSlot = parseSlotSelectSafe('cavity-slot-select', Math.min(2, filamentSlots.length - 1));
+        const faceCount = Math.min(curvatureScores.length, triangleColors.length);
+        const targetSlot = Math.max(0, Math.min(filamentSlots.length - 1, parseSlotSelectSafe('cavity-slot-select', Math.min(2, filamentSlots.length - 1))));
         const rgbCavity = slotRgbFloats[targetSlot] || slotRgbFloats[0];
         const threshold = Math.max(0.03, (100 - pct) * 0.0068);
 
         for (let f = 0; f < faceCount; f++) {
-            const isCavity = curvatureScores[f] > threshold;
+            const unlocked = (typeof canPaintFace !== 'function' || canPaintFace(f));
+            const isCavity = unlocked && curvatureScores[f] > threshold;
             const rgb = isCavity ? rgbCavity : (slotRgbFloats[triangleColors[f]] || slotRgbFloats[0]);
             const base = f * 9;
             colArr[base]     = rgb[0]; colArr[base + 1] = rgb[1]; colArr[base + 2] = rgb[2];
@@ -1812,17 +2318,24 @@ function previewCavityLines(pct) {
             colArr[base + 6] = rgb[0]; colArr[base + 7] = rgb[1]; colArr[base + 8] = rgb[2];
         }
         colorAttr.needsUpdate = true;
+        if (typeof window.requestRender === 'function') window.requestRender();
     });
 }
 
 function applyCavityColoring() {
-    if (!currentMesh || !curvatureScores) return;
+    if (!currentMesh || !triangleColors) return;
+    if (typeof _clearActiveOverlaysForPaint === 'function') _clearActiveOverlaysForPaint();
+    if (!curvatureScores || curvatureScores.length !== triangleColors.length) {
+        if (typeof precomputeGeometryMetrics === 'function') precomputeGeometryMetrics(currentMesh.geometry);
+    }
+    if (!curvatureScores) return;
     const pct = parseFloat(document.getElementById('slider-cavity-depth').value);
-    const faceCount = curvatureScores.length;
-    const targetSlot = parseSlotSelectSafe('cavity-slot-select', Math.min(2, filamentSlots.length - 1));
+    const faceCount = Math.min(curvatureScores.length, triangleColors.length);
+    const targetSlot = Math.max(0, Math.min(filamentSlots.length - 1, parseSlotSelectSafe('cavity-slot-select', Math.min(2, filamentSlots.length - 1))));
     const threshold = Math.max(0.03, (100 - pct) * 0.0068);
 
     for (let f = 0; f < faceCount; f++) {
+        if (typeof canPaintFace === 'function' && !canPaintFace(f)) continue;
         if (curvatureScores[f] > threshold) triangleColors[f] = targetSlot;
     }
 
@@ -1835,7 +2348,14 @@ function applyCavityColoring() {
 }
 
 function oneClickMedallionMaster() {
-    if (!currentMesh || !triangleColors) { showToast("Please load a 3D model first!"); return; }
+    if (!currentMesh || !triangleColors) {
+        showToast(currentLang === 'fr' ? "Veuillez d'abord charger un modèle 3D !" : "Please load a 3D model first!");
+        return;
+    }
+    if (typeof _clearActiveOverlaysForPaint === 'function') _clearActiveOverlaysForPaint();
+    if (!curvatureScores || curvatureScores.length !== triangleColors.length) {
+        if (typeof precomputeGeometryMetrics === 'function') precomputeGeometryMetrics(currentMesh.geometry);
+    }
 
     const geom = currentMesh.geometry;
     geom.computeBoundingBox();
@@ -1863,16 +2383,23 @@ function oneClickMedallionMaster() {
         bins[(ratio * 50) | 0]++;
     }
     let maxBin = 0, maxValCount = 0;
-    for (let i = 0; i < 35; i++) {
+    for (let i = 0; i < 46; i++) {
         if (bins[i] > maxValCount) { maxValCount = bins[i]; maxBin = i; }
     }
     const plateThreshold = minVal + depthSpan * ((maxBin + 1.5) / 50);
 
-    const baseSlot = 0;
-    const reliefSlot = Math.min(1, filamentSlots.length - 1);
-    const cavitySlot = Math.min(2, filamentSlots.length - 1);
+    // Sort active slots by perceived luminance: darkest -> recessed cavities, mid -> base plate, brightest -> raised relief!
+    const byLum = filamentSlots.map((s, i) => {
+        const rgb = hexToRgb(s.color);
+        return { i, lum: 0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b };
+    }).sort((a, b) => a.lum - b.lum);
+
+    const cavitySlot = byLum[0].i;
+    const reliefSlot = byLum[byLum.length - 1].i;
+    const baseSlot = byLum.length >= 3 ? byLum[Math.floor(byLum.length / 2)].i : byLum[0].i;
 
     for (let f = 0; f < faceCount; f++) {
+        if (typeof canPaintFace === 'function' && !canPaintFace(f)) continue;
         const idx = f * 3;
         const avg = (posAttr[getter](idx) + posAttr[getter](idx + 1) + posAttr[getter](idx + 2)) * 0.3333333;
         const isEngraved = curvatureScores && curvatureScores[f] > 0.25;
@@ -1888,19 +2415,54 @@ function oneClickMedallionMaster() {
 }
 
 // ==========================================
-// 🖼️ PHOTO DECAL PROJECTION
-// FIXED: Camera view projection, Bayer dithering ('bayer'), real Fill & Crop, optional auto-subdivide!
+// 🖼️ PHOTO DECAL PROJECTION v5.0
+// Interactive Offset/Zoom/Rotate placement, >1024px downsampling, Perceptual 2-Color Barycentric Dithering!
 // ==========================================
 let loadedDecalImage = null;
+
+function closeDecalGizmo() {
+    // Cleanup hook for any active decal projector preview helper
+    if (typeof window.requestRender === 'function') window.requestRender();
+}
+
+function updateDecalPlacementPreview() {
+    const ox = parseFloat(document.getElementById('decal-offset-x')?.value || '0');
+    const oy = parseFloat(document.getElementById('decal-offset-y')?.value || '0');
+    const zm = parseFloat(document.getElementById('decal-zoom')?.value || '1');
+    const rot = parseFloat(document.getElementById('decal-rotate')?.value || '0');
+    const oxLbl = document.getElementById('val-decal-offset-x');
+    const oyLbl = document.getElementById('val-decal-offset-y');
+    const zmLbl = document.getElementById('val-decal-zoom');
+    const rotLbl = document.getElementById('val-decal-rotate');
+    if (oxLbl) oxLbl.textContent = `${ox}%`;
+    if (oyLbl) oyLbl.textContent = `${oy}%`;
+    if (zmLbl) zmLbl.textContent = `${zm.toFixed(2)}×`;
+    if (rotLbl) rotLbl.textContent = `${rot}°`;
+    const prevImg = document.getElementById('decal-img-preview');
+    if (prevImg) {
+        prevImg.style.transform = `translate(${ox * 0.5}%, ${-oy * 0.5}%) scale(${zm}) rotate(${rot}deg)`;
+    }
+}
+
+function resetDecalPlacement() {
+    const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    setV('decal-offset-x', 0);
+    setV('decal-offset-y', 0);
+    setV('decal-zoom', 1);
+    setV('decal-rotate', 0);
+    updateDecalPlacementPreview();
+}
 
 function openDecalModal() {
     if (!currentMesh) { showToast(currentLang === 'fr' ? "Chargez un modèle !" : "Please load a 3D model first!"); return; }
     document.getElementById('decal-modal').style.display = 'flex';
+    updateDecalPlacementPreview();
 }
 
 function closeDecalModal() {
     const dm = document.getElementById('decal-modal');
     if (dm) dm.style.display = '';
+    closeDecalGizmo();
 }
 
 function handleDecalImageUpload(e) {
@@ -1914,6 +2476,10 @@ function handleDecalImageUpload(e) {
             document.getElementById('decal-img-preview').src = ev.target.result;
             document.getElementById('decal-preview-container').style.display = 'block';
             document.getElementById('btn-apply-decal').disabled = false;
+            resetDecalPlacement();
+        };
+        img.onerror = () => {
+            showToast(currentLang === 'fr' ? "Format d'image invalide." : "Invalid image format.");
         };
         img.src = ev.target.result;
     };
@@ -1939,23 +2505,33 @@ function applyDecalProjection() {
         if (didGeoChange) precomputeGeometryMetrics(currentMesh.geometry);
     }
 
+    // Downsample >1024px mobile/camera photos cleanly to prevent GPU/RAM spikes
+    const rawW = loadedDecalImage.naturalWidth || loadedDecalImage.width || 256;
+    const rawH = loadedDecalImage.naturalHeight || loadedDecalImage.height || 256;
+    const MAX_DIM = 1024;
+    const downScale = Math.min(1, MAX_DIM / Math.max(rawW, rawH));
+    const w = Math.max(8, Math.round(rawW * downScale));
+    const h = Math.max(8, Math.round(rawH * downScale));
+
     const canvas = document.createElement('canvas');
-    const w = loadedDecalImage.width;
-    const h = loadedDecalImage.height;
     canvas.width = w;
     canvas.height = h;
     const ctx = canvas.getContext('2d');
-    ctx.drawImage(loadedDecalImage, 0, 0);
+    ctx.drawImage(loadedDecalImage, 0, 0, w, h);
     const imgData = ctx.getImageData(0, 0, w, h).data;
 
     const axisMode = document.getElementById('decal-project-axis')?.value || 'front';
     const scaleMode = document.getElementById('decal-scale-mode')?.value || 'fit';
     const ditherMode = document.getElementById('decal-dither-mode')?.value || 'direct';
     const frontOnly = document.getElementById('decal-front-only')?.checked !== false;
+    const userOffX = (parseFloat(document.getElementById('decal-offset-x')?.value || '0') || 0) / 100;
+    const userOffY = (parseFloat(document.getElementById('decal-offset-y')?.value || '0') || 0) / 100;
+    const userZoom = Math.max(0.25, parseFloat(document.getElementById('decal-zoom')?.value || '1') || 1);
+    const userRotRad = ((parseFloat(document.getElementById('decal-rotate')?.value || '0') || 0) * Math.PI) / 180;
+    const cosRot = Math.cos(-userRotRad), sinRot = Math.sin(-userRotRad);
 
     const geom = currentMesh.geometry;
     geom.computeBoundingBox();
-    const box = geom.boundingBox;
     const posAttr = geom.attributes.position;
     const faceCount = (posAttr.count / 3) | 0;
     if (!meshTopology || meshTopology.faceCount !== faceCount) {
@@ -1978,7 +2554,6 @@ function applyDecalProjection() {
         viewDir.set(0, 0, 1).applyQuaternion(camera.quaternion).transformDirection(invMat).normalize();
     }
 
-    // Compute projected U/V extents across mesh
     let uMin = Infinity, uMax = -Infinity, vMin = Infinity, vMax = -Infinity;
     const tmpP = new THREE.Vector3();
     for (let i = 0; i < posAttr.count; i++) {
@@ -1990,7 +2565,6 @@ function applyDecalProjection() {
     const uSpan = Math.max(0.001, uMax - uMin);
     const vSpan = Math.max(0.001, vMax - vMin);
 
-    // Aspect ratio adjustment for BOTH 'fit' (letterbox) AND 'fill' (aspect-preserving crop)!
     const imgAspect = w / Math.max(1, h);
     const boxAspect = uSpan / vSpan;
     let uScale = 1, vScale = 1, uOffset = 0, vOffset = 0;
@@ -2013,34 +2587,51 @@ function applyDecalProjection() {
     }
 
     const bayer4 = [
-        [ 0 / 16 - 0.5,  8 / 16 - 0.5,  2 / 16 - 0.5, 10 / 16 - 0.5],
-        [12 / 16 - 0.5,  4 / 16 - 0.5, 14 / 16 - 0.5,  6 / 16 - 0.5],
-        [ 3 / 16 - 0.5, 11 / 16 - 0.5,  1 / 16 - 0.5,  9 / 16 - 0.5],
-        [15 / 16 - 0.5,  7 / 16 - 0.5, 13 / 16 - 0.5,  5 / 16 - 0.5]
+        [ 0 / 16,  8 / 16,  2 / 16, 10 / 16],
+        [12 / 16,  4 / 16, 14 / 16,  6 / 16],
+        [ 3 / 16, 11 / 16,  1 / 16,  9 / 16],
+        [15 / 16,  7 / 16, 13 / 16,  5 / 16]
     ];
     const useDither = (ditherMode === 'bayer' || ditherMode === 'dither');
     if (typeof _clearActiveOverlaysForPaint === 'function') _clearActiveOverlaysForPaint();
 
-    // Fast BVH occlusion raycaster so frontOnly NEVER bleeds photo decals onto occluded rear/interior walls!
+    // Precompute flat slot RGB array once (ZERO per-face object allocations!)
+    const nSlots = filamentSlots.length;
+    const sR = new Float32Array(nSlots);
+    const sG = new Float32Array(nSlots);
+    const sB = new Float32Array(nSlots);
+    for (let s = 0; s < nSlots; s++) {
+        const fRgb = slotRgbFloats[s] || [1, 1, 1];
+        sR[s] = fRgb[0]; sG[s] = fRgb[1]; sB[s] = fRgb[2];
+    }
+
     const useOcclusionRay = !!(frontOnly && geom.boundsTree && typeof geom.boundsTree.raycastFirst === 'function');
     const occRay = useOcclusionRay ? new THREE.Ray() : null;
     const occEps = Math.max(0.06, Math.max(uSpan, vSpan) * 0.0012);
+    const bayerCell = Math.max(0.6, Math.min(uSpan, vSpan) * 0.015);
+    const fnArr = meshTopology.faceNormals;
+    const fcArr = meshTopology.faceCenters;
 
     for (let f = 0; f < faceCount; f++) {
+        if (typeof canPaintFace === 'function' && !canPaintFace(f)) continue;
         const f3 = f * 3;
-        if (frontOnly && meshTopology) {
-            const dot = meshTopology.faceNormals[f3] * viewDir.x
-                      + meshTopology.faceNormals[f3 + 1] * viewDir.y
-                      + meshTopology.faceNormals[f3 + 2] * viewDir.z;
+        if (frontOnly && fnArr) {
+            const dot = fnArr[f3] * viewDir.x + fnArr[f3 + 1] * viewDir.y + fnArr[f3 + 2] * viewDir.z;
             if (dot <= 0.1) continue;
         }
 
-        const cx = meshTopology.faceCenters[f3], cy = meshTopology.faceCenters[f3 + 1], cz = meshTopology.faceCenters[f3 + 2];
+        const cx = fcArr[f3], cy = fcArr[f3 + 1], cz = fcArr[f3 + 2];
         const rawU = ((cx * uVec.x + cy * uVec.y + cz * uVec.z) - uMin) / uSpan;
         const rawV = 1 - ((cx * vVec.x + cy * vVec.y + cz * vVec.z) - vMin) / vSpan;
 
-        const uNorm = rawU * uScale + uOffset;
-        const vNorm = rawV * vScale + vOffset;
+        // Apply interactive Offset, Zoom, and Rotation around center (0.5, 0.5)
+        let cu = (rawU - 0.5 - userOffX) / userZoom;
+        let cv = (rawV - 0.5 + userOffY) / userZoom;
+        const ru = cu * cosRot - cv * sinRot + 0.5;
+        const rv = cu * sinRot + cv * cosRot + 0.5;
+
+        const uNorm = ru * uScale + uOffset;
+        const vNorm = rv * vScale + vOffset;
         if (uNorm < 0 || uNorm > 1 || vNorm < 0 || vNorm > 1) continue;
 
         const px = Math.min(w - 1, Math.max(0, (uNorm * w) | 0));
@@ -2048,30 +2639,48 @@ function applyDecalProjection() {
         const pIdx = (py * w + px) * 4;
         if (imgData[pIdx + 3] < 50) continue;
 
-        // BVH visibility check toward projector along +viewDir: skip occluded interior/back surfaces!
         if (useOcclusionRay) {
             occRay.origin.set(cx + viewDir.x * occEps, cy + viewDir.y * occEps, cz + viewDir.z * occEps);
             occRay.direction.copy(viewDir);
-            const occHit = geom.boundsTree.raycastFirst(occRay, THREE.DoubleSide);
+            const occHit = typeof bvhRaycastFirstLocal === 'function'
+                ? bvhRaycastFirstLocal(geom, occRay.origin, occRay.direction, occEps * 0.5, Infinity)
+                : geom.boundsTree.raycastFirst(occRay, THREE.DoubleSide);
             if (occHit && occHit.distance > occEps * 0.5) continue;
         }
 
-        let r = imgData[pIdx] / 255;
-        let g = imgData[pIdx + 1] / 255;
-        let b = imgData[pIdx + 2] / 255;
+        const r = imgData[pIdx] / 255;
+        const g = imgData[pIdx + 1] / 255;
+        const b = imgData[pIdx + 2] / 255;
 
-        if (useDither) {
-            // Spatial 3D Bayer dither (eliminates aliasing noise when high-res photos map onto coarser meshes!)
+        if (useDither && nSlots >= 2) {
+            // Perceptual 2-Color Barycentric Ordered Dithering: blends e.g. Red + Yellow -> Orange optically!
+            let s1 = 0, s2 = 1, d1 = Infinity, d2 = Infinity;
+            for (let s = 0; s < nSlots; s++) {
+                const rm = (r + sR[s]) * 0.5;
+                const dr = r - sR[s], dg = g - sG[s], db = b - sB[s];
+                const dist = (2 + rm) * dr * dr + 4 * dg * dg + (3 - rm) * db * db;
+                if (dist < d1) {
+                    d2 = d1; s2 = s1;
+                    d1 = dist; s1 = s;
+                } else if (dist < d2) {
+                    d2 = dist; s2 = s;
+                }
+            }
+            // Project pixel RGB onto segment [C(s1), C(s2)] to obtain true optical mix weight t in [0..0.5]
+            const vr = sR[s2] - sR[s1], vg = sG[s2] - sG[s1], vb = sB[s2] - sB[s1];
+            const vLenSq = vr * vr + vg * vg + vb * vb;
+            let mixT = 0;
+            if (vLenSq > 1e-5) {
+                mixT = ((r - sR[s1]) * vr + (g - sG[s1]) * vg + (b - sB[s1]) * vb) / vLenSq;
+                mixT = Math.max(0, Math.min(0.5, mixT));
+            }
             const bVal = (typeof sampleBayer3D === 'function')
-                ? (sampleBayer3D(cx, cy, cz, Math.max(0.6, Math.min(uSpan, vSpan) * 0.015)) - 0.5)
-                : (bayer4[py & 3][px & 3]);
-            const ditherAmt = bVal * 0.24;
-            r = Math.max(0, Math.min(1, r + ditherAmt));
-            g = Math.max(0, Math.min(1, g + ditherAmt));
-            b = Math.max(0, Math.min(1, b + ditherAmt));
+                ? sampleBayer3D(cx, cy, cz, bayerCell)
+                : bayer4[py & 3][px & 3];
+            triangleColors[f] = (bVal < mixT) ? s2 : s1;
+        } else {
+            triangleColors[f] = findClosestSlotPerceptual(r, g, b);
         }
-
-        triangleColors[f] = findClosestSlotPerceptual(r, g, b);
     }
 
     updateMeshVisualColors();

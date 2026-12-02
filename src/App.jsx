@@ -919,6 +919,25 @@ const StudiosPro = () => {
   const [isIframeReady, setIsIframeReady] = useState(false);
   const [isEmbed, setIsEmbed] = useState(false);
   const scriptingIframeRef = useRef(null);
+  const painterIframeRef = useRef(null);
+  const painterSrcRef = useRef(null);
+  if (isPainterOpen && !painterSrcRef.current) {
+    const sp = new URLSearchParams(window.location.search);
+    const out = new URLSearchParams();
+    out.set('lang', lang);
+    if (sp.get('demo')) out.set('demo', sp.get('demo'));
+    if (sp.get('handoff')) out.set('handoff', sp.get('handoff'));
+    painterSrcRef.current = `/apps/multicolor-3mf-painter/index.html?${out.toString()}`;
+  } else if (!isPainterOpen && painterSrcRef.current) {
+    painterSrcRef.current = null;
+  }
+  useEffect(() => {
+    if (isPainterOpen && painterIframeRef.current && painterIframeRef.current.contentWindow) {
+      try {
+        painterIframeRef.current.contentWindow.postMessage({ type: 'SET_LANGUAGE', lang }, window.location.origin);
+      } catch (_) {}
+    }
+  }, [lang, isPainterOpen]);
   const isIframeReadyRef = useRef(false);
   const collabMessagesRef = useRef([]);
   const arViewerIframeRef = useRef(null);
@@ -3158,7 +3177,13 @@ const StudiosPro = () => {
         )}
         {isPainterOpen && (
           <motion.div className="studio-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <iframe src={`/apps/multicolor-3mf-painter/index.html?lang=${lang}`} allow="clipboard-write; fullscreen" className="studio-iframe" title="Studio MultiColor 3MF Painter" />
+            <iframe
+              ref={painterIframeRef}
+              src={painterSrcRef.current || `/apps/multicolor-3mf-painter/index.html?lang=${lang}`}
+              allow="clipboard-write; fullscreen; web-share"
+              className="studio-iframe"
+              title="Studio MultiColor 3MF Painter"
+            />
           </motion.div>
         )}
         {isCoasterOpen && (

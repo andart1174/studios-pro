@@ -34,14 +34,14 @@
 
 <header>
     <div class="brand">
-        <button id="back-btn" class="back-to-studios" title="Back to Studios-Pro">
+        <button id="back-btn" class="back-to-studios" title="Back to Studios-Pro" data-i18n-title="titleBackStudios">
             <i data-lucide="arrow-left" style="width:15px;height:15px;"></i>
             <span>Studios</span>
         </button>
         <span class="brand-badge">BAMBU AMS &amp; ORCASLICER</span>
         <span class="brand-title">MultiColor 3MF Painter</span>
         <span class="brand-sub" data-i18n="headerSubtitle">Multi-Color 3D Model Colorizer</span>
-        <span id="autosave-status" style="font-size:0.7rem;color:#64748b;font-family:Inter,monospace;" title="Auto-Save"></span>
+        <span id="autosave-status" style="font-size:0.7rem;color:#94a3b8;font-family:Inter,monospace;" title="Auto-Save"></span>
     </div>
 
     <div class="header-actions">
@@ -54,35 +54,35 @@
             <i data-lucide="keyboard" style="width:15px;height:15px;"></i>
         </button>
 
-        <button class="btn-top" onclick="undoColor()" title="Undo (Ctrl+Z)">
+        <button class="btn-top" onclick="undoColor()" title="Undo (Ctrl+Z)" data-i18n-title="titleUndo">
             <i data-lucide="undo-2" style="width:15px;height:15px;"></i>
         </button>
-        <button class="btn-top" onclick="redoColor()" title="Redo (Ctrl+Y)">
+        <button class="btn-top" onclick="redoColor()" title="Redo (Ctrl+Y)" data-i18n-title="titleRedo">
             <i data-lucide="redo-2" style="width:15px;height:15px;"></i>
         </button>
 
-        <label class="btn-top" style="cursor:pointer;" title="STL / 3MF / OBJ / GLB / SP3MF">
+        <label class="btn-top" style="cursor:pointer;" title="STL / 3MF / OBJ / GLB / PLY / SP3MF" data-i18n-title="titleUpload">
             <i data-lucide="upload" style="width:15px;height:15px;"></i>
             <span data-i18n="btnUpload">Upload 3D</span>
-            <input type="file" id="file-input" accept=".stl,.3mf,.obj,.glb,.gltf,.sp3mf" style="display:none;">
+            <input type="file" id="file-input" accept=".stl,.3mf,.obj,.glb,.gltf,.ply,.sp3mf" style="display:none;">
         </label>
 
-        <button class="btn-top btn-ai-paint-main" onclick="openAutoPaintAIModal()" data-i18n-tooltip="tooltipAutoPaintAI">
+        <button class="btn-top btn-ai-paint-main" onclick="openAutoPaintAIModal()" title="AI Smart 3D Auto-Painter (A)" data-i18n-title="tooltipAutoPaintAI">
             <i data-lucide="sparkles" style="width:15px;height:15px;"></i>
             <span data-i18n="btnAutoPaintAI">AI Auto-Paint</span>
         </button>
 
-        <button class="btn-top btn-timelapse-main" onclick="openTimelapseModal()" title="AMS Layer-Build Time-Lapse Video">
+        <button class="btn-top btn-timelapse-main" onclick="openTimelapseModal()" title="AMS Layer-Build Time-Lapse Video" data-i18n-title="tooltipTimelapse">
             <i data-lucide="clapperboard" style="width:15px;height:15px;"></i>
             <span data-i18n="btnTimelapseShort">Time-Lapse</span>
         </button>
 
-        <button class="btn-top btn-ar-top" onclick="openARPreview()" title="Open in AR Viewer">
+        <button class="btn-top btn-ar-top" onclick="openARPreview()" title="Open in AR Viewer" data-i18n-title="titleOpenAR">
             <i data-lucide="smartphone" style="width:15px;height:15px;"></i>
             <span>AR</span>
         </button>
 
-        <button class="btn-top btn-share-main" onclick="openShareDesignModal()">
+        <button class="btn-top btn-share-main" onclick="openShareDesignModal()" title="Share Design" data-i18n-title="btnShareDesign">
             <i data-lucide="share-2" style="width:15px;height:15px;"></i>
             <span data-i18n="btnShareDesign">Share</span>
         </button>
@@ -102,7 +102,7 @@
         <!-- Drag & Drop Overlay -->
         <div id="dropzone-overlay" class="dropzone-overlay">
             <i data-lucide="box" style="width:52px;height:52px;color:#38bdf8;"></i>
-            <div style="font-size:1.25rem;font-weight:700;" data-i18n="dropzoneTitle">Drop STL, 3MF, OBJ, or GLB Model Here</div>
+            <div style="font-size:1.25rem;font-weight:700;" data-i18n="dropzoneTitle">Drop STL, 3MF, OBJ, GLB or PLY Model Here</div>
             <div style="font-size:0.85rem;color:#94a3b8;" data-i18n="dropzoneSub">Runs 100% locally in your browser memory</div>
         </div>
 
@@ -122,6 +122,7 @@
         <div id="stamp-live-hud" class="stamp-live-hud">
             <i data-lucide="crosshair" style="width:15px;height:15px;color:#38bdf8;"></i>
             <span id="stamp-live-hud-text">Click on model to place</span>
+            <button id="btn-stamp-confirm-here" class="btn-primary" style="display:none;padding:3px 10px;font-size:0.72rem;" onclick="confirmActiveStampAtLastHit()" data-i18n="btnStampHere">✓ Stamp Here</button>
             <button class="btn-secondary" style="padding:2px 8px;font-size:0.7rem;" onclick="adjustActiveStampTransform(-15, 1)">↺ -15°</button>
             <button class="btn-secondary" style="padding:2px 8px;font-size:0.7rem;" onclick="adjustActiveStampTransform(15, 1)">↻ +15°</button>
             <button class="btn-secondary" style="padding:2px 8px;font-size:0.7rem;" onclick="adjustActiveStampTransform(0, 0.88)">−</button>
@@ -264,14 +265,16 @@
             <button class="hud-btn" onclick="resetCamera()" title="Center View"><i data-lucide="maximize-2" style="width:15px;height:15px;"></i></button>
         </div>
 
-        <!-- Z-Slice Layer Scrubber Widget -->
+        <!-- Z-Slice Layer Scrubber + v5.0 Z-Swap Spectrum Timeline Widget -->
         <div class="layer-scrubber-box">
             <div class="layer-scrubber-title">Z-SLICE</div>
             <div class="layer-scrubber-slider-wrap">
-                <input id="layer-scrubber-slider" class="layer-scrubber-slider" type="range" min="0.02" max="1" step="0.01" value="1" oninput="setLayerSliceRatio(this.value)">
+                <canvas id="z-swap-spectrum-canvas" width="10" height="132" title="Z-Swap Spectrum (Green=1, Amber=2, Red=3+ colors)" data-i18n-title="titleZSwapSpectrum"></canvas>
+                <input id="layer-scrubber-slider" class="layer-scrubber-slider" type="range" min="0.005" max="1" step="0.005" value="1" oninput="setLayerSliceRatio(this.value)">
             </div>
             <div id="layer-scrubber-label" class="layer-scrubber-readout">All</div>
             <button class="btn-secondary" style="padding:2px 5px;font-size:9px;width:100%;" onclick="layerScrubberReset()">100%</button>
+            <button id="btn-kill-slice-swap" class="btn-secondary" style="padding:2px 4px;font-size:8.5px;width:100%;color:#fbbf24;border-color:rgba(245,158,11,0.45);" onclick="killSwapAtCurrentSliceLayer()" data-i18n="btnKillSwapShort" title="Eliminate AMS color swap at this Z layer" data-i18n-title="titleKillSwap">⚡ Kill</button>
         </div>
 
         <!-- Bottom Stacked HUD (Metrics + Mouse Hints, never overlaps!) -->
@@ -333,6 +336,7 @@
 
                     <div id="filament-grid" class="filament-grid"></div>
                     <div id="filament-usage-summary"></div>
+                    <div id="ams-material-compat-banner" style="display:none;"></div>
 
                     <div class="slot-actions-bar">
                         <button class="btn-secondary" style="flex:1;" onclick="openSwapModal()">
@@ -346,6 +350,16 @@
                             <input type="file" accept="image/*" style="display:none;" onchange="extractPaletteFromImage(event)">
                         </label>
                     </div>
+                    <div class="slot-actions-bar" style="margin-top:5px;">
+                        <button class="btn-secondary" style="flex:1;font-size:0.71rem;" onclick="pruneUnusedSlots()" title="Remove unused filament slots (0 triangles)" data-i18n-title="titlePruneSlots">
+                            <i data-lucide="trash-2" style="width:12px;height:12px;"></i>
+                            <span data-i18n="btnPruneSlots">Prune Unused</span>
+                        </button>
+                        <button class="btn-secondary" style="flex:1;font-size:0.71rem;" onclick="mergeSimilarSlots(12)" title="Merge perceptually similar filament colors (ΔE < 12)" data-i18n-title="titleMergeSlots">
+                            <i data-lucide="git-merge" style="width:12px;height:12px;"></i>
+                            <span data-i18n="btnMergeSimilar">Merge ΔE&lt;12</span>
+                        </button>
+                    </div>
 
                     <div style="font-size:0.72rem;color:#94a3b8;margin-top:9px;" data-i18n="labelPresets">Palette Presets:</div>
                     <div class="palette-presets">
@@ -356,11 +370,11 @@
                         <button class="preset-chip" onclick="applyPresetPalette('pastel')">Kawaii Pastel</button>
                     </div>
 
-                    <!-- #5 Shared My Spool Rack (266 Spools) + PBR Filament Finish -->
+                    <!-- #5 Shared My Spool Rack (276 Spools) + PBR Filament Finish -->
                     <div style="display:flex;gap:6px;margin-top:10px;align-items:center;">
                         <button class="btn-action emerald-style" style="margin:0;flex:1;padding:7px 10px;font-size:0.76rem;" onclick="openSpoolRackModal()">
                             <i data-lucide="database" style="width:14px;height:14px;"></i>
-                            <span data-i18n="btnMySpoolRack">My Spool Rack (266)</span>
+                            <span data-i18n="btnMySpoolRack">My Spool Rack (276)</span>
                         </button>
                         <select id="select-pbr-finish" class="select-box" style="width:auto;padding:6px 8px;font-size:0.73rem;" onchange="setActivePBRFinish(this.value)" title="PBR Filament Finish">
                             <option value="auto" data-i18n="optPBRAuto">PBR: Auto</option>
@@ -397,20 +411,36 @@
                         </div>
                     </div>
 
-                    <!-- V4.0 Precision Painting Toggles (Smooth Circular Edges, Multi-Shell, Stylus-Only) -->
+                    <!-- V4.0 / V5.0 Precision Painting Toggles (Smooth Edges, Multi-Shell, Stylus, OSL Glow, Radial Symmetry) -->
                     <div class="v4-toggle-row">
-                        <button id="btn-smooth-boundary-toggle" class="v4-pill-toggle active" onclick="toggleSmoothBoundary()" title="Bambu-grade smooth curved stroke edge clipping">
+                        <button id="btn-smooth-boundary-toggle" class="v4-pill-toggle active" onclick="toggleSmoothBoundary()" title="Bambu-grade smooth curved stroke edge clipping" data-i18n-title="titleSmoothBoundary">
                             <i data-lucide="circle-dot" style="width:12px;height:12px;"></i>
                             <span data-i18n="btnSmoothBoundary">Smooth Edges</span>
                         </button>
-                        <button id="btn-multishell-toggle" class="v4-pill-toggle active" onclick="toggleMultiShellBrush()" title="Paint seamlessly across touching shells">
+                        <button id="btn-multishell-toggle" class="v4-pill-toggle active" onclick="toggleMultiShellBrush()" title="Paint seamlessly across touching shells" data-i18n-title="titleMultiShell">
                             <i data-lucide="layers" style="width:12px;height:12px;"></i>
                             <span data-i18n="btnMultiShell">Multi-Shell</span>
                         </button>
-                        <button id="btn-stylus-only-toggle" class="v4-pill-toggle" onclick="toggleStylusOnlyMode()" title="Apple Pencil / Stylus paints; fingers orbit/zoom">
+                        <button id="btn-stylus-only-toggle" class="v4-pill-toggle" onclick="toggleStylusOnlyMode()" title="Apple Pencil / Stylus paints; fingers orbit/zoom" data-i18n-title="titleStylusOnly">
                             <i data-lucide="pen-tool" style="width:12px;height:12px;"></i>
                             <span data-i18n="btnStylusOnly">Stylus Only</span>
                         </button>
+                    </div>
+                    <div class="v5-toggle-row">
+                        <button id="btn-osl-glow-toggle" class="v4-pill-toggle" onclick="toggleOSLGlowBrush()" title="World-First OSL Neon Glow Brush: casts directional light & dither falloff onto nearby surfaces" data-i18n-title="titleOSLGlow">
+                            <i data-lucide="sun" style="width:12px;height:12px;"></i>
+                            <span data-i18n="btnOSLGlow">✨ OSL Glow</span>
+                        </button>
+                        <button id="btn-radial-symmetry" class="v4-pill-toggle" onclick="cycleRadialSymmetry()" title="Radial Rotational Symmetry (2x / 4x / 6x / 8x) for crowns, helmets, vases & rims" data-i18n-title="titleRadialSym">
+                            <i data-lucide="orbit" style="width:12px;height:12px;"></i>
+                            <span data-i18n="btnRadialSym">Radial</span>&nbsp;<span class="radial-val">OFF</span>
+                        </button>
+                    </div>
+                    <div class="control-group" style="margin-bottom:10px;">
+                        <div class="control-label" style="margin-bottom:4px;">
+                            <span data-i18n="labelPaintOnlyOn">Paint Mask (Only Over Slot):</span>
+                        </div>
+                        <select id="paint-target-only-slot" class="select-box" style="padding:5px 8px;font-size:0.74rem;" onchange="setPaintTargetOnlySlot(this.value)"></select>
                     </div>
 
                     <!-- V4.0 1-Click AO Crevice Wash Card -->
@@ -687,16 +717,19 @@
                         <div id="multicopy-savings-badge" style="font-size:0.72rem;color:#cbd5e1;margin-top:5px;"></div>
                     </div>
 
-                    <!-- #6 3D Printability Preflight Inspector -->
+                    <!-- #6 3D Printability & TD Bleed Preflight Inspector (v5.0) -->
                     <div class="v3-subcard" style="margin-bottom:10px;">
                         <div style="font-size:0.73rem;font-weight:700;color:#cbd5e1;margin-bottom:6px;" data-i18n="preflightTitle">🔬 3D Printability Preflight Inspector</div>
-                        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;">
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
                             <button class="btn-secondary preflight-btn" data-mode="overhang" onclick="setPreflightMode('overhang')" style="padding:5px 4px;font-size:0.7rem;" data-i18n="btnPreflightOverhang">⚠️ Overhangs</button>
                             <button class="btn-secondary preflight-btn" data-mode="speckle" onclick="setPreflightMode('speckle')" style="padding:5px 4px;font-size:0.7rem;" data-i18n="btnPreflightSpeckle">🔍 &lt;0.4mm</button>
                             <button class="btn-secondary preflight-btn" data-mode="floating" onclick="setPreflightMode('floating')" style="padding:5px 4px;font-size:0.7rem;" data-i18n="btnPreflightFloating">🧩 Floating</button>
+                            <button class="btn-secondary preflight-btn" data-mode="bleed" onclick="setPreflightMode('bleed')" style="padding:5px 4px;font-size:0.7rem;" data-i18n="btnPreflightBleed">🔬 TD Bleed</button>
                         </div>
                         <div id="preflight-status-box" style="display:none;font-size:0.72rem;color:#e2e8f0;margin-top:6px;padding:6px 8px;background:rgba(255,255,255,0.04);border-radius:6px;"></div>
                         <button id="btn-preflight-clean-speckles" class="btn-action emerald-style" style="display:none;margin-top:6px;margin-bottom:0;padding:6px;font-size:0.74rem;" onclick="autoCleanSubNozzleSpeckles()" data-i18n="btnCleanSubNozzle">✨ Auto-Clean Sub-Nozzle Dots</button>
+                        <button id="btn-preflight-thicken-lines" class="btn-action" style="display:none;margin-top:6px;margin-bottom:0;padding:6px;font-size:0.74rem;" onclick="thickenSubNozzleDetails(0.45)" data-i18n="btnThickenLines">🎯 Widen Fine Details to 0.45mm</button>
+                        <button id="btn-preflight-fix-bleed" class="btn-action cavity-style" style="display:none;margin-top:6px;margin-bottom:0;padding:6px;font-size:0.74rem;" onclick="autoProtectTDBleed()" data-i18n="btnProtectTDBleed">🛡️ Auto-Protect TD Bleed (Matte + Flush)</button>
                     </div>
 
                     <div style="display:flex;gap:5px;margin-bottom:8px;">
@@ -730,6 +763,10 @@
                     <button class="btn-action" onclick="openMockupModal()">
                         <i data-lucide="camera" style="width:15px;height:15px;"></i>
                         <span data-i18n="btn4KMockups">4K Studio Gallery Mockups</span>
+                    </button>
+                    <button class="btn-action" onclick="openShareDesignModal()">
+                        <i data-lucide="share-2" style="width:15px;height:15px;"></i>
+                        <span data-i18n="btnShareStudio">Share, Snapshot &amp; 360° Turntable</span>
                     </button>
 
                     <button class="btn-action" onclick="openPurgeOptimizerModal()">
@@ -856,8 +893,9 @@
 <!-- ========================================== -->
 
 <!-- Export 3MF / STL / OBJ Modal -->
-<div id="export-modal" class="modal-overlay">
+<div id="export-modal" class="modal-overlay" role="dialog" aria-modal="true">
     <div class="modal-card">
+        <button type="button" class="modal-x-close" onclick="closeExportModal()" aria-label="Close">&times;</button>
         <div class="modal-title">
             <i data-lucide="download" style="color:#10b981;"></i>
             <span data-i18n="modalExportTitle">Export Multi-Color 3D Model</span>
@@ -882,8 +920,8 @@
 
         <div class="export-option" onclick="exportSingleMesh3MF()">
             <div>
-                <div class="export-opt-title" data-i18n="opt3MFSingleTitle">🎨 Single-Mesh Painted 3MF (Color-Per-Face)</div>
-                <div class="export-opt-desc" data-i18n="opt3MFSingleDesc">Welded unified 3D model with standard 3MF per-triangle basematerials</div>
+                <div class="export-opt-title" data-i18n="opt3MFSingleTitle">🎨 PrusaSlicer MMU3 / Single-Mesh 3MF (Color-Per-Face)</div>
+                <div class="export-opt-desc" data-i18n="opt3MFSingleDesc">Welded unified 3D model with PrusaSlicer MMU3 volumes &amp; 3MF basematerials</div>
             </div>
             <i data-lucide="chevron-right"></i>
         </div>
@@ -932,9 +970,10 @@
     </div>
 </div>
 
-<!-- HSV Filament Color Editor Modal -->
-<div id="color-editor-modal" class="modal-overlay">
+<!-- HSV Filament Color Editor Modal (v5.0 Live-Preview Side-Docked Panel) -->
+<div id="color-editor-modal" class="modal-overlay live-preview-modal" role="dialog" aria-modal="true">
     <div class="modal-card">
+        <button type="button" class="modal-x-close" onclick="closeColorEditor()" aria-label="Close">&times;</button>
         <div class="modal-title" id="color-editor-title">Edit Filament Slot</div>
         <div class="modal-desc" data-i18n="colorEditorDesc">Choose a custom color, type HEX code directly, or pick from professional studio filament catalogs.</div>
 
@@ -954,7 +993,7 @@
                     <input id="modal-g-input" class="color-input-box" type="number" min="0" max="255" oninput="onRgbNumberInput()">
                     <input id="modal-b-input" class="color-input-box" type="number" min="0" max="255" oninput="onRgbNumberInput()">
                 </div>
-                <button class="btn-secondary" onclick="pickColorFromScreen()" title="Screen Eyedropper">
+                <button class="btn-secondary" onclick="pickColorFromScreen()" title="Screen Eyedropper" data-i18n-title="titleScreenDropper">
                     <i data-lucide="pipette" style="width:14px;height:14px;"></i>
                 </button>
             </div>
@@ -974,8 +1013,10 @@
                         <option value="PLA Marble">PLA Marble</option>
                         <option value="PETG">PETG</option>
                         <option value="PETG Translucent">PETG Translucent</option>
-                        <option value="ABS / ASA">ABS / ASA</option>
-                        <option value="TPU">TPU</option>
+                        <option value="ABS">ABS</option>
+                        <option value="ASA">ASA</option>
+                        <option value="TPU 95A">TPU 95A</option>
+                        <option value="Support PLA">Support PLA / PVA</option>
                     </select>
                 </div>
             </div>
@@ -998,9 +1039,10 @@
     </div>
 </div>
 
-<!-- AI Smart Auto-Painter Modal -->
-<div id="auto-paint-ai-modal" class="modal-overlay">
-    <div class="modal-card" style="width:620px;">
+<!-- AI Smart Auto-Painter Modal (v5.0: Miniature Modes + Swap-Budget Optimizer) -->
+<div id="auto-paint-ai-modal" class="modal-overlay" role="dialog" aria-modal="true">
+    <div class="modal-card" style="width:630px;">
+        <button type="button" class="modal-x-close" onclick="closeAutoPaintAIModal()" aria-label="Close">&times;</button>
         <div class="modal-title">
             <i data-lucide="sparkles" style="color:#c084fc;"></i>
             <span data-i18n="modalAIPaintTitle">AI Smart 3D Auto-Painter</span>
@@ -1015,13 +1057,26 @@
             <button class="btn-primary" onclick="executeAIPromptPaint()" data-i18n="btnAIPaintIdea">Colorize</button>
         </div>
 
-        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
             <button class="ai-style-chip active" data-style="anatomy" onclick="selectAIStyleChip('anatomy')" data-i18n="aiStyleAnatomy">Smart Anatomy</button>
+            <button class="ai-style-chip" data-style="zenithal" onclick="selectAIStyleChip('zenithal')" data-i18n="aiStyleZenithal">☀️ Zenithal Prime</button>
+            <button class="ai-style-chip" data-style="drybrush" onclick="selectAIStyleChip('drybrush')" data-i18n="aiStyleDrybrush">🖌️ Edge Drybrush</button>
+            <button class="ai-style-chip" data-style="ao_wash" onclick="selectAIStyleChip('ao_wash')" data-i18n="aiStyleAOWash">💧 AO Shade Wash</button>
+            <button class="ai-style-chip" data-style="biome" onclick="selectAIStyleChip('biome')" data-i18n="aiStyleBiome">🏔️ Terrain Biome</button>
             <button class="ai-style-chip" data-style="cel" onclick="selectAIStyleChip('cel')" data-i18n="aiStyleCel">Cel-Shaded Ink</button>
             <button class="ai-style-chip" data-style="gradient" onclick="selectAIStyleChip('gradient')" data-i18n="aiStyleGradient">Z-Band Strata</button>
             <button class="ai-style-chip" data-style="camouflage" onclick="selectAIStyleChip('camouflage')" data-i18n="aiStyleCamo">Organic Camo</button>
             <button class="ai-style-chip" data-style="duotone" onclick="selectAIStyleChip('duotone')" data-i18n="aiStyleDuotone">Duotone</button>
             <button class="btn-secondary" style="margin-left:auto;" onclick="applyAIRandomStyle()" data-i18n="btnAISurprise">🎲 Surprise Me!</button>
+        </div>
+
+        <!-- World-First Swap-Budget AI Optimizer Slider -->
+        <div class="v3-subcard" style="margin-bottom:10px;padding:8px 10px;">
+            <div class="control-label" style="margin-bottom:4px;">
+                <span data-i18n="labelAISwapBudget">⚡ AMS Swap Budget Cap (Auto-Eco):</span>
+                <strong id="val-ai-swap-budget" style="color:#34d399;" data-i18n="valSwapUnlimited">Unlimited</strong>
+            </div>
+            <input id="ai-swap-budget-slider" class="control-slider" type="range" min="0" max="80" step="5" value="0" oninput="const v=parseInt(this.value,10); const el=document.getElementById('val-ai-swap-budget'); if(el) el.textContent = v===0 ? t('valSwapUnlimited','Unlimited') : ('≤ ' + v + (currentLang==='fr'?' chang.':' swaps'));">
         </div>
 
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
@@ -1037,7 +1092,7 @@
                 </label>
             </div>
         </div>
-        <div id="ai-themes-grid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;max-height:240px;overflow-y:auto;"></div>
+        <div id="ai-themes-grid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;max-height:220px;overflow-y:auto;"></div>
 
         <div style="display:flex;gap:8px;margin-top:14px;">
             <button class="btn-secondary" style="flex:1;" onclick="undoColor()" data-i18n="btnUndoStyle">Undo Color</button>
@@ -1048,8 +1103,9 @@
 </div>
 
 <!-- Purge & Waste Optimizer Modal -->
-<div id="purge-optimizer-modal" class="modal-overlay">
+<div id="purge-optimizer-modal" class="modal-overlay" role="dialog" aria-modal="true">
     <div class="modal-card" style="width:560px;">
+        <button type="button" class="modal-x-close" onclick="closePurgeOptimizerModal()" aria-label="Close">&times;</button>
         <div class="modal-title">
             <i data-lucide="bar-chart-3" style="color:#38bdf8;"></i>
             <span data-i18n="modalPurgeTitle">Multi-Color Purge &amp; Waste Optimizer</span>
@@ -1086,8 +1142,9 @@
 </div>
 
 <!-- Loaded Spools Modal -->
-<div id="loaded-spools-modal" class="modal-overlay">
+<div id="loaded-spools-modal" class="modal-overlay" role="dialog" aria-modal="true">
     <div class="modal-card">
+        <button type="button" class="modal-x-close" onclick="closeLoadedSpoolsModal()" aria-label="Close">&times;</button>
         <div class="modal-title" data-i18n="modalSpoolsTitle">Fit to My Loaded Spools</div>
         <div class="modal-desc" data-i18n="modalSpoolsDesc">Select which filaments you actually have loaded in your AMS/printer. Remaps all colors using perceptual CIELAB color matching.</div>
         <div id="loaded-spools-list" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:260px;overflow-y:auto;margin-bottom:14px;"></div>
@@ -1098,9 +1155,10 @@
     </div>
 </div>
 
-<!-- Height Gradient Modal -->
-<div id="height-color-modal" class="modal-overlay">
+<!-- Height Gradient Modal (v5.0 Live-Preview Side-Docked Panel) -->
+<div id="height-color-modal" class="modal-overlay live-preview-modal" role="dialog" aria-modal="true">
     <div class="modal-card">
+        <button type="button" class="modal-x-close" onclick="closeHeightColorModal()" aria-label="Close">&times;</button>
         <div class="modal-title" data-i18n="btnAutoHeight">Height-Based Layer Color</div>
         <div class="control-group">
             <div class="control-label" data-i18n="labelBottomColor">Bottom Layer Color:</div>
@@ -1124,9 +1182,10 @@
     </div>
 </div>
 
-<!-- Relief & Portrait Auto-Color Modal -->
-<div id="relief-modal" class="modal-overlay">
+<!-- Relief & Portrait Auto-Color Modal (v5.0 Live-Preview Side-Docked Panel) -->
+<div id="relief-modal" class="modal-overlay live-preview-modal" role="dialog" aria-modal="true">
     <div class="modal-card">
+        <button type="button" class="modal-x-close" onclick="closeReliefModal()" aria-label="Close">&times;</button>
         <div class="modal-title" data-i18n="modalReliefTitle">Relief &amp; Portrait Emboss Auto-Color</div>
         <div class="modal-desc" data-i18n="modalReliefDesc">Ideal for keychains, lithophanes, and embossed medals. Adjust slider to instantly separate flat base plate from raised portrait artwork.</div>
         <div class="control-group">
@@ -1166,9 +1225,10 @@
     </div>
 </div>
 
-<!-- Engraved Lines & Cavity Inset Modal -->
-<div id="cavity-modal" class="modal-overlay">
+<!-- Engraved Lines & Cavity Inset Modal (v5.0 Live-Preview Side-Docked Panel) -->
+<div id="cavity-modal" class="modal-overlay live-preview-modal" role="dialog" aria-modal="true">
     <div class="modal-card">
+        <button type="button" class="modal-x-close" onclick="closeCavityModal()" aria-label="Close">&times;</button>
         <div class="modal-title" data-i18n="modalCavityTitle">Engraved Lines &amp; Cavity Inset Color</div>
         <div class="modal-desc" data-i18n="modalCavityDesc">Instantly detects recessed engraved grooves, concave creases, and carved linework using true dihedral curvature.</div>
         <div class="control-group">
@@ -1189,9 +1249,10 @@
     </div>
 </div>
 
-<!-- Project Photo / Texture Decal Modal -->
-<div id="decal-modal" class="modal-overlay">
+<!-- Project Photo / Texture Decal Modal (v5.0: Interactive Offset/Zoom/Rotate + Barycentric Dither) -->
+<div id="decal-modal" class="modal-overlay" role="dialog" aria-modal="true">
     <div class="modal-card">
+        <button type="button" class="modal-x-close" onclick="closeDecalModal()" aria-label="Close">&times;</button>
         <div class="modal-title" data-i18n="modalDecalTitle">Project Photo onto 3D Model</div>
         <div class="modal-desc" data-i18n="modalDecalDesc">Upload an image (portrait, emblem, logo). Pixels map accurately to your AMS filaments with optional dithering!</div>
 
@@ -1203,6 +1264,30 @@
 
         <div id="decal-preview-container" style="display:none;text-align:center;margin:8px 0;">
             <img id="decal-img-preview" style="max-width:100%;max-height:130px;border-radius:8px;border:1px solid var(--border-panel);" alt="Decal Preview">
+            <div class="v3-subcard" style="margin-top:8px;text-align:left;padding:8px 10px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                    <span style="font-size:0.72rem;font-weight:700;color:#38bdf8;" data-i18n="decalPlacementTitle">🎯 Interactive Framing (Offset / Zoom / Rotate)</span>
+                    <button type="button" class="btn-secondary" style="padding:2px 7px;font-size:0.68rem;" onclick="resetDecalPlacement()" data-i18n="btnResetShort">↺ Reset</button>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                    <div>
+                        <div class="control-label" style="margin-bottom:2px;"><span style="font-size:0.68rem;">Offset X:</span><strong id="val-decal-offset-x" style="font-size:0.68rem;color:#38bdf8;">0%</strong></div>
+                        <input id="decal-offset-x" class="control-slider" type="range" min="-50" max="50" step="1" value="0" oninput="updateDecalPlacementPreview()">
+                    </div>
+                    <div>
+                        <div class="control-label" style="margin-bottom:2px;"><span style="font-size:0.68rem;">Offset Y:</span><strong id="val-decal-offset-y" style="font-size:0.68rem;color:#38bdf8;">0%</strong></div>
+                        <input id="decal-offset-y" class="control-slider" type="range" min="-50" max="50" step="1" value="0" oninput="updateDecalPlacementPreview()">
+                    </div>
+                    <div>
+                        <div class="control-label" style="margin-bottom:2px;"><span style="font-size:0.68rem;" data-i18n="lblDecalZoom">Zoom:</span><strong id="val-decal-zoom" style="font-size:0.68rem;color:#38bdf8;">1.00×</strong></div>
+                        <input id="decal-zoom" class="control-slider" type="range" min="0.3" max="3.0" step="0.05" value="1" oninput="updateDecalPlacementPreview()">
+                    </div>
+                    <div>
+                        <div class="control-label" style="margin-bottom:2px;"><span style="font-size:0.68rem;" data-i18n="labelRotation">Rotation:</span><strong id="val-decal-rotate" style="font-size:0.68rem;color:#38bdf8;">0°</strong></div>
+                        <input id="decal-rotate" class="control-slider" type="range" min="-180" max="180" step="5" value="0" oninput="updateDecalPlacementPreview()">
+                    </div>
+                </div>
+            </div>
         </div>
 
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
@@ -1247,9 +1332,10 @@
     </div>
 </div>
 
-<!-- 3D Text & Name Stamper Modal (FIXED: compact swatches, Flush Inlay, Wrap modes, Depth/Rotation/Size readouts!) -->
-<div id="text-stamp-modal" class="modal-overlay">
+<!-- 3D Text & Name Stamper Modal (v5.0: Letter Spacing, Flush Inlay, Cylindrical 360 Wrap!) -->
+<div id="text-stamp-modal" class="modal-overlay" role="dialog" aria-modal="true">
     <div class="modal-card">
+        <button type="button" class="modal-x-close" onclick="closeTextModal()" aria-label="Close">&times;</button>
         <div class="modal-title" data-i18n="modalTextTitle">3D Text &amp; Name Stamper</div>
         <div class="modal-desc" data-i18n="modalTextDesc">Stamp personalized text, initials, or logos directly onto curved or flat 3D surfaces with embossing, flush PEI inlay, or engraving.</div>
 
@@ -1317,6 +1403,14 @@
             </div>
         </div>
 
+        <div class="control-group" style="margin-bottom:10px;">
+            <div class="control-label">
+                <span data-i18n="labelTextSpacing">Letter Spacing:</span>
+                <strong id="val-text-spacing" style="color:#38bdf8;">0 px</strong>
+            </div>
+            <input id="slider-text-spacing" class="control-slider" type="range" min="-2" max="10" step="0.5" value="0" oninput="document.getElementById('val-text-spacing').textContent = this.value + ' px'">
+        </div>
+
         <div class="control-group">
             <div class="control-label" data-i18n="labelTextColor">Text Color &amp; Filament:</div>
             <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;">
@@ -1335,9 +1429,10 @@
     </div>
 </div>
 
-<!-- 3D Stencils, Custom PNG & Multi-Color SVG Logo Stamper Modal (FIXED Foto 3!) -->
-<div id="stencil-modal" class="modal-overlay">
+<!-- 3D Stencils, Custom PNG & Multi-Color SVG Logo Stamper Modal -->
+<div id="stencil-modal" class="modal-overlay" role="dialog" aria-modal="true">
     <div class="modal-card" style="width:570px;">
+        <button type="button" class="modal-x-close" onclick="closeStencilModal()" aria-label="Close">&times;</button>
         <div class="modal-title" data-i18n="modalStencilTitle">3D Stencil &amp; Multi-Color SVG Stamper</div>
         <div class="modal-desc" data-i18n="modalStencilDesc">Stamp badges, gaming logos, icons, or upload your own PNG or Multi-Color SVG logo directly onto your 3D model!</div>
 
@@ -1434,9 +1529,10 @@
     </div>
 </div>
 
-<!-- 3D QR Code & Batch Name Generator Modal (#8!) -->
-<div id="qr-batch-modal" class="modal-overlay">
+<!-- 3D QR Code & Batch Name Generator Modal (#8 + v5.0 Preflight Badge & Wrap Selector!) -->
+<div id="qr-batch-modal" class="modal-overlay" role="dialog" aria-modal="true">
     <div class="modal-card" style="width:560px;">
+        <button type="button" class="modal-x-close" onclick="closeQRBatchModal()" aria-label="Close">&times;</button>
         <div class="modal-title">
             <i data-lucide="qr-code" style="color:#10b981;"></i>
             <span data-i18n="modalQRTitle">3D QR Code, Maker Mark &amp; Batch Names</span>
@@ -1450,7 +1546,7 @@
 
         <!-- TAB 1: 3D QR CODE -->
         <div id="panel-tab-qr">
-            <div style="display:flex;gap:12px;align-items:center;margin-bottom:10px;">
+            <div style="display:flex;gap:12px;align-items:center;margin-bottom:8px;">
                 <canvas id="qr-modal-preview" width="96" height="96" style="border-radius:8px;border:1px solid var(--border-panel);background:#fff;flex-shrink:0;"></canvas>
                 <div style="flex:1;min-width:0;">
                     <div style="font-size:0.74rem;color:#94a3b8;margin-bottom:4px;" data-i18n="lblQRContent">URL / Wi-Fi / Maker Handle / Text:</div>
@@ -1461,6 +1557,7 @@
                     </label>
                 </div>
             </div>
+            <div id="qr-preflight-badge" style="font-size:0.72rem;padding:6px 9px;border-radius:7px;border:1px solid rgba(16,185,129,0.35);background:rgba(16,185,129,0.1);color:#34d399;margin-bottom:10px;"></div>
 
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
                 <div>
@@ -1476,7 +1573,7 @@
             <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px;">
                 <div>
                     <div style="font-size:0.74rem;color:#94a3b8;margin-bottom:4px;" data-i18n="labelModeShort">Mode:</div>
-                    <select id="qr-stamp-mode" class="select-box">
+                    <select id="qr-stamp-mode" class="select-box" onchange="updateQRModalPreview()">
                         <option value="inlay" data-i18n="optQRInlay">Flush Inlay (PEI)</option>
                         <option value="emboss" data-i18n="optQREmboss">Emboss Raised</option>
                         <option value="surface" data-i18n="optQRSurface">Surface Paint</option>
@@ -1487,7 +1584,7 @@
                         <span data-i18n="labelSizeShort">Size:</span>
                         <strong id="val-qr-size" style="color:#38bdf8;">20 mm</strong>
                     </div>
-                    <input id="slider-qr-size" class="control-slider" type="range" min="10" max="60" step="1" value="20" oninput="this.dataset.userTouched='1'; document.getElementById('val-qr-size').textContent = this.value + ' mm'">
+                    <input id="slider-qr-size" class="control-slider" type="range" min="10" max="60" step="1" value="20" oninput="this.dataset.userTouched='1'; document.getElementById('val-qr-size').textContent = this.value + ' mm'; updateQRModalPreview();">
                 </div>
                 <div>
                     <div class="control-label">
@@ -1516,7 +1613,7 @@ DAVID
 SOPHIE</textarea>
             </div>
 
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px;">
                 <div>
                     <div style="font-size:0.74rem;color:#94a3b8;margin-bottom:4px;" data-i18n="labelTextFont">Font Style:</div>
                     <select id="batch-stamp-font" class="select-box">
@@ -1532,6 +1629,14 @@ SOPHIE</textarea>
                         <option value="emboss" data-i18n="optQREmboss">Emboss Raised</option>
                         <option value="inlay" data-i18n="optQRInlay">Flush Inlay (PEI)</option>
                         <option value="surface" data-i18n="optQRSurface">Surface Paint</option>
+                    </select>
+                </div>
+                <div>
+                    <div style="font-size:0.74rem;color:#94a3b8;margin-bottom:4px;" data-i18n="labelSurfaceWrap">Surface Wrap:</div>
+                    <select id="batch-stamp-wrap" class="select-box">
+                        <option value="conformal" data-i18n="optWrapConformal">Conformal Curved</option>
+                        <option value="flat" data-i18n="optWrapFlatShort">Flat Planar</option>
+                        <option value="cylindrical" data-i18n="optWrapCylShort">Cylindrical 360°</option>
                     </select>
                 </div>
             </div>
@@ -1570,9 +1675,10 @@ SOPHIE</textarea>
     </div>
 </div>
 
-<!-- Watertight Closed-Shell Part Splitter Modal (#9: Real Dowel Pins + Exploded View!) -->
-<div id="splitter-modal" class="modal-overlay">
+<!-- Watertight Closed-Shell Part Splitter Modal (v5.0 Live-Preview Side-Docked Panel) -->
+<div id="splitter-modal" class="modal-overlay live-preview-modal" role="dialog" aria-modal="true">
     <div class="modal-card">
+        <button type="button" class="modal-x-close" onclick="closeSplitterModal()" aria-label="Close">&times;</button>
         <div class="modal-title" data-i18n="modalSplitterTitle">Single-Extruder Part Splitter (Watertight Solids)</div>
         <div class="modal-desc" data-i18n="modalSplitterDesc">Extracts each color into a watertight printable solid with real alignment dowel pins, tangent seam clearance &amp; exploded preview!</div>
 
@@ -1616,8 +1722,9 @@ SOPHIE</textarea>
 </div>
 
 <!-- Swap / Replace Slots Modal -->
-<div id="swap-modal" class="modal-overlay">
+<div id="swap-modal" class="modal-overlay" role="dialog" aria-modal="true">
     <div class="modal-card">
+        <button type="button" class="modal-x-close" onclick="closeSwapModal()" aria-label="Close">&times;</button>
         <div class="modal-title" data-i18n="modalSwapTitle">Swap or Replace Colors</div>
         <div class="modal-desc" data-i18n="modalSwapDesc">Swap two filament colors across the entire model or replace one color with another.</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
@@ -1639,8 +1746,9 @@ SOPHIE</textarea>
 </div>
 
 <!-- Share Design Modal -->
-<div id="share-design-modal" class="modal-overlay">
+<div id="share-design-modal" class="modal-overlay" role="dialog" aria-modal="true">
     <div class="modal-card">
+        <button type="button" class="modal-x-close" onclick="closeShareDesignModal()" aria-label="Close">&times;</button>
         <div class="modal-title" data-i18n="shareModalTitle">Share Your 3D Creation</div>
         <div class="modal-desc" data-i18n="shareModalSub">Show your multi-color 3D model to fellow makers &amp; 3D printing enthusiasts!</div>
 
@@ -1706,8 +1814,9 @@ SOPHIE</textarea>
 <!-- ========================================== -->
 
 <!-- #1 AMS Layer-Build & Filament-Arrangement Time-Lapse Video Modal -->
-<div id="timelapse-modal" class="modal-overlay">
+<div id="timelapse-modal" class="modal-overlay" role="dialog" aria-modal="true">
     <div class="modal-card" style="width:540px;">
+        <button type="button" class="modal-x-close" onclick="closeTimelapseModal()" aria-label="Close">&times;</button>
         <div class="modal-title">
             <i data-lucide="clapperboard" style="color:#c084fc;"></i>
             <span data-i18n="modalTimelapseTitle">AMS Layer-Build &amp; Filament Time-Lapse</span>
@@ -1738,8 +1847,9 @@ SOPHIE</textarea>
 </div>
 
 <!-- #2 Smart 26-Axis Zero-Waste Auto-Orient Modal -->
-<div id="smart-orient-modal" class="modal-overlay">
+<div id="smart-orient-modal" class="modal-overlay" role="dialog" aria-modal="true">
     <div class="modal-card" style="width:580px;">
+        <button type="button" class="modal-x-close" onclick="closeSmartOrientModal()" aria-label="Close">&times;</button>
         <div class="modal-title">
             <i data-lucide="compass" style="color:#10b981;"></i>
             <span data-i18n="modalSmartOrientTitle">Smart 26-Axis Zero-Waste Auto-Orient</span>
@@ -1752,8 +1862,9 @@ SOPHIE</textarea>
 </div>
 
 <!-- #3 Interactive AMS Flush Matrix Modal -->
-<div id="flush-matrix-modal" class="modal-overlay">
+<div id="flush-matrix-modal" class="modal-overlay" role="dialog" aria-modal="true">
     <div class="modal-card" style="width:620px;">
+        <button type="button" class="modal-x-close" onclick="closeFlushMatrixModal()" aria-label="Close">&times;</button>
         <div class="modal-title">
             <i data-lucide="grid" style="color:#38bdf8;"></i>
             <span data-i18n="modalFlushMatrixTitle">Interactive AMS Flush Matrix (mm³)</span>
@@ -1766,10 +1877,10 @@ SOPHIE</textarea>
                     <span data-i18n="labelFlushMult">Flush Multiplier:</span>
                     <strong id="val-flush-mult" style="color:#38bdf8;">1.00×</strong>
                 </div>
-                <input class="control-slider" type="range" min="0.5" max="1.3" step="0.05" value="1.0" oninput="setFlushMultiplier(this.value)">
+                <input id="flush-multiplier-slider" class="control-slider" type="range" min="0.5" max="1.8" step="0.05" value="1.0" oninput="setFlushMultiplier(this.value)">
             </div>
             <label style="display:flex;align-items:center;gap:6px;font-size:0.76rem;color:#cbd5e1;cursor:pointer;">
-                <input type="checkbox" onchange="toggleFlushIntoInfill(this.checked)">
+                <input id="flush-into-infill-check" type="checkbox" onchange="toggleFlushIntoInfill(this.checked)">
                 <span data-i18n="checkFlushInfill">Flush into Infill (-35% purge)</span>
             </label>
         </div>
@@ -1785,24 +1896,29 @@ SOPHIE</textarea>
     </div>
 </div>
 
-<!-- #5 Shared "My Spool Rack" (266 Commercial Spools) Modal -->
-<div id="spool-rack-modal" class="modal-overlay">
+<!-- #5 Shared "My Spool Rack" (276 Commercial Spools) Modal -->
+<div id="spool-rack-modal" class="modal-overlay" role="dialog" aria-modal="true">
     <div class="modal-card" style="width:660px;">
+        <button type="button" class="modal-x-close" onclick="closeSpoolRackModal()" aria-label="Close">&times;</button>
         <div class="modal-title">
             <i data-lucide="database" style="color:#10b981;"></i>
-            <span data-i18n="modalSpoolRackTitle">My Spool Rack (266 Verified Commercial Spools)</span>
+            <span data-i18n="modalSpoolRackTitle">My Spool Rack (276 Verified Commercial Spools)</span>
         </div>
         <div class="modal-desc" data-i18n="modalSpoolRackDesc">Shared across Studios-Pro apps! Star (★) spools you own, load any spool into your active AMS slot (+), or 1-click match your whole 3D model to your owned spools!</div>
 
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center;">
             <input id="spool-rack-search" class="text-input-box" style="flex:1;min-width:150px;" type="text" placeholder="Search Bambu, Polymaker, Sunlu, eSUN..." data-i18n-placeholder="phRackSearch" oninput="renderSpoolRackList()">
             <select id="spool-rack-brand-filter" class="select-box" style="width:auto;" onchange="renderSpoolRackList()">
-                <option value="all">All Brands</option>
+                <option value="all" data-i18n="optAllBrands">All Brands</option>
                 <option value="Bambu Lab">Bambu Lab</option>
                 <option value="Bambu Matte">Bambu Matte</option>
                 <option value="Bambu Silk">Bambu Silk</option>
                 <option value="Bambu Metal">Bambu Metal</option>
                 <option value="Bambu PETG">Bambu PETG</option>
+                <option value="Bambu ABS">Bambu ABS</option>
+                <option value="Bambu ASA">Bambu ASA</option>
+                <option value="Bambu TPU">Bambu TPU</option>
+                <option value="Bambu Support">Bambu Support</option>
                 <option value="Bambu CMYK">Bambu CMYK</option>
                 <option value="Polymaker">Polymaker</option>
                 <option value="Sunlu">Sunlu</option>
@@ -1838,12 +1954,16 @@ SOPHIE</textarea>
         <div style="display:flex;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border-panel);flex-wrap:wrap;">
             <input id="rack-custom-hex" type="color" value="#38bdf8" style="width:34px;height:32px;border:none;background:none;cursor:pointer;">
             <input id="rack-custom-brand" class="text-input-box" style="width:110px;" type="text" placeholder="Brand" value="Custom">
-            <input id="rack-custom-name" class="text-input-box" style="flex:1;min-width:120px;" type="text" placeholder="New spool name...">
+            <input id="rack-custom-name" class="text-input-box" style="flex:1;min-width:120px;" type="text" placeholder="New spool name..." data-i18n-placeholder="phCustomSpoolName">
             <select id="rack-custom-type" class="select-box" style="width:auto;">
                 <option value="PLA Basic">PLA Basic</option>
                 <option value="PLA Matte">PLA Matte</option>
                 <option value="PLA Silk">PLA Silk</option>
                 <option value="PETG">PETG</option>
+                <option value="ABS">ABS</option>
+                <option value="ASA">ASA</option>
+                <option value="TPU 95A">TPU 95A</option>
+                <option value="Support PLA">Support PLA</option>
             </select>
             <button class="btn-secondary" onclick="addCustomRackSpoolUI()" data-i18n="btnAddCustomSpool">+ Add Spool</button>
         </div>
@@ -1853,8 +1973,9 @@ SOPHIE</textarea>
 </div>
 
 <!-- #8 Etsy / MakerWorld Cost & Profit Calculator Modal -->
-<div id="cost-calc-modal" class="modal-overlay">
+<div id="cost-calc-modal" class="modal-overlay" role="dialog" aria-modal="true">
     <div class="modal-card" style="width:560px;">
+        <button type="button" class="modal-x-close" onclick="closeCostCalculatorModal()" aria-label="Close">&times;</button>
         <div class="modal-title">
             <i data-lucide="calculator" style="color:#fbbf24;"></i>
             <span data-i18n="modalCostCalcTitle">Etsy / MakerWorld Cost &amp; Profit Calculator</span>
@@ -1898,8 +2019,9 @@ SOPHIE</textarea>
 </div>
 
 <!-- #9 4K Studio Gallery Mockups Modal -->
-<div id="mockup-4k-modal" class="modal-overlay">
+<div id="mockup-4k-modal" class="modal-overlay" role="dialog" aria-modal="true">
     <div class="modal-card" style="width:540px;">
+        <button type="button" class="modal-x-close" onclick="closeMockupModal()" aria-label="Close">&times;</button>
         <div class="modal-title">
             <i data-lucide="camera" style="color:#38bdf8;"></i>
             <span data-i18n="modalMockupTitle">4K Studio Gallery Mockups (3840×2160)</span>
@@ -1939,9 +2061,10 @@ SOPHIE</textarea>
     </div>
 </div>
 
-<!-- Keyboard & Tablet Shortcuts Modal (v4.0) -->
-<div id="shortcuts-modal" class="modal-overlay">
+<!-- Keyboard & Tablet Shortcuts Modal (v4.0 / v5.0 — 100% EN/FR localized) -->
+<div id="shortcuts-modal" class="modal-overlay" role="dialog" aria-modal="true">
     <div class="modal-card" style="width:540px;">
+        <button type="button" class="modal-x-close" onclick="closeShortcutsModal()" aria-label="Close">&times;</button>
         <div class="modal-title">
             <i data-lucide="keyboard" style="color:#38bdf8;"></i>
             <span data-i18n="modalShortcutsTitle">Keyboard &amp; Tablet Shortcuts</span>
@@ -1949,18 +2072,18 @@ SOPHIE</textarea>
         <div class="modal-desc" data-i18n="modalShortcutsDesc">Speed up multi-color 3D painting with pro shortcuts &amp; AZERTY-safe keys.</div>
 
         <div class="shortcut-grid">
-            <div class="shortcut-row"><span>Brush / Airbrush</span><kbd>B / D</kbd></div>
-            <div class="shortcut-row"><span>Smart Bucket / Wand</span><kbd>F / W</kbd></div>
-            <div class="shortcut-row"><span>Shell / Line / Tape</span><kbd>G / L / X</kbd></div>
-            <div class="shortcut-row"><span>Eyedropper / Eraser</span><kbd>I / E</kbd></div>
-            <div class="shortcut-row"><span>Orbit / Reset Camera</span><kbd>V / Space</kbd></div>
-            <div class="shortcut-row"><span>Select AMS Slot 1–9</span><kbd>1 – 9</kbd></div>
-            <div class="shortcut-row"><span>Resize Brush (AZERTY)</span><kbd>- / = / Alt+Wheel</kbd></div>
-            <div class="shortcut-row"><span>Undo / Redo</span><kbd>Ctrl+Z / Ctrl+Y</kbd></div>
-            <div class="shortcut-row"><span>3D Text / Stencil / QR</span><kbd>T / S / Q</kbd></div>
-            <div class="shortcut-row"><span>AI Auto-Paint / Relief</span><kbd>A / R</kbd></div>
-            <div class="shortcut-row"><span>Rotate / Scale Stamp</span><kbd>Q / E / − / +</kbd></div>
-            <div class="shortcut-row"><span>Shortcuts / Close</span><kbd>? / Esc</kbd></div>
+            <div class="shortcut-row"><span data-i18n="scRow1">Brush / Airbrush</span><kbd>B / D</kbd></div>
+            <div class="shortcut-row"><span data-i18n="scRow2">Smart Bucket / Wand</span><kbd>F / W</kbd></div>
+            <div class="shortcut-row"><span data-i18n="scRow3">Shell / Line / Tape</span><kbd>G / L / X</kbd></div>
+            <div class="shortcut-row"><span data-i18n="scRow4">Eyedropper / Eraser</span><kbd>I / E</kbd></div>
+            <div class="shortcut-row"><span data-i18n="scRow5">Orbit / Reset Camera</span><kbd>V / Space</kbd></div>
+            <div class="shortcut-row"><span data-i18n="scRow6">Select AMS Slot 1–9</span><kbd>1 – 9</kbd></div>
+            <div class="shortcut-row"><span data-i18n="scRow7">Resize Brush (AZERTY)</span><kbd>- / = / Alt+Wheel</kbd></div>
+            <div class="shortcut-row"><span data-i18n="scRow8">Undo / Redo</span><kbd>Ctrl+Z / Ctrl+Y</kbd></div>
+            <div class="shortcut-row"><span data-i18n="scRow9">3D Text / Stencil / QR</span><kbd>T / S / Q</kbd></div>
+            <div class="shortcut-row"><span data-i18n="scRow10">AI Auto-Paint / Relief</span><kbd>A / R</kbd></div>
+            <div class="shortcut-row"><span data-i18n="scRow11">Rotate / Scale Stamp</span><kbd>Q / E / − / +</kbd></div>
+            <div class="shortcut-row"><span data-i18n="scRow12">Shortcuts / Close</span><kbd>? / Esc</kbd></div>
         </div>
 
         <button class="modal-close" onclick="closeShortcutsModal()" data-i18n="btnClose">Close</button>

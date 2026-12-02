@@ -93,11 +93,96 @@ const QR_SPECS_L = [
     { ver: 6, size: 41, dataCodewords: 136, ecPerBlock: 18, blocks: 2, align: [6, 34] }
 ];
 
+// Precomputed BCH(15,5) + XOR 0x5412 format strings for ECC-L (01) and Masks 0..7
+const QR_FORMAT_ECC_L = [0x77C4, 0x72F3, 0x7DAA, 0x789D, 0x662F, 0x6318, 0x6C41, 0x6976];
+
+function _qrMaskCond(maskId, r, c) {
+    switch (maskId) {
+        case 0: return ((r + c) % 2) === 0;
+        case 1: return (r % 2) === 0;
+        case 2: return (c % 3) === 0;
+        case 3: return ((r + c) % 3) === 0;
+        case 4: return ((Math.floor(r / 2) + Math.floor(c / 3)) % 2) === 0;
+        case 5: return (((r * c) % 2) + ((r * c) % 3)) === 0;
+        case 6: return ((((r * c) % 2) + ((r * c) % 3)) % 2) === 0;
+        case 7: return ((((r + c) % 2) + ((r * c) % 3)) % 2) === 0;
+        default: return false;
+    }
+}
+
+function _qrWriteFormat(mat, N, maskId) {
+    const fmtBits = QR_FORMAT_ECC_L[maskId] || QR_FORMAT_ECC_L[0];
+    for (let i = 0; i < 15; i++) {
+        const bit = (fmtBits >> i) & 1;
+        if (i < 6) mat[i][8] = bit;
+        else if (i < 8) mat[i + 1][8] = bit;
+        else mat[N - 15 + i][8] = bit;
+
+        if (i < 8) mat[8][N - 1 - i] = bit;
+        else if (i < 9) mat[8][15 - i] = bit;
+        else mat[8][14 - i] = bit;
+    }
+}
+
+function _qrEvaluatePenalty(mat, N) {
+    let penalty = 0;
+    // Rule 1: 5+ consecutive same-color modules in row/col
+    for (let r = 0; r < N; r++) {
+        let run = 1, runC = 1;
+        for (let c = 1; c < N; c++) {
+            if (mat[r][c] === mat[r][c - 1]) { run++; if (run === 5) penalty += 3; else if (run > 5) penalty += 1; } else run = 1;
+            if (mat[c][r] === mat[c - 1][r]) { runC++; if (runC === 5) penalty += 3; else if (runC > 5) penalty += 1; } else runC = 1;
+        }
+    }
+    // Rule 2: 2x2 solid blocks
+    for (let r = 0; r < N - 1; r++) {
+        for (let c = 0; c < N - 1; c++) {
+            const v = mat[r][c];
+            if (v === mat[r][c + 1] && v === mat[r + 1][c] && v === mat[r + 1][c + 1]) penalty += 3;
+        }
+    }
+    // Rule 3: Finder-like 1:1:3:1:1 patterns
+    for (let r = 0; r < N; r++) {
+        for (let c = 0; c <= N - 11; c++) {
+            if ((mat[r][c] === 1 && mat[r][c+1] === 0 && mat[r][c+2] === 1 && mat[r][c+3] === 1 && mat[r][c+4] === 1 && mat[r][c+5] === 0 && mat[r][c+6] === 1 && mat[r][c+7] === 0 && mat[r][c+8] === 0 && mat[r][c+9] === 0 && mat[r][c+10] === 0)
+             || (mat[r][c] === 0 && mat[r][c+1] === 0 && mat[r][c+2] === 0 && mat[r][c+3] === 0 && mat[r][c+4] === 1 && mat[r][c+5] === 0 && mat[r][c+6] === 1 && mat[r][c+7] === 1 && mat[r][c+8] === 1 && mat[r][c+9] === 0 && mat[r][c+10] === 1)) {
+                penalty += 40;
+            }
+            if ((mat[c][r] === 1 && mat[c+1][r] === 0 && mat[c+2][r] === 1 && mat[c+3][r] === 1 && mat[c+4][r] === 1 && mat[c+5][r] === 0 && mat[c+6][r] === 1 && mat[c+7][r] === 0 && mat[c+8][r] === 0 && mat[c+9][r] === 0 && mat[c+10][r] === 0)
+             || (mat[c][r] === 0 && mat[c+1][r] === 0 && mat[c+2][r] === 0 && mat[c+3][r] === 0 && mat[c+4][r] === 1 && mat[c+5][r] === 0 && mat[c+6][r] === 1 && mat[c+7][r] === 1 && mat[c+8][r] === 1 && mat[c+9][r] === 0 && mat[c+10][r] === 1)) {
+                penalty += 40;
+            }
+        }
+    }
+    // Rule 4: Dark/light ratio balance
+    let dark = 0;
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (mat[r][c]) dark++;
+    const pct = (dark * 100) / (N * N);
+    penalty += Math.floor(Math.abs(pct - 50) / 5) * 10;
+    return penalty;
+}
+
 function generateQRMatrix(text) {
-    const bytes = Array.from(new TextEncoder().encode(String(text || 'https://studios-pro.com'))).slice(0, 130);
+    const rawStr = String(text || 'https://studios-pro.com');
+    const enc = new TextEncoder();
+    const fullBytes = enc.encode(rawStr);
+    let truncated = false;
+    let bytes;
+    if (fullBytes.length <= 130) {
+        bytes = Array.from(fullBytes);
+    } else {
+        // UTF-8 safe truncation: trim by Unicode code points so we never corrupt a multi-byte character!
+        truncated = true;
+        let acc = '';
+        for (const ch of rawStr) {
+            if (enc.encode(acc + ch).length > 130) break;
+            acc += ch;
+        }
+        bytes = Array.from(enc.encode(acc));
+    }
+
     let spec = null;
     for (let v = 1; v <= 6; v++) {
-        // Byte mode header: 4 bits mode + 8 bits len + bytes*8 + 4 bits terminator <= dataCodewords*8
         if (bytes.length + 2 <= QR_SPECS_L[v].dataCodewords) {
             spec = QR_SPECS_L[v];
             break;
@@ -105,7 +190,6 @@ function generateQRMatrix(text) {
     }
     if (!spec) spec = QR_SPECS_L[6];
 
-    // Encode bit stream
     const bits = [];
     const pushBits = (val, len) => {
         for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1);
@@ -130,7 +214,6 @@ function generateQRMatrix(text) {
         dataCW.push(padBytes[pi++ & 1]);
     }
 
-    // Split into blocks & interleave RS error correction codewords
     const blockSize = Math.floor(spec.dataCodewords / spec.blocks);
     const dataBlocks = [];
     const ecBlocks = [];
@@ -151,16 +234,15 @@ function generateQRMatrix(text) {
     }
 
     const N = spec.size;
-    const mat = Array.from({ length: N }, () => new Int8Array(N));       // 0/1
-    const isFunc = Array.from({ length: N }, () => new Uint8Array(N));   // 1 = reserved function module
+    const baseMat = Array.from({ length: N }, () => new Int8Array(N));
+    const isFunc = Array.from({ length: N }, () => new Uint8Array(N));
 
     const setFunc = (r, c, dark) => {
         if (r < 0 || r >= N || c < 0 || c >= N) return;
-        mat[r][c] = dark ? 1 : 0;
+        baseMat[r][c] = dark ? 1 : 0;
         isFunc[r][c] = 1;
     };
 
-    // Finder patterns + separators
     const drawFinder = (r0, c0) => {
         for (let dr = -1; dr <= 7; dr++) {
             for (let dc = -1; dc <= 7; dc++) {
@@ -177,7 +259,6 @@ function generateQRMatrix(text) {
     drawFinder(0, N - 7);
     drawFinder(N - 7, 0);
 
-    // Alignment patterns
     const aligns = spec.align;
     for (let i = 0; i < aligns.length; i++) {
         for (let j = 0; j < aligns.length; j++) {
@@ -192,13 +273,11 @@ function generateQRMatrix(text) {
         }
     }
 
-    // Timing patterns
     for (let i = 8; i < N - 8; i++) {
         if (!isFunc[6][i]) setFunc(6, i, i % 2 === 0);
         if (!isFunc[i][6]) setFunc(i, 6, i % 2 === 0);
     }
 
-    // Dark module + reserve format info areas
     setFunc(N - 8, 8, true);
     for (let i = 0; i <= 8; i++) {
         if (!isFunc[8][i]) isFunc[8][i] = 1;
@@ -209,7 +288,6 @@ function generateQRMatrix(text) {
         if (!isFunc[i][8]) isFunc[i][8] = 1;
     }
 
-    // Place data bits in standard right-to-left zig-zag columns
     const stream = [];
     finalCW.forEach(cw => {
         for (let b = 7; b >= 0; b--) stream.push((cw >> b) & 1);
@@ -223,31 +301,33 @@ function generateQRMatrix(text) {
             for (let dc = 0; dc < 2; dc++) {
                 const c = col - dc;
                 if (!isFunc[row][c]) {
-                    const bit = bitIdx < stream.length ? stream[bitIdx++] : 0;
-                    // Apply Mask 0: (row + col) % 2 === 0 (clean checkerboard mask)
-                    mat[row][c] = bit ^ (((row + c) % 2 === 0) ? 1 : 0);
+                    baseMat[row][c] = bitIdx < stream.length ? stream[bitIdx++] : 0;
                 }
             }
         }
         upward = !upward;
     }
 
-    // Write Format Info for ECC-L (01) + Mask 0 (000) -> 5-bit data = 01000
-    // Precomputed BCH(15,5) + XOR 0x5412 for ECC-L Mask 0: 0x77C4 (111011111000100)
-    const fmtBits = 0x77C4;
-    for (let i = 0; i < 15; i++) {
-        const bit = (fmtBits >> i) & 1;
-        // Around top-left finder
-        if (i < 6) mat[i][8] = bit;
-        else if (i < 8) mat[i + 1][8] = bit;
-        else mat[N - 15 + i][8] = bit;
-
-        if (i < 8) mat[8][N - 1 - i] = bit;
-        else if (i < 9) mat[8][15 - i] = bit;
-        else mat[8][14 - i] = bit;
+    // ISO/IEC 18004 Optimal 8-Mask Evaluation: pick lowest penalty mask (0..7) for instant mobile scanning!
+    let bestMat = null;
+    let bestPenalty = Infinity;
+    for (let maskId = 0; maskId < 8; maskId++) {
+        const cand = Array.from({ length: N }, (_, r) => {
+            const rowArr = new Int8Array(baseMat[r]);
+            for (let c = 0; c < N; c++) {
+                if (!isFunc[r][c] && _qrMaskCond(maskId, r, c)) rowArr[c] ^= 1;
+            }
+            return rowArr;
+        });
+        _qrWriteFormat(cand, N, maskId);
+        const pen = _qrEvaluatePenalty(cand, N);
+        if (pen < bestPenalty) {
+            bestPenalty = pen;
+            bestMat = cand;
+        }
     }
 
-    return { size: N, matrix: mat };
+    return { size: N, matrix: bestMat, truncated, byteLength: fullBytes.length };
 }
 
 function buildQRMaskAndPreview(cfg) {
@@ -255,8 +335,7 @@ function buildQRMaskAndPreview(cfg) {
     const N = qr.size;
     const quiet = 4; // ISO/IEC 18004 standard 4-module quiet zone for instant mobile camera scan!
     const totalMods = N + quiet * 2;
-    const pxPerMod = 1; // Exact 1:1 module resolution + greedy rectangle meshing = ultra-light crisp CAD!
-    const S = totalMods * pxPerMod;
+    const S = totalMods;
 
     const fgMask = new Uint8Array(S * S);
     const bgMask = new Uint8Array(S * S);
@@ -265,10 +344,9 @@ function buildQRMaskAndPreview(cfg) {
     for (let r = 0; r < N; r++) {
         for (let c = 0; c < N; c++) {
             if (qr.matrix[r][c] === 1) {
-                const px = (c + quiet) * pxPerMod;
-                const py = (r + quiet) * pxPerMod;
+                const px = c + quiet;
+                const py = r + quiet;
                 fgMask[py * S + px] = 1;
-                // In flush inlay mode, carve out foreground modules from backplate so ZERO coplanar overlap occurs!
                 if (cfg.mode === 'inlay') {
                     bgMask[py * S + px] = 0;
                 }
@@ -299,7 +377,7 @@ function buildQRMaskAndPreview(cfg) {
     pCtx.lineWidth = 0.5;
     pCtx.strokeRect(0.25, 0.25, S - 0.5, S - 0.5);
 
-    return { fgMask, bgMask, S, previewCanvas, modules: N };
+    return { fgMask, bgMask, S, previewCanvas, modules: N, truncated: qr.truncated, byteLength: qr.byteLength };
 }
 
 function openQRBatchModal(initialTab = 'qr') {
@@ -307,11 +385,12 @@ function openQRBatchModal(initialTab = 'qr') {
     if (typeof cancelStampingMode === 'function') cancelStampingMode(true, true);
     populateSlotDropdowns();
 
-    // Auto-recommend a sensible initial QR size that fits nicely on current model
+    // Auto-recommend a printable QR size using the two LARGEST bounding dimensions (never thin keychain thickness!)
     const box = new THREE.Box3().setFromObject(currentMesh);
     const sz = box.getSize(new THREE.Vector3());
-    const minFace = Math.max(12, Math.min(sz.x, sz.y));
-    const recQR = Math.max(10, Math.min(24, Math.round(minFace * 0.72)));
+    const dimsDesc = [sz.x, sz.y, sz.z].sort((a, b) => b - a);
+    const largestFaceSide = Math.max(20, dimsDesc[1]);
+    const recQR = Math.max(18, Math.min(34, Math.round(largestFaceSide * 0.65)));
     const qrSl = document.getElementById('slider-qr-size');
     if (qrSl && !qrSl.dataset.userTouched) {
         qrSl.value = recQR;
@@ -342,6 +421,12 @@ function switchQRBatchTab(tab) {
     if (bBatch) bBatch.classList.toggle('active', !isQR);
 }
 
+function _qrRelLum(hex) {
+    const c = hexToRgb(hex || '#FFFFFF');
+    const lin = (v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
+    return 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
+}
+
 function updateQRModalPreview() {
     const canvas = document.getElementById('qr-modal-preview');
     if (!canvas) return;
@@ -350,11 +435,49 @@ function updateQRModalPreview() {
     const fgSlot = parseSlotSelectSafe('qr-fg-slot', Math.min(2, filamentSlots.length - 1));
     const bgSlot = parseSlotSelectSafe('qr-bg-slot', 0);
     const includeBackplate = document.getElementById('qr-include-backplate')?.checked !== false;
+    const sizeMm = parseFloat(document.getElementById('slider-qr-size')?.value) || 20;
     const res = buildQRMaskAndPreview({ text, mode, fgSlot, bgSlot, includeBackplate });
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(res.previewCanvas, 0, 0, canvas.width, canvas.height);
+
+    // Live 3D Printability & Scan Contrast Preflight Badge
+    const badge = document.getElementById('qr-preflight-badge');
+    if (badge) {
+        const modMm = sizeMm / res.S;
+        const minRecMm = Math.ceil(res.S * 0.42);
+        const fgHex = (filamentSlots[fgSlot] && filamentSlots[fgSlot].color) || '#111827';
+        const bgHex = (filamentSlots[bgSlot] && filamentSlots[bgSlot].color) || '#FFFFFF';
+        const lFg = _qrRelLum(fgHex), lBg = _qrRelLum(bgHex);
+        const contrast = (Math.max(lFg, lBg) + 0.05) / (Math.min(lFg, lBg) + 0.05);
+        const isFr = (typeof currentLang !== 'undefined' && currentLang === 'fr');
+        const warnings = [];
+        if (modMm < 0.40) {
+            warnings.push(isFr ? `⚠️ Modules trop fins (${modMm.toFixed(2)}mm < buse 0.40mm) — augmentez à ≥ ${minRecMm}mm` : `⚠️ Modules too fine (${modMm.toFixed(2)}mm < 0.40mm nozzle) — increase to ≥ ${minRecMm}mm`);
+        }
+        if (contrast < 3.5) {
+            warnings.push(isFr ? `⚠️ Contraste faible (${contrast.toFixed(1)}:1)` : `⚠️ Low contrast (${contrast.toFixed(1)}:1)`);
+        } else if (lFg > lBg + 0.08) {
+            warnings.push(isFr ? `⚠️ QR clair sur fond foncé : certains téléphones ne scannent pas l'inversé` : `⚠️ Light QR on dark base: invert slots for reliable phone scan`);
+        }
+        if (res.truncated) {
+            warnings.push(isFr ? `⚠️ Texte tronqué à 130 octets (${res.byteLength})` : `⚠️ Payload truncated to 130 bytes (${res.byteLength})`);
+        }
+        if (warnings.length === 0) {
+            badge.style.color = '#10b981';
+            badge.style.borderColor = 'rgba(16,185,129,0.35)';
+            badge.style.background = 'rgba(16,185,129,0.10)';
+            badge.textContent = isFr
+                ? `✅ Scannable 0.4mm • Module ${modMm.toFixed(2)}mm • Contraste ${contrast.toFixed(1)}:1`
+                : `✅ 0.4mm Printable • ${modMm.toFixed(2)}mm/module • Contrast ${contrast.toFixed(1)}:1`;
+        } else {
+            badge.style.color = '#fbbf24';
+            badge.style.borderColor = 'rgba(245,158,11,0.4)';
+            badge.style.background = 'rgba(245,158,11,0.12)';
+            badge.textContent = warnings.join(' • ');
+        }
+    }
 }
 
 function startQRStampingMode() {
@@ -396,11 +519,11 @@ function applyQRStampAtHit(hit) {
     const mode = pendingQRConfig.mode || 'inlay';
     const reqDepth = Math.max(0.25, parseFloat(pendingQRConfig.depth) || 0.8);
 
+    let bgApplied = false;
     // Optional quiet-zone backing plate first — properly stratified so Flush Inlay NEVER buries QR modules!
     if (pendingQRConfig.includeBackplate && mode !== 'engrave') {
         if (mode === 'inlay') {
-            // bgMask has fg modules carved out; both sit flush at PEI first-layer height without Z-fighting!
-            applyBinaryMaskStampToSurface(built.bgMask, built.S, built.S, sz, sz, {
+            bgApplied = !!applyBinaryMaskStampToSurface(built.bgMask, built.S, built.S, sz, sz, {
                 mode: 'inlay',
                 slot: pendingQRConfig.bgSlot,
                 depth: reqDepth,
@@ -412,7 +535,7 @@ function applyQRStampAtHit(hit) {
                 suppressToast: true
             }, hit, null);
         } else if (mode === 'surface') {
-            applyBinaryMaskStampToSurface(built.bgMask, built.S, built.S, sz, sz, {
+            bgApplied = !!applyBinaryMaskStampToSurface(built.bgMask, built.S, built.S, sz, sz, {
                 mode: 'surface',
                 slot: pendingQRConfig.bgSlot,
                 depth: reqDepth,
@@ -423,7 +546,7 @@ function applyQRStampAtHit(hit) {
             }, hit, null);
         } else {
             const bgDepth = Math.max(0.35, reqDepth * 0.5);
-            applyBinaryMaskStampToSurface(built.bgMask, built.S, built.S, sz, sz, {
+            bgApplied = !!applyBinaryMaskStampToSurface(built.bgMask, built.S, built.S, sz, sz, {
                 mode: 'emboss',
                 slot: pendingQRConfig.bgSlot,
                 depth: bgDepth,
@@ -447,7 +570,7 @@ function applyQRStampAtHit(hit) {
         suppressToast: true
     };
     if (mode === 'inlay') {
-        fgOpts.exactExtrudeZ = 0.05; // Proud by 0.01mm over carved quiet-zone for crisp visual preview & scan!
+        fgOpts.exactExtrudeZ = 0.05;
         fgOpts.exactBaseZ = -Math.min(0.8, Math.max(0.45, reqDepth * 0.6));
     } else if (mode === 'emboss' && pendingQRConfig.includeBackplate) {
         const bgDepth = Math.max(0.35, reqDepth * 0.5);
@@ -460,36 +583,55 @@ function applyQRStampAtHit(hit) {
     if (ok) {
         commitHistory(true);
         showToast(currentLang === 'fr' ? "QR Code 3D scannable (ISO 4-modules) estampé !" : "Scannable ISO 3D QR Code stamped successfully!");
+    } else if (bgApplied) {
+        // Roll back orphaned backplate if foreground failed!
+        if (typeof colorHistory !== 'undefined' && historyIndex >= 0 && colorHistory[historyIndex] && typeof restoreHistoryEntry === 'function') {
+            restoreHistoryEntry(colorHistory[historyIndex], historyIndex);
+        }
+        showToast(currentLang === 'fr' ? "Impossible de placer le QR Code à cet endroit — essayez une face plane." : "Could not stamp QR Code here — try a flat face.");
     }
 }
 
 // ==========================================
 // 🏷️ #8 BATCH PERSONALIZED NAME GENERATOR (CSV / LINES -> ZIP OF .3MF FILES!)
 // ==========================================
-function startBatchAnchorPlacement() {
+function _readBatchFormConfig(preserveTransform = false) {
     const rawNames = (document.getElementById('batch-names-input')?.value || '')
         .split(/\r?\n|,|;/)
         .map(s => s.trim())
         .filter(Boolean)
         .slice(0, 50);
+    const mode = document.getElementById('batch-stamp-mode')?.value || pendingBatchConfig.mode || 'emboss';
+    const slot = parseSlotSelectSafe('batch-color-slot', pendingBatchConfig.slot !== undefined ? pendingBatchConfig.slot : activeSlotIndex);
+    const size = preserveTransform && pendingBatchConfig.size
+        ? pendingBatchConfig.size
+        : (parseFloat(document.getElementById('slider-batch-size')?.value) || 7);
+    const depth = parseFloat(document.getElementById('slider-batch-depth')?.value) || 1.0;
+    const font = document.getElementById('batch-stamp-font')?.value || 'Outfit, Inter, sans-serif';
+    const wrap = document.getElementById('batch-stamp-wrap')?.value || pendingBatchConfig.wrap || 'conformal';
+    const hex = (filamentSlots[slot] && filamentSlots[slot].color) || '#38bdf8';
+    return {
+        names: rawNames,
+        sampleName: rawNames[0] || 'SAMPLE',
+        mode,
+        slot,
+        size,
+        depth,
+        rotation: preserveTransform ? (pendingBatchConfig.rotation || 0) : 0,
+        wrap,
+        font,
+        hex
+    };
+}
 
-    if (rawNames.length === 0) {
+function startBatchAnchorPlacement() {
+    const cfg = _readBatchFormConfig(false);
+    if (cfg.names.length === 0) {
         showToast(currentLang === 'fr' ? "Entrez au moins un prénom/texte !" : "Enter at least one name first!");
         return;
     }
 
-    const mode = document.getElementById('batch-stamp-mode')?.value || 'emboss';
-    const slot = parseSlotSelectSafe('batch-color-slot', activeSlotIndex);
-    const size = parseFloat(document.getElementById('slider-batch-size')?.value) || 7;
-    const depth = parseFloat(document.getElementById('slider-batch-depth')?.value) || 1.0;
-    const font = document.getElementById('batch-stamp-font')?.value || 'Outfit, Inter, sans-serif';
-    const hex = (filamentSlots[slot] && filamentSlots[slot].color) || '#38bdf8';
-
-    pendingBatchConfig = {
-        names: rawNames,
-        sampleName: rawNames[0],
-        mode, slot, size, depth, rotation: 0, wrap: 'conformal', font, hex
-    };
+    pendingBatchConfig = cfg;
 
     closeQRBatchModal();
     if (window.innerWidth <= 900 && typeof setMobileView === 'function') setMobileView('canvas');
@@ -498,7 +640,7 @@ function startBatchAnchorPlacement() {
     isQRStampingMode = false;
     isBatchPlacementMode = true;
 
-    const rendered = renderTextToBitmapCanvas({ ...pendingBatchConfig, text: rawNames[0] });
+    const rendered = renderTextToBitmapCanvas({ ...pendingBatchConfig, text: cfg.names[0] });
     buildStampGhostFromCanvas(rendered.previewCanvas, rendered.physW, rendered.physH, 'batch');
 
     controls.enabled = true;
@@ -506,8 +648,8 @@ function startBatchAnchorPlacement() {
     if (controls.touches && typeof THREE.TOUCH !== 'undefined') controls.touches.ONE = null;
     document.getElementById('viewport-container').style.cursor = 'crosshair';
     showToast(currentLang === 'fr'
-        ? `Cliquez sur le modèle pour placer le lot de ${rawNames.length} prénoms (Q/E pivoter, +/- taille) !`
-        : `Click on the model to anchor all ${rawNames.length} batch names (Q/E rotate, +/- scale)!`);
+        ? `Cliquez sur le modèle pour placer le lot de ${cfg.names.length} prénoms (Q/E pivoter, +/- taille) !`
+        : `Click on the model to anchor all ${cfg.names.length} batch names (Q/E rotate, +/- scale)!`);
 }
 
 function captureBatchAnchorAtHit(hit) {
@@ -518,7 +660,8 @@ function captureBatchAnchorAtHit(hit) {
 
     capturedBatchHit = {
         point: hit.point.clone(),
-        face: hit.face ? { normal: hit.face.normal.clone() } : { normal: new THREE.Vector3(0, 0, 1) }
+        face: hit.face ? { normal: hit.face.normal.clone() } : { normal: new THREE.Vector3(0, 0, 1) },
+        faceIndex: hit.faceIndex
     };
     capturedBatchCamQuat = camera ? camera.quaternion.clone() : new THREE.Quaternion();
 
@@ -537,10 +680,16 @@ function captureBatchAnchorAtHit(hit) {
 
 let isBatchExporting = false;
 
-// v4.0 Ultra-Fast In-Memory Batch Exporter: generates 50 personalized .3mf files in <3 seconds
-// (zero mid-loop BVH/Topology/ShadowCamera/UI rebuilds + shared clean thumbnail!)
+// v5.0 Ultra-Fast In-Memory Batch Exporter: re-reads live form settings, guarantees ZERO blank exports
+// even on coarse CAD faces (auto-upgrades flat surface paint to watertight 0mm Flush Inlay!), yields smoothly!
 async function executeBatchName3MFExport() {
     if (isBatchExporting) return;
+    const liveCfg = _readBatchFormConfig(true);
+    // Respect size slider if user updated it after anchoring!
+    const sliderSz = parseFloat(document.getElementById('slider-batch-size')?.value);
+    if (!isNaN(sliderSz) && sliderSz > 0) liveCfg.size = sliderSz;
+    pendingBatchConfig = liveCfg;
+
     if (!currentMesh || !capturedBatchHit || !pendingBatchConfig.names.length) {
         showToast(currentLang === 'fr' ? "Placez d'abord la position d'ancrage sur le modèle !" : "Place the anchor position on the model first!");
         return;
@@ -548,12 +697,20 @@ async function executeBatchName3MFExport() {
 
     isBatchExporting = true;
     const genBtn = document.getElementById('btn-generate-batch-zip');
+    const statusEl = document.getElementById('batch-anchor-status');
     if (genBtn) genBtn.disabled = true;
 
     const names = pendingBatchConfig.names;
     const savedCamPos = camera.position.clone();
     const savedCamQuat = camera.quaternion.clone();
     const savedTarget = controls ? controls.target.clone() : null;
+
+    // Guarantee crisp watertight lettering in fastBatch mode: 'surface'/'paint' without Rivara subdivision
+    // can produce 0 triangles on coarse CAD planes, so upgrade automatically to razor-sharp 0mm Flush Inlay!
+    let effectiveMode = pendingBatchConfig.mode;
+    if (effectiveMode === 'surface' || effectiveMode === 'paint') {
+        effectiveMode = 'inlay';
+    }
 
     showToast(currentLang === 'fr'
         ? `⚡ Génération ultra-rapide de ${names.length} fichiers .3mf...`
@@ -562,22 +719,37 @@ async function executeBatchName3MFExport() {
     const zip = new JSZip();
 
     try {
-        // Render ONE clean 512x512 thumbnail upfront instead of 50 redundant WebGL captures!
         let sharedThumb = null;
         if (typeof renderCleanModelThumbnailBlob === 'function') {
             sharedThumb = await renderCleanModelThumbnailBlob(512);
         }
 
         if (capturedBatchCamQuat) camera.quaternion.copy(capturedBatchCamQuat);
+        let fallbackToInlayCount = 0;
 
         for (let i = 0; i < names.length; i++) {
             const label = names[i];
+            if (statusEl) {
+                statusEl.textContent = currentLang === 'fr'
+                    ? `⏳ Export ${i + 1}/${names.length} : ${label}...`
+                    : `⏳ Exporting ${i + 1}/${names.length}: ${label}...`;
+            }
             const rendered = renderTextToBitmapCanvas({ ...pendingBatchConfig, text: label });
-            const stamped = applyBinaryMaskStampToSurface(
+            let stamped = applyBinaryMaskStampToSurface(
                 rendered.maskBits, rendered.W, rendered.H, rendered.physW, rendered.physH,
-                { ...pendingBatchConfig, fastBatch: true, skipHistoryCommit: true, suppressToast: true },
+                { ...pendingBatchConfig, mode: effectiveMode, fastBatch: true, skipHistoryCommit: true, suppressToast: true },
                 capturedBatchHit, null
             );
+
+            // Safety net: if 'engrave' hits a coarse face with 0 painted faces, fall back to watertight Flush Inlay rather than exporting a blank model!
+            if ((!stamped || !stamped.ok) && effectiveMode !== 'inlay' && effectiveMode !== 'emboss') {
+                stamped = applyBinaryMaskStampToSurface(
+                    rendered.maskBits, rendered.W, rendered.H, rendered.physW, rendered.physH,
+                    { ...pendingBatchConfig, mode: 'inlay', fastBatch: true, skipHistoryCommit: true, suppressToast: true },
+                    capturedBatchHit, null
+                );
+                if (stamped && stamped.ok) fallbackToInlayCount++;
+            }
 
             let exportGeom = currentMesh.geometry;
             let exportColors = triangleColors;
@@ -598,13 +770,18 @@ async function executeBatchName3MFExport() {
             const safeName = label.replace(/[^\w\-]+/g, '_').slice(0, 32) || `Item_${i + 1}`;
             zip.file(`${String(i + 1).padStart(2, '0')}_${safeName}.3mf`, blob);
 
-            if ((i + 1) % 5 === 0) {
+            if ((i + 1) % 2 === 0) {
                 await new Promise(r => setTimeout(r, 0));
             }
         }
 
         const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
         downloadBlob(zipBlob, `StudiosPro_Batch_${names.length}_Models.zip`);
+        if (statusEl) {
+            statusEl.textContent = currentLang === 'fr'
+                ? `✅ Position ancrée (${names.length} modèles générés)`
+                : `✅ Anchor locked (${names.length} models exported)`;
+        }
         closeQRBatchModal();
         showToast(currentLang === 'fr'
             ? `✅ Lot de ${names.length} fichiers .3mf téléchargé !`
@@ -622,7 +799,7 @@ async function executeBatchName3MFExport() {
 }
 
 // ==========================================
-// 🎬 #12 360° TURNTABLE SHOWCASE VIDEO EXPORTER (CLEAN STUDIO STAGE, MATCHING EXTENSION, FREE)
+// 🎬 #12 360° TURNTABLE SHOWCASE VIDEO EXPORTER (6 Mbps HD, CLEAN STAGE, MATCHING EXT, FREE)
 // ==========================================
 function exportTurntableVideo() {
     if (!renderer || !scene || !camera || !controls || !currentMesh) {
@@ -647,17 +824,32 @@ function exportTurntableVideo() {
         }
     };
     hideTemp(brushHelperRing);
+    if (typeof mirrorBrushHelperRing !== 'undefined') hideTemp(mirrorBrushHelperRing);
+    if (typeof stampGhostMesh !== 'undefined') hideTemp(stampGhostMesh);
     if (typeof gridHelper !== 'undefined') hideTemp(gridHelper);
+    if (typeof bedOutline !== 'undefined') hideTemp(bedOutline);
     if (typeof virtualBedGroup !== 'undefined') hideTemp(virtualBedGroup);
     if (typeof multiCopyGroup !== 'undefined') hideTemp(multiCopyGroup);
     if (typeof mirrorPlaneHelper !== 'undefined') hideTemp(mirrorPlaneHelper);
     if (typeof tapePreviewGroup !== 'undefined') hideTemp(tapePreviewGroup);
+    if (typeof linePreviewLine !== 'undefined') hideTemp(linePreviewLine);
+
+    // Temporarily strip diagnostic overlays so showcase video renders clean filament colors
+    const wasHeatmap = (typeof isShowingPurgeHeatmap !== 'undefined' && isShowingPurgeHeatmap);
+    const prevPreflight = (typeof activePreflightMode !== 'undefined') ? activePreflightMode : 'none';
+    if (wasHeatmap && typeof togglePurgeHeatmap === 'function') togglePurgeHeatmap(true);
+    if (prevPreflight !== 'none' && typeof setPreflightMode === 'function') setPreflightMode('none');
 
     const prevControlsEnabled = controls.enabled;
     controls.enabled = false;
     const prevCamPos = camera.position.clone();
     const target = controls.target.clone();
     const startOffset = prevCamPos.clone().sub(target);
+    // If camera is looking straight down from top (+Y), tilt gently so 360° turntable actually spins!
+    if (Math.hypot(startOffset.x, startOffset.z) < 1.0) {
+        const dist = Math.max(20, startOffset.length());
+        startOffset.set(0, dist * 0.45, dist * 0.89);
+    }
 
     let stream = null;
     const cleanup = () => {
@@ -667,15 +859,19 @@ function exportTurntableVideo() {
         controls.target.copy(target);
         controls.update();
         hiddenItems.forEach(o => { o.visible = true; });
+        if (wasHeatmap && typeof togglePurgeHeatmap === 'function') togglePurgeHeatmap(true);
+        if (prevPreflight !== 'none' && typeof setPreflightMode === 'function') setPreflightMode(prevPreflight);
         if (stream) stream.getTracks().forEach(tr => tr.stop());
+        if (typeof window.requestRender === 'function') window.requestRender();
     };
 
     try {
         stream = renderer.domElement.captureStream(30);
         const candidates = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
         const mime = candidates.find(m => MediaRecorder.isTypeSupported(m)) || '';
-        const ext = mime.includes('mp4') ? 'mp4' : 'webm';
-        const recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+        const recOpts = { videoBitsPerSecond: 6000000 };
+        if (mime) recOpts.mimeType = mime;
+        const recorder = new MediaRecorder(stream, recOpts);
         const chunks = [];
         recorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
         recorder.onerror = () => {
@@ -683,8 +879,10 @@ function exportTurntableVideo() {
             showToast(currentLang === 'fr' ? "Erreur d'enregistrement vidéo." : "Video recording failed.");
         };
         recorder.onstop = () => {
+            const actualMime = recorder.mimeType || mime || 'video/webm';
+            const ext = actualMime.includes('mp4') ? 'mp4' : 'webm';
             cleanup();
-            const blob = new Blob(chunks, { type: mime || 'video/webm' });
+            const blob = new Blob(chunks, { type: actualMime });
             downloadBlob(blob, `StudiosPro_360_Turntable.${ext}`, true);
             showToast(currentLang === 'fr'
                 ? `🎬 Vidéo 360° Turntable exportée (.${ext}) !`
@@ -723,7 +921,7 @@ function exportTurntableVideo() {
 }
 
 // ==========================================
-// 💾 #12 SAVE / LOAD EDITABLE PROJECT FILE (.SP3MF v4 — FULL V3/V4 PRO STATE, 100% FREE!)
+// 💾 #12 SAVE / LOAD EDITABLE PROJECT FILE (.SP3MF v5 — FULL PRO STATE + MAP SERIALIZATION, 100% FREE!)
 // ==========================================
 async function exportEditableProjectFile() {
     if (!currentMesh || !currentMesh.geometry || !triangleColors) {
@@ -731,9 +929,13 @@ async function exportEditableProjectFile() {
         return;
     }
     const posArr = currentMesh.geometry.attributes.position.array;
+    const serializedFlush = (typeof serializeFlushMatrixMap === 'function')
+        ? serializeFlushMatrixMap()
+        : (typeof flushMatrixMap !== 'undefined' && flushMatrixMap instanceof Map ? Object.fromEntries(flushMatrixMap.entries()) : {});
+
     const meta = {
         format: 'studios-pro-painter-project',
-        version: 4,
+        version: 5,
         savedAt: Date.now(),
         modelTitle: typeof currentModelTitle !== 'undefined' ? currentModelTitle : 'StudiosPro_Model',
         filamentSlots: filamentSlots.map(s => ({
@@ -743,14 +945,15 @@ async function exportEditableProjectFile() {
             hex: s.color,
             type: s.type || 'PLA Basic',
             brand: s.brand || 'Generic',
-            td: typeof s.td === 'number' ? s.td : undefined
+            td: typeof s.td === 'number' ? s.td : undefined,
+            locked: !!s.locked
         })),
         activeSlotIndex,
         v4ProState: {
-            flushMatrixMap: typeof flushMatrixMap !== 'undefined' ? { ...flushMatrixMap } : {},
+            flushMatrixMap: serializedFlush,
             flushMultiplier: typeof flushMultiplier !== 'undefined' ? flushMultiplier : 1.0,
             flushIntoInfill: typeof flushIntoInfill !== 'undefined' ? !!flushIntoInfill : false,
-            activePrintBedId: typeof activePrintBedId !== 'undefined' ? activePrintBedId : 'none',
+            activePrintBedId: typeof activePrintBedId !== 'undefined' ? activePrintBedId : 'bambu_x1c',
             multiCopyCount: typeof multiCopyCount !== 'undefined' ? multiCopyCount : 1,
             activePBRFinish: typeof activePBRFinish !== 'undefined' ? activePBRFinish : 'auto'
         },
@@ -764,7 +967,7 @@ async function exportEditableProjectFile() {
     const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
     const safeTitle = String(meta.modelTitle || 'Project').replace(/[^\w\-]+/g, '_');
     downloadBlob(blob, `${safeTitle}.sp3mf`, true);
-    showToast(currentLang === 'fr' ? "Projet éditable sauvegardé (.sp3mf v4) !" : "Editable project saved (.sp3mf v4)!");
+    showToast(currentLang === 'fr' ? "Projet éditable sauvegardé (.sp3mf v5) !" : "Editable project saved (.sp3mf v5)!");
 }
 
 async function importEditableProjectFile(e) {
@@ -807,28 +1010,13 @@ async function importEditableProjectFile(e) {
                 hex: normalizeHex(s.color || s.hex),
                 type: String(s.type || 'PLA Basic').slice(0, 32),
                 brand: String(s.brand || 'Generic').slice(0, 32),
-                td: typeof s.td === 'number' ? s.td : undefined
+                td: typeof s.td === 'number' ? s.td : undefined,
+                locked: !!s.locked
             }));
             activeSlotIndex = Math.max(0, Math.min(filamentSlots.length - 1, parseInt(meta.activeSlotIndex, 10) || 0));
+            if (typeof loadedSpoolsIndices !== 'undefined' && loadedSpoolsIndices instanceof Set) loadedSpoolsIndices.clear();
             refreshSlotRgbFloats();
             renderFilamentGrid();
-        }
-
-        // Restore V3/V4 Pro settings cleanly (Flush Matrix, Print Bed, Multi-Copy, PBR Finish)
-        if (meta.v4ProState && typeof meta.v4ProState === 'object') {
-            const vp = meta.v4ProState;
-            if (typeof flushMatrixMap !== 'undefined' && vp.flushMatrixMap && typeof vp.flushMatrixMap === 'object') {
-                flushMatrixMap = { ...vp.flushMatrixMap };
-            }
-            if (typeof flushMultiplier !== 'undefined' && typeof vp.flushMultiplier === 'number') {
-                flushMultiplier = Math.max(0.4, Math.min(1.8, vp.flushMultiplier));
-            }
-            if (typeof flushIntoInfill !== 'undefined') flushIntoInfill = !!vp.flushIntoInfill;
-            if (typeof activePrintBedId !== 'undefined' && vp.activePrintBedId) activePrintBedId = String(vp.activePrintBedId);
-            if (typeof multiCopyCount !== 'undefined' && typeof vp.multiCopyCount === 'number') {
-                multiCopyCount = Math.max(1, Math.min(9, vp.multiCopyCount | 0));
-            }
-            if (typeof activePBRFinish !== 'undefined' && vp.activePBRFinish) activePBRFinish = String(vp.activePBRFinish);
         }
 
         const geom = new THREE.BufferGeometry();
@@ -838,7 +1026,47 @@ async function importEditableProjectFile(e) {
             if (restoredColors[i] >= filamentSlots.length) restoredColors[i] = 0;
         }
         if (typeof currentModelTitle !== 'undefined') currentModelTitle = String(meta.modelTitle || file.name).slice(0, 80);
+        if (typeof isCustomModel !== 'undefined') isCustomModel = true;
+        capturedBatchHit = null;
+        if (typeof lastSavedGeoGen !== 'undefined') lastSavedGeoGen = -1;
         setLoadedGeometry(geom, restoredColors, null, true);
+
+        // Restore V3/V4/V5 Pro settings cleanly via setters so ALL DOM controls & 3D helpers stay 100% synced!
+        if (meta.v4ProState && typeof meta.v4ProState === 'object') {
+            const vp = meta.v4ProState;
+            if (typeof restoreFlushMatrixMap === 'function') {
+                restoreFlushMatrixMap(vp.flushMatrixMap);
+            } else if (typeof flushMatrixMap !== 'undefined') {
+                flushMatrixMap = new Map();
+                if (vp.flushMatrixMap && typeof vp.flushMatrixMap === 'object') {
+                    Object.entries(vp.flushMatrixMap).forEach(([k, v]) => {
+                        const n = parseFloat(v);
+                        if (!isNaN(n)) flushMatrixMap.set(k, n);
+                    });
+                }
+            }
+            if (typeof vp.flushMultiplier === 'number') {
+                if (typeof setFlushMultiplier === 'function') setFlushMultiplier(vp.flushMultiplier, true);
+                else if (typeof flushMultiplier !== 'undefined') flushMultiplier = Math.max(0.4, Math.min(1.8, vp.flushMultiplier));
+            }
+            if (typeof toggleFlushIntoInfill === 'function') toggleFlushIntoInfill(!!vp.flushIntoInfill, true);
+            else if (typeof flushIntoInfill !== 'undefined') flushIntoInfill = !!vp.flushIntoInfill;
+
+            if (vp.activePrintBedId) {
+                const validBed = (typeof PRINT_BED_PRESETS !== 'undefined' && PRINT_BED_PRESETS[vp.activePrintBedId]) ? vp.activePrintBedId : 'bambu_x1c';
+                if (typeof setPrintBedPreset === 'function') setPrintBedPreset(validBed, true);
+                else if (typeof activePrintBedId !== 'undefined') activePrintBedId = validBed;
+            }
+            if (typeof vp.multiCopyCount === 'number') {
+                const mc = Math.max(1, Math.min(8, vp.multiCopyCount | 0));
+                if (typeof setMultiCopyCount === 'function') setMultiCopyCount(mc, true);
+                else if (typeof multiCopyCount !== 'undefined') multiCopyCount = mc;
+            }
+            if (vp.activePBRFinish) {
+                if (typeof setActivePBRFinish === 'function') setActivePBRFinish(String(vp.activePBRFinish), true);
+                else if (typeof activePBRFinish !== 'undefined') activePBRFinish = String(vp.activePBRFinish);
+            }
+        }
 
         if (Array.isArray(meta.cameraPos) && meta.cameraPos.length === 3 && camera && controls) {
             camera.position.set(meta.cameraPos[0], meta.cameraPos[1], meta.cameraPos[2]);
@@ -847,6 +1075,8 @@ async function importEditableProjectFile(e) {
             }
             controls.update();
         }
+        if (typeof updateStats === 'function') updateStats();
+        if (typeof window.requestRender === 'function') window.requestRender();
         showToast(currentLang === 'fr' ? `Projet chargé : ${file.name}` : `Project loaded: ${file.name}`);
     } catch (err) {
         console.error(err);

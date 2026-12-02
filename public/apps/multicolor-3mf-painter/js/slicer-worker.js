@@ -4,17 +4,17 @@
 // and 26-axis overhang/purge optimization off the main UI thread!
 // ==========================================
 
-const DENSITY_BY_TYPE = {
-    'PLA': 1.24, 'PETG': 1.27, 'ABS': 1.04, 'ASA': 1.07,
-    'TPU': 1.21, 'PA': 1.14, 'PC': 1.20, 'PVA': 1.23, 'SILK': 1.24
-};
-
 function getDensity(typeStr) {
     const u = String(typeStr || 'PLA').toUpperCase();
-    for (const k in DENSITY_BY_TYPE) {
-        if (u.includes(k)) return DENSITY_BY_TYPE[k];
-    }
-    return 1.24;
+    if (u.includes('CF') || u.includes('CARBON')) return 1.29;
+    if (u.includes('PETG')) return 1.27;
+    if (u.includes('ABS')) return 1.04;
+    if (u.includes('ASA')) return 1.07;
+    if (u.includes('TPU')) return 1.21;
+    if (u.includes('PVA')) return 1.23;
+    if (u.includes('PC')) return 1.20;
+    if (/\bPA\b|NYLON|PA6|PA12/.test(u)) return 1.14;
+    return 1.24; // Standard / Matte / Silk PLA
 }
 
 function hexToRgb(hex) {
@@ -26,15 +26,21 @@ function hexToRgb(hex) {
     return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-// Physically-motivated TD (Transmission Distance) + Luminance flush volume (mm³)
+// Physically-motivated TD (Transmission Distance) + Luminance flush volume (mm³) — supports Map & Object customMatrix!
 function computeTDFlushMm3(fromSlot, toSlot, customMatrix, flushMultiplier, flushIntoInfill) {
     if (!fromSlot || !toSlot || fromSlot.idx === toSlot.idx) return 0;
     const key = `${fromSlot.idx}_${toSlot.idx}`;
     const mul = Math.max(0.25, Number(flushMultiplier) || 1.0);
     const infillFactor = flushIntoInfill ? 0.65 : 1.0;
 
-    if (customMatrix && typeof customMatrix[key] === 'number' && customMatrix[key] > 0) {
-        return Math.round(Math.max(40, Math.min(999, customMatrix[key] * mul * infillFactor)));
+    let customVal = undefined;
+    if (customMatrix instanceof Map) {
+        customVal = customMatrix.get(key);
+    } else if (customMatrix && typeof customMatrix === 'object') {
+        customVal = customMatrix[key];
+    }
+    if (typeof customVal === 'number' && Number.isFinite(customVal) && customVal >= 0) {
+        return Math.round(Math.max(0, Math.min(999, customVal * mul * infillFactor)));
     }
 
     const [r1, g1, b1] = hexToRgb(fromSlot.hex);
@@ -42,7 +48,6 @@ function computeTDFlushMm3(fromSlot, toSlot, customMatrix, flushMultiplier, flus
     const l1 = (0.2126 * r1 + 0.7152 * g1 + 0.0722 * b1) / 255;
     const l2 = (0.2126 * r2 + 0.7152 * g2 + 0.0722 * b2) / 255;
 
-    // Higher destination TD (translucent white/yellow/natural) shows dark bleed much more strongly!
     const fromTD = Math.max(0.3, Math.min(18, Number(fromSlot.td) || (l1 < 0.2 ? 0.6 : 3.2)));
     const toTD = Math.max(0.3, Math.min(18, Number(toSlot.td) || (l2 > 0.75 ? 5.5 : 3.0)));
     const tdFactor = Math.max(0.75, Math.min(1.45, 0.82 + (toTD / (fromTD + 2.5)) * 0.28));
@@ -52,14 +57,11 @@ function computeTDFlushMm3(fromSlot, toSlot, customMatrix, flushMultiplier, flus
 
     let baseMm3;
     if (l2 > l1) {
-        // Dark -> Light transition: strong pigment carry-over
         const deltaL = l2 - l1;
         baseMm3 = 135 + deltaL * 490 + chromaDist * 145;
-        // High-pigment reds / dark blues bleed extra into whites & yellows
         if (r1 > 165 && g1 < 80 && l2 > 0.65) baseMm3 += 95;
         if (b1 > 150 && r1 < 70 && l2 > 0.7) baseMm3 += 65;
     } else {
-        // Light -> Dark transition: dark overpowers light quickly
         const deltaL = l1 - l2;
         baseMm3 = 110 + chromaDist * 190 - deltaL * 30;
     }
@@ -152,9 +154,11 @@ function solveLayerOptimalOrder(slotsInLayer, prevSlot, flushCostFn) {
     return { order, costMm3: totalCost };
 }
 
-function analyzeAxisInWorker(positions, colors, slotsMeta, nx, ny, nz, layerHeightMm, customMatrix, flushMultiplier, flushIntoInfill, enablePrimeTower) {
+function analyzeAxisInWorker(positions, colors, slotsMeta, nxIn, nyIn, nzIn, layerHeightMm, customMatrix, flushMultiplier, flushIntoInfill, enablePrimeTower) {
     const faceCount = colors.length;
-    const lH = Math.max(0.06, Math.min(0.4, Number(layerHeightMm) || 0.2));
+    const nLen = Math.hypot(nxIn, nyIn, nzIn) || 1;
+    const nx = nxIn / nLen, ny = nyIn / nLen, nz = nzIn / nLen;
+    const lH = Math.max(0.08, Math.min(2.0, Number(layerHeightMm) || 0.2));
     const slotCount = Math.max(1, slotsMeta.length);
 
     // Precompute N x N flush matrix in mm³ & grams
@@ -170,12 +174,13 @@ function analyzeAxisInWorker(positions, colors, slotsMeta, nx, ny, nz, layerHeig
         }
     }
 
-    // Pass 1: Bounds + signed volume + overhang ratio
+    // Pass 1: Bounds + signed volume + per-slot surface area (unified with slicer-sim.js!)
     let minH = Infinity, maxH = -Infinity;
     let signedVol6 = 0;
     let totalArea = 0;
     let overhangArea = 0;
     let bedContactArea = 0;
+    const slotArea = new Float32Array(slotCount);
     // Correct trig: overhang > 50 deg from vertical means normal dot up < -sin(50 deg) = -0.766044
     const overhangLimitDot = -Math.sin(50 * Math.PI / 180);
 
@@ -199,21 +204,19 @@ function analyzeAxisInWorker(positions, colors, slotsMeta, nx, ny, nz, layerHeig
         const cx = ay * bz - az * by;
         const cy = az * bx - ax * bz;
         const cz = ax * by - ay * bx;
-        const mag = Math.hypot(cx, cy, cz);
-        const area = 0.5 * mag;
+        const area = 0.5 * Math.hypot(cx, cy, cz);
         totalArea += area;
-        if (mag > 1e-8) {
-            const dotUp = (cx * nx + cy * ny + cz * nz) / mag;
-            if (dotUp < overhangLimitDot) overhangArea += area;
-        }
+        const s = Math.max(0, Math.min(slotCount - 1, colors[f] || 0));
+        slotArea[s] += area;
     }
 
     const spanMm = Math.max(0.2, maxH - minH);
-    const totalLayers = Math.max(1, Math.min(4000, Math.ceil(spanMm / lH)));
+    const totalLayers = Math.max(1, Math.min(2500, Math.ceil(spanMm / lH)));
+    const actualLayerH = spanMm / totalLayers;
     const layerMasks = new Int32Array(totalLayers);
 
-    // Pass 2: Exact midpoint-plane slicing (prevents boundary-touch bleed!) + bed contact area
-    const bedTol = Math.max(0.35, lH * 1.5);
+    // Pass 2: Exact midpoint-plane slicing + bed contact area + TRUE non-bed overhang area (excludes flat bottom faces!)
+    const bedTol = Math.max(0.45, lH * 2.0);
     for (let f = 0; f < faceCount; f++) {
         const b = f * 9;
         const x0 = positions[b], y0 = positions[b + 1], z0 = positions[b + 2];
@@ -227,22 +230,26 @@ function analyzeAxisInWorker(positions, colors, slotsMeta, nx, ny, nz, layerHeig
         const lo = Math.min(h0, h1, h2);
         const hi = Math.max(h0, h1, h2);
 
-        if (hi <= bedTol) {
-            const ax = x1 - x0, ay = y1 - y0, az = z1 - z0;
-            const bx = x2 - x0, by = y2 - y0, bz = z2 - z0;
-            const cx = ay * bz - az * by, cy = az * bx - ax * bz, cz = ax * by - ay * bx;
-            const mag = Math.hypot(cx, cy, cz);
-            if (mag > 1e-8 && (cx * nx + cy * ny + cz * nz) / mag < -0.9) {
-                bedContactArea += 0.5 * mag;
+        const ax = x1 - x0, ay = y1 - y0, az = z1 - z0;
+        const bx = x2 - x0, by = y2 - y0, bz = z2 - z0;
+        const cx = ay * bz - az * by, cy = az * bx - ax * bz, cz = ax * by - ay * bx;
+        const mag = Math.hypot(cx, cy, cz);
+        if (mag > 1e-8) {
+            const dotUp = (cx * nx + cy * ny + cz * nz) / mag;
+            const area = 0.5 * mag;
+            if (hi <= bedTol && dotUp < -0.9) {
+                bedContactArea += area;
+            } else if (hi > bedTol && dotUp < overhangLimitDot) {
+                // Only elevated downward-facing faces are true overhangs (NEVER flat bed-contact bases!)
+                overhangArea += area;
             }
         }
 
-        // Exact layer midpoints intersected: lo <= (l + 0.5) * lH <= hi
-        let lStart = Math.max(0, Math.ceil(lo / lH - 0.5));
-        let lEnd = Math.min(totalLayers - 1, Math.floor(hi / lH - 0.5));
+        // Exact layer midpoints intersected: lo <= (l + 0.5) * actualLayerH <= hi
+        let lStart = Math.max(0, Math.ceil(lo / actualLayerH - 0.5));
+        let lEnd = Math.min(totalLayers - 1, Math.floor(hi / actualLayerH - 0.5));
         if (lEnd < lStart) {
-            // Flat horizontal face sitting exactly on a layer plane
-            const midL = Math.max(0, Math.min(totalLayers - 1, Math.floor((lo + hi) * 0.5 / lH)));
+            const midL = Math.max(0, Math.min(totalLayers - 1, Math.floor((lo + hi) * 0.5 / actualLayerH)));
             lStart = lEnd = midL;
         }
         const s = Math.min(30, colors[f] || 0);
@@ -256,6 +263,7 @@ function analyzeAxisInWorker(positions, colors, slotsMeta, nx, ny, nz, layerHeig
     let flushGrams = 0;
     let flushTotalMm3 = 0;
     let lastMultiColorLayer = -1;
+    let lastSwapLayer = -1;
     let prevSlot = -1;
     let firstLayerSequence = [];
     const cumulativeSwaps = new Uint32Array(totalLayers);
@@ -285,6 +293,7 @@ function analyzeAxisInWorker(positions, colors, slotsMeta, nx, ny, nz, layerHeig
             const s = order[i];
             if (prevSlot !== -1 && prevSlot !== s) {
                 totalSwaps++;
+                lastSwapLayer = l;
                 flushGrams += flushGramsMat[prevSlot * slotCount + s];
                 flushTotalMm3 += flushMm3[prevSlot * slotCount + s];
             }
@@ -293,31 +302,45 @@ function analyzeAxisInWorker(positions, colors, slotsMeta, nx, ny, nz, layerHeig
         cumulativeSwaps[l] = totalSwaps;
     }
 
-    // Physical Prime Tower mass & time (built only up to lastMultiColorLayer!)
-    let primeTowerGrams = 0;
-    let primeTowerMin = 0;
-    if (enablePrimeTower !== false && totalSwaps > 0 && lastMultiColorLayer >= 0) {
-        // Bambu Studio prime tower: ~45 mm³ per swap + ~6 mm³ sparse stabilization shell per layer up to lastMultiColorLayer
-        const towerVolMm3 = totalSwaps * 45 + (lastMultiColorLayer + 1) * 6.5;
-        primeTowerGrams = (towerVolMm3 / 1000) * 1.24;
-        primeTowerMin = (towerVolMm3 / 1000) * 1.35;
+    // Weighted slot density matching slicer-sim.js
+    let weightedDensity = 1.24;
+    if (totalArea > 1e-4) {
+        let densSum = 0;
+        for (let s = 0; s < slotCount; s++) {
+            if (slotArea[s] > 0) densSum += (slotArea[s] / totalArea) * getDensity(slotsMeta[s]?.type);
+        }
+        if (densSum > 0.5) weightedDensity = densSum;
     }
 
-    // Part mass (2 walls + 15% gyroid infill estimate, guarded against overlapping shells)
-    const rawVolCm3 = Math.abs(signedVol6) / 6000;
-    const areaCm2 = totalArea / 100;
-    const shellVolCm3 = Math.min(rawVolCm3, areaCm2 * 0.12);
-    const infillVolCm3 = Math.max(0, rawVolCm3 - shellVolCm3) * 0.15;
-    const effectiveVolCm3 = Math.max(0.8, shellVolCm3 + infillVolCm3);
-    const avgDensity = getDensity(slotsMeta[0]?.type);
-    const partGrams = effectiveVolCm3 * avgDensity;
+    // Part mass unified with slicer-sim.js (with open-mesh fallback!)
+    const closedVolMm3 = Math.abs(signedVol6) / 6.0;
+    const shellVolMm3 = totalArea * 0.96;
+    let printedVolCm3;
+    if (closedVolMm3 > totalArea * 0.15) {
+        const effectiveShell = Math.min(closedVolMm3, shellVolMm3);
+        const effectiveInfill = Math.max(0, closedVolMm3 - effectiveShell) * 0.15;
+        printedVolCm3 = (effectiveShell + effectiveInfill) / 1000.0;
+    } else {
+        printedVolCm3 = (totalArea * 0.85) / 1000.0;
+    }
+    const partGrams = Math.max(0.2, printedVolCm3 * weightedDensity);
 
-    // Layer-height-aware print time (0.08mm takes ~2.2x longer than 0.20mm!)
-    const layerSpeedFactor = Math.pow(0.20 / lH, 0.85);
-    const basePrintMin = partGrams * 1.55 * layerSpeedFactor + totalLayers * 0.04;
-    const swapTimeMin = totalSwaps * 1.32;
-    const purgeGrams = flushGrams + primeTowerGrams;
-    const totalGrams = partGrams + purgeGrams;
+    // Physical Prime Tower built up to lastSwapLayer (handles BOTH multi-color layers AND pure horizontal Z-band swaps!)
+    const towerTopLayer = Math.max(lastMultiColorLayer, lastSwapLayer);
+    let primeTowerGrams = 0;
+    let primeTowerMin = 0;
+    if (enablePrimeTower !== false && totalSwaps > 0 && towerTopLayer >= 0) {
+        const primeTowerHeightMm = (towerTopLayer + 1) * actualLayerH;
+        primeTowerGrams = Math.max(1.2, primeTowerHeightMm * 0.24 * (weightedDensity / 1.24));
+        primeTowerMin = primeTowerGrams * 1.2;
+    }
+
+    const lhTimeScale = Math.pow(0.20 / lH, 0.65);
+    const basePrintMin = partGrams * 1.8 * lhTimeScale;
+    const swapTimeMin = totalSwaps * 1.35;
+    // Match slicer-sim.js contract: purgeGrams = flushGrams only; totalWasteGrams = flushGrams + primeTowerGrams!
+    const totalWasteGrams = flushGrams + primeTowerGrams;
+    const totalGrams = partGrams + totalWasteGrams;
     const totalMinutes = basePrintMin + swapTimeMin + primeTowerMin;
 
     return {
@@ -326,13 +349,15 @@ function analyzeAxisInWorker(positions, colors, slotsMeta, nx, ny, nz, layerHeig
         layerCount: totalLayers,
         multiColorLayers,
         lastMultiColorLayer,
+        lastSwapLayer,
         totalSwaps,
         layerHeightMm: lH,
         partGrams: +partGrams.toFixed(1),
         flushGrams: +flushGrams.toFixed(1),
         flushTotalMm3: Math.round(flushTotalMm3),
         primeTowerGrams: +primeTowerGrams.toFixed(1),
-        purgeGrams: +purgeGrams.toFixed(1),
+        purgeGrams: +flushGrams.toFixed(1),
+        totalWasteGrams: +totalWasteGrams.toFixed(1),
         totalGrams: +totalGrams.toFixed(1),
         basePrintMin,
         swapTimeMin,
@@ -428,6 +453,8 @@ self.onmessage = function (e) {
                     isCardinal: !!ax.isCardinal,
                     swaps: r.totalSwaps,
                     purgeGrams: r.purgeGrams,
+                    primeTowerGrams: r.primeTowerGrams,
+                    totalWasteGrams: r.totalWasteGrams,
                     totalMinutes: r.totalMinutes,
                     bedPct: r.bedPct,
                     overhangPct: r.overhangPct
@@ -449,6 +476,7 @@ self.onmessage = function (e) {
             self.postMessage({ id, type: 'result', ok: true, result: results });
             return;
         }
+        self.postMessage({ id, type: 'error', ok: false, error: `Unknown worker message type: ${type}` });
     } catch (err) {
         self.postMessage({ id, type: 'error', ok: false, error: err && err.message ? err.message : String(err) });
     }

@@ -13,6 +13,23 @@ let pointerDirty = false;
 let dirLight1 = null;
 let dirLight2 = null;
 let ambientLight = null;
+var brushRadius = 2.6;
+let _renderDirty = true;
+let _orbitDampingFrames = 0;
+
+window.requestRender = function () {
+    _renderDirty = true;
+};
+
+window.markShadowMapDirty = function () {
+    if (renderer && renderer.shadowMap) {
+        renderer.shadowMap.needsUpdate = true;
+    }
+    if (dirLight1 && dirLight1.shadow) {
+        dirLight1.shadow.needsUpdate = true;
+    }
+    _renderDirty = true;
+};
 
 function init3D() {
     const container = document.getElementById('viewport-container');
@@ -32,25 +49,40 @@ function init3D() {
         antialias: true,
         alpha: true,
         powerPreference: 'high-performance',
-        preserveDrawingBuffer: true
+        preserveDrawingBuffer: false
     });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(w, h);
     renderer.localClippingEnabled = true;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
 
     // WebGL Context Lost / Restored recovery (preserves painted geometry cleanly)
     canvas.addEventListener('webglcontextlost', (e) => {
         e.preventDefault();
         isContextLost = true;
-        showToast('WebGL context interrupted — recovering GPU state...');
+        const isFr = (typeof currentLang !== 'undefined' && currentLang === 'fr');
+        showToast(isFr ? 'Contexte WebGL interrompu — récupération GPU...' : 'WebGL context interrupted — recovering GPU state...');
     }, false);
     canvas.addEventListener('webglcontextrestored', () => {
         isContextLost = false;
         if (typeof updateMeshVisualColors === 'function') updateMeshVisualColors();
-        showToast('GPU context restored!');
+        window.markShadowMapDirty();
+        const isFr = (typeof currentLang !== 'undefined' && currentLang === 'fr');
+        showToast(isFr ? 'Contexte GPU restauré !' : 'GPU context restored!');
     }, false);
+
+    // Register canvas pointerdown in CAPTURE phase BEFORE OrbitControls so Ergonomic Background Orbit, Touch Orbit & Shift-Pan ALWAYS work!
+    renderer.domElement.addEventListener('pointerdown', onPointerDown, { capture: true });
+    renderer.domElement.addEventListener('pointermove', onPointerMove);
+    renderer.domElement.addEventListener('pointerleave', () => {
+        if (typeof lastHitPoint !== 'undefined') lastHitPoint = null;
+        if (typeof brushHelperRing !== 'undefined' && brushHelperRing) brushHelperRing.visible = false;
+        if (typeof mirrorBrushHelperRing !== 'undefined' && mirrorBrushHelperRing) mirrorBrushHelperRing.visible = false;
+        window.requestRender();
+    });
 
     controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -65,6 +97,19 @@ function init3D() {
         controls.mouseButtons.MIDDLE = THREE.MOUSE.PAN;
         controls.mouseButtons.RIGHT = THREE.MOUSE.ROTATE;
     }
+    controls.addEventListener('start', () => {
+        camAnimState = null; // User drag immediately cancels camera snap lerp!
+        _orbitDampingFrames = 45;
+        window.requestRender();
+    });
+    controls.addEventListener('change', () => {
+        _orbitDampingFrames = Math.max(_orbitDampingFrames, 24);
+        window.requestRender();
+    });
+    controls.addEventListener('end', () => {
+        _orbitDampingFrames = Math.max(_orbitDampingFrames, 30);
+        window.requestRender();
+    });
 
     // Studio 3-point lighting
     ambientLight = new THREE.AmbientLight(0xffffff, 0.62);
@@ -97,7 +142,9 @@ function init3D() {
     gridHelper.position.y = -0.02;
     scene.add(gridHelper);
 
-    const bedEdges = new THREE.EdgesGeometry(new THREE.BoxGeometry(256, 0.2, 256));
+    const _bedBoxTmp = new THREE.BoxGeometry(256, 0.2, 256);
+    const bedEdges = new THREE.EdgesGeometry(_bedBoxTmp);
+    _bedBoxTmp.dispose();
     bedOutline = new THREE.LineSegments(
         bedEdges,
         new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.3 })
@@ -108,9 +155,7 @@ function init3D() {
     window.addEventListener('resize', onWindowResize);
     window.addEventListener('keydown', onKeyDown);
 
-    // Bind Canvas Pointer Events for Painting & Controls (+ pointercancel/blur safety!)
-    renderer.domElement.addEventListener('pointerdown', onPointerDown);
-    renderer.domElement.addEventListener('pointermove', onPointerMove);
+    // Bind global pointer finish & safety listeners
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointercancel', onPointerUp);
     window.addEventListener('blur', onPointerUp);
@@ -123,9 +168,10 @@ function init3D() {
         e.stopPropagation();
         const sl = document.getElementById('slider-brush-size');
         if (!sl || typeof setBrushRadius !== 'function') return;
-        const cur = parseFloat(sl.value) || 2;
+        const cur = parseFloat(sl.value) || brushRadius || 2;
         const factor = e.deltaY < 0 ? 1.15 : 0.87;
-        const next = Math.max(parseFloat(sl.min) || 0.2, Math.min(parseFloat(sl.max) || 30, +(cur * factor).toFixed(2)));
+        const maxR = Math.max(30, parseFloat(sl.max) || 30);
+        const next = Math.max(parseFloat(sl.min) || 0.2, Math.min(maxR, +(cur * factor).toFixed(2)));
         setBrushRadius(next);
     }, { passive: false, capture: true });
 
@@ -149,24 +195,52 @@ function animate() {
         return;
     }
 
+    let needRender = _renderDirty;
+
     if (camAnimState) {
         const tNorm = Math.min(1, (performance.now() - camAnimState.startTime) / camAnimState.durationMs);
         const ease = 1 - Math.pow(1 - tNorm, 3);
         camera.position.lerpVectors(camAnimState.fromPos, camAnimState.toPos, ease);
         if (controls) controls.target.lerpVectors(camAnimState.fromTarget, camAnimState.toTarget, ease);
         if (tNorm >= 1) camAnimState = null;
+        needRender = true;
     }
 
-    if (controls) controls.update();
-    if (pointerDirty) {
-        pointerDirty = false;
-        const hit = typeof getRaycastIntersection === 'function' ? getRaycastIntersection() : null;
-        if (typeof updateBrushHelperWithHit === 'function') updateBrushHelperWithHit(hit);
-        if (typeof isPainting !== 'undefined' && isPainting && hit && typeof paintStroke === 'function') {
-            paintStroke(hit);
+    if (controls && (_orbitDampingFrames > 0 || needRender)) {
+        const prevPosX = camera.position.x, prevPosY = camera.position.y, prevPosZ = camera.position.z;
+        controls.update();
+        const moved = Math.abs(camera.position.x - prevPosX) + Math.abs(camera.position.y - prevPosY) + Math.abs(camera.position.z - prevPosZ);
+        if (moved > 1e-4) {
+            needRender = true;
+            _orbitDampingFrames = Math.max(_orbitDampingFrames, 4);
+        } else if (_orbitDampingFrames > 0) {
+            _orbitDampingFrames--;
         }
     }
+
+    if (pointerDirty) {
+        pointerDirty = false;
+        const toolNow = typeof activeTool !== 'undefined' ? activeTool : 'view';
+        const hasStamp = (typeof isTextStampingMode !== 'undefined' && isTextStampingMode) ||
+                         (typeof isStencilStampingMode !== 'undefined' && isStencilStampingMode) ||
+                         (typeof isQRStampingMode !== 'undefined' && isQRStampingMode) ||
+                         (typeof isBatchAnchorMode !== 'undefined' && isBatchAnchorMode) ||
+                         (typeof isDecalGizmoActive !== 'undefined' && isDecalGizmoActive);
+        if (toolNow !== 'view' || hasStamp) {
+            const hit = typeof getRaycastIntersection === 'function' ? getRaycastIntersection() : null;
+            if (typeof updateBrushHelperWithHit === 'function') updateBrushHelperWithHit(hit);
+            if (typeof isPainting !== 'undefined' && isPainting && hit && typeof paintStroke === 'function') {
+                paintStroke(hit);
+            }
+            needRender = true;
+        }
+    }
+
+    if (!needRender) return;
+    _renderDirty = false;
+
     renderer.render(scene, camera);
+    if (typeof resetPendingBufferRanges === 'function') resetPendingBufferRanges();
     if (typeof isColorByNumbersActive !== 'undefined' && isColorByNumbersActive && typeof updateColorByNumbersOverlay === 'function') {
         updateColorByNumbersOverlay();
     }
@@ -204,6 +278,7 @@ function snapCameraView(preset) {
         fromTarget: controls.target.clone(),
         toTarget: center.clone()
     };
+    window.requestRender();
 }
 
 function switchInspectorTab(tabId) {
@@ -235,7 +310,10 @@ function updateContextToolbar() {
     const slotChip = `<span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:50%;background:${esc(slot.color)};border:1px solid rgba(255,255,255,0.5);"></span><strong style="color:#f8fafc;">#${(activeSlotIndex || 0) + 1}</strong></span>`;
 
     if (tool === 'brush' || tool === 'airbrush' || tool === 'eraser') {
-        const rad = typeof brushRadius !== 'undefined' ? brushRadius : 2;
+        const sl = document.getElementById('slider-brush-size');
+        const rad = (sl && Number.isFinite(parseFloat(sl.value))) ? parseFloat(sl.value) : (typeof brushRadius === 'number' ? brushRadius : 2.6);
+        brushRadius = rad;
+        const maxR = Math.max(30, sl ? (parseFloat(sl.max) || 30) : 30);
         const smoothOn = typeof isSmoothBoundaryEnabled !== 'undefined' && isSmoothBoundaryEnabled;
         const nameLbl = tool === 'airbrush'
             ? (isFr ? 'Aérographe Dither' : 'Airbrush Dither')
@@ -247,7 +325,7 @@ function updateContextToolbar() {
             <span class="ctx-sep"></span>
             <span>${isFr ? 'Rayon' : 'Radius'}: <strong style="color:#38bdf8;">${rad.toFixed(1)}mm</strong></span>
             <button class="btn-secondary" style="padding:2px 6px;font-size:0.68rem;" onclick="setBrushRadius(Math.max(0.2, +((brushRadius||2)*0.75).toFixed(2)))">−</button>
-            <button class="btn-secondary" style="padding:2px 6px;font-size:0.68rem;" onclick="setBrushRadius(Math.min(30, +((brushRadius||2)*1.3).toFixed(2)))">+</button>
+            <button class="btn-secondary" style="padding:2px 6px;font-size:0.68rem;" onclick="setBrushRadius(Math.min(${maxR}, +((brushRadius||2)*1.3).toFixed(2)))">+</button>
             <button class="btn-secondary ${smoothOn ? 'active' : ''}" style="padding:2px 7px;font-size:0.68rem;" onclick="toggleSmoothBoundary(); updateContextToolbar();">${isFr ? 'Bords Lisses' : 'Smooth Edges'}: ${smoothOn ? 'ON' : 'OFF'}</button>
         `;
     } else if (tool === 'bucket' || tool === 'wand') {
@@ -327,6 +405,7 @@ function onWindowResize() {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h);
+    window.requestRender();
 }
 
 function resetCamera() {
@@ -335,6 +414,7 @@ function resetCamera() {
         camera.position.set(55, 48, 72);
         controls.target.set(0, 15, 0);
         controls.update();
+        window.requestRender();
         return;
     }
 
@@ -351,6 +431,7 @@ function resetCamera() {
     controls.target.copy(center);
     camera.position.set(center.x + dist * 0.72, center.y + dist * 0.45, center.z + dist * 0.92);
     controls.update();
+    window.requestRender();
 }
 
 function zoomCamera(factor) {
@@ -361,6 +442,7 @@ function zoomCamera(factor) {
     if (len >= controls.minDistance && len <= controls.maxDistance) {
         camera.position.copy(controls.target).add(dir);
         controls.update();
+        window.requestRender();
     }
 }
 
@@ -371,6 +453,7 @@ function rotateCameraStep(deg) {
     offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), rad);
     camera.position.copy(controls.target).add(offset);
     controls.update();
+    window.requestRender();
 }
 
 function toggleWireframe() {
@@ -382,6 +465,7 @@ function toggleWireframe() {
     const btn = document.getElementById('btn-wireframe');
     if (btn) btn.classList.toggle('active', isWireframe);
     updateHUDLabels();
+    window.requestRender();
 }
 
 function toggleGrid() {
@@ -391,6 +475,7 @@ function toggleGrid() {
     const btn = document.getElementById('btn-grid');
     if (btn) btn.classList.toggle('active', isGridVisible);
     updateHUDLabels();
+    window.requestRender();
 }
 
 function updateHUDLabels() {
@@ -503,6 +588,14 @@ function isAnyModalOpen() {
 }
 
 function closeAllModals() {
+    // Cancel any in-flight live-preview RAFs so closing a modal never leaves stale preview colors!
+    if (typeof reliefPreviewRaf !== 'undefined' && reliefPreviewRaf) { cancelAnimationFrame(reliefPreviewRaf); reliefPreviewRaf = null; }
+    if (typeof cavityPreviewRaf !== 'undefined' && cavityPreviewRaf) { cancelAnimationFrame(cavityPreviewRaf); cavityPreviewRaf = null; }
+    if (typeof heightPreviewRaf !== 'undefined' && heightPreviewRaf) { cancelAnimationFrame(heightPreviewRaf); heightPreviewRaf = null; }
+    if (typeof colorUpdateRaf !== 'undefined' && colorUpdateRaf) { cancelAnimationFrame(colorUpdateRaf); colorUpdateRaf = null; }
+    if (typeof cancelActiveTimelapseRecording === 'function') cancelActiveTimelapseRecording();
+    if (typeof window._clearPendingPaywallAction === 'function') window._clearPendingPaywallAction();
+
     document.querySelectorAll('.modal-overlay').forEach(m => {
         m.classList.remove('open');
         if (m.style.display) m.style.display = '';
@@ -513,6 +606,7 @@ function closeAllModals() {
     const keepOverlay = (typeof isShowingPurgeHeatmap !== 'undefined' && isShowingPurgeHeatmap)
         || (typeof activePreflightMode !== 'undefined' && activePreflightMode && activePreflightMode !== 'none');
     if (!keepOverlay && typeof updateMeshVisualColors === 'function') updateMeshVisualColors();
+    window.requestRender();
 }
 
 function onKeyDown(e) {
@@ -523,14 +617,20 @@ function onKeyDown(e) {
     const key = e.key.toLowerCase();
 
     if (e.key === 'Escape') {
-        if (isTextField && e.target) e.target.blur();
         e.preventDefault();
-        // 1. Cancel any active stamping mode (Text, Stencil, QR, Batch)
+        // If typing in a text field inside a modal, ONLY blur the input (do NOT discard the whole modal!)
+        if (isTextField && e.target) {
+            e.target.blur();
+            return;
+        }
+        // 1. Cancel any active stamping / decal gizmo mode (Text, Stencil, QR, Batch, Decal)
         if ((typeof isTextStampingMode !== 'undefined' && isTextStampingMode) ||
             (typeof isStencilStampingMode !== 'undefined' && isStencilStampingMode) ||
             (typeof isQRStampingMode !== 'undefined' && isQRStampingMode) ||
-            (typeof isBatchPlacementMode !== 'undefined' && isBatchPlacementMode)) {
+            (typeof isBatchPlacementMode !== 'undefined' && isBatchPlacementMode) ||
+            (typeof isDecalGizmoActive !== 'undefined' && isDecalGizmoActive)) {
             if (typeof cancelStampingMode === 'function') cancelStampingMode(false);
+            if (typeof closeDecalGizmo === 'function') closeDecalGizmo();
             return;
         }
         // 2. Cancel Line start or Tape polyline
@@ -610,10 +710,11 @@ function onKeyDown(e) {
         }
     }
 
-    // Quick AMS filament slot selection: keys 1..9
-    if (key >= '1' && key <= '9' && !e.shiftKey) {
-        const idx = parseInt(key, 10) - 1;
-        if (typeof filamentSlots !== 'undefined' && idx < filamentSlots.length && typeof selectSlot === 'function') {
+    // Quick AMS filament slot selection: keys 1..9 (supports BOTH QWERTY & French AZERTY Shift+Digit1..9!)
+    const digitMatch = /^Digit([1-9])$/.exec(e.code || '') || /^Numpad([1-9])$/.exec(e.code || '');
+    if ((key >= '1' && key <= '9') || digitMatch) {
+        const idx = (digitMatch ? parseInt(digitMatch[1], 10) : parseInt(key, 10)) - 1;
+        if (typeof filamentSlots !== 'undefined' && idx >= 0 && idx < filamentSlots.length && typeof selectSlot === 'function') {
             selectSlot(idx);
             if (typeof updateContextToolbar === 'function') updateContextToolbar();
         }
@@ -756,9 +857,10 @@ function copyShareLink() {
 
 function triggerNativeShare() {
     if (navigator.share) {
+        const isFr = (typeof currentLang !== 'undefined' && currentLang === 'fr');
         navigator.share({
-            title: 'Studios-Pro MultiColor 3MF Painter',
-            text: 'Check out my multi-color 3D printable design!',
+            title: isFr ? 'Studios-Pro Peinture 3MF Multicouleur' : 'Studios-Pro MultiColor 3MF Painter',
+            text: isFr ? 'Découvrez mon modèle 3D multicouleur prêt pour Bambu AMS !' : 'Check out my multi-color 3D printable design!',
             url: CANONICAL_STUDIO_SHARE_URL
         }).catch(() => {});
     } else {
@@ -1331,9 +1433,37 @@ function initModalBackdropClosing() {
     const payModal = document.getElementById('local-payment-modal');
     if (payModal) {
         payModal.addEventListener('click', (e) => {
-            if (e.target === payModal) payModal.style.display = 'none';
+            if (e.target === payModal) {
+                payModal.style.display = 'none';
+                if (typeof window._clearPendingPaywallAction === 'function') window._clearPendingPaywallAction();
+            }
         });
     }
+}
+
+// Universal helper to import 2..16 filament palettes from Filament Painting Studio or sibling studios
+function applyExternalPalettePayload(palette) {
+    if (!Array.isArray(palette) || palette.length < 2 || typeof filamentSlots === 'undefined') return;
+    const count = Math.min(16, palette.length);
+    const nextSlots = [];
+    for (let i = 0; i < count; i++) {
+        const src = palette[i] || {};
+        const col = (typeof normalizeHex === 'function') ? normalizeHex(src.color || src.hex || '#FFFFFF') : (src.color || '#FFFFFF');
+        const entry = {
+            id: i + 1,
+            name: String(src.name || `Filament #${i + 1}`).slice(0, 40),
+            color: col,
+            hex: col,
+            type: src.type || 'PLA Basic',
+            brand: src.brand || 'Generic'
+        };
+        if (typeof src.td === 'number' && Number.isFinite(src.td)) entry.td = src.td;
+        nextSlots.push(entry);
+    }
+    filamentSlots = nextSlots;
+    activeSlotIndex = 0;
+    if (typeof refreshSlotRgbFloats === 'function') refreshSlotRgbFloats();
+    if (typeof renderFilamentGrid === 'function') renderFilamentGrid();
 }
 
 // ==========================================
@@ -1398,28 +1528,25 @@ document.addEventListener('DOMContentLoaded', () => {
         setMobileView('canvas');
     }
 
-    // Auto-import model + filament palette handed off from Filament Painting Studio (?handoff=filament-painting)
+    // Auto-import model + full filament palette (up to 16 spools + TD!) handed off from Filament Painting Studio
     let loadedHandoff = false;
     if (params.get('handoff') === 'filament-painting') {
         try {
             const rawHandoff = localStorage.getItem('studiospro_handoff_3mf_painter');
             if (rawHandoff) {
                 const payload = JSON.parse(rawHandoff);
-                localStorage.removeItem('studiospro_handoff_3mf_painter');
                 if (payload && payload.stlBase64 && typeof loadFile === 'function') {
-                    if (Array.isArray(payload.palette) && payload.palette.length >= 2 && typeof filamentSlots !== 'undefined') {
-                        for (let i = 0; i < Math.min(payload.palette.length, filamentSlots.length); i++) {
-                            if (payload.palette[i].color) filamentSlots[i].color = payload.palette[i].color;
-                            if (payload.palette[i].name) filamentSlots[i].name = payload.palette[i].name;
-                        }
-                        if (typeof renderFilamentGrid === 'function') renderFilamentGrid();
-                        if (typeof refreshSlotRgbFloats === 'function') refreshSlotRgbFloats();
+                    if (Array.isArray(payload.palette) && payload.palette.length >= 2) {
+                        applyExternalPalettePayload(payload.palette);
                     }
+                    const fname = payload.filename || 'Filament_Painting.stl';
+                    if (typeof currentModelTitle !== 'undefined') currentModelTitle = fname.replace(/\.[^.]+$/, '');
                     const bin = atob(payload.stlBase64);
                     const u8 = new Uint8Array(bin.length);
                     for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-                    const fileObj = new File([u8], payload.filename || 'Filament_Painting.stl', { type: 'application/octet-stream' });
+                    const fileObj = new File([u8], fname, { type: 'application/octet-stream' });
                     loadFile(fileObj);
+                    localStorage.removeItem('studiospro_handoff_3mf_painter');
                     loadedHandoff = true;
                 }
             }

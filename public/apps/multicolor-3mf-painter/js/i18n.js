@@ -12,7 +12,7 @@ const translations = {
         hudBackface: "Front-Only: ",
         hudAutoSplit: "Adaptive Brush: ",
         hudOrientUp: "Lay Flat / Z-Up",
-        dropzoneTitle: "Drop STL, 3MF, OBJ, or GLB Model Here",
+        dropzoneTitle: "Drop STL, 3MF, OBJ, GLB or PLY Model Here",
         dropzoneSub: "Runs 100% locally in your browser memory",
         paletteTitle: "Filament Color Palette",
         btnEditColor: "Edit",
@@ -125,8 +125,8 @@ const translations = {
         opt3MFBambuDesc: "Watertight welded mesh with per-triangle paint_color AMS mapping, Z-up bed alignment & preview thumbnail",
         opt3MFTitle: "📦 Multi-Part 3MF Package (Universal Assembly)",
         opt3MFDesc: "Separated color parts & materials for universal multi-extruder slicers",
-        opt3MFSingleTitle: "🎨 Single-Mesh Painted 3MF (Color-Per-Face)",
-        opt3MFSingleDesc: "Welded unified 3D model with standard 3MF per-triangle basematerials",
+        opt3MFSingleTitle: "🎨 PrusaSlicer MMU3 / Single-Mesh 3MF (Color-Per-Face)",
+        opt3MFSingleDesc: "Welded unified 3D model with PrusaSlicer MMU3 volumes & 3MF basematerials",
         optSTLsTitle: "🗂️ Separate STLs per Color (ZIP)",
         optSTLsDesc: "High-speed binary STLs for each color part (aligned at Z=0)",
         optOBJTitle: "🎨 Wavefront OBJ + Material (.mtl ZIP)",
@@ -321,7 +321,7 @@ const translations = {
         pricingModalSub: "Unlimited high-resolution exports, CNC toolpaths, and commercial license.",
         planFreeTitle: "Free Plan",
         planFreeSub: "5 Free exports included to start",
-        feat1: "5 Full free exports (STL, OBJ, DXF, G-Code)",
+        feat1: "5 Full free exports (3MF, STL, OBJ, GLB)",
         feat2: "Direct access to all 15+ 3D and CAD studios",
         feat3: "3D viewing & mobile AR projection",
         feat4: "No credit card, no commitment",
@@ -329,7 +329,7 @@ const translations = {
         bestValue: "BEST VALUE",
         planProTitle: "Unlimited Pro Access",
         planProSub: "Unlimited exports for creators & makers",
-        featPro1: "100% Unlimited exports (STL, OBJ, DXF, G-Code)",
+        featPro1: "100% Unlimited exports (3MF, STL, OBJ, GLB)",
         featPro2: "AI 3D reliefs & HD depth maps",
         featPro3: "Full commercial license included",
         featPro4: "Standalone HTML exports without watermark",
@@ -403,7 +403,7 @@ const translations = {
         btnClear: "Clear",
         btnSimplify: "Simplify",
         btnSaveSession: "Save Session",
-        btnMySpoolRack: "My Spool Rack (266)",
+        btnMySpoolRack: "My Spool Rack (276)",
         optPBRAuto: "PBR: Auto",
         optPBRStandard: "PLA Basic",
         optPBRMatte: "PLA Matte",
@@ -503,7 +503,7 @@ const translations = {
         checkFlushInfill: "Flush into Infill (-35% purge)",
         btnFlushAutoCalc: "Auto-Calculate Bambu Defaults",
         btnSortLightDark: "Sort Slots Light ➔ Dark",
-        modalSpoolRackTitle: "My Spool Rack (266 Verified Commercial Spools)",
+        modalSpoolRackTitle: "My Spool Rack (276 Verified Commercial Spools)",
         modalSpoolRackDesc: "Shared across Studios-Pro apps! Star (★) spools you own, load any spool into your active AMS slot (+), or 1-click match your whole 3D model to your owned spools!",
         checkOwnedOnly: "Owned ★ only",
         btnMatchOwnedSpools: "🎯 Match Model to My Owned Spools",
@@ -553,7 +553,58 @@ const translations = {
         vcIso: "Iso",
         confirmLoadDemo: "Replace your current painted model with this demo? (Unsaved edits will be cleared)",
         phAIPrompt: "e.g. Iron Man, Volcanic Dragon, Cyber Neon, Forest...",
-        phRackSearch: "Search Bambu, Polymaker, Sunlu, eSUN..."
+        phRackSearch: "Search Bambu, Polymaker, Sunlu, eSUN...",
+        // V5.0 Masterpiece Edition Keys (EN)
+        titleBackStudios: "Back to Studios-Pro",
+        titleUndo: "Undo (Ctrl+Z)",
+        titleRedo: "Redo (Ctrl+Y)",
+        titleUpload: "Import STL / 3MF / OBJ / GLB / PLY / SP3MF",
+        titleOpenAR: "Open in AR Viewer",
+        btnStampHere: "✓ Stamp Here",
+        titleZSwapSpectrum: "Z-Swap Spectrum (Green=1, Amber=2, Red=3+ colors per layer)",
+        btnKillSwapShort: "⚡ Kill",
+        titleKillSwap: "Eliminate AMS color swap at this Z layer",
+        titlePruneSlots: "Remove unused filament slots (0 triangles)",
+        btnPruneSlots: "Prune Unused",
+        titleMergeSlots: "Merge perceptually similar filament colors (ΔE < 12)",
+        btnMergeSimilar: "Merge ΔE<12",
+        titleSmoothBoundary: "Bambu-grade smooth curved stroke edge clipping",
+        titleMultiShell: "Paint seamlessly across touching shells",
+        titleStylusOnly: "Apple Pencil / Stylus paints; fingers orbit/zoom",
+        titleOSLGlow: "World-First OSL Neon Glow Brush: casts directional light halo onto nearby surfaces",
+        btnOSLGlow: "✨ OSL Glow",
+        titleRadialSym: "Radial Rotational Symmetry (2x / 4x / 6x / 8x) around Y axis",
+        btnRadialSym: "Radial",
+        labelPaintOnlyOn: "Paint Mask (Only Over Slot):",
+        btnPreflightBleed: "🔬 TD Bleed",
+        btnThickenLines: "🎯 Widen Fine Details to 0.45mm",
+        btnProtectTDBleed: "🛡️ Auto-Protect TD Bleed (Matte + Flush)",
+        btnShareStudio: "Share, Snapshot & 360° Turntable",
+        titleScreenDropper: "Screen Eyedropper",
+        aiStyleZenithal: "☀️ Zenithal Prime",
+        aiStyleDrybrush: "🖌️ Edge Drybrush",
+        aiStyleAOWash: "💧 AO Shade Wash",
+        aiStyleBiome: "🏔️ Terrain Biome",
+        labelAISwapBudget: "⚡ AMS Swap Budget Cap (Auto-Eco):",
+        valSwapUnlimited: "Unlimited",
+        decalPlacementTitle: "🎯 Interactive Framing (Offset / Zoom / Rotate)",
+        btnResetShort: "↺ Reset",
+        lblDecalZoom: "Zoom:",
+        labelTextSpacing: "Letter Spacing:",
+        optAllBrands: "All Brands",
+        phCustomSpoolName: "New spool name...",
+        scRow1: "Brush / Airbrush",
+        scRow2: "Smart Bucket / Wand",
+        scRow3: "Shell / Line / Tape",
+        scRow4: "Eyedropper / Eraser",
+        scRow5: "Orbit / Reset Camera",
+        scRow6: "Select AMS Slot 1–9",
+        scRow7: "Resize Brush (AZERTY)",
+        scRow8: "Undo / Redo",
+        scRow9: "3D Text / Stencil / QR",
+        scRow10: "AI Auto-Paint / Relief",
+        scRow11: "Rotate / Scale Stamp",
+        scRow12: "Shortcuts / Close"
     },
     fr: {
         headerSubtitle: "Colorateur 3D Multi-Matériaux",
@@ -565,7 +616,7 @@ const translations = {
         hudBackface: "Face avant: ",
         hudAutoSplit: "Pinceau Adaptatif: ",
         hudOrientUp: "Poser à Plat / Z-Up",
-        dropzoneTitle: "Déposez votre modèle STL, 3MF, OBJ ou GLB ici",
+        dropzoneTitle: "Déposez votre modèle STL, 3MF, OBJ, GLB ou PLY ici",
         dropzoneSub: "S'exécute à 100% en local dans votre navigateur",
         paletteTitle: "Palette de Filaments",
         btnEditColor: "Modifier",
@@ -678,8 +729,8 @@ const translations = {
         opt3MFBambuDesc: "Maillage étanche soudé avec encodage paint_color AMS par triangle, aligné Z=0 sur plateau et miniature PNG",
         opt3MFTitle: "📦 Package 3MF Multi-Pièces (Assemblage Universel)",
         opt3MFDesc: "Pièces et matériaux séparés pour trancheurs multi-extrudeurs",
-        opt3MFSingleTitle: "🎨 3MF Monobloc Peint (Couleur par Face)",
-        opt3MFSingleDesc: "Modèle 3D soudé avec matériaux standards par triangle",
+        opt3MFSingleTitle: "🎨 PrusaSlicer MMU3 / 3MF Monobloc (Couleur par Face)",
+        opt3MFSingleDesc: "Modèle 3D soudé avec volumes PrusaSlicer MMU3 et matériaux standards par triangle",
         optSTLsTitle: "🗂️ Fichiers STL Séparés par Couleur (ZIP)",
         optSTLsDesc: "Un STL binaire distinct par couleur (aligné sur Z=0)",
         optOBJTitle: "🎨 Wavefront OBJ + Matériaux (.mtl ZIP)",
@@ -874,7 +925,7 @@ const translations = {
         pricingModalSub: "Exports haute résolution illimités, parcours d'outils CNC, et licence commerciale directe.",
         planFreeTitle: "Formule Gratuite",
         planFreeSub: "5 Exports inclus pour démarrer",
-        feat1: "5 Exports complets offerts (STL, OBJ, DXF, G-Code)",
+        feat1: "5 Exports complets offerts (3MF, STL, OBJ, GLB)",
         feat2: "Accès direct aux 15+ studios 3D et CAO",
         feat3: "Visualisation 3D & projection AR sur mobile",
         feat4: "Sans carte bancaire ni engagement",
@@ -882,7 +933,7 @@ const translations = {
         bestValue: "MEILLEUR CHOIX",
         planProTitle: "Accès Pro Illimité",
         planProSub: "Exports illimités pour créateurs et makers",
-        featPro1: "Exports 100% illimités (STL, OBJ, DXF, G-Code)",
+        featPro1: "Exports 100% illimités (3MF, STL, OBJ, GLB)",
         featPro2: "Reliefs 3D IA & cartes de profondeur HD",
         featPro3: "Licence commerciale complète incluse",
         featPro4: "Exports HTML autonomes sans filigrane",
@@ -956,7 +1007,7 @@ const translations = {
         btnClear: "Effacer",
         btnSimplify: "Simplifier",
         btnSaveSession: "Sauver Session",
-        btnMySpoolRack: "Mes Bobines (266)",
+        btnMySpoolRack: "Mes Bobines (276)",
         optPBRAuto: "PBR : Auto",
         optPBRStandard: "PLA Standard",
         optPBRMatte: "PLA Mat",
@@ -1056,7 +1107,7 @@ const translations = {
         checkFlushInfill: "Purger dans le remplissage (-35%)",
         btnFlushAutoCalc: "Recalculer Défauts Bambu",
         btnSortLightDark: "Trier Bobines Clair ➔ Sombre",
-        modalSpoolRackTitle: "Mon Rack de Bobines (266 Références Commerciales)",
+        modalSpoolRackTitle: "Mon Rack de Bobines (276 Références Commerciales)",
         modalSpoolRackDesc: "Partagé entre les studios Studios-Pro ! Marquez vos bobines (★), chargez-en une dans le slot actif (+), ou adaptez tout le modèle à vos bobines réelles !",
         checkOwnedOnly: "Mes bobines ★",
         btnMatchOwnedSpools: "🎯 Adapter aux Bobines Possédées",
@@ -1106,7 +1157,58 @@ const translations = {
         vcIso: "Iso",
         confirmLoadDemo: "Remplacer le modèle peint actuel par cette démo ? (Les modifications non enregistrées seront effacées)",
         phAIPrompt: "ex. Iron Man, Dragon Volcanique, Cyber Néon, Forêt...",
-        phRackSearch: "Chercher Bambu, Polymaker, Sunlu, eSUN..."
+        phRackSearch: "Chercher Bambu, Polymaker, Sunlu, eSUN...",
+        // V5.0 Édition Masterpiece (FR)
+        titleBackStudios: "Retour à Studios-Pro",
+        titleUndo: "Annuler (Ctrl+Z)",
+        titleRedo: "Rétablir (Ctrl+Y)",
+        titleUpload: "Importer STL / 3MF / OBJ / GLB / PLY / SP3MF",
+        titleOpenAR: "Ouvrir dans la Visionneuse AR",
+        btnStampHere: "✓ Tamponner Ici",
+        titleZSwapSpectrum: "Spectre de Changements Z (Vert=1, Ambre=2, Rouge=3+ couleurs/couche)",
+        btnKillSwapShort: "⚡ Purger",
+        titleKillSwap: "Éliminer le changement AMS sur cette couche Z",
+        titlePruneSlots: "Supprimer les bobines inutilisées (0 triangle)",
+        btnPruneSlots: "Purger Inutilisées",
+        titleMergeSlots: "Fusionner les couleurs très proches (ΔE < 12)",
+        btnMergeSimilar: "Fusionner ΔE<12",
+        titleSmoothBoundary: "Découpe circulaire ultra-lisse qualité Bambu",
+        titleMultiShell: "Peindre sans interruption sur les coques adjacentes",
+        titleStylusOnly: "Stylet / Apple Pencil peint ; doigts pivotent/zooment",
+        titleOSLGlow: "Pinceau OSL Halo Néon : projette un halo lumineux réaliste sur les surfaces voisines",
+        btnOSLGlow: "✨ Halo OSL",
+        titleRadialSym: "Symétrie Radiale (2× / 4× / 6× / 8×) autour de l'axe Y",
+        btnRadialSym: "Radial",
+        labelPaintOnlyOn: "Masque de Peinture (Sur Slot Uniquement) :",
+        btnPreflightBleed: "🔬 Bavage TD",
+        btnThickenLines: "🎯 Élargir Traits Fins à 0.45mm",
+        btnProtectTDBleed: "🛡️ Anti-Bavage TD (Mat + Purge)",
+        btnShareStudio: "Partager, Photo HD & Plateau 360°",
+        titleScreenDropper: "Pipette Écran",
+        aiStyleZenithal: "☀️ Apprêt Zénithal",
+        aiStyleDrybrush: "🖌️ Brossage à Sec",
+        aiStyleAOWash: "💧 Lavis AO Ombre",
+        aiStyleBiome: "🏔️ Biome Terrain",
+        labelAISwapBudget: "⚡ Plafond Changements AMS (Auto-Éco) :",
+        valSwapUnlimited: "Illimité",
+        decalPlacementTitle: "🎯 Cadrage Interactif (Décalage / Zoom / Rotation)",
+        btnResetShort: "↺ Réinit.",
+        lblDecalZoom: "Zoom :",
+        labelTextSpacing: "Espacement Lettres :",
+        optAllBrands: "Toutes Marques",
+        phCustomSpoolName: "Nom de la bobine...",
+        scRow1: "Pinceau / Aérographe",
+        scRow2: "Seau / Baguette Magique",
+        scRow3: "Coque / Ligne / Ruban",
+        scRow4: "Pipette / Gomme",
+        scRow5: "Orbiter / Réinit. Caméra",
+        scRow6: "Sélect. Slot AMS 1–9",
+        scRow7: "Taille Pinceau (AZERTY)",
+        scRow8: "Annuler / Rétablir",
+        scRow9: "Texte 3D / Pochoir / QR",
+        scRow10: "Peinture IA / Relief",
+        scRow11: "Pivoter / Taille Tampon",
+        scRow12: "Raccourcis / Fermer"
     }
 };
 
@@ -1210,6 +1312,34 @@ function setLang(lang) {
     const flushMod = document.getElementById('flush-matrix-modal');
     if (flushMod && flushMod.classList.contains('open') && typeof renderFlushMatrixTable === 'function') {
         renderFlushMatrixTable();
+    }
+    const aiMod = document.getElementById('auto-paint-ai-modal');
+    if (aiMod && aiMod.classList.contains('open') && typeof renderAIThemesGrid === 'function') {
+        renderAIThemesGrid();
+    }
+    const aiSwapSl = document.getElementById('ai-swap-budget-slider');
+    const aiSwapLbl = document.getElementById('val-ai-swap-budget');
+    if (aiSwapSl && aiSwapLbl) {
+        const v = parseInt(aiSwapSl.value, 10) || 0;
+        aiSwapLbl.textContent = v === 0 ? t('valSwapUnlimited', 'Unlimited') : (`≤ ${v} ${currentLang === 'fr' ? 'chang.' : 'swaps'}`);
+    }
+    const qrMod = document.getElementById('qr-batch-modal');
+    if (qrMod && qrMod.classList.contains('open') && typeof updateQRModalPreview === 'function') {
+        updateQRModalPreview();
+    }
+    if (typeof refreshRecoveryBannerLanguage === 'function') refreshRecoveryBannerLanguage();
+    const saveEl = document.getElementById('autosave-status');
+    if (saveEl && saveEl.textContent && saveEl.textContent.trim().length > 0 && typeof updateSaveIndicator === 'function') {
+        updateSaveIndicator('saved');
+    }
+    if (typeof activePreflightMode !== 'undefined' && activePreflightMode !== 'none' && typeof setPreflightMode === 'function') {
+        const curPm = activePreflightMode;
+        activePreflightMode = 'none';
+        setPreflightMode(curPm);
+    }
+    const patRelSl = document.getElementById('slider-pattern-relief');
+    if (patRelSl && typeof updatePatternRelief === 'function') {
+        updatePatternRelief(patRelSl.value);
     }
     refreshIcons();
     if (typeof updateMobileFilamentBar === 'function') updateMobileFilamentBar();
