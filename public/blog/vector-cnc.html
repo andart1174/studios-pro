@@ -10,8 +10,11 @@
     <link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/vector-cnc">
     <meta property="og:locale" content="en_US">
     <meta property="og:locale:alternate" content="fr_FR">
-    <link rel="icon" type="image/png" href="/logo_studios_pro.png">
+    <link rel="icon" type="image/png" href="/logo_icon_64.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <script defer src="/js/sp-analytics.js"></script>
     <style>
         :root { --bg: #05070a; --surface: #0f172a; --accent: #3b82f6; --text: #f8fafc; --muted: #94a3b8; }
         * { box-sizing: border-box; }
@@ -71,76 +74,43 @@
     <meta property="og:url" content="https://studios-pro.com/blog/vector-cnc">
     <meta name="twitter:card" content="summary_large_image">
 </head>
-<body class="lang-en">
+<body>
     <nav class="nav">
         <a href="/blog/" class="logo">
-            <img src="/logo_studios_pro.png" width="30" height="30" style="border-radius:6px;" alt="Studios-Pro Logo">
+            <img src="/logo_icon_64.png" width="30" height="30" style="border-radius:6px;" alt="Studios-Pro Logo">
             Studios-Pro
         </a>
         <div style="display:flex; gap: 14px; align-items:center;">
             <div class="lang-switch">
-                <button type="button" class="lang-btn active" onclick="setLang('en')">EN</button>
-                <button type="button" class="lang-btn" onclick="setLang('fr')">FR</button>
+                <a href="/blog/vector-cnc" hreflang="en" class="lang-btn active">EN</a>
+                <a href="/fr/blog/vector-cnc" hreflang="fr" class="lang-btn">FR</a>
             </div>
-            <a href="/blog/" class="btn-back"><span data-en>All Tutorials</span><span data-fr>Tous les Tutoriels</span></a>
+            <a href="/blog/" class="btn-back">All Tutorials</a>
         </div>
     </nav>
 
     <main class="container">
         <span class="badge-tag">Vector CNC</span>
-        <h1>
-            <span data-en>Online SVG to DXF Converter & CNC G-Code Generator</span>
-            <span data-fr>Convertisseur SVG vers DXF & Générateur de G-Code CNC</span>
-        </h1>
-        <p>
-            <span data-en>Trace PNG/JPG images to SVG and DXF vector paths and generate ready-to-run GRBL/Marlin G-Code toolpaths for laser cutters and CNC routers.</span>
-            <span data-fr>Vectorisez vos images PNG/JPG en SVG et DXF et générez des parcours G-Code GRBL/Marlin prêts pour découpeuses laser et routeurs CNC.</span>
-        </p>
+        <h1>Online SVG to DXF Converter & CNC G-Code Generator</h1>
+        <p>Trace PNG/JPG images to SVG and DXF vector paths and generate ready-to-run GRBL/Marlin G-Code toolpaths for laser cutters and CNC routers.</p>
 
-        <h2>
-            <span data-en>Precision Bitmap Tracing & SVG/DXF Vectorization</span>
-            <span data-fr>Vectorisation Précise & Conversion SVG/DXF</span>
-        </h2>
-        <p>
-            <span data-en>Import PNG, JPG, or SVG artwork, adjust trace thresholds and path smoothing, and convert contours into scale-accurate CAD DXF files compatible with LightBurn, LaserGRBL, and CNC controllers.</span>
-            <span data-fr>Importez un visuel PNG, JPG ou SVG, ajustez les seuils de détection et le lissage, puis exportez en DXF CAO à l'échelle pour LightBurn, LaserGRBL et contrôleurs CNC.</span>
-        </p>
+        <h2>Precision Bitmap Tracing & SVG/DXF Vectorization</h2>
+        <p>Import PNG, JPG, or SVG artwork, adjust trace thresholds and path smoothing, and convert contours into scale-accurate CAD DXF files compatible with LightBurn, LaserGRBL, and CNC controllers.</p>
 
-        <h2>
-            <span data-en>Automatic GRBL & Marlin G-Code Toolpaths</span>
-            <span data-fr>Parcours G-Code GRBL & Marlin Automatiques</span>
-        </h2>
-        <p>
-            <span data-en>Configure feed rate, spindle or laser power, pass depth, and work area dimensions to preview and download production G-Code directly from your browser.</span>
-            <span data-fr>Réglez vitesse d'avance, puissance laser ou broche, profondeur de passe et dimensions pour prévisualiser et télécharger votre G-Code directement depuis le navigateur.</span>
-        </p>
+        <h2>Automatic GRBL & Marlin G-Code Toolpaths</h2>
+        <p>Configure feed rate, spindle or laser power, pass depth, and work area dimensions to preview and download production G-Code directly from your browser.</p>
 
         <div class="cta-container">
-            <a href="/?ref=vcnc" class="cta-btn">
-                <span data-en>Open Application</span>
-                <span data-fr>Ouvrir l'application</span>
-            </a>
+            <a href="/?ref=vcnc" class="cta-btn">Open Application</a>
         </div>
 
         <nav class="footer-links" aria-label="Related links">
-            <a href="/"><span data-en>All 24+ Studios</span><span data-fr>Tous les 24+ Studios</span></a>
-            <a href="/blog/"><span data-en>All Tutorials</span><span data-fr>Tous les Tutoriels</span></a>
+            <a href="/">All 24+ Studios</a>
+            <a href="/tools/filament-td-database">266 Filament TD Database</a>
+            <a href="/blog/">All Tutorials</a>
             <a href="/fr/blog/vector-cnc" hreflang="fr">Version Française</a>
             <a href="/faq.html">FAQ</a>
         </nav>
     </main>
-
-    <script>
-        function setLang(l) {
-            const lang = l === 'fr' ? 'fr' : 'en';
-            document.documentElement.lang = lang;
-            document.body.className = 'lang-' + lang;
-            try { localStorage.setItem('sp_lang', lang); } catch (_) {}
-            document.querySelectorAll('.lang-btn').forEach(b => {
-                b.classList.toggle('active', b.textContent.trim().toLowerCase() === lang);
-            });
-        }
-        setLang(new URLSearchParams(window.location.search).get('lang') || localStorage.getItem('sp_lang') || 'en');
-    </script>
 </body>
 </html>

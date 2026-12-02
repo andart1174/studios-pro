@@ -443,18 +443,21 @@ body {
   justify-content: center;
   z-index: 20000;
   padding: 20px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .auth-modal {
   background: #0f172a;
-  padding: 40px;
-  border-radius: 40px;
+  padding: 36px;
+  border-radius: 32px;
   width: 100%;
   max-width: 400px;
   position: relative;
   border: 1px solid var(--glass-border);
   box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5);
   text-align: center;
+  margin: auto;
 }
 
 .payment-modal {

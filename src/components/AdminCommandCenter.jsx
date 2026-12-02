@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { db } from '../firebase';
 import {
-  collection, getDocs, doc, updateDoc, deleteDoc, setDoc, getDoc, query, orderBy
+  collection, getDocs, doc, updateDoc, deleteDoc, setDoc, getDoc, query, orderBy, limit
 } from 'firebase/firestore';
 
 /**
@@ -47,7 +47,14 @@ function fallbackCopy(text) {
 }
 
 function downloadCsv(filename, headers, rows) {
-  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const esc = (v) => {
+    let s = String(v ?? '');
+    // Prevent CSV Formula Injection in Excel / Google Sheets (=, +, -, @, tab, CR)
+    if (/^[\s]*[=+\-@\t\r]/.test(s)) {
+      s = "'" + s;
+    }
+    return `"${s.replace(/"/g, '""')}"`;
+  };
   const csv = [headers.map(esc).join(','), ...rows.map((r) => r.map(esc).join(','))].join('\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
@@ -187,14 +194,14 @@ export default function AdminCommandCenter({
         }
       }
 
-      // 3. Messages (Firestore)
+      // 3. Messages (Firestore — bounded to latest 100 to prevent read blowup)
       if (db) {
         try {
-          const q = query(collection(db, 'messages'), orderBy('timestamp', 'desc'));
+          const q = query(collection(db, 'messages'), orderBy('timestamp', 'desc'), limit(100));
           const snap = await getDocs(q);
           setMessages(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
         } catch (_) {
-          const snap = await getDocs(collection(db, 'messages'));
+          const snap = await getDocs(query(collection(db, 'messages'), limit(100)));
           setMessages(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
         }
 

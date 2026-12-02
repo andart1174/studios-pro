@@ -322,7 +322,7 @@
 
   // Export Quota & Host Bridge
   const credits = { isPro: false, remaining: 5 };
-  try { credits.remaining = Math.max(0, 5 - (parseInt(localStorage.getItem('sp_sp2_exports_used') || '0', 10) || 0)); } catch (_) {}
+  try { credits.remaining = Math.max(0, 5 - (parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0)); } catch (_) {}
   function updateCreditsBadge() {
     const b = $('creditsBadge');
     if (credits.isPro) { b.textContent = '✦ PRO'; b.classList.add('pro'); }
@@ -332,10 +332,13 @@
   window.addEventListener('message', (ev) => {
     if (ev.origin !== window.location.origin) return;
     const d = ev.data || {};
-    if (d.type === 'USER_TIER_STATUS' || d.type === 'PREMIUM_STATUS') {
-      credits.isPro = !!(d.isPro || d.isPremium || d.tier === 'pro'); updateCreditsBadge();
+    if (d.type === 'USER_TIER_STATUS' || d.type === 'PREMIUM_STATUS' || d.type === 'USER_STATUS_RESPONSE' || d.type === 'USER_STATUS_CHANGED') {
+      const p = d.payload || d;
+      credits.isPro = !!(p.isPro || p.isPremium || p.tier === 'pro'); updateCreditsBadge();
     } else if (d.type === 'EXPORT_LIMIT_RESULT' && pendingExportResolve) {
-      const fn = pendingExportResolve; pendingExportResolve = null; fn(!!d.allowed);
+      const fn = pendingExportResolve; pendingExportResolve = null;
+      if (typeof d.remaining === 'number') { credits.remaining = d.remaining; updateCreditsBadge(); }
+      fn(!!d.allowed);
     } else if (d.type === 'SET_LANG' && (d.lang === 'en' || d.lang === 'fr')) {
       lang = d.lang; applyLanguage();
     }
@@ -345,16 +348,19 @@
     if (window.parent && window.parent !== window) {
       return new Promise((resolve) => {
         pendingExportResolve = resolve;
-        window.parent.postMessage({ type: 'CHECK_EXPORT_LIMIT', studio: 'studio-pro-2' }, '*');
-        setTimeout(() => { if (pendingExportResolve === resolve) { pendingExportResolve = null; resolve(consumeLocalCredit()); } }, 700);
+        window.parent.postMessage({ type: 'CHECK_EXPORT_LIMIT', studio: 'studio-pro-2', payload: { ref: 'spro2' } }, window.location.origin);
+        setTimeout(() => { if (pendingExportResolve === resolve) { pendingExportResolve = null; resolve(consumeLocalCredit()); } }, 1200);
       });
     }
     return Promise.resolve(consumeLocalCredit());
   }
   function consumeLocalCredit() {
-    if (credits.remaining <= 0) { $('paymentModal').classList.add('open'); return false; }
+    let used = 0;
+    try { used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0; } catch (_) {}
+    credits.remaining = Math.max(0, 5 - used);
+    if (credits.remaining <= 0) { $('paymentModal').classList.add('open'); updateCreditsBadge(); return false; }
     credits.remaining--;
-    try { localStorage.setItem('sp_sp2_exports_used', String(5 - credits.remaining)); } catch (_) {}
+    try { localStorage.setItem('freeExportsUsed', String(used + 1)); } catch (_) {}
     updateCreditsBadge();
     return true;
   }
@@ -824,8 +830,8 @@ window.addEventListener('resize',()=>{cam.aspect=el.clientWidth/el.clientHeight;
     });
     $('btnUpgradePro').addEventListener('click', () => {
       $('paymentModal').classList.remove('open');
-      if (window.parent && window.parent !== window) window.parent.postMessage({ type: 'SHOW_PAYWALL_MODAL' }, '*');
-      else window.open('/pricing', '_blank');
+      if (window.parent && window.parent !== window) window.parent.postMessage({ type: 'SHOW_PAYWALL_MODAL', payload: { ref: 'spro2' } }, window.location.origin);
+      else window.location.href = '/?upgrade=pro&ref=spro2';
     });
     document.querySelectorAll('[data-close-modal]').forEach((b) => b.addEventListener('click', () => $(b.dataset.closeModal).classList.remove('open')));
     document.querySelectorAll('.modal-backdrop').forEach((bd) => bd.addEventListener('click', (e) => { if (e.target === bd) bd.classList.remove('open'); }));

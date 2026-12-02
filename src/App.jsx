@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { auth, db } from './firebase.js';
 import {
@@ -8,6 +8,7 @@ import {
   GoogleAuthProvider,
   onAuthStateChanged,
   sendEmailVerification,
+  sendPasswordResetEmail,
   signOut
 } from 'firebase/auth';
 import { doc, getDoc, setDoc, collection, addDoc, query, orderBy, onSnapshot } from 'firebase/firestore';
@@ -17,9 +18,17 @@ import {
   Boxes, BookOpen, Code, Search, Copy, Palette, Sparkles, Check,
   Share2, Paintbrush, QrCode, HelpCircle, Menu
 } from 'lucide-react';
-import { loadStripe } from '@stripe/stripe-js';
-import AdminCommandCenter, { isUserCurrentlyPremium } from './components/AdminCommandCenter.jsx';
 import './App.css';
+
+const AdminCommandCenter = lazy(() => import('./components/AdminCommandCenter.jsx'));
+
+function isUserCurrentlyPremium(u, nowMs = Date.now()) {
+  if (!u || u.banned) return false;
+  if (!u.isPremium) return false;
+  if (!u.premiumUntil) return true;
+  const exp = new Date(u.premiumUntil).getTime();
+  return Number.isFinite(exp) && exp > nowMs;
+}
 
 const ADMIN_EMAIL = 'andart1174@gmail.com';
 const SAFE_ROOM_RE = /^[a-zA-Z0-9_-]{4,32}$/;
@@ -222,7 +231,7 @@ const formatAuthError = (err, lang) => {
   return map[code] || (isFr ? 'Erreur de connexion. Veuillez réessayer.' : (err?.message || 'Authentication error.'));
 };
 
-const AuthModal = ({ isOpen, onClose, lang }) => {
+const AuthModal = ({ isOpen, onClose, lang, contextMessage = '' }) => {
   const [isLogin, setIsLogin] = useState(true);
   const t = {
     fr: {
@@ -233,7 +242,10 @@ const AuthModal = ({ isOpen, onClose, lang }) => {
       submit: isLogin ? "Connexion" : "Créer un compte",
       switch: isLogin ? "Pas de compte ? Inscrivez-vous" : "Déjà un compte ? Connectez-vous",
       googleBtn: "Continuer avec Google",
-      orDivider: "ou avec e-mail"
+      orDivider: "ou avec e-mail",
+      forgotPwd: "Mot de passe oublié ?",
+      resetNeedEmail: "Entrez votre adresse e-mail ci-dessus puis cliquez sur Mot de passe oublié.",
+      resetSent: "Lien de réinitialisation envoyé ! Vérifiez votre boîte e-mail (et les spams)."
     },
     en: {
       login: "Login",
@@ -243,17 +255,21 @@ const AuthModal = ({ isOpen, onClose, lang }) => {
       submit: isLogin ? "Login" : "Register",
       switch: isLogin ? "No account? Register" : "Have an account? Login",
       googleBtn: "Continue with Google",
-      orDivider: "or with email"
+      orDivider: "or with email",
+      forgotPwd: "Forgot password?",
+      resetNeedEmail: "Enter your email address above first, then click Forgot password.",
+      resetSent: "Password reset link sent! Check your inbox (and spam folder)."
     }
   }[lang === 'fr' ? 'fr' : 'en'];
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [infoMsg, setInfoMsg] = useState('');
   const [googleLoading, setGoogleLoading] = useState(false);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) { setError(''); setInfoMsg(''); return; }
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -262,32 +278,51 @@ const AuthModal = ({ isOpen, onClose, lang }) => {
   // Clickjacking protection: never render auth form inside third-party frames
   if (!isOpen || (typeof window !== 'undefined' && window.self !== window.top)) return null;
 
+  const handlePasswordReset = async () => {
+    setError('');
+    setInfoMsg('');
+    const targetEmail = email.trim();
+    if (!auth) return;
+    if (!targetEmail || !targetEmail.includes('@')) {
+      setError(t.resetNeedEmail);
+      return;
+    }
+    try {
+      await sendPasswordResetEmail(auth, targetEmail);
+      setInfoMsg(t.resetSent);
+    } catch (err) {
+      setError(formatAuthError(err, lang));
+    }
+  };
+
   const handleGoogleSignIn = async () => {
     if (!auth) {
       setError(lang === 'fr' ? "Le système d'authentification n'est pas configuré." : "Authentication system not configured.");
       return;
     }
     setError('');
+    setInfoMsg('');
     setGoogleLoading(true);
     try {
       const provider = new GoogleAuthProvider();
       const result = await signInWithPopup(auth, provider);
       const googleUser = result.user;
-      if (typeof window.gtag === 'function') {
-        window.gtag('event', 'login', { method: 'Google' });
-      }
 
       const userRef = doc(db, "users", googleUser.uid);
       const existingDoc = await getDoc(userRef);
-      const localFreeUsed = Math.max(0, parseInt(localStorage.getItem('freeExportsUsed'), 10) || 0);
-      if (!existingDoc.exists()) {
+      const localFreeUsed = Math.min(10, Math.max(0, parseInt(localStorage.getItem('freeExportsUsed'), 10) || 0));
+      const isNewUser = !existingDoc.exists();
+      if (isNewUser) {
         await setDoc(userRef, {
           email: googleUser.email,
-          displayName: googleUser.displayName || '',
+          displayName: (googleUser.displayName || '').slice(0, 120),
           isPremium: false,
           freeExportsUsed: localFreeUsed,
           createdAt: new Date().toISOString()
         });
+      }
+      if (typeof window.gtag === 'function') {
+        window.gtag('event', isNewUser ? 'sign_up' : 'login', { method: 'Google' });
       }
       onClose();
     } catch (err) {
@@ -306,6 +341,7 @@ const AuthModal = ({ isOpen, onClose, lang }) => {
       return;
     }
     setError('');
+    setInfoMsg('');
     try {
       if (isLogin) {
         await signInWithEmailAndPassword(auth, email.trim(), password);
@@ -317,11 +353,10 @@ const AuthModal = ({ isOpen, onClose, lang }) => {
         sendEmailVerification(userCredential.user).catch(() => {});
         if (typeof window.gtag === 'function') {
           window.gtag('event', 'sign_up', { method: 'Email' });
-          window.gtag('event', 'conversion', { 'send_to': 'AW-18273639003' });
         }
         const userRef = doc(db, "users", userCredential.user.uid);
         const existingDoc = await getDoc(userRef);
-        const localFreeUsed = Math.max(0, parseInt(localStorage.getItem('freeExportsUsed'), 10) || 0);
+        const localFreeUsed = Math.min(10, Math.max(0, parseInt(localStorage.getItem('freeExportsUsed'), 10) || 0));
         if (!existingDoc.exists()) {
           await setDoc(userRef, {
             email: userCredential.user.email,
@@ -356,7 +391,22 @@ const AuthModal = ({ isOpen, onClose, lang }) => {
       >
         <button type="button" className="close-btn" aria-label={lang === 'fr' ? 'Fermer' : 'Close'} onClick={onClose}><X size={20} /></button>
         <h2>{isLogin ? t.login : t.register}</h2>
+        {contextMessage && (
+          <div style={{
+            padding: '10px 12px',
+            borderRadius: '10px',
+            fontSize: '0.82rem',
+            lineHeight: 1.45,
+            marginBottom: '14px',
+            background: 'rgba(59, 130, 246, 0.14)',
+            border: '1px solid rgba(59, 130, 246, 0.35)',
+            color: '#bfdbfe',
+          }}>
+            {contextMessage}
+          </div>
+        )}
         {error && <p style={{ color: '#fca5a5', fontSize: '0.82rem', marginBottom: '10px' }}>{error}</p>}
+        {infoMsg && <p style={{ color: '#6ee7b7', fontSize: '0.82rem', marginBottom: '10px' }}>{infoMsg}</p>}
         
         <button 
           type="button" 
@@ -398,6 +448,17 @@ const AuthModal = ({ isOpen, onClose, lang }) => {
               required
             />
           </div>
+          {isLogin && (
+            <div style={{ textAlign: 'right', marginTop: '-4px' }}>
+              <button
+                type="button"
+                onClick={handlePasswordReset}
+                style={{ background: 'none', border: 'none', color: '#60a5fa', fontSize: '0.78rem', cursor: 'pointer', padding: 0 }}
+              >
+                {t.forgotPwd}
+              </button>
+            </div>
+          )}
           <button type="submit" className="auth-submit">{t.submit}</button>
           <button type="button" className="auth-switch" onClick={() => setIsLogin(!isLogin)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}>{t.switch}</button>
         </form>
@@ -405,8 +466,6 @@ const AuthModal = ({ isOpen, onClose, lang }) => {
     </motion.div>
   );
 };
-
-const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY);
 
 const SeoFooter = ({ lang, onOpenPricing, onOpenContact, onOpenRules }) => {
   const isFr = lang === 'fr';
@@ -454,6 +513,7 @@ const SeoFooter = ({ lang, onOpenPricing, onOpenContact, onOpenRules }) => {
               {isFr ? 'Outils 3D & CNC' : '3D & CNC Tools'}
             </h4>
             <ul className="seo-footer-links">
+              <li><a href={isFr ? '/fr/tools/base-donnees-td-filaments' : '/tools/filament-td-database'}><strong>{isFr ? '📊 Base TD 266 Filaments (Gratuit)' : '📊 266 Filament TD Database (Free)'}</strong></a></li>
               <li><a href="/tools/filament-painting-studio-online">{isFr ? 'Peinture Filament (Alternative HueForge)' : 'Filament Painting Studio (HueForge Alt)'}</a></li>
               <li><a href="/tools/multicolor-3mf-painter">{isFr ? 'Peinture 3D 3MF multicouleur (Bambu AMS)' : 'Multi-Color 3MF Painter & AMS'}</a></li>
               <li><a href="/tools/3d-qr-wifi-coaster-generator">{isFr ? 'Générateur Sous-Verres QR & Wi-Fi' : '3D QR Code & Wi-Fi Coaster'}</a></li>
@@ -585,6 +645,9 @@ const SeoFooter = ({ lang, onOpenPricing, onOpenContact, onOpenRules }) => {
               <li><a href="/apps/music-composer/">{isFr ? '4D Music Composer' : '4D Music Composer'}</a></li>
               <li><a href="/apps/sandbox/">{isFr ? 'Zen Sandscape 4D' : 'Zen Sandscape 4D'}</a></li>
               <li><a href="/apps/aura-gen/">{isFr ? 'Aura AI Studio' : 'Aura AI Studio'}</a></li>
+              <li><a href="/apps/studio-3d-viewer/">{isFr ? 'Studio 3D Viewer' : 'Studio 3D Viewer'}</a></li>
+              <li><a href="/apps/ap3d/">{isFr ? 'Studio 3D (ap3d)' : '3D Studio (ap3d)'}</a></li>
+              <li><a href="/apps/rules/">{isFr ? 'Règles & Conditions' : 'Site Rules & Legal'}</a></li>
               <li><a href="/blog/">{isFr ? 'Blog & Tutoriels 3D / CNC' : '3D Design Blog & Tutorials'}</a></li>
               <li><a href="/faq.html">{isFr ? 'Questions Fréquentes (FAQ)' : 'Frequently Asked Questions (FAQ)'}</a></li>
               <li><a href="/fr/">{isFr ? 'Version Française (/fr/)' : 'Version Française (/fr/)'}</a></li>
@@ -605,7 +668,7 @@ const SeoFooter = ({ lang, onOpenPricing, onOpenContact, onOpenRules }) => {
         {/* Bottom Bar: Copyright, Legal, Language, Meta */}
         <div className="seo-footer-bottom">
           <div className="seo-footer-brand">
-            <img src="/logo_studios_pro.png" alt="Studios-Pro" width="24" height="24" className="seo-footer-logo" />
+            <img src="/logo_icon_64.png" alt="Studios-Pro" width="24" height="24" loading="lazy" decoding="async" className="seo-footer-logo" />
             <span className="seo-footer-brand-name">Studios-Pro</span>
             <span className="seo-footer-tagline">
               {isFr ? 'Suite Créative 3D, Réalité Augmentée & Reliefs CNC dans votre navigateur.' : 'All-in-one 3D Design, WebAR & CNC Relief browser suite.'}
@@ -653,7 +716,15 @@ const StudiosPro = () => {
     }
   }, [lang]);
   const [user, setUser] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [hasAdminClaim, setHasAdminClaim] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [authContextMsg, setAuthContextMsg] = useState('');
+  const [checkoutLoading, setCheckoutLoading] = useState(false);
+  const [portalLoading, setPortalLoading] = useState(false);
+  const [paymentToast, setPaymentToast] = useState(null); // { type: 'ok' | 'info' | 'err', text }
+  const pendingCheckoutStudioRef = useRef(null);
+  const pendingAutoCheckoutRef = useRef(false);
   const [isContactOpen, setIsContactOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [isPremium, setIsPremium] = useState(false);
@@ -1063,41 +1134,121 @@ const StudiosPro = () => {
     }
   };
 
-  const isAdmin = Boolean(user && user.email && user.email.toLowerCase() === ADMIN_EMAIL && user.emailVerified);
+  const isAdmin = Boolean(
+    user &&
+    user.emailVerified &&
+    (hasAdminClaim || (user.email && user.email.toLowerCase() === ADMIN_EMAIL))
+  );
+
+  const flashPaymentToast = (type, text, duration = 6000) => {
+    setPaymentToast({ type, text });
+    setTimeout(() => {
+      setPaymentToast((prev) => (prev && prev.text === text ? null : prev));
+    }, duration);
+  };
+
+  const openBillingPortal = async () => {
+    const activeUser = userRef.current || user;
+    if (!activeUser || typeof activeUser.getIdToken !== 'function') {
+      setAuthContextMsg(lang === 'fr' ? 'Connectez-vous pour gérer votre abonnement.' : 'Sign in to manage your subscription.');
+      setIsAuthOpen(true);
+      return;
+    }
+    if (portalLoading) return;
+    setPortalLoading(true);
+    try {
+      const idToken = await activeUser.getIdToken();
+      const res = await fetch('/api/create-portal', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify({ origin: window.location.origin }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data && data.url) {
+        window.location.href = data.url;
+        return;
+      }
+      flashPaymentToast(
+        'info',
+        data.code === 'NO_STRIPE_CUSTOMER'
+          ? (lang === 'fr'
+              ? 'Votre accès Pro est géré par invitation VIP / Admin (aucun prélèvement Stripe récurrent).'
+              : 'Your Pro access is VIP / Admin-managed (no recurring Stripe card charge).')
+          : (data.error || (lang === 'fr' ? 'Impossible d’ouvrir le portail de facturation.' : 'Could not open billing portal.'))
+      );
+    } catch (err) {
+      console.error('Billing Portal Error:', err);
+      flashPaymentToast('err', lang === 'fr' ? 'Erreur de connexion au portail Stripe.' : 'Connection error opening billing portal.');
+    } finally {
+      setPortalLoading(false);
+    }
+  };
 
   const redirectToStripe = async (type, refStudio = null) => {
+    const activeUser = userRef.current || user;
+    const targetRef = refStudio || pendingCheckoutStudioRef.current || null;
+
+    // Require account sign-in BEFORE launching Stripe Checkout so webhook & UID binding never drop!
+    if (!activeUser || typeof activeUser.getIdToken !== 'function') {
+      pendingCheckoutStudioRef.current = targetRef;
+      pendingAutoCheckoutRef.current = true;
+      setShowPaymentRequest(false);
+      setAuthContextMsg(
+        langRef.current === 'fr'
+          ? 'Connectez-vous ou créez un compte gratuit (Google ou e-mail) pour lier votre abonnement Pro (10 $ / mois) à votre profil.'
+          : 'Sign in or create a free account (Google or email) so your Pro ($10/mo) subscription is instantly linked to your profile.'
+      );
+      setIsAuthOpen(true);
+      return;
+    }
+
+    if (checkoutLoading) return;
+    setCheckoutLoading(true);
     try {
-      const headers = { 'Content-Type': 'application/json' };
-      if (user && typeof user.getIdToken === 'function') {
-        try {
-          const idToken = await user.getIdToken();
-          headers['Authorization'] = `Bearer ${idToken}`;
-        } catch (_) {}
+      if (typeof window.gtag === 'function') {
+        window.gtag('event', 'begin_checkout', {
+          currency: 'USD',
+          value: 10,
+          items: [{ item_id: 'pro_monthly', item_name: 'Studios-Pro Unlimited Monthly', price: 10, quantity: 1 }],
+        });
       }
+      const idToken = await activeUser.getIdToken();
       const response = await fetch('/.netlify/functions/create-checkout', {
         method: 'POST',
-        headers,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
         body: JSON.stringify({
-          priceType: type,
-          email: user?.email || undefined,
+          priceType: 'premium',
           origin: window.location.origin,
-          refStudio: refStudio
+          refStudio: targetRef
         }),
       });
 
-      const data = await response.json();
-      if (data && data.url) {
+      const data = await response.json().catch(() => ({}));
+      if (response.ok && data && data.url) {
         window.location.href = data.url;
-      } else {
-        alert(lang === 'fr' 
-          ? "Erreur lors de la redirection vers le paiement. Veuillez réessayer." 
-          : "Error starting checkout. Please try again.");
+        return;
       }
+      if (response.status === 401) {
+        pendingCheckoutStudioRef.current = targetRef;
+        pendingAutoCheckoutRef.current = true;
+        setShowPaymentRequest(false);
+        setAuthContextMsg(langRef.current === 'fr' ? 'Session expirée — reconnectez-vous pour finaliser.' : 'Session expired — sign in again to continue.');
+        setIsAuthOpen(true);
+        return;
+      }
+      flashPaymentToast('err', data.error || (lang === 'fr'
+        ? "Erreur lors de la redirection vers Stripe. Veuillez réessayer."
+        : "Error starting Stripe checkout. Please try again."));
     } catch (error) {
       console.error("Stripe Redirect Error:", error);
-      alert(lang === 'fr' 
-        ? "Erreur de connexion avec le service de paiement. Veuillez réessayer." 
-        : "Error starting checkout. Please try again.");
+      flashPaymentToast('err', lang === 'fr'
+        ? "Erreur de connexion avec le service de paiement. Veuillez réessayer."
+        : "Connection error with payment service. Please try again.");
+    } finally {
+      setCheckoutLoading(false);
     }
   };
 
@@ -1138,10 +1289,19 @@ const StudiosPro = () => {
   useEffect(() => {
     if (!auth) {
       console.warn("Auth not initialized.");
+      setAuthReady(true);
       return;
     }
     const unsubscribe = onAuthStateChanged(auth, async (authUser) => {
       if (authUser) {
+        // Resolve Firebase custom admin claim cleanly
+        try {
+          const tokenRes = await authUser.getIdTokenResult();
+          setHasAdminClaim(Boolean(tokenRes && tokenRes.claims && tokenRes.claims.admin === true));
+        } catch (_) {
+          setHasAdminClaim(false);
+        }
+
         // Check premium status and sync free exports in Firestore
         try {
           const userDocRef = doc(db, "users", authUser.uid);
@@ -1189,7 +1349,7 @@ const StudiosPro = () => {
           }
 
           // Apply state variables & merge freeExportsUsed monotonically (never let 0 in a new browser reset cloud usage)
-          const localFree = Math.max(0, parseInt(localStorage.getItem('freeExportsUsed'), 10) || 0);
+          const localFree = Math.min(10, Math.max(0, parseInt(localStorage.getItem('freeExportsUsed'), 10) || 0));
           const cloudFree = typeof cloudFreeExportsUsed === 'number' ? Math.max(0, cloudFreeExportsUsed) : 0;
           const mergedFreeUsed = Math.max(localFree, cloudFree);
           userData.freeExportsUsed = mergedFreeUsed;
@@ -1218,6 +1378,7 @@ const StudiosPro = () => {
               if (verifyRes.ok && verifyData.verified && verifyData.payment_status === 'paid' && verifyData.mode === 'subscription') {
                 setIsPremium(true);
                 setPremiumUntil(verifyData.premiumUntil || null);
+                isUserPremium = true;
               }
             } catch (verifyErr) {
               console.error('[Security] Pending Stripe session verification failed:', verifyErr);
@@ -1235,14 +1396,32 @@ const StudiosPro = () => {
 
           // Set user after resolving premium status
           setUser(authUser);
+          userRef.current = authUser;
+          setAuthReady(true);
+
+          // Auto-continue to Stripe Checkout if user signed in right after clicking Upgrade!
+          if (pendingAutoCheckoutRef.current && !isUserPremium) {
+            pendingAutoCheckoutRef.current = false;
+            const targetRef = pendingCheckoutStudioRef.current;
+            pendingCheckoutStudioRef.current = null;
+            setTimeout(() => redirectToStripe('premium', targetRef), 200);
+          } else {
+            pendingAutoCheckoutRef.current = false;
+          }
         } catch (err) {
           console.error("Error fetching user data:", err);
           setUser(authUser);
+          userRef.current = authUser;
+          setAuthReady(true);
         }
       } else {
         setUser(null);
+        userRef.current = null;
+        setHasAdminClaim(false);
         setIsPremium(false);
         setPremiumUntil(null);
+        setHasExportCredit(false);
+        setAuthReady(true);
       }
     });
     return () => unsubscribe();
@@ -1272,7 +1451,24 @@ const StudiosPro = () => {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+
+    if (params.get('payment_cancel')) {
+      const ref = params.get('ref');
+      window.history.replaceState({}, document.title, window.location.pathname);
+      flashPaymentToast(
+        'info',
+        lang === 'fr'
+          ? 'Paiement annulé — aucun montant n’a été débité. Vos 5 exports gratuits restent disponibles.'
+          : 'Checkout canceled — no charges were made. You can upgrade anytime.'
+      );
+      if (ref) openStudioByRef(ref);
+      return;
+    }
+
     if (params.get('payment_success')) {
+      // Wait for Firebase Auth restoration before deciding whether user is signed out!
+      if (!authReady) return;
+
       const sessionId = params.get('session_id');
       const ref = params.get('ref');
 
@@ -1280,8 +1476,8 @@ const StudiosPro = () => {
       if (!sessionId || !sessionId.startsWith('cs_')) {
         console.warn('[Security] Invalid Stripe checkout session ID rejected:', sessionId);
         window.history.replaceState({}, document.title, window.location.pathname);
-        alert(lang === 'fr' 
-          ? "Session de paiement invalide. Veuillez réessayer." 
+        flashPaymentToast('err', lang === 'fr'
+          ? "Session de paiement invalide. Veuillez réessayer."
           : "Invalid checkout session. Please try again.");
         return;
       }
@@ -1289,6 +1485,11 @@ const StudiosPro = () => {
       if (!user) {
         localStorage.setItem('pendingStripeSessionId', sessionId);
         window.history.replaceState({}, document.title, window.location.pathname);
+        setAuthContextMsg(
+          lang === 'fr'
+            ? 'Paiement reçu ! Connectez-vous pour activer instantanément votre abonnement Pro.'
+            : 'Payment received! Sign in to activate your Pro subscription right away.'
+        );
         setIsAuthOpen(true);
         return;
       }
@@ -1306,35 +1507,43 @@ const StudiosPro = () => {
         if (res.ok && data.verified && data.payment_status === 'paid' && data.mode === 'subscription') {
           setIsPremium(true);
           setPremiumUntil(data.premiumUntil || null);
-          alert(lang === 'fr' 
-            ? "Paiement réussi et vérifié ! Votre abonnement Pro est actif." 
-            : "Payment verified and successful! Your Pro subscription is active.");
+          if (typeof window.gtag === 'function') {
+            window.gtag('event', 'purchase', {
+              transaction_id: sessionId,
+              currency: 'USD',
+              value: 10,
+              items: [{ item_id: 'pro_monthly', item_name: 'Studios-Pro Unlimited Monthly', price: 10, quantity: 1 }],
+            });
+          }
+          flashPaymentToast('ok', lang === 'fr'
+            ? "🎉 Paiement vérifié ! Votre abonnement Studios-Pro Illimité est actif."
+            : "🎉 Payment verified! Your Studios-Pro Unlimited subscription is now active.", 8000);
 
           if (ref) openStudioByRef(ref);
         } else {
           console.error('[Security] Stripe session verification rejected:', data);
-          alert(lang === 'fr' 
-            ? "Échec de vérification du paiement auprès de Stripe. Aucun montant débité." 
-            : "Payment verification failed with Stripe. No charges were confirmed.");
+          flashPaymentToast('err', data.error || (lang === 'fr'
+            ? "Échec de vérification du paiement auprès de Stripe. Contactez le support si vous avez été débité."
+            : "Payment verification failed with Stripe. Contact support if charged."));
         }
       })
       .catch((err) => {
         console.error('[Security] Network error during payment verification:', err);
-        alert(lang === 'fr' 
-          ? "Erreur de connexion au serveur de vérification." 
+        flashPaymentToast('err', lang === 'fr'
+          ? "Erreur de connexion au serveur de vérification."
           : "Network error while verifying payment session.");
       })
       .finally(() => {
         window.history.replaceState({}, document.title, window.location.pathname);
       });
     }
-  }, [lang, user]);
+  }, [lang, user, authReady]);
 
   useEffect(() => {
     const channel = new BroadcastChannel('studios_pro_channel');
     const recentMsgMap = new Map();
 
-    const handleMessage = (data) => {
+    const handleMessage = (data, replySource = null) => {
       if (!data || typeof data !== 'object' || !data.type) return;
       const now = Date.now();
       for (const [k, ts] of recentMsgMap) {
@@ -1345,6 +1554,7 @@ const StudiosPro = () => {
         recentMsgMap.set(data._msgId, now);
       } else if (
         data.type === 'TRIGGER_PAYMENT_MODAL' ||
+        data.type === 'CHECK_EXPORT_LIMIT' ||
         data.type === 'EXPORT_COMPLETED' ||
         data.type === 'START_STRIPE_PAYMENT' ||
         data.type === 'PAYMENT_SUCCESS_INTERNAL'
@@ -1356,9 +1566,16 @@ const StudiosPro = () => {
         recentMsgMap.set(dedupKey, now);
       }
 
+      const emitToClient = (msg) => {
+        try { channel.postMessage(msg); } catch (_) {}
+        if (replySource && typeof replySource.postMessage === 'function') {
+          try { replySource.postMessage(msg, window.location.origin); } catch (_) {}
+        }
+      };
+
       const { type, payload } = data;
 
-      if (type === 'TRIGGER_PAYMENT_MODAL') {
+      if (type === 'TRIGGER_PAYMENT_MODAL' || type === 'CHECK_EXPORT_LIMIT') {
         const currentUser = userRef.current;
         const isPrem = premiumRef.current;
         const isAdm = adminRef.current;
@@ -1366,56 +1583,84 @@ const StudiosPro = () => {
         const used = freeUsedRef.current;
 
         if (isPrem || isAdm) {
-          channel.postMessage({ type: 'EXPORT_ALLOWED', payload: { isPremium: true } });
+          emitToClient({ type: 'EXPORT_ALLOWED', payload: { isPremium: true } });
+          if (type === 'CHECK_EXPORT_LIMIT') {
+            emitToClient({ type: 'EXPORT_LIMIT_RESULT', allowed: true, isPremium: true, remaining: 999 });
+          }
         } else if (payload && payload.forcePremium) {
+          if (payload.ref) pendingCheckoutStudioRef.current = payload.ref;
           setPaymentReason('premium_feature');
           setShowPaymentRequest(true);
+          emitToClient({ type: 'EXPORT_BLOCKED', payload: { reason: 'premium_feature' } });
+          if (type === 'CHECK_EXPORT_LIMIT') {
+            emitToClient({ type: 'EXPORT_LIMIT_RESULT', allowed: false, reason: 'premium_feature', remaining: 0 });
+          }
         } else if (hasCred) {
-          channel.postMessage({ type: 'EXPORT_ALLOWED', payload: { isPremium: false } });
+          emitToClient({ type: 'EXPORT_ALLOWED', payload: { isPremium: false } });
+          if (type === 'CHECK_EXPORT_LIMIT') {
+            emitToClient({ type: 'EXPORT_LIMIT_RESULT', allowed: true, isPremium: false, remaining: 1 });
+          }
           if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
             window.gtag('event', 'export_model', { used_count: used + 1 });
           }
         } else if (used < 5) {
-          // If guest has used 2 initial trials, invite them to sign up to claim their next 3 free exports
+          // If guest has used 2 initial trials, invite them to sign up for free to unlock exports 3, 4 & 5
           if (!currentUser && used >= 2) {
+            setAuthContextMsg(
+              langRef.current === 'fr'
+                ? 'Vos 2 essais sans compte sont utilisés ! Créez un compte gratuit (Google ou e-mail) pour débloquer vos 3 prochains exports gratuits (5 au total).'
+                : 'You used 2 guest trial exports! Sign in or create a free account to unlock your next 3 free exports (5 total).'
+            );
             setIsAuthOpen(true);
+            emitToClient({ type: 'EXPORT_BLOCKED', payload: { reason: 'auth_required' } });
+            if (type === 'CHECK_EXPORT_LIMIT') {
+              emitToClient({ type: 'EXPORT_LIMIT_RESULT', allowed: false, reason: 'auth_required', remaining: 5 - used });
+            }
             return;
           }
 
           // Use one free export credit (5 free exports allowed)
-          setFreeExportsUsed(prev => {
-            const newVal = prev + 1;
-            localStorage.setItem('freeExportsUsed', String(newVal));
-            return newVal;
-          });
-          channel.postMessage({ type: 'EXPORT_ALLOWED', payload: { isPremium: false } });
-          if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
-            window.gtag('event', 'export_model', { used_count: used + 1 });
+          const nextUsed = used + 1;
+          freeUsedRef.current = nextUsed;
+          setFreeExportsUsed(nextUsed);
+          localStorage.setItem('freeExportsUsed', String(nextUsed));
+          emitToClient({ type: 'EXPORT_ALLOWED', payload: { isPremium: false, remaining: Math.max(0, 5 - nextUsed) } });
+          if (type === 'CHECK_EXPORT_LIMIT') {
+            emitToClient({ type: 'EXPORT_LIMIT_RESULT', allowed: true, isPremium: false, remaining: Math.max(0, 5 - nextUsed) });
           }
-          const remaining = 5 - (used + 1);
+          if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
+            window.gtag('event', 'export_model', { used_count: nextUsed });
+          }
+          const remaining = 5 - nextUsed;
           if (remaining === 1) {
-            alert(langRef.current === 'fr'
+            flashPaymentToast('info', langRef.current === 'fr'
               ? 'Export autorisé ! Il vous reste 1 export gratuit.'
               : 'Export granted! You have 1 free export remaining.');
           } else if (remaining === 0) {
-            alert(langRef.current === 'fr'
+            flashPaymentToast('info', langRef.current === 'fr'
               ? 'Export autorisé ! C’était votre dernier export gratuit.'
               : 'Export granted! That was your last free export.');
           }
         } else {
+          if (payload && payload.ref) pendingCheckoutStudioRef.current = payload.ref;
           setPaymentReason('free_limit');
           setShowPaymentRequest(true);
+          emitToClient({ type: 'EXPORT_BLOCKED', payload: { reason: 'free_limit' } });
+          if (type === 'CHECK_EXPORT_LIMIT') {
+            emitToClient({ type: 'EXPORT_LIMIT_RESULT', allowed: false, reason: 'free_limit', remaining: 0 });
+          }
         }
       } else if (type === 'GET_USER_STATUS') {
-        channel.postMessage({ 
+        emitToClient({ 
           type: 'USER_STATUS_RESPONSE', 
           payload: { 
             isPremium: premiumRef.current || adminRef.current,
-            userEmail: user ? user.email : 'Guest'
+            userEmail: userRef.current ? userRef.current.email : 'Guest',
+            freeExportsUsed: freeUsedRef.current
           } 
         });
       } else if (type === 'START_STRIPE_PAYMENT') {
-        if (typeof payload === 'object') {
+        if (payload && typeof payload === 'object') {
           redirectToStripe('premium', payload.ref);
         } else {
           redirectToStripe('premium');
@@ -1423,8 +1668,9 @@ const StudiosPro = () => {
       } else if (type === 'EXPORT_COMPLETED') {
         if (creditRef.current && !premiumRef.current && !adminRef.current) {
           setHasExportCredit(false);
-          if (user && typeof user.getIdToken === 'function') {
-            user.getIdToken().then((idToken) =>
+          const u = userRef.current;
+          if (u && typeof u.getIdToken === 'function') {
+            u.getIdToken().then((idToken) =>
               fetch('/.netlify/functions/admin-api', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
@@ -1589,21 +1835,43 @@ const StudiosPro = () => {
                 if (isPremNow) {
                   setIsPremium(true);
                   setPremiumUntil(d.premiumUntil || null);
-                  channel.postMessage({ type: 'EXPORT_ALLOWED', payload: { isPremium: true } });
+                  emitToClient({ type: 'EXPORT_ALLOWED', payload: { isPremium: true } });
                 }
               }
             })
             .catch(() => {});
         }
+      } else if (type === 'SHOW_PAYWALL_MODAL') {
+        if (payload && payload.ref) pendingCheckoutStudioRef.current = payload.ref;
+        setPaymentReason('free_limit');
+        setShowPaymentRequest(true);
+        emitToClient({ type: 'EXPORT_BLOCKED', payload: { reason: 'free_limit' } });
+      } else if (type === 'SHOW_AUTH_MODAL') {
+        setAuthContextMsg(
+          langRef.current === 'fr'
+            ? 'Connectez-vous ou créez un compte gratuit pour continuer.'
+            : 'Sign in or create a free account to continue.'
+        );
+        setIsAuthOpen(true);
+        emitToClient({ type: 'EXPORT_BLOCKED', payload: { reason: 'auth_required' } });
+      } else if (type === 'INCREMENT_EXPORT_COUNT') {
+        if (!premiumRef.current && !adminRef.current) {
+          const nextUsed = freeUsedRef.current + 1;
+          freeUsedRef.current = nextUsed;
+          setFreeExportsUsed(nextUsed);
+          localStorage.setItem('freeExportsUsed', String(nextUsed));
+        }
+      } else if (type === 'OPEN_BILLING_PORTAL') {
+        openBillingPortal();
       }
     };
 
-    channel.onmessage = (event) => handleMessage(event.data);
+    channel.onmessage = (event) => handleMessage(event.data, null);
 
     const windowListener = (event) => {
       if (event.origin !== window.location.origin) return;
       if (event.data && typeof event.data === 'object' && event.data.type) {
-        handleMessage(event.data);
+        handleMessage(event.data, event.source || null);
       }
     };
     window.addEventListener('message', windowListener);
@@ -1628,15 +1896,26 @@ const StudiosPro = () => {
     } catch (e) {}
   }, [user, isPremium, isAdmin]);
 
-  // Handle startup url parameters to auto-open corresponding studio
+  // Handle startup url parameters to auto-open corresponding studio, pricing modal, or search query
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const ref = params.get('ref');
     const room = params.get('room');
     const embed = params.get('embed') === 'true';
+    const upgrade = (params.get('upgrade') || '').toLowerCase().trim();
+    const q = (params.get('q') || '').trim();
     
     if (embed) {
       setIsEmbed(true);
+    }
+    if (q) {
+      setSearchQuery(q.slice(0, 80));
+    }
+    if (upgrade === 'pro' || upgrade === 'premium' || upgrade === 'true' || upgrade === '1') {
+      if (ref) pendingCheckoutStudioRef.current = ref;
+      setPaymentReason('pricing_overview');
+      setShowPaymentRequest(true);
+      return;
     }
     if (ref) {
       openStudioByRef(ref);
@@ -1681,11 +1960,6 @@ const StudiosPro = () => {
 
     return () => unsubscribeCollab();
   }, [collabRoomId, user]);
-
-  const handlePayForExport = () => {
-    // Single export payment $2
-    redirectToStripe('single');
-  };
 
   const t = {
     fr: {
@@ -1828,6 +2102,51 @@ const StudiosPro = () => {
           </button>
         </div>
       )}
+      {paymentToast && (
+        <div
+          role="status"
+          style={{
+            position: 'fixed',
+            bottom: '22px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 30000,
+            maxWidth: '92vw',
+            padding: '12px 18px',
+            borderRadius: '14px',
+            fontSize: '0.88rem',
+            fontWeight: 600,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '12px',
+            boxShadow: '0 14px 36px rgba(0, 0, 0, 0.55)',
+            backdropFilter: 'blur(12px)',
+            background: paymentToast.type === 'ok'
+              ? 'rgba(6, 78, 59, 0.94)'
+              : paymentToast.type === 'err'
+              ? 'rgba(127, 29, 29, 0.94)'
+              : 'rgba(15, 23, 42, 0.95)',
+            border: `1px solid ${
+              paymentToast.type === 'ok'
+                ? 'rgba(16, 185, 129, 0.55)'
+                : paymentToast.type === 'err'
+                ? 'rgba(248, 113, 113, 0.55)'
+                : 'rgba(56, 189, 248, 0.45)'
+            }`,
+            color: '#f8fafc',
+          }}
+        >
+          <span>{paymentToast.text}</span>
+          <button
+            type="button"
+            aria-label={lang === 'fr' ? 'Fermer' : 'Dismiss'}
+            onClick={() => setPaymentToast(null)}
+            style={{ background: 'none', border: 'none', color: '#cbd5e1', cursor: 'pointer', display: 'flex', padding: '2px' }}
+          >
+            <X size={16} />
+          </button>
+        </div>
+      )}
       {/* Pricing / Freemium Modal */}
       <AnimatePresence>
         {showPaymentRequest && (
@@ -1894,9 +2213,22 @@ const StudiosPro = () => {
                     <li><Check size={16} /> <span>{lang === 'fr' ? "Licence commerciale complète incluse" : "Full commercial license included"}</span></li>
                     <li><Check size={16} /> <span>{lang === 'fr' ? "Exports HTML autonomes sans filigrane" : "Standalone HTML exports without watermark"}</span></li>
                   </ul>
-                  <button type="button" className="pricing-select premium" onClick={() => redirectToStripe('premium')}>
-                    {lang === 'fr' ? "Passer à Pro (10 $ / mois)" : "Upgrade to Pro ($10/mo)"}
+                  <button
+                    type="button"
+                    className="pricing-select premium"
+                    disabled={checkoutLoading}
+                    onClick={() => redirectToStripe('premium')}
+                    style={{ opacity: checkoutLoading ? 0.72 : 1, cursor: checkoutLoading ? 'wait' : 'pointer' }}
+                  >
+                    {checkoutLoading
+                      ? (lang === 'fr' ? "Redirection vers Stripe..." : "Redirecting to Stripe...")
+                      : (lang === 'fr' ? "Passer à Pro (10 $ / mois)" : "Upgrade to Pro ($10/mo)")}
                   </button>
+                  <div style={{ fontSize: '0.73rem', color: '#94a3b8', marginTop: '4px', lineHeight: 1.4 }}>
+                    {lang === 'fr'
+                      ? '🔒 Paiement Stripe sécurisé • Apple Pay, Google Pay & Carte • Annulation en 1 clic'
+                      : '🔒 Secure Stripe Checkout • Apple Pay, Google Pay & Card • Cancel anytime in 1 click'}
+                  </div>
                 </div>
               </div>
 
@@ -1987,9 +2319,29 @@ const StudiosPro = () => {
             {user ? (
               <div className="user-controls">
                 {isPremium && (
-                  <div className="premium-btn active-status" style={{ cursor: 'default' }}>
-                    <CreditCard size={16} />
-                    <span>{currentT.premiumActive}</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <div className="premium-btn active-status" style={{ cursor: 'default' }}>
+                      <CreditCard size={16} />
+                      <span>{currentT.premiumActive}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={openBillingPortal}
+                      disabled={portalLoading}
+                      title={lang === 'fr' ? 'Gérer ou annuler votre abonnement Stripe' : 'Manage or cancel your Stripe subscription'}
+                      style={{
+                        background: 'rgba(255, 255, 255, 0.08)',
+                        border: '1px solid rgba(255, 255, 255, 0.16)',
+                        color: '#e2e8f0',
+                        borderRadius: '10px',
+                        padding: '6px 10px',
+                        fontSize: '0.76rem',
+                        fontWeight: 600,
+                        cursor: portalLoading ? 'wait' : 'pointer',
+                      }}
+                    >
+                      {portalLoading ? '...' : currentT.manageSubscription}
+                    </button>
                   </div>
                 )}
                 {isPremium && premiumUntil && (
@@ -2028,12 +2380,7 @@ const StudiosPro = () => {
 
       {!isEmbed && (
         <header className="header">
-          <motion.h1
-            className="title"
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8 }}
-          >
+          <h1 className="title">
             Studios-Pro
             <span style={{
               display: 'block',
@@ -2047,14 +2394,9 @@ const StudiosPro = () => {
             }}>
               {currentT.heroTagline || "Free In-Browser 3D, WebAR & CNC Creative Hub"}
             </span>
-          </motion.h1>
+          </h1>
 
-        <motion.div
-          className="hero-section"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.3 }}
-        >
+        <div className="hero-section">
           <h2 className="subtitle">{currentT.subtitle}</h2>
           <p className="main-message">{currentT.message}</p>
           <motion.div 
@@ -2076,7 +2418,7 @@ const StudiosPro = () => {
                 : (lang === 'fr' ? '5 Exports Gratuits Inclus — Puis 10 $ / mois en Illimité' : '5 Free Exports Included — Then $10/mo for Unlimited')}
             </p>
           </motion.div>
-        </motion.div>
+        </div>
 
         {/* Social Share Section */}
         <motion.div
@@ -2825,8 +3167,13 @@ const StudiosPro = () => {
         {isAuthOpen && (
           <AuthModal
             isOpen={isAuthOpen}
-            onClose={() => setIsAuthOpen(false)}
+            onClose={() => {
+              setIsAuthOpen(false);
+              setAuthContextMsg('');
+              pendingAutoCheckoutRef.current = false;
+            }}
             lang={lang}
+            contextMessage={authContextMsg}
           />
         )}
         {isContactOpen && (
@@ -2837,18 +3184,20 @@ const StudiosPro = () => {
           />
         )}
         {isAdminOpen && isAdmin && (
-          <AdminCommandCenter
-            isOpen={isAdminOpen}
-            onClose={() => setIsAdminOpen(false)}
-            lang={lang}
-            user={user}
-            isAdmin={isAdmin}
-            onAnnouncementSaved={(next) => {
-              setAnnouncement(next);
-              setIsAnnouncementVisible(!!next.active);
-            }}
-            onMaintenanceSaved={(next) => setMaintenanceBanner(next)}
-          />
+          <Suspense fallback={null}>
+            <AdminCommandCenter
+              isOpen={isAdminOpen}
+              onClose={() => setIsAdminOpen(false)}
+              lang={lang}
+              user={user}
+              isAdmin={isAdmin}
+              onAnnouncementSaved={(next) => {
+                setAnnouncement(next);
+                setIsAnnouncementVisible(!!next.active);
+              }}
+              onMaintenanceSaved={(next) => setMaintenanceBanner(next)}
+            />
+          </Suspense>
         )}
         {isShareModalOpen && (
           <motion.div className="modal-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setIsShareModalOpen(false)} role="dialog" aria-modal="true">

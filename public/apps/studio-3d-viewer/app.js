@@ -4286,7 +4286,7 @@ document.addEventListener('DOMContentLoaded', () => {
         errDiv.style.fontFamily = 'sans-serif';
         errDiv.style.textAlign = 'center';
         errDiv.style.zIndex = '999';
-        errDiv.innerHTML = '<h3 style="margin:0 0 10px 0;">Error loading model</h3><p style="margin:0;font-size:14px;">' + err.message + '</p>';
+        const errH = document.createElement('h3'); errH.style.margin = '0 0 10px 0'; errH.textContent = 'Error loading model'; const errP = document.createElement('p'); errP.style.margin = '0'; errP.style.fontSize = '14px'; errP.textContent = String((err && err.message) || err || 'Unknown error'); errDiv.appendChild(errH); errDiv.appendChild(errP);
         container.appendChild(errDiv);
       }
 

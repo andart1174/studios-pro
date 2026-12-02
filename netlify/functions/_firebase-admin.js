@@ -314,6 +314,37 @@ async function fsDeleteDoc(col, docId) {
   return true;
 }
 
+async function fsQueryByField(col, fieldPath, value, limit = 5) {
+  const token = await getServiceAccountAccessToken();
+  if (!token) throw new Error('FIREBASE_SERVICE_ACCOUNT not configured');
+  const url = `${fsBaseUrl()}:runQuery`;
+  const body = {
+    structuredQuery: {
+      from: [{ collectionId: col }],
+      where: {
+        fieldFilter: {
+          field: { fieldPath: String(fieldPath) },
+          op: 'EQUAL',
+          value: toFsValue(value),
+        },
+      },
+      limit,
+    },
+  };
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const txt = await res.text().catch(() => '');
+    throw new Error(`Firestore QUERY ${col}.${fieldPath} failed (${res.status}): ${txt.slice(0, 180)}`);
+  }
+  const rows = await res.json();
+  if (!Array.isArray(rows)) return [];
+  return rows.filter((r) => r && r.document).map((r) => decodeFsDoc(r.document));
+}
+
 async function fsListCollection(col, pageSize = 300) {
   const token = await getServiceAccountAccessToken();
   if (!token) throw new Error('FIREBASE_SERVICE_ACCOUNT not configured');
@@ -408,6 +439,7 @@ module.exports = {
   fsPatchDoc,
   fsCreateDoc,
   fsDeleteDoc,
+  fsQueryByField,
   fsListCollection,
   authDeleteUser,
   authSetDisabled,

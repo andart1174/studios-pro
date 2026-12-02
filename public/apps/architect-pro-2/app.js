@@ -714,23 +714,39 @@ function setUnitSystem(unit) {
 // 6. HOST INTEGRATION (QUOTA GATE, CLOSE_STUDIO, REMIX, TIER)
 // =========================================================================
 
-function requestExport(kind, fn) {
-  const inIframe = window.parent && window.parent !== window;
-  if (!inIframe) {
+function runStandaloneQuotaArch2(fn) {
+  if (STATE.userTier === 'pro' || STATE.userTier === 'premium' || STATE.userTier === 'vip' || window.isPremiumUser) {
     Promise.resolve(fn()).catch(err => showToast('Export error: ' + err.message));
     return;
   }
-  _pendingExport = { kind, fn };
-  window.parent.postMessage({ type: 'CHECK_EXPORT_LIMIT', studio: 'architect-pro-2', format: kind }, '*');
+  let used = 0;
+  try { used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0; } catch (_) {}
+  if (used < 5) {
+    try { localStorage.setItem('freeExportsUsed', String(used + 1)); } catch (_) {}
+    Promise.resolve(fn()).catch(err => showToast('Export error: ' + err.message));
+  } else {
+    showToast('5 free exports reached — redirecting to Studios-Pro ($10/mo)...');
+    setTimeout(() => { window.location.href = '/?upgrade=pro&ref=arp2'; }, 450);
+  }
+}
 
-  // Graceful fallback if host doesn't answer within 650ms (e.g. direct preview/iframe test)
+function requestExport(kind, fn) {
+  const inIframe = window.parent && window.parent !== window;
+  if (!inIframe) {
+    runStandaloneQuotaArch2(fn);
+    return;
+  }
+  _pendingExport = { kind, fn };
+  window.parent.postMessage({ type: 'CHECK_EXPORT_LIMIT', studio: 'architect-pro-2', format: kind, payload: { ref: 'arp2' } }, window.location.origin);
+
+  // Fail-closed local quota fallback if host doesn't answer within 1200ms
   setTimeout(() => {
     if (_pendingExport && _pendingExport.fn === fn) {
       const cb = _pendingExport.fn;
       _pendingExport = null;
-      Promise.resolve(cb()).catch(err => showToast('Export error: ' + err.message));
+      runStandaloneQuotaArch2(cb);
     }
-  }, 650);
+  }, 1200);
 }
 
 window.addEventListener('message', ev => {

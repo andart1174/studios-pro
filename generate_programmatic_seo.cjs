@@ -922,11 +922,38 @@ const arViewers = [
   }
 ];
 
+function writeIfChanged(filePath, content) {
+  try {
+    if (fs.existsSync(filePath) && fs.readFileSync(filePath, 'utf8') === content) return false;
+  } catch (_) {}
+  fs.writeFileSync(filePath, content, 'utf8');
+  return true;
+}
+
+function trimSeo(str, maxLen) {
+  const s = String(str || '').replace(/\s+/g, ' ').trim();
+  if (s.length <= maxLen) return s;
+  const cut = s.slice(0, maxLen - 1);
+  const sp = cut.lastIndexOf(' ');
+  return (sp > maxLen * 0.62 ? cut.slice(0, sp) : cut).replace(/[\s\-|:;,]+$/, '') + '…';
+}
+
+function escAttr(str) {
+  return String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function escJson(str) {
+  return String(str || '').replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+}
+
 const template = (page, sectionPrefix, hasFrMirror = false) => {
   const pagePath = `${sectionPrefix}/${page.id}`;
   const urlEn = `https://studios-pro.com/${pagePath}`;
   const urlFr = `https://studios-pro.com/fr/${pagePath}`;
+  const frNavHref = hasFrMirror ? `/fr/${pagePath}` : '/fr/';
   const ogImg = page.ogImage || 'https://studios-pro.com/og_banner.jpg';
+  const safeTitle = trimSeo(page.titleEn, 65);
+  const safeDesc = trimSeo(page.descEn, 158);
   const hreflangTags = hasFrMirror
     ? `    <link rel="alternate" hreflang="en" href="${urlEn}" />\n    <link rel="alternate" hreflang="fr" href="${urlFr}" />\n    <link rel="alternate" hreflang="x-default" href="${urlEn}" />`
     : '';
@@ -936,30 +963,33 @@ const template = (page, sectionPrefix, hasFrMirror = false) => {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>${page.titleEn}</title>
-    <meta name="description" content="${page.descEn}">
-    <link rel="icon" type="image/png" href="/logo_studios_pro.png">
+    <title>${safeTitle}</title>
+    <meta name="description" content="${escAttr(safeDesc)}">
+    <link rel="icon" type="image/png" href="/logo_icon_64.png">
     
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="en_US" />${hasFrMirror ? '\n    <meta property="og:locale:alternate" content="fr_FR" />' : ''}
     <meta property="og:url" content="${urlEn}" />
-    <meta property="og:title" content="${page.titleEn}" />
-    <meta property="og:description" content="${page.descEn}" />
+    <meta property="og:title" content="${escAttr(safeTitle)}" />
+    <meta property="og:description" content="${escAttr(safeDesc)}" />
     <meta property="og:image" content="${ogImg}" />
     
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:url" content="${urlEn}" />
-    <meta name="twitter:title" content="${page.titleEn}" />
-    <meta name="twitter:description" content="${page.descEn}" />
+    <meta name="twitter:title" content="${escAttr(safeTitle)}" />
+    <meta name="twitter:description" content="${escAttr(safeDesc)}" />
     <meta name="twitter:image" content="${ogImg}" />
     
     <!-- Canonical -->
     <link rel="canonical" href="${urlEn}" />
 ${hreflangTags}
 
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <script defer src="/js/sp-analytics.js"></script>
     <style>
         :root {
             --bg: #05070a;
@@ -1135,25 +1165,35 @@ ${hreflangTags}
             100% { transform: scale(1); opacity: 0.8; }
         }
     </style>
-    <!-- Structured Data Schema.org JSON-LD — SoftwareApplication + HowTo Rich Snippet -->
+    <!-- Structured Data Schema.org JSON-LD — SoftwareApplication + FAQPage -->
     <script type="application/ld+json">
     [
       {
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
-        "name": "${page.titleEn}",
+        "name": "${escJson(safeTitle)}",
         "operatingSystem": "Web",
         "applicationCategory": "DesignApplication",
-        "offers": {
-          "@type": "Offer",
-          "price": "0.00",
-          "priceCurrency": "USD",
-          "availability": "https://schema.org/InStock"
-        },
-        "description": "${page.descEn}",
-        "url": "https://studios-pro.com/${pagePath}",
-        "screenshot": "https://studios-pro.com/og_banner.jpg",
-        "featureList": "${page.featureEn}",
+        "offers": [
+          {
+            "@type": "Offer",
+            "name": "Free Tier (5 Exports Included)",
+            "price": "0.00",
+            "priceCurrency": "USD",
+            "availability": "https://schema.org/InStock"
+          },
+          {
+            "@type": "Offer",
+            "name": "Studios-Pro Unlimited Monthly",
+            "price": "10.00",
+            "priceCurrency": "USD",
+            "availability": "https://schema.org/InStock"
+          }
+        ],
+        "description": "${escJson(safeDesc)}",
+        "url": "${urlEn}",
+        "screenshot": "${ogImg}",
+        "featureList": "${escJson(page.featureEn)}",
         "provider": {
           "@type": "Organization",
           "name": "Studios-Pro",
@@ -1162,45 +1202,14 @@ ${hreflangTags}
       },
       {
         "@context": "https://schema.org",
-        "@type": "HowTo",
-        "name": "${page.h1En}",
-        "description": "${page.descEn}",
-        "totalTime": "PT1M",
-        "tool": {
-          "@type": "HowToTool",
-          "name": "Studios-Pro Web Browser"
-        },
-        "step": [
-          {
-            "@type": "HowToStep",
-            "position": 1,
-            "name": "Open the free tool",
-            "text": "Visit studios-pro.com and open the free tool directly in your web browser. No download or sign up required."
-          },
-          {
-            "@type": "HowToStep",
-            "position": 2,
-            "name": "Upload or create your file",
-            "text": "Drag and drop your file or use the built-in creative tools. All processing runs locally — your files never leave your computer."
-          },
-          {
-            "@type": "HowToStep",
-            "position": 3,
-            "name": "Export and download",
-            "text": "${page.featureEn}"
-          }
-        ]
-      },
-      {
-        "@context": "https://schema.org",
         "@type": "FAQPage",
         "mainEntity": [
           {
             "@type": "Question",
-            "name": "Is ${page.h1En.replace(/"/g, '\\"')} free to use online?",
+            "name": "Is ${escJson(page.h1En)} free to use online?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Yes, Studios-Pro provides this tool 100% free directly in your web browser with no account registration or software installation required."
+              "text": "Yes. Studios-Pro is free to explore and design in your browser with 5 free production exports included. An optional $10/month Pro subscription unlocks unlimited exports and a full commercial license."
             }
           },
           {
@@ -1216,7 +1225,7 @@ ${hreflangTags}
             "name": "What export features are supported?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "${page.featureEn.replace(/"/g, '\\"')}"
+              "text": "${escJson(page.featureEn)}"
             }
           }
         ]
@@ -1224,182 +1233,106 @@ ${hreflangTags}
     ]
     </script>
 </head>
-<body class="lang-en">
+<body>
     <nav class="nav">
         <a href="/" class="logo">
-            <img src="/logo_studios_pro.png" width="30" height="30" alt="Logo">
+            <img src="/logo_icon_64.png" width="30" height="30" alt="Studios-Pro Logo">
             Studios-Pro
         </a>
         <div class="lang-switch">
-            <button class="lang-btn active" onclick="setLang('en')">EN</button>
-            <button class="lang-btn" onclick="setLang('fr')">FR</button>
+            <a href="/${pagePath}" hreflang="en" class="lang-btn active" style="text-decoration:none;">EN</a>
+            <a href="${frNavHref}" hreflang="fr" class="lang-btn" style="text-decoration:none;">FR</a>
         </div>
     </nav>
 
     <div class="container">
         <div class="hero">
-            <h1>
-                <span data-en>${page.h1En}</span>
-                <span data-fr>${page.h1Fr}</span>
-            </h1>
-            <p class="subtitle">
-                <span data-en>${page.descEn}</span>
-                <span data-fr>${page.descFr}</span>
-            </p>
+            <h1>${page.h1En}</h1>
+            <p class="subtitle">${page.descEn}</p>
             <a href="/?ref=${page.ref}" class="cta-btn" style="display:inline-block;background:linear-gradient(135deg,#00f3ff,#3b82f6,#a855f7);color:#000;padding:16px 48px;border-radius:50px;font-size:1.25rem;font-weight:800;text-decoration:none;text-transform:uppercase;letter-spacing:1.5px;transition:0.3s;box-shadow:0 10px 30px rgba(59,130,246,0.4);margin-top:20px;">
-                <span data-en>🚀 Open Free Tool — No Sign Up</span>
-                <span data-fr>🚀 Ouvrir l'Outil Gratuit — Sans Inscription</span>
+                🚀 Open Free Tool — 5 Free Exports
             </a>
         </div>
 
-        <!-- How-To Steps (indexable by Google, triggers HowTo Rich Result) -->
         <section style="margin:60px 0;padding:40px;background:var(--surface);border-radius:24px;border:1px solid rgba(59,130,246,0.15);">
-            <h2 style="font-size:2rem;font-weight:800;margin-top:0;color:white;">
-                <span data-en>How to use this tool — 3 Easy Steps</span>
-                <span data-fr>Comment utiliser cet outil — 3 Étapes Simples</span>
-            </h2>
+            <h2 style="font-size:2rem;font-weight:800;margin-top:0;color:white;">How to use this tool — 3 Easy Steps</h2>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:24px;margin-top:30px;">
                 <div style="padding:24px;background:rgba(59,130,246,0.08);border-radius:16px;border:1px solid rgba(59,130,246,0.2);">
                     <div style="font-size:2rem;margin-bottom:12px;">1️⃣</div>
-                    <h3 style="color:white;margin:0 0 10px 0;font-size:1.15rem;">
-                        <span data-en>Open the free app</span>
-                        <span data-fr>Ouvrir l'application gratuite</span>
-                    </h3>
-                    <p style="color:var(--muted);margin:0;font-size:0.95rem;">
-                        <span data-en>No download, no sign up required. Works in any modern web browser on desktop and mobile.</span>
-                        <span data-fr>Pas de téléchargement ni d'inscription requise. Fonctionne dans tout navigateur moderne.</span>
-                    </p>
+                    <h3 style="color:white;margin:0 0 10px 0;font-size:1.15rem;">Open the browser app</h3>
+                    <p style="color:var(--muted);margin:0;font-size:0.95rem;">No download required. Works directly in Chrome, Safari, Edge, or Firefox on desktop, iPad, and mobile.</p>
                 </div>
                 <div style="padding:24px;background:rgba(168,85,247,0.08);border-radius:16px;border:1px solid rgba(168,85,247,0.2);">
                     <div style="font-size:2rem;margin-bottom:12px;">2️⃣</div>
-                    <h3 style="color:white;margin:0 0 10px 0;font-size:1.15rem;">
-                        <span data-en>Upload or create your file</span>
-                        <span data-fr>Importer ou créer votre fichier</span>
-                    </h3>
-                    <p style="color:var(--muted);margin:0;font-size:0.95rem;">
-                        <span data-en>Drag and drop your file or use the built-in creative tools. All processing runs locally in your browser — your files never leave your computer.</span>
-                        <span data-fr>Glissez-déposez votre fichier ou utilisez les outils créatifs intégrés. Tout est traité localement.</span>
-                    </p>
+                    <h3 style="color:white;margin:0 0 10px 0;font-size:1.15rem;">Upload or create your file</h3>
+                    <p style="color:var(--muted);margin:0;font-size:0.95rem;">Drag and drop your file or use the built-in CAD tools. All processing runs 100% locally — your files never leave your computer.</p>
                 </div>
                 <div style="padding:24px;background:rgba(0,243,255,0.06);border-radius:16px;border:1px solid rgba(0,243,255,0.15);">
                     <div style="font-size:2rem;margin-bottom:12px;">3️⃣</div>
-                    <h3 style="color:white;margin:0 0 10px 0;font-size:1.15rem;">
-                        <span data-en>Export & download</span>
-                        <span data-fr>Exporter et télécharger</span>
-                    </h3>
-                    <p style="color:var(--muted);margin:0;font-size:0.95rem;">
-                        <span data-en>${page.featureEn}</span>
-                        <span data-fr>${page.featureFr}</span>
-                    </p>
+                    <h3 style="color:white;margin:0 0 10px 0;font-size:1.15rem;">Export &amp; download</h3>
+                    <p style="color:var(--muted);margin:0;font-size:0.95rem;">${page.featureEn}</p>
                 </div>
             </div>
         </section>
 
         <div class="features-grid">
             <div class="feature-card">
-                <h3>
-                    <span data-en>Feature Highlights</span>
-                    <span data-fr>Points Forts</span>
-                </h3>
-                <p>
-                    <span data-en>${page.featureEn}</span>
-                    <span data-fr>${page.featureFr}</span>
-                </p>
+                <h3>Feature Highlights</h3>
+                <p>${page.featureEn}</p>
             </div>
             <div class="feature-card">
-                <h3>
-                    <span data-en>Secure & Private</span>
-                    <span data-fr>Sécurisé & Privé</span>
-                </h3>
-                <p>
-                    <span data-en>Files are processed directly in your browser. Your design data never leaves your computer.</span>
-                    <span data-fr>Les fichiers sont traités localement. Vos données de conception ne quittent jamais votre ordinateur.</span>
-                </p>
+                <h3>Secure &amp; Private</h3>
+                <p>Files are processed directly in your browser. Your design data never leaves your computer.</p>
             </div>
             <div class="feature-card">
-                <h3>
-                    <span data-en>Premium HTML Export</span>
-                    <span data-fr>Export HTML Premium</span>
-                </h3>
-                <p>
-                    <span data-en>Package your layout, lighting, colors, and 3D scenes into standalone interactive HTML documents.</span>
-                    <span data-fr>Emballez vos conceptions, éclairages et scènes 3D dans des documents HTML autonomes.</span>
-                </p>
+                <h3>Free &amp; Pro Plans</h3>
+                <p>Start with 5 free production exports (no credit card). Upgrade to Unlimited Pro ($10/mo) anytime for commercial rights.</p>
             </div>
         </div>
 
-        <!-- FAQ Accordion Section -->
         <div class="faq-section" style="margin-top: 60px; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 40px;">
-            <h2 style="font-size: 2.2rem; margin-bottom: 30px; font-weight: 800; background: linear-gradient(135deg, #00f3ff, #3b82f6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; text-align: center;">
-                <span data-en>Frequently Asked Questions</span>
-                <span data-fr>Questions Fréquentes</span>
-            </h2>
+            <h2 style="font-size: 2.2rem; margin-bottom: 30px; font-weight: 800; background: linear-gradient(135deg, #00f3ff, #3b82f6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; text-align: center;">Frequently Asked Questions</h2>
             <div class="faq-card" style="background: var(--surface); border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; padding: 24px; margin-bottom: 16px;">
-                <h4 style="margin: 0 0 10px 0; font-size: 1.15rem; color: white;">
-                    <span data-en>Is this tool completely free to use?</span>
-                    <span data-fr>Cet outil est-il complètement gratuit ?</span>
-                </h4>
-                <p style="margin: 0; color: var(--muted); font-size: 0.95rem;">
-                    <span data-en>Yes, our tools are 100% free for basic modeling, viewing, and layout creation directly inside your web browser. Premium features are available for advanced batch export.</span>
-                    <span data-fr>Oui, nos outils sont 100% gratuits pour la modélisation de base, la visualisation et la création de mises en page. Les fonctions premium sont proposées pour des exports avancés.</span>
-                </p>
+                <h3 style="margin: 0 0 10px 0; font-size: 1.15rem; color: white;">Is this tool free to use?</h3>
+                <p style="margin: 0; color: var(--muted); font-size: 0.95rem;">Yes. You can design for free with 5 complimentary exports included across all 24+ studios, or upgrade to Studios-Pro Unlimited ($10/month) for unlimited exports and commercial usage rights.</p>
             </div>
             <div class="faq-card" style="background: var(--surface); border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; padding: 24px; margin-bottom: 16px;">
-                <h4 style="margin: 0 0 10px 0; font-size: 1.15rem; color: white;">
-                    <span data-en>Are my design files uploaded to a remote server?</span>
-                    <span data-fr>Mes fichiers sont-ils envoyés sur un serveur distant ?</span>
-                </h4>
-                <p style="margin: 0; color: var(--muted); font-size: 0.95rem;">
-                    <span data-en>No. All 3D rendering, mesh parsing, and CAD vector algorithms run locally on your device via client-side WebAssembly and WebGL, guaranteeing complete file privacy.</span>
-                    <span data-fr>Non. Tout le rendu 3D, l'analyse de maillage et les conversions vectorielles s'exécutent à 100 % localement sur votre appareil via WebAssembly et WebGL, garantissant une confidentialité totale.</span>
-                </p>
+                <h3 style="margin: 0 0 10px 0; font-size: 1.15rem; color: white;">Are my design files uploaded to a remote server?</h3>
+                <p style="margin: 0; color: var(--muted); font-size: 0.95rem;">No. All 3D rendering, mesh parsing, and CAD vector algorithms run locally on your device via client-side WebAssembly and WebGL, guaranteeing complete file privacy.</p>
             </div>
             <div class="faq-card" style="background: var(--surface); border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; padding: 24px;">
-                <h4 style="margin: 0 0 10px 0; font-size: 1.15rem; color: white;">
-                    <span data-en>What export features are supported?</span>
-                    <span data-fr>Quelles fonctionnalités d'exportation sont prises en charge ?</span>
-                </h4>
-                <p style="margin: 0; color: var(--muted); font-size: 0.95rem;">
-                    <span data-en>${page.featureEn}</span>
-                    <span data-fr>${page.featureFr}</span>
-                </p>
+                <h3 style="margin: 0 0 10px 0; font-size: 1.15rem; color: white;">What export features are supported?</h3>
+                <p style="margin: 0; color: var(--muted); font-size: 0.95rem;">${page.featureEn}</p>
             </div>
         </div>
 
         <div class="cta-container">
-            <a href="/?ref=${page.ref}" class="cta-btn">
-                <span data-en>Open Free App</span>
-                <span data-fr>Ouvrir l'App Gratuite</span>
-            </a>
+            <a href="/?ref=${page.ref}" class="cta-btn">Open Free App</a>
         </div>
 
-        <!-- Technical Specifications & Workflow Table -->
         <section style="margin-top: 55px; background: var(--surface); border: 1px solid rgba(255,255,255,0.08); border-radius: 20px; padding: 32px; overflow-x: auto;">
-            <h2 style="font-size: 1.65rem; font-weight: 800; margin-top: 0; margin-bottom: 18px; color: #38bdf8;">
-                <span data-en>Technical Specifications &amp; Hardware Compatibility</span>
-                <span data-fr>Spécifications Techniques &amp; Compatibilité Matérielle</span>
-            </h2>
+            <h2 style="font-size: 1.65rem; font-weight: 800; margin-top: 0; margin-bottom: 18px; color: #38bdf8;">Technical Specifications &amp; Hardware Compatibility</h2>
             <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.95rem;">
                 <tbody>
                     <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
-                        <th style="padding: 12px 14px; color: var(--muted); width: 35%;"><span data-en>Tool / Module</span><span data-fr>Outil / Module</span></th>
-                        <td style="padding: 12px 14px; color: #fff; font-weight: 600;"><span data-en>${page.h1En}</span><span data-fr>${page.h1Fr}</span></td>
+                        <th style="padding: 12px 14px; color: var(--muted); width: 35%;">Tool / Module</th>
+                        <td style="padding: 12px 14px; color: #fff; font-weight: 600;">${page.h1En}</td>
                     </tr>
                     <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
-                        <th style="padding: 12px 14px; color: var(--muted);"><span data-en>Core Capabilities</span><span data-fr>Fonctionnalités Clés</span></th>
-                        <td style="padding: 12px 14px; color: #e2e8f0;"><span data-en>${page.featureEn}</span><span data-fr>${page.featureFr}</span></td>
+                        <th style="padding: 12px 14px; color: var(--muted);">Core Capabilities</th>
+                        <td style="padding: 12px 14px; color: #e2e8f0;">${page.featureEn}</td>
                     </tr>
                     <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
-                        <th style="padding: 12px 14px; color: var(--muted);"><span data-en>Supported Formats</span><span data-fr>Formats Supportés</span></th>
+                        <th style="padding: 12px 14px; color: var(--muted);">Supported Formats</th>
                         <td style="padding: 12px 14px; color: #38bdf8; font-weight: 600;">STL, OBJ, 3MF (Bambu AMS / OrcaSlicer), GLB / GLTF 2.0, DXF, SVG, G-Code, PNG/JPG</td>
                     </tr>
                     <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
-                        <th style="padding: 12px 14px; color: var(--muted);"><span data-en>Target Machines</span><span data-fr>Machines Compatibles</span></th>
+                        <th style="padding: 12px 14px; color: var(--muted);">Target Machines</th>
                         <td style="padding: 12px 14px; color: #e2e8f0;">Bambu Lab (X1C, P1S, A1 AMS), Prusa, Creality, Anycubic, Elegoo Resin, GRBL CNC &amp; Diode/CO2 Laser</td>
                     </tr>
                     <tr>
-                        <th style="padding: 12px 14px; color: var(--muted);"><span data-en>Execution &amp; Privacy</span><span data-fr>Exécution &amp; Confidentialité</span></th>
-                        <td style="padding: 12px 14px; color: #10b981; font-weight: 600;"><span data-en>100% Local In-Browser WebGL2 / WebAssembly (Desktop &amp; Mobile — No Cloud Upload)</span><span data-fr>100% Local dans le Navigateur WebGL2 / WebAssembly (PC &amp; Mobile — Aucun Envoi Cloud)</span></td>
+                        <th style="padding: 12px 14px; color: var(--muted);">Execution &amp; Privacy</th>
+                        <td style="padding: 12px 14px; color: #10b981; font-weight: 600;">100% Local In-Browser WebGL2 / WebAssembly (Desktop &amp; Mobile — No Cloud Upload)</td>
                     </tr>
                 </tbody>
             </table>
@@ -1407,20 +1340,17 @@ ${hreflangTags}
 
         <!-- Internal SEO Cross-Linking Directory -->
         <nav aria-label="Studios-Pro Complete Tool Directory" style="margin-top: 50px; padding: 32px; background: rgba(15, 23, 42, 0.45); border: 1px solid rgba(255,255,255,0.07); border-radius: 20px;">
-            <h2 style="font-size: 1.4rem; font-weight: 800; color: #fff; margin-top: 0; margin-bottom: 16px;">
-                <span data-en>Explore All Free 3D, 4D, Multi-Color 3MF &amp; CNC Studios</span>
-                <span data-fr>Explorer Tous les Studios 3D, 4D, 3MF Multi-Couleurs &amp; CNC Gratuits</span>
-            </h2>
+            <h2 style="font-size: 1.4rem; font-weight: 800; color: #fff; margin-top: 0; margin-bottom: 16px;">Explore All 3D, 4D, Multi-Color 3MF &amp; CNC Studios</h2>
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 18px; font-size: 0.9rem;">
                 <div>
                     <strong style="color: #38bdf8; display: block; margin-bottom: 8px;">🔥 Flagship 3D &amp; 4D Studios</strong>
                     <ul style="list-style: none; padding: 0; margin: 0; line-height: 2;">
+                        <li><a href="/tools/filament-td-database" style="color: #38bdf8; font-weight:600; text-decoration: none;">📊 266 Filament TD Database (Free)</a></li>
                         <li><a href="/tools/photo-to-3d-4d-relief-glb-stl" style="color: var(--muted); text-decoration: none;">Photo to 3D/4D Relief &amp; GLB</a></li>
                         <li><a href="/tools/multicolor-3mf-painter" style="color: var(--muted); text-decoration: none;">Multi-Color 3MF Painter (AMS)</a></li>
                         <li><a href="/tools/3d-qr-wifi-coaster-generator" style="color: var(--muted); text-decoration: none;">3D QR Wi-Fi Coaster Maker</a></li>
                         <li><a href="/tools/filament-painting-studio-online" style="color: var(--muted); text-decoration: none;">Filament Layer-Swap Painting</a></li>
                         <li><a href="/tools/3d-portrait-bas-relief-coin-medal-maker" style="color: var(--muted); text-decoration: none;">3D Portrait Coin &amp; Medal STL</a></li>
-                        <li><a href="/tools/animated-4d-glb-hologram-creator" style="color: var(--muted); text-decoration: none;">4D Animated GLB &amp; Video Maker</a></li>
                     </ul>
                 </div>
                 <div>
@@ -1459,19 +1389,6 @@ ${hreflangTags}
             </div>
         </nav>
     </div>
-
-    <script>
-        function setLang(l) {
-            document.body.className = 'lang-' + l;
-            localStorage.setItem('sp_lang', l);
-            document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
-            document.querySelectorAll('.lang-btn').forEach(b => {
-                if(b.innerText.toLowerCase() === l) b.classList.add('active');
-            });
-        }
-        const saved = localStorage.getItem('sp_lang') || 'en';
-        setLang(saved);
-    </script>
 </body>
 </html>`;
 };
@@ -1481,13 +1398,12 @@ const compareTemplate = (comp) => {
   const urlEn = `https://studios-pro.com/${pagePath}`;
   const urlFr = `https://studios-pro.com/fr/${pagePath}`;
   const ogImg = comp.ogImage || 'https://studios-pro.com/og_banner.jpg';
+  const safeTitle = trimSeo(comp.titleEn, 65);
+  const safeDesc = trimSeo(comp.descEn, 158);
   
   const tableRows = comp.table.map(row => `
     <tr>
-      <td style="padding: 16px; border-bottom: 1px solid rgba(255,255,255,0.06); font-weight: 600;">
-        <span data-en>${row.featureEn}</span>
-        <span data-fr>${row.featureFr}</span>
-      </td>
+      <td style="padding: 16px; border-bottom: 1px solid rgba(255,255,255,0.06); font-weight: 600;">${row.featureEn}</td>
       <td style="padding: 16px; border-bottom: 1px solid rgba(255,255,255,0.06); color: #00f3ff; font-weight: 700;">
         ✓ ${row.us}
       </td>
@@ -1502,24 +1418,24 @@ const compareTemplate = (comp) => {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>${comp.titleEn}</title>
-    <meta name="description" content="${comp.descEn}">
-    <link rel="icon" type="image/png" href="/logo_studios_pro.png">
+    <title>${safeTitle}</title>
+    <meta name="description" content="${escAttr(safeDesc)}">
+    <link rel="icon" type="image/png" href="/logo_icon_64.png">
     
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="en_US" />
     <meta property="og:locale:alternate" content="fr_FR" />
     <meta property="og:url" content="${urlEn}" />
-    <meta property="og:title" content="${comp.titleEn}" />
-    <meta property="og:description" content="${comp.descEn}" />
+    <meta property="og:title" content="${escAttr(safeTitle)}" />
+    <meta property="og:description" content="${escAttr(safeDesc)}" />
     <meta property="og:image" content="${ogImg}" />
     
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:url" content="${urlEn}" />
-    <meta name="twitter:title" content="${comp.titleEn}" />
-    <meta name="twitter:description" content="${comp.descEn}" />
+    <meta name="twitter:title" content="${escAttr(safeTitle)}" />
+    <meta name="twitter:description" content="${escAttr(safeDesc)}" />
     <meta name="twitter:image" content="${ogImg}" />
     
     <!-- Canonical & Hreflang -->
@@ -1528,7 +1444,10 @@ const compareTemplate = (comp) => {
     <link rel="alternate" hreflang="fr" href="${urlFr}" />
     <link rel="alternate" hreflang="x-default" href="${urlEn}" />
 
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <script defer src="/js/sp-analytics.js"></script>
     <style>
         :root {
             --bg: #05070a;
@@ -1711,12 +1630,22 @@ const compareTemplate = (comp) => {
           "applicationCategory": "DesignApplication",
           "operatingSystem": "Web Browser",
           "description": "${comp.descEn}",
-          "offers": {
-            "@type": "Offer",
-            "price": "0",
-            "priceCurrency": "USD",
-            "availability": "https://schema.org/InStock"
-          },
+          "offers": [
+            {
+              "@type": "Offer",
+              "name": "Free Tier (5 Exports Included)",
+              "price": "0.00",
+              "priceCurrency": "USD",
+              "availability": "https://schema.org/InStock"
+            },
+            {
+              "@type": "Offer",
+              "name": "Studios-Pro Unlimited Monthly",
+              "price": "10.00",
+              "priceCurrency": "USD",
+              "availability": "https://schema.org/InStock"
+            }
+          ],
           "publisher": {
             "@type": "Organization",
             "name": "Studios-Pro",
@@ -1728,10 +1657,10 @@ const compareTemplate = (comp) => {
           "mainEntity": [
             {
               "@type": "Question",
-              "name": "Why use Studios-Pro instead of ${comp.targetSoftware}?",
+              "name": "Why use Studios-Pro instead of ${escJson(comp.targetSoftware)}?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Studios-Pro runs 100% in your web browser with zero software installation, full client-side privacy, cross-platform compatibility across Windows, Mac, iPad, and Chromebook, and instant STL, OBJ, DXF, and G-Code exports."
+                "text": "Studios-Pro runs 100% in your web browser with zero software installation, full client-side privacy, cross-platform compatibility across Windows, Mac, iPad, and Chromebook, and instant STL, OBJ, 3MF, DXF, and G-Code exports."
               }
             },
             {
@@ -1739,7 +1668,7 @@ const compareTemplate = (comp) => {
               "name": "Is Studios-Pro free to use?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Yes, Studios-Pro offers free in-browser access to its core 3D modeling, depth mapping, CNC vector toolpaths, and viewer tools."
+                "text": "Yes. Studios-Pro is free to explore and design across all 24+ studios with 5 free production exports included, plus an optional $10/month Pro plan for unlimited exports and commercial rights."
               }
             }
           ]
@@ -1748,42 +1677,30 @@ const compareTemplate = (comp) => {
     }
     </script>
 </head>
-<body class="lang-en">
+<body>
     <div class="nav">
         <a href="/" class="logo">
-            <img src="/logo_studios_pro.png" alt="Studios-Pro Logo" width="36" height="36">
+            <img src="/logo_icon_64.png" alt="Studios-Pro Logo" width="32" height="32">
             <span>Studios-Pro</span>
         </a>
         <div class="lang-switch">
-            <button class="lang-btn active" onclick="setLang('en')">EN</button>
-            <button class="lang-btn" onclick="setLang('fr')">FR</button>
+            <a href="/${pagePath}" hreflang="en" class="lang-btn active" style="text-decoration:none;">EN</a>
+            <a href="/fr/${pagePath}" hreflang="fr" class="lang-btn" style="text-decoration:none;">FR</a>
         </div>
     </div>
 
     <div class="container">
         <div class="hero">
-            <div class="badge">
-                <span data-en>Software Comparison &bull; 2026</span>
-                <span data-fr>Comparatif Logiciel &bull; 2026</span>
-            </div>
-            <h1>
-                <span data-en>${comp.h1En}</span>
-                <span data-fr>${comp.h1Fr}</span>
-            </h1>
-            <p class="subtitle">
-                <span data-en>${comp.leadEn}</span>
-                <span data-fr>${comp.leadFr}</span>
-            </p>
+            <div class="badge">Software Comparison &bull; 2026</div>
+            <h1>${comp.h1En}</h1>
+            <p class="subtitle">${comp.leadEn}</p>
         </div>
 
         <div class="comparison-table-wrap">
             <table>
                 <thead>
                     <tr>
-                        <th>
-                            <span data-en>Feature / Capability</span>
-                            <span data-fr>Fonctionnalité</span>
-                        </th>
+                        <th>Feature / Capability</th>
                         <th style="color: #00f3ff;">Studios-Pro (Web)</th>
                         <th style="color: var(--muted);">${comp.targetSoftware}</th>
                     </tr>
@@ -1796,116 +1713,64 @@ const compareTemplate = (comp) => {
 
         <div class="features-grid">
             <div class="feature-card">
-                <h3>
-                    <span data-en>⚡ Zero Software Downloads</span>
-                    <span data-fr>⚡ Aucune Installation</span>
-                </h3>
-                <p>
-                    <span data-en>Launch instantly inside Google Chrome, Safari, Edge, or Firefox. Works flawlessly on Mac, Windows, Linux, iPad, and Chromebook.</span>
-                    <span data-fr>Lancez instantanément dans Chrome, Safari, Edge ou Firefox. Fonctionne sur Mac, Windows, Linux, iPad et Chromebook.</span>
-                </p>
+                <h3>⚡ Zero Software Downloads</h3>
+                <p>Launch instantly inside Google Chrome, Safari, Edge, or Firefox. Works flawlessly on Mac, Windows, Linux, iPad, and Chromebook.</p>
             </div>
             <div class="feature-card">
-                <h3>
-                    <span data-en>🔒 100% Client-Side Privacy</span>
-                    <span data-fr>🔒 Confidentialité 100% Client</span>
-                </h3>
-                <p>
-                    <span data-en>Your 3D meshes, CAD vectors, and private drawings never touch a third-party server. All compute runs on your device GPU.</span>
-                    <span data-fr>Vos fichiers 3D, plans CAO et dessins ne quittent jamais votre appareil. Tout le calcul s'exécute sur votre GPU local.</span>
-                </p>
+                <h3>🔒 100% Client-Side Privacy</h3>
+                <p>Your 3D meshes, CAD vectors, and private drawings never touch a third-party server. All compute runs on your device GPU.</p>
             </div>
             <div class="feature-card">
-                <h3>
-                    <span data-en>🚀 Rapid Multi-Format Export</span>
-                    <span data-fr>🚀 Export Multi-Format Rapide</span>
-                </h3>
-                <p>
-                    <span data-en>Generate production-ready STL for 3D printing, CAD DXF vectors, SVG artwork, and CNC machine G-Code in one unified workflow.</span>
-                    <span data-fr>Générez des STL pour impression 3D, fichiers DXF, visuels SVG et parcours G-Code CNC dans une seule interface unifiée.</span>
-                </p>
+                <h3>🚀 Rapid Multi-Format Export</h3>
+                <p>Generate production-ready STL for 3D printing, multi-color 3MF for Bambu AMS, CAD DXF vectors, SVG artwork, and CNC G-Code in one place.</p>
             </div>
             <div class="feature-card">
-                <h3>
-                    <span data-en>🌐 Complete 3D & CAD Suite</span>
-                    <span data-fr>🌐 Suite 3D & CAD Complète</span>
-                </h3>
-                <p>
-                    <span data-en>Access interactive WebAR previewing, precision relief carving, and direct browser CAD tools all in one place.</span>
-                    <span data-fr>Accédez à la prévisualisation WebAR, au bas-relief de précision et aux outils CAD directement dans votre navigateur.</span>
-                </p>
+                <h3>🌐 Complete 3D &amp; CAD Suite</h3>
+                <p>Access interactive WebAR previewing, precision relief carving, and direct browser CAD tools all in one unified hub.</p>
             </div>
         </div>
 
         <div class="faq-section" style="margin-top: 52px; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 36px;">
-            <h2 style="font-size: 2rem; margin-bottom: 24px; font-weight: 800; background: linear-gradient(135deg, #00f3ff, #3b82f6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; text-align: center;">
-                <span data-en>Frequently Asked Questions</span>
-                <span data-fr>Questions Fréquentes</span>
-            </h2>
+            <h2 style="font-size: 2rem; margin-bottom: 24px; font-weight: 800; background: linear-gradient(135deg, #00f3ff, #3b82f6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; text-align: center;">Frequently Asked Questions</h2>
             <div class="faq-card" style="background: var(--surface); border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; padding: 24px; margin-bottom: 16px;">
-                <h3 style="margin: 0 0 10px 0; font-size: 1.15rem; color: white;">
-                    <span data-en>Why use Studios-Pro instead of ${comp.targetSoftware}?</span>
-                    <span data-fr>Pourquoi utiliser Studios-Pro plutôt que ${comp.targetSoftware} ?</span>
-                </h3>
-                <p style="margin: 0; color: var(--muted); font-size: 0.95rem;">
-                    <span data-en>Studios-Pro runs 100% in your web browser with zero software installation, full client-side privacy, cross-platform compatibility across Windows, Mac, iPad, and Chromebook, and instant STL, OBJ, 3MF, DXF, and G-Code exports.</span>
-                    <span data-fr>Studios-Pro s'exécute à 100 % dans votre navigateur sans aucune installation, avec confidentialité totale côté client, compatibilité Windows, Mac, iPad et Chromebook, et exportations instantanées STL, OBJ, 3MF, DXF et G-Code.</span>
-                </p>
+                <h3 style="margin: 0 0 10px 0; font-size: 1.15rem; color: white;">Why use Studios-Pro instead of ${comp.targetSoftware}?</h3>
+                <p style="margin: 0; color: var(--muted); font-size: 0.95rem;">Studios-Pro runs 100% in your web browser with zero software installation, full client-side privacy, cross-platform compatibility across Windows, Mac, iPad, and Chromebook, and instant STL, OBJ, 3MF, DXF, and G-Code exports.</p>
             </div>
             <div class="faq-card" style="background: var(--surface); border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; padding: 24px;">
-                <h3 style="margin: 0 0 10px 0; font-size: 1.15rem; color: white;">
-                    <span data-en>Is Studios-Pro free to use?</span>
-                    <span data-fr>Studios-Pro est-il gratuit ?</span>
-                </h3>
-                <p style="margin: 0; color: var(--muted); font-size: 0.95rem;">
-                    <span data-en>Yes, Studios-Pro offers free in-browser access across all 24+ creative studios with 5 free production exports included, plus an optional $10/month Premium plan for unlimited exports and commercial rights.</span>
-                    <span data-fr>Oui, Studios-Pro offre un accès gratuit dans le navigateur à nos 24+ studios créatifs avec 5 exportations offertes, ainsi qu'un forfait Premium optionnel à 10 $/mois pour des exportations illimitées et une licence commerciale.</span>
-                </p>
+                <h3 style="margin: 0 0 10px 0; font-size: 1.15rem; color: white;">Is Studios-Pro free to use?</h3>
+                <p style="margin: 0; color: var(--muted); font-size: 0.95rem;">Yes, Studios-Pro offers free in-browser access across all 24+ creative studios with 5 free production exports included, plus an optional $10/month Pro plan for unlimited exports and commercial rights.</p>
             </div>
         </div>
 
         <div class="cta-container">
-            <h2 style="color: white; margin-top: 0; font-size: 2rem;">
-                <span data-en>Ready to create with Studios-Pro?</span>
-                <span data-fr>Prêt à créer avec Studios-Pro ?</span>
-            </h2>
-            <p style="color: var(--muted); margin-bottom: 30px;">
-                <span data-en>No credit card required. Free instant access in your browser.</span>
-                <span data-fr>Aucune carte bancaire requise. Accès gratuit et immédiat dans votre navigateur.</span>
-            </p>
-            <a href="/?ref=${comp.ref}" class="cta-btn">
-                <span data-en>Launch Free Tool</span>
-                <span data-fr>Lancer l'Outil Gratuit</span>
-            </a>
+            <h2 style="color: white; margin-top: 0; font-size: 2rem;">Ready to create with Studios-Pro?</h2>
+            <p style="color: var(--muted); margin-bottom: 30px;">5 free exports included — no credit card required. Optional Unlimited Pro at $10/month.</p>
+            <a href="/?ref=${comp.ref}" class="cta-btn">Launch Free Tool</a>
         </div>
 
-        <!-- Technical Specifications & Workflow Table -->
         <section style="margin-top: 55px; background: var(--surface); border: 1px solid rgba(255,255,255,0.08); border-radius: 20px; padding: 32px; overflow-x: auto;">
-            <h2 style="font-size: 1.65rem; font-weight: 800; margin-top: 0; margin-bottom: 18px; color: #38bdf8;">
-                <span data-en>Technical Specifications &amp; Hardware Compatibility</span>
-                <span data-fr>Spécifications Techniques &amp; Compatibilité Matérielle</span>
-            </h2>
+            <h2 style="font-size: 1.65rem; font-weight: 800; margin-top: 0; margin-bottom: 18px; color: #38bdf8;">Technical Specifications &amp; Hardware Compatibility</h2>
             <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.95rem;">
                 <tbody>
                     <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
-                        <th style="padding: 12px 14px; color: var(--muted); width: 35%;"><span data-en>Tool / Module</span><span data-fr>Outil / Module</span></th>
-                        <td style="padding: 12px 14px; color: #fff; font-weight: 600;"><span data-en>${comp.h1En}</span><span data-fr>${comp.h1Fr}</span></td>
+                        <th style="padding: 12px 14px; color: var(--muted); width: 35%;">Tool / Module</th>
+                        <td style="padding: 12px 14px; color: #fff; font-weight: 600;">${comp.h1En}</td>
                     </tr>
                     <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
-                        <th style="padding: 12px 14px; color: var(--muted);"><span data-en>Core Capabilities</span><span data-fr>Fonctionnalités Clés</span></th>
-                        <td style="padding: 12px 14px; color: #e2e8f0;"><span data-en>${comp.leadEn}</span><span data-fr>${comp.leadFr}</span></td>
+                        <th style="padding: 12px 14px; color: var(--muted);">Core Capabilities</th>
+                        <td style="padding: 12px 14px; color: #e2e8f0;">${comp.leadEn}</td>
                     </tr>
                     <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
-                        <th style="padding: 12px 14px; color: var(--muted);"><span data-en>Supported Formats</span><span data-fr>Formats Supportés</span></th>
+                        <th style="padding: 12px 14px; color: var(--muted);">Supported Formats</th>
                         <td style="padding: 12px 14px; color: #38bdf8; font-weight: 600;">STL, OBJ, 3MF (Bambu AMS / OrcaSlicer), GLB / GLTF 2.0, DXF, SVG, G-Code, PNG/JPG</td>
                     </tr>
                     <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
-                        <th style="padding: 12px 14px; color: var(--muted);"><span data-en>Target Machines</span><span data-fr>Machines Compatibles</span></th>
+                        <th style="padding: 12px 14px; color: var(--muted);">Target Machines</th>
                         <td style="padding: 12px 14px; color: #e2e8f0;">Bambu Lab (X1C, P1S, A1 AMS), Prusa, Creality, Anycubic, Elegoo Resin, GRBL CNC &amp; Diode/CO2 Laser</td>
                     </tr>
                     <tr>
-                        <th style="padding: 12px 14px; color: var(--muted);"><span data-en>Execution &amp; Privacy</span><span data-fr>Exécution &amp; Confidentialité</span></th>
-                        <td style="padding: 12px 14px; color: #10b981; font-weight: 600;"><span data-en>100% Local In-Browser WebGL2 / WebAssembly (Desktop &amp; Mobile — No Cloud Upload)</span><span data-fr>100% Local dans le Navigateur WebGL2 / WebAssembly (PC &amp; Mobile — Aucun Envoi Cloud)</span></td>
+                        <th style="padding: 12px 14px; color: var(--muted);">Execution &amp; Privacy</th>
+                        <td style="padding: 12px 14px; color: #10b981; font-weight: 600;">100% Local In-Browser WebGL2 / WebAssembly (Desktop &amp; Mobile — No Cloud Upload)</td>
                     </tr>
                 </tbody>
             </table>
@@ -1913,20 +1778,17 @@ const compareTemplate = (comp) => {
 
         <!-- Internal SEO Cross-Linking Directory -->
         <nav aria-label="Studios-Pro Complete Tool Directory" style="margin-top: 50px; padding: 32px; background: rgba(15, 23, 42, 0.45); border: 1px solid rgba(255,255,255,0.07); border-radius: 20px;">
-            <h2 style="font-size: 1.4rem; font-weight: 800; color: #fff; margin-top: 0; margin-bottom: 16px;">
-                <span data-en>Explore All Free 3D, 4D, Multi-Color 3MF &amp; CNC Studios</span>
-                <span data-fr>Explorer Tous les Studios 3D, 4D, 3MF Multi-Couleurs &amp; CNC Gratuits</span>
-            </h2>
+            <h2 style="font-size: 1.4rem; font-weight: 800; color: #fff; margin-top: 0; margin-bottom: 16px;">Explore All 3D, 4D, Multi-Color 3MF &amp; CNC Studios</h2>
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 18px; font-size: 0.9rem;">
                 <div>
                     <strong style="color: #38bdf8; display: block; margin-bottom: 8px;">🔥 Flagship 3D &amp; 4D Studios</strong>
                     <ul style="list-style: none; padding: 0; margin: 0; line-height: 2;">
+                        <li><a href="/tools/filament-td-database" style="color: #38bdf8; font-weight:600; text-decoration: none;">📊 266 Filament TD Database (Free)</a></li>
                         <li><a href="/tools/photo-to-3d-4d-relief-glb-stl" style="color: var(--muted); text-decoration: none;">Photo to 3D/4D Relief &amp; GLB</a></li>
                         <li><a href="/tools/multicolor-3mf-painter" style="color: var(--muted); text-decoration: none;">Multi-Color 3MF Painter (AMS)</a></li>
                         <li><a href="/tools/3d-qr-wifi-coaster-generator" style="color: var(--muted); text-decoration: none;">3D QR Wi-Fi Coaster Maker</a></li>
                         <li><a href="/tools/filament-painting-studio-online" style="color: var(--muted); text-decoration: none;">Filament Layer-Swap Painting</a></li>
                         <li><a href="/tools/3d-portrait-bas-relief-coin-medal-maker" style="color: var(--muted); text-decoration: none;">3D Portrait Coin &amp; Medal STL</a></li>
-                        <li><a href="/tools/animated-4d-glb-hologram-creator" style="color: var(--muted); text-decoration: none;">4D Animated GLB &amp; Video Maker</a></li>
                     </ul>
                 </div>
                 <div>
@@ -1965,19 +1827,6 @@ const compareTemplate = (comp) => {
             </div>
         </nav>
     </div>
-
-    <script>
-        function setLang(l) {
-            document.body.className = 'lang-' + l;
-            localStorage.setItem('sp_lang', l);
-            document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
-            document.querySelectorAll('.lang-btn').forEach(b => {
-                if(b.innerText.toLowerCase() === l) b.classList.add('active');
-            });
-        }
-        const saved = localStorage.getItem('sp_lang') || 'en';
-        setLang(saved);
-    </script>
 </body>
 </html>`;
 };
@@ -1988,6 +1837,8 @@ const templateFrTool = (page) => {
   const urlEn = `https://studios-pro.com/${pagePath}`;
   const urlFr = `https://studios-pro.com/fr/${pagePath}`;
   const ogImg = page.ogImage || 'https://studios-pro.com/og_banner.jpg';
+  const safeTitle = trimSeo(page.titleFr, 65);
+  const safeDesc = trimSeo(page.descFr, 158);
   const esc = (s) => String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 
   return `<!DOCTYPE html>
@@ -1995,9 +1846,9 @@ const templateFrTool = (page) => {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>${page.titleFr}</title>
-    <meta name="description" content="${page.descFr}">
-    <link rel="icon" type="image/png" href="/logo_studios_pro.png">
+    <title>${safeTitle}</title>
+    <meta name="description" content="${escAttr(safeDesc)}">
+    <link rel="icon" type="image/png" href="/logo_icon_64.png">
     <link rel="canonical" href="${urlFr}" />
     <link rel="alternate" hreflang="fr" href="${urlFr}" />
     <link rel="alternate" hreflang="en" href="${urlEn}" />
@@ -2006,14 +1857,17 @@ const templateFrTool = (page) => {
     <meta property="og:locale" content="fr_FR" />
     <meta property="og:locale:alternate" content="en_US" />
     <meta property="og:url" content="${urlFr}" />
-    <meta property="og:title" content="${page.titleFr}" />
-    <meta property="og:description" content="${page.descFr}" />
+    <meta property="og:title" content="${escAttr(safeTitle)}" />
+    <meta property="og:description" content="${escAttr(safeDesc)}" />
     <meta property="og:image" content="${ogImg}" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="${page.titleFr}" />
-    <meta name="twitter:description" content="${page.descFr}" />
+    <meta name="twitter:title" content="${escAttr(safeTitle)}" />
+    <meta name="twitter:description" content="${escAttr(safeDesc)}" />
     <meta name="twitter:image" content="${ogImg}" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <script defer src="/js/sp-analytics.js"></script>
     <style>
         :root { --bg: #05070a; --surface: rgba(15, 23, 42, 0.72); --accent: #3b82f6; --text: #f8fafc; --muted: #94a3b8; }
         * { box-sizing: border-box; }
@@ -2081,7 +1935,7 @@ const templateFrTool = (page) => {
 </head>
 <body>
     <nav class="nav">
-        <a href="/fr/" class="logo"><img src="/logo_studios_pro.png" width="30" height="30" style="border-radius:6px;" alt="Logo Studios-Pro">Studios-Pro</a>
+        <a href="/fr/" class="logo"><img src="/logo_icon_64.png" width="30" height="30" style="border-radius:6px;" alt="Logo Studios-Pro">Studios-Pro</a>
         <div class="lang-switch">
             <a href="/${pagePath}" hreflang="en" class="lang-btn">EN</a>
             <a href="/fr/${pagePath}" hreflang="fr" class="lang-btn active">FR</a>
@@ -2120,6 +1974,8 @@ const templateFrCompare = (comp) => {
   const urlEn = `https://studios-pro.com/${pagePath}`;
   const urlFr = `https://studios-pro.com/fr/${pagePath}`;
   const ogImg = comp.ogImage || 'https://studios-pro.com/og_banner.jpg';
+  const safeTitle = trimSeo(comp.titleFr, 65);
+  const safeDesc = trimSeo(comp.descFr, 158);
   const esc = (s) => String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
   const rows = comp.table.map(r => `<tr><td style="padding:14px;border-bottom:1px solid rgba(255,255,255,0.06);font-weight:600;">${r.featureFr}</td><td style="padding:14px;border-bottom:1px solid rgba(255,255,255,0.06);color:#00f3ff;font-weight:700;">✓ ${r.us}</td><td style="padding:14px;border-bottom:1px solid rgba(255,255,255,0.06);color:#94a3b8;">${r.competitor}</td></tr>`).join('');
 
@@ -2128,9 +1984,9 @@ const templateFrCompare = (comp) => {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>${comp.titleFr}</title>
-    <meta name="description" content="${comp.descFr}">
-    <link rel="icon" type="image/png" href="/logo_studios_pro.png">
+    <title>${safeTitle}</title>
+    <meta name="description" content="${escAttr(safeDesc)}">
+    <link rel="icon" type="image/png" href="/logo_icon_64.png">
     <link rel="canonical" href="${urlFr}" />
     <link rel="alternate" hreflang="fr" href="${urlFr}" />
     <link rel="alternate" hreflang="en" href="${urlEn}" />
@@ -2139,12 +1995,15 @@ const templateFrCompare = (comp) => {
     <meta property="og:locale" content="fr_FR" />
     <meta property="og:locale:alternate" content="en_US" />
     <meta property="og:url" content="${urlFr}" />
-    <meta property="og:title" content="${comp.titleFr}" />
-    <meta property="og:description" content="${comp.descFr}" />
+    <meta property="og:title" content="${escAttr(safeTitle)}" />
+    <meta property="og:description" content="${escAttr(safeDesc)}" />
     <meta property="og:image" content="${ogImg}" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="${ogImg}" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <script defer src="/js/sp-analytics.js"></script>
     <style>
         :root { --bg: #05070a; --surface: rgba(15, 23, 42, 0.72); --accent: #3b82f6; --text: #f8fafc; --muted: #94a3b8; }
         * { box-sizing: border-box; }
@@ -2191,7 +2050,7 @@ const templateFrCompare = (comp) => {
 </head>
 <body>
     <nav class="nav">
-        <a href="/fr/" class="logo"><img src="/logo_studios_pro.png" width="30" height="30" style="border-radius:6px;" alt="Logo Studios-Pro">Studios-Pro</a>
+        <a href="/fr/" class="logo"><img src="/logo_icon_64.png" width="30" height="30" style="border-radius:6px;" alt="Logo Studios-Pro">Studios-Pro</a>
         <div class="lang-switch">
             <a href="/${pagePath}" hreflang="en" class="lang-btn">EN</a>
             <a href="/fr/${pagePath}" hreflang="fr" class="lang-btn active">FR</a>
@@ -2235,7 +2094,7 @@ const generateFrenchHomeHtml = () => {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Studios-Pro | Suite 3D, 4D, Colorateur 3MF &amp; CAO Gratuite en Ligne</title>
     <meta name="description" content="Suite 3D &amp; 4D gratuite dans le navigateur : bas-relief photo 3D, colorateur 3MF Bambu AMS, sous-verres QR 3D, Filament Painting, WebAR et CAO CNC/DXF.">
-    <link rel="icon" type="image/png" href="/logo_studios_pro.png">
+    <link rel="icon" type="image/png" href="/logo_icon_64.png">
     <link rel="apple-touch-icon" href="/logo_studios_pro.png">
     <link rel="canonical" href="https://studios-pro.com/fr/" />
     <link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/" />
@@ -2245,11 +2104,14 @@ const generateFrenchHomeHtml = () => {
     <meta property="og:locale" content="fr_FR" />
     <meta property="og:locale:alternate" content="en_US" />
     <meta property="og:url" content="https://studios-pro.com/fr/" />
-    <meta property="og:title" content="Studios-Pro | Suite 3D, 4D, Colorateur 3MF &amp; CAO Gratuite en Ligne" />
+    <meta property="og:title" content="Studios-Pro | Suite 3D, 3MF Painter &amp; CAO Gratuite" />
     <meta property="og:description" content="Suite 3D &amp; 4D gratuite dans le navigateur : bas-relief photo 3D, colorateur 3MF Bambu AMS, sous-verres QR 3D, Filament Painting, WebAR et CAO CNC/DXF." />
     <meta property="og:image" content="https://studios-pro.com/og_banner.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+    <script defer src="/js/sp-analytics.js"></script>
     <style>
         :root { --bg: #020617; --surface: rgba(15, 23, 42, 0.78); --accent: #38bdf8; --text: #f8fafc; --muted: #94a3b8; }
         * { box-sizing: border-box; }
@@ -2294,7 +2156,7 @@ const generateFrenchHomeHtml = () => {
 </head>
 <body>
     <nav class="nav">
-        <a href="/fr/" class="logo"><img src="/logo_studios_pro.png" width="32" height="32" style="border-radius:8px;" alt="Logo Studios-Pro">Studios-Pro</a>
+        <a href="/fr/" class="logo"><img src="/logo_icon_64.png" width="32" height="32" style="border-radius:8px;" alt="Logo Studios-Pro">Studios-Pro</a>
         <div class="nav-right">
             <a href="/fr/blog/" class="lang-btn">Tutoriels</a>
             <a href="/fr/faq" class="lang-btn">FAQ</a>
@@ -2321,6 +2183,7 @@ const generateFrenchHomeHtml = () => {
 
         <h2 class="section-title">Outils Spécialisés 3D, Impression &amp; CNC</h2>
         <div class="pill-wrap">
+            <a href="/fr/tools/base-donnees-td-filaments" class="pill-link" style="border-color:rgba(56,189,248,0.45);color:#38bdf8;font-weight:700;">📊 Base de Données TD 266 Filaments (Gratuit)</a>
             ${topToolsLinks}
         </div>
 
@@ -2342,6 +2205,429 @@ const generateFrenchHomeHtml = () => {
 </html>`;
 };
 
+// =========================================================================
+// VIRAL FREE LINK-MAGNET: 276 COMMERCIAL FILAMENT TD DATABASE (EN + FR)
+// Sourced directly from public/apps/filament-painting-studio/js/catalog-td.js
+// =========================================================================
+function parseCommercialSpools() {
+  const srcPath = path.join(__dirname, 'public/apps/filament-painting-studio/js/catalog-td.js');
+  if (!fs.existsSync(srcPath)) return [];
+  const raw = fs.readFileSync(srcPath, 'utf8');
+  const re = /\[\s*'([^']+)'\s*,\s*'([^']+)'\s*,\s*'(#[0-9a-fA-F]{6})'\s*,\s*([0-9.]+)\s*\]/g;
+  const seen = new Set();
+  const spools = [];
+  let m;
+  while ((m = re.exec(raw)) !== null) {
+    const brand = m[1].trim();
+    const name = m[2].trim();
+    const hex = m[3].toUpperCase();
+    const td = parseFloat(m[4]);
+    const key = `${brand}|${name}`;
+    if (seen.has(key) || !Number.isFinite(td)) continue;
+    seen.add(key);
+    spools.push({ brand, name, hex, td });
+  }
+  return spools;
+}
+
+function generateFilamentTdDatabasePage(spools, lang) {
+  const isFr = lang === 'fr';
+  const count = spools.length;
+  const brands = Array.from(new Set(spools.map(s => s.brand))).sort();
+  const urlEn = 'https://studios-pro.com/tools/filament-td-database';
+  const urlFr = 'https://studios-pro.com/fr/tools/base-donnees-td-filaments';
+  const pageUrl = isFr ? urlFr : urlEn;
+  const title = isFr
+    ? `Base TD ${count} Filaments 3D (HueForge & Bambu AMS) | Studios-Pro`
+    : `${count} Filament TD Database (HueForge & Bambu AMS) | Studios-Pro`;
+  const desc = isFr
+    ? `Base gratuite et filtrable de ${count} bobines (Bambu Lab, Polymaker, Sunlu, eSUN, Prusament) avec Distance de Transmission (TD mm) et codes HEX pour Filament Painting.`
+    : `Free searchable database of ${count} commercial 3D printer filaments (Bambu Lab, Polymaker, Sunlu, eSUN, Prusament) with Transmission Distance (TD mm) & HEX codes.`;
+
+  const escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const getBand = (td) => (td <= 1.5 ? 'opaque' : td <= 4.5 ? 'mid' : 'trans');
+  const getRoleLabel = (td) => {
+    if (td <= 1.5) return isFr ? 'Base opaque / Ombres' : 'Opaque Base / Shadows';
+    if (td <= 4.5) return isFr ? 'Dégradé intermédiaire' : 'Mid-Tone Optical Blend';
+    return isFr ? 'Translucide / Hautes lumières' : 'Translucent / Highlights';
+  };
+
+  const rowsHtml = spools.map((s) => {
+    const band = getBand(s.td);
+    const searchStr = escAttr(`${s.brand} ${s.name} ${s.hex}`.toLowerCase());
+    return `        <tr data-brand="${escAttr(s.brand)}" data-band="${band}" data-td="${s.td}" data-q="${searchStr}">
+          <td><span class="swatch" style="background:${s.hex};" title="${s.hex}"></span><strong>${escHtml(s.brand)}</strong></td>
+          <td>${escHtml(s.name)}</td>
+          <td><button type="button" class="hex-btn" data-hex="${s.hex}" title="${isFr ? 'Copier HEX' : 'Copy HEX'}">${s.hex}</button></td>
+          <td><span class="td-badge td-${band}">${s.td.toFixed(1)} mm</span></td>
+          <td class="role-cell">${getRoleLabel(s.td)}</td>
+        </tr>`;
+  }).join('\n');
+
+  const brandOptions = brands.map(b => `<option value="${escAttr(b)}">${escHtml(b)} (${spools.filter(s => s.brand === b).length})</option>`).join('');
+
+  return `<!DOCTYPE html>
+<html lang="${isFr ? 'fr' : 'en'}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${title}</title>
+  <meta name="description" content="${escAttr(desc)}">
+  <link rel="icon" type="image/png" href="/logo_icon_64.png">
+  <link rel="canonical" href="${pageUrl}">
+  <link rel="alternate" hreflang="en" href="${urlEn}">
+  <link rel="alternate" hreflang="fr" href="${urlFr}">
+  <link rel="alternate" hreflang="x-default" href="${urlEn}">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="${isFr ? 'fr_FR' : 'en_US'}">
+  <meta property="og:locale:alternate" content="${isFr ? 'en_US' : 'fr_FR'}">
+  <meta property="og:url" content="${pageUrl}">
+  <meta property="og:title" content="${escAttr(title)}">
+  <meta property="og:description" content="${escAttr(desc)}">
+  <meta property="og:image" content="https://studios-pro.com/og_filament_painting_studio.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="${escAttr(title)}">
+  <meta name="twitter:description" content="${escAttr(desc)}">
+  <meta name="twitter:image" content="https://studios-pro.com/og_filament_painting_studio.jpg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <script defer src="/js/sp-analytics.js"></script>
+  <script type="application/ld+json">
+  [
+    {
+      "@context": "https://schema.org",
+      "@type": "Dataset",
+      "name": "${escJson(title)}",
+      "description": "${escJson(desc)}",
+      "url": "${pageUrl}",
+      "inLanguage": "${isFr ? 'fr' : 'en'}",
+      "isAccessibleForFree": true,
+      "creator": { "@type": "Organization", "name": "Studios-Pro", "url": "https://studios-pro.com" },
+      "keywords": ["Filament Transmission Distance", "HueForge TD values", "Bambu Lab PLA TD", "Polymaker TD", "3D Filament Painting", "Kubelka-Munk optical blending"]
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "${isFr ? 'Accueil' : 'Home'}", "item": "${isFr ? 'https://studios-pro.com/fr/' : 'https://studios-pro.com/'}" },
+        { "@type": "ListItem", "position": 2, "name": "${isFr ? 'Outils' : 'Tools'}", "item": "${isFr ? 'https://studios-pro.com/fr/tools/' : 'https://studios-pro.com/tools/'}" },
+        { "@type": "ListItem", "position": 3, "name": "${isFr ? 'Base TD Filaments' : 'Filament TD Database'}", "item": "${pageUrl}" }
+      ]
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "${isFr ? 'Qu’est-ce que la Distance de Transmission (TD) d’un filament 3D ?' : 'What is Filament Transmission Distance (TD) in 3D printing?'}",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "${isFr ? 'La Distance de Transmission (TD, en millimètres) mesure l’épaisseur de filament à travers laquelle la lumière passe avant que la couleur ne devienne pleinement opaque. Un TD faible (0,4–1,5 mm) bloque la lumière rapidement ; un TD élevé (4,5–10 mm) crée des dégradés optiques doux dans HueForge et Studios-Pro Filament Painting Studio.' : 'Transmission Distance (TD, measured in millimeters) indicates how deeply light passes through a filament before it reaches full opacity. Low TD (0.4–1.5 mm) creates sharp opaque shadows; high TD (4.5–10 mm) creates smooth optical color blends in HueForge and Studios-Pro Filament Painting Studio.'}"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "${isFr ? 'Comment mesurer le TD d’une bobine qui n’est pas dans la liste ?' : 'How can I measure the TD of a custom spool not listed here?'}",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "${isFr ? 'Utilisez gratuitement notre Calibrateur Caméra TD intégré dans Studios-Pro Filament Painting Studio : photographiez une cale de calibration imprimée en 3D avec votre smartphone et obtenez la valeur TD exacte en quelques secondes.' : 'Use the built-in free Smartphone Camera TD Calibrator inside Studios-Pro Filament Painting Studio to photograph a 3D-printed step wedge and compute your exact spool TD in seconds without extra hardware.'}"
+          }
+        }
+      ]
+    }
+  ]
+  </script>
+  <style>
+    :root { --bg:#030712; --surface:#0f172a; --card:rgba(15,23,42,0.78); --accent:#38bdf8; --text:#f8fafc; --muted:#94a3b8; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font-family:'Outfit',system-ui,sans-serif; line-height:1.65; }
+    .nav { padding:14px 28px; display:flex; justify-content:space-between; align-items:center; gap:12px; border-bottom:1px solid rgba(255,255,255,0.08); background:rgba(3,7,18,0.92); backdrop-filter:blur(12px); position:sticky; top:0; z-index:100; }
+    .logo { display:flex; align-items:center; gap:10px; color:#fff; font-weight:800; font-size:1.3rem; text-decoration:none; }
+    .nav-right { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+    .lang-btn { border:1px solid rgba(255,255,255,0.22); color:var(--muted); padding:5px 11px; border-radius:7px; text-decoration:none; font-weight:700; font-size:0.84rem; }
+    .lang-btn.active { background:#fff; color:#020617; border-color:#fff; }
+    .cta-nav { background:linear-gradient(135deg,#06b6d4,#3b82f6); color:#020617; padding:7px 14px; border-radius:9px; text-decoration:none; font-weight:800; font-size:0.86rem; }
+    .wrap { max-width:1180px; margin:38px auto 72px; padding:0 18px; }
+    .hero { text-align:center; margin-bottom:32px; }
+    .pill-tag { display:inline-block; padding:5px 14px; border-radius:999px; background:rgba(56,189,248,0.14); border:1px solid rgba(56,189,248,0.35); color:#38bdf8; font-size:0.84rem; font-weight:700; margin-bottom:14px; }
+    h1 { font-size:clamp(1.9rem,4vw,2.9rem); margin:0 0 12px; line-height:1.18; background:linear-gradient(135deg,#00f3ff,#38bdf8,#a855f7); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+    .lead { color:var(--muted); max-width:780px; margin:0 auto 22px; font-size:1.08rem; }
+    .hero-ctas { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
+    .btn-primary { display:inline-block; background:linear-gradient(135deg,#00f3ff,#3b82f6,#8b5cf6); color:#020617; padding:12px 26px; border-radius:999px; font-weight:800; text-decoration:none; font-size:0.96rem; box-shadow:0 8px 26px rgba(56,189,248,0.28); }
+    .btn-secondary { display:inline-block; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.18); color:#fff; padding:12px 22px; border-radius:999px; font-weight:700; text-decoration:none; font-size:0.94rem; }
+    .controls { display:grid; grid-template-columns:2fr 1.2fr 1.2fr 1fr; gap:12px; background:var(--card); border:1px solid rgba(255,255,255,0.09); border-radius:16px; padding:16px; margin-bottom:16px; }
+    .controls input, .controls select { width:100%; padding:10px 14px; border-radius:10px; border:1px solid rgba(255,255,255,0.14); background:#020617; color:#f8fafc; font-family:inherit; font-size:0.94rem; outline:none; }
+    .controls input:focus, .controls select:focus { border-color:var(--accent); }
+    .stats-bar { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px; color:var(--muted); font-size:0.9rem; }
+    .table-wrap { overflow-x:auto; background:var(--card); border:1px solid rgba(255,255,255,0.09); border-radius:16px; }
+    table { width:100%; border-collapse:collapse; text-align:left; font-size:0.94rem; }
+    th { padding:14px 16px; background:rgba(2,6,23,0.92); color:#cbd5e1; font-size:0.84rem; text-transform:uppercase; letter-spacing:0.6px; border-bottom:1px solid rgba(255,255,255,0.1); position:sticky; top:0; }
+    td { padding:11px 16px; border-bottom:1px solid rgba(255,255,255,0.05); vertical-align:middle; }
+    tr:hover td { background:rgba(56,189,248,0.06); }
+    .swatch { display:inline-block; width:20px; height:20px; border-radius:6px; border:1px solid rgba(255,255,255,0.28); vertical-align:middle; margin-right:10px; box-shadow:0 2px 6px rgba(0,0,0,0.45); }
+    .hex-btn { background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14); color:#e2e8f0; padding:4px 9px; border-radius:7px; font-family:monospace; font-size:0.84rem; cursor:pointer; }
+    .hex-btn:hover { border-color:#38bdf8; color:#38bdf8; }
+    .td-badge { display:inline-block; padding:4px 10px; border-radius:999px; font-weight:800; font-size:0.84rem; }
+    .td-opaque { background:rgba(148,163,184,0.18); color:#e2e8f0; border:1px solid rgba(148,163,184,0.35); }
+    .td-mid { background:rgba(56,189,248,0.16); color:#38bdf8; border:1px solid rgba(56,189,248,0.38); }
+    .td-trans { background:rgba(245,158,11,0.18); color:#fbbf24; border:1px solid rgba(245,158,11,0.38); }
+    .role-cell { color:var(--muted); font-size:0.88rem; }
+    .guide-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:18px; margin-top:42px; }
+    .guide-card { background:var(--card); border:1px solid rgba(255,255,255,0.08); border-radius:16px; padding:22px; }
+    .guide-card h2 { font-size:1.15rem; margin:0 0 8px; color:#38bdf8; }
+    .guide-card p { margin:0; color:var(--muted); font-size:0.93rem; }
+    .footer-links { margin-top:44px; padding-top:22px; border-top:1px solid rgba(255,255,255,0.08); display:flex; flex-wrap:wrap; gap:10px; justify-content:center; }
+    .footer-links a { color:#38bdf8; text-decoration:none; padding:7px 14px; border-radius:8px; background:rgba(56,189,248,0.08); font-size:0.9rem; }
+    @media (max-width:860px) { .controls { grid-template-columns:1fr 1fr; } }
+    @media (max-width:560px) { .controls { grid-template-columns:1fr; } .nav { padding:12px 14px; } }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <a href="${isFr ? '/fr/' : '/'}" class="logo">
+      <img src="/logo_icon_64.png" width="30" height="30" style="border-radius:6px;" alt="Studios-Pro Logo">
+      Studios-Pro
+    </a>
+    <div class="nav-right">
+      <a href="/tools/filament-td-database" hreflang="en" class="lang-btn ${isFr ? '' : 'active'}">EN</a>
+      <a href="/fr/tools/base-donnees-td-filaments" hreflang="fr" class="lang-btn ${isFr ? 'active' : ''}">FR</a>
+      <a href="/?ref=filament-painting-studio" class="cta-nav" ${isFr ? 'onclick="try{localStorage.setItem(\'sp_lang\',\'fr\');}catch(_){}"' : ''}>${isFr ? 'Ouvrir Filament Studio' : 'Open Filament Studio'}</a>
+    </div>
+  </nav>
+
+  <main class="wrap">
+    <header class="hero">
+      <span class="pill-tag">${isFr ? `100 % Gratuit • ${count} Bobines Calibrées • HueForge & Bambu AMS` : `100% Free Reference • ${count} Verified Spools • HueForge & Bambu AMS`}</span>
+      <h1>${isFr ? `Base de Données TD de ${count} Filaments 3D` : `${count} Commercial 3D Filament TD Database`}</h1>
+      <p class="lead">${desc}</p>
+      <div class="hero-ctas">
+        <a href="/?ref=filament-painting-studio" class="btn-primary" ${isFr ? 'onclick="try{localStorage.setItem(\'sp_lang\',\'fr\');}catch(_){}"' : ''}>🎨 ${isFr ? 'Peindre avec ces Filaments (Gratuit)' : 'Paint with These Spools (Free HueForge Alt)'}</a>
+        <a href="/?ref=painter" class="btn-secondary" ${isFr ? 'onclick="try{localStorage.setItem(\'sp_lang\',\'fr\');}catch(_){}"' : ''}>🖌️ ${isFr ? 'Colorateur 3MF Bambu AMS' : 'Multi-Color 3MF Painter'}</a>
+      </div>
+    </header>
+
+    <section class="controls" aria-label="${isFr ? 'Filtres filaments' : 'Filter filaments'}">
+      <input type="search" id="td-search" placeholder="${isFr ? 'Rechercher une marque, couleur ou code HEX (ex: Bambu Jade White, Matte, #00AE42)...' : 'Search brand, color name, or HEX (e.g. Bambu Jade White, PolyTerra, #00AE42)...'}">
+      <select id="td-brand" aria-label="${isFr ? 'Marque' : 'Brand'}">
+        <option value="all">${isFr ? `Toutes les marques (${brands.length})` : `All Brands (${brands.length})`}</option>
+        ${brandOptions}
+      </select>
+      <select id="td-band" aria-label="${isFr ? 'Classe optique TD' : 'TD optical class'}">
+        <option value="all">${isFr ? 'Toutes les opacités TD' : 'All TD Opacity Bands'}</option>
+        <option value="opaque">${isFr ? 'Opaque / Ombres (≤ 1.5 mm)' : 'Opaque / Shadows (≤ 1.5 mm)'}</option>
+        <option value="mid">${isFr ? 'Dégradé Moyen (1.5 – 4.5 mm)' : 'Mid-Blend (1.5 – 4.5 mm)'}</option>
+        <option value="trans">${isFr ? 'Translucide / Clair (> 4.5 mm)' : 'Translucent / Highlights (> 4.5 mm)'}</option>
+      </select>
+      <select id="td-sort" aria-label="${isFr ? 'Trier par' : 'Sort by'}">
+        <option value="default">${isFr ? 'Tri : Par marque' : 'Sort: By Brand'}</option>
+        <option value="td-asc">${isFr ? 'TD : Plus opaque → Clair' : 'TD: Low → High (Opaque first)'}</option>
+        <option value="td-desc">${isFr ? 'TD : Plus translucide → Opaque' : 'TD: High → Low (Translucent first)'}</option>
+      </select>
+    </section>
+
+    <div class="stats-bar">
+      <span id="td-count-label">${isFr ? `Affichage de ${count} sur ${count} bobines` : `Showing ${count} of ${count} commercial spools`}</span>
+      <span id="td-copy-toast" style="color:#38bdf8;font-weight:700;"></span>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>${isFr ? 'Marque' : 'Brand'}</th>
+            <th>${isFr ? 'Filament / Couleur' : 'Filament / Color Name'}</th>
+            <th>HEX</th>
+            <th>TD (mm)</th>
+            <th>${isFr ? 'Rôle Optique (Couches 0.08 mm)' : 'Optical Blending Role (0.08 mm Layers)'}</th>
+          </tr>
+        </thead>
+        <tbody id="td-tbody">
+${rowsHtml}
+        </tbody>
+      </table>
+    </div>
+
+    <section class="guide-grid">
+      <article class="guide-card">
+        <h2>1. ${isFr ? 'Ombres Nettes (TD ≤ 1.5 mm)' : 'Crisp Shadows (TD ≤ 1.5 mm)'}</h2>
+        <p>${isFr ? 'Les filaments noirs, charbon et mat à faible TD bloquent la lumière dès 2 à 4 couches. Utilisez-les toujours comme couche de base (0,00 – 0,60 mm) pour un contraste maximal.' : 'Low-TD blacks, charcoals, and matte darks block light within 2–4 layers. Always place them at the base (0.00–0.60 mm) for razor-sharp contrast.'}</p>
+      </article>
+      <article class="guide-card">
+        <h2>2. ${isFr ? 'Transitions Douces (TD 1.5 – 4.5 mm)' : 'Smooth Gradients (TD 1.5 – 4.5 mm)'}</h2>
+        <p>${isFr ? 'Les PLA standards et soie laissent transparaître la couche inférieure sur 4 à 10 couches (0,08 mm), créant automatiquement des teintes intermédiaires grâce à l’optique Kubelka-Munk.' : 'Standard and silk PLAs let lower colors bleed through across 4–10 thin layers (0.08 mm), creating natural intermediate shades via Kubelka-Munk optics.'}</p>
+      </article>
+      <article class="guide-card">
+        <h2>3. ${isFr ? 'Calibrez Vos Bobines par Caméra' : 'Measure Your Own Spools by Camera'}</h2>
+        <p>${isFr ? 'Vous avez un filament absent de cette liste ? Ouvrez notre Calibrateur Caméra TD gratuit dans Filament Painting Studio pour mesurer son TD exact avec votre téléphone.' : 'Own a spool not listed above? Open the free Smartphone Camera TD Calibrator inside Studios-Pro Filament Painting Studio to measure its exact TD in seconds.'}</p>
+      </article>
+    </section>
+
+    <nav class="footer-links" aria-label="${isFr ? 'Navigation' : 'Related links'}">
+      <a href="${isFr ? '/fr/' : '/'}">${isFr ? 'Accueil Studios-Pro' : 'Studios-Pro Home'}</a>
+      <a href="${isFr ? '/fr/tools/' : '/tools/'}">${isFr ? 'Tous les Outils 3D' : 'All 3D & CNC Tools'}</a>
+      <a href="${isFr ? '/fr/compare/free-alternative-to-hueforge' : '/compare/free-alternative-to-hueforge'}">${isFr ? 'Comparatif HueForge vs Studios-Pro' : 'HueForge vs Studios-Pro'}</a>
+      <a href="${isFr ? '/fr/blog/filament-painting-studio' : '/blog/filament-painting-studio'}">${isFr ? 'Guide Filament Painting' : 'Filament Painting Guide'}</a>
+      <a href="${isFr ? urlEn : urlFr}" hreflang="${isFr ? 'en' : 'fr'}">${isFr ? 'English TD Database' : 'Base TD en Français'}</a>
+    </nav>
+  </main>
+
+  <script>
+  (function () {
+    var searchEl = document.getElementById('td-search');
+    var brandEl = document.getElementById('td-brand');
+    var bandEl = document.getElementById('td-band');
+    var sortEl = document.getElementById('td-sort');
+    var tbody = document.getElementById('td-tbody');
+    var countEl = document.getElementById('td-count-label');
+    var toastEl = document.getElementById('td-copy-toast');
+    var rows = Array.prototype.slice.call(tbody.querySelectorAll('tr'));
+    var total = rows.length;
+    var isFr = ${isFr ? 'true' : 'false'};
+
+    function updateTable() {
+      var q = (searchEl.value || '').trim().toLowerCase();
+      var brand = brandEl.value;
+      var band = bandEl.value;
+      var sort = sortEl.value;
+
+      var sorted = rows.slice();
+      if (sort === 'td-asc') sorted.sort(function (a, b) { return parseFloat(a.dataset.td) - parseFloat(b.dataset.td); });
+      else if (sort === 'td-desc') sorted.sort(function (a, b) { return parseFloat(b.dataset.td) - parseFloat(a.dataset.td); });
+
+      var visible = 0;
+      var frag = document.createDocumentFragment();
+      for (var i = 0; i < sorted.length; i++) {
+        var tr = sorted[i];
+        var ok = (brand === 'all' || tr.dataset.brand === brand) &&
+                 (band === 'all' || tr.dataset.band === band) &&
+                 (!q || tr.dataset.q.indexOf(q) !== -1);
+        tr.style.display = ok ? '' : 'none';
+        if (ok) visible++;
+        frag.appendChild(tr);
+      }
+      tbody.appendChild(frag);
+      countEl.textContent = isFr
+        ? ('Affichage de ' + visible + ' sur ' + total + ' bobines')
+        : ('Showing ' + visible + ' of ' + total + ' commercial spools');
+    }
+
+    searchEl.addEventListener('input', updateTable);
+    brandEl.addEventListener('change', updateTable);
+    bandEl.addEventListener('change', updateTable);
+    sortEl.addEventListener('change', updateTable);
+
+    var toastTimer = null;
+    tbody.addEventListener('click', function (e) {
+      var btn = e.target.closest && e.target.closest('.hex-btn');
+      if (!btn) return;
+      var hex = btn.dataset.hex;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(hex).catch(function () {});
+      } else {
+        try {
+          var ta = document.createElement('textarea');
+          ta.value = hex; ta.style.position = 'fixed'; ta.style.opacity = '0';
+          document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+        } catch (_) {}
+      }
+      toastEl.textContent = (isFr ? 'Copié : ' : 'Copied: ') + hex;
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () { toastEl.textContent = ''; toastTimer = null; }, 2200);
+    });
+  })();
+  </script>
+</body>
+</html>`;
+}
+
+function generateHubIndexPage(kind, lang, spoolCount) {
+  const isFr = lang === 'fr';
+  const isTools = kind === 'tools';
+  const pathEn = isTools ? '/tools/' : '/compare/';
+  const pathFr = isTools ? '/fr/tools/' : '/fr/compare/';
+  const pageUrl = 'https://studios-pro.com' + (isFr ? pathFr : pathEn);
+  const title = isTools
+    ? (isFr ? 'Tous les Outils 3D, 3MF & CNC en Ligne | Studios-Pro' : 'All Online 3D, 3MF & CNC Tools | Studios-Pro')
+    : (isFr ? 'Comparatifs Logiciels 3D & CAO Gratuits | Studios-Pro' : 'Free 3D & CAD Software Alternatives | Studios-Pro');
+  const desc = isTools
+    ? (isFr ? `Explorez tous nos outils 3D gratuits dans le navigateur : Base TD ${spoolCount} filaments, Filament Painting, Colorateur 3MF Bambu AMS, sous-verres QR, reliefs CNC et découpe laser.` : `Browse all browser-based 3D & CNC tools: ${spoolCount} Filament TD Database, HueForge alternative, Bambu AMS 3MF Painter, QR coasters, lithophanes, and laser DXF generators.`)
+    : (isFr ? 'Comparez Studios-Pro face à HueForge, Bambu Studio, SculptOK, Meshmixer, Vectric Aspire, Tinkercad et LightBurn. 100 % web, sans installation.' : 'Compare Studios-Pro against HueForge, Bambu Studio, SculptOK, Meshmixer, Vectric Aspire, Tinkercad, LightBurn, Sketchfab, and Blender.');
+
+  const featuredTd = isTools ? `
+      <a href="${isFr ? '/fr/tools/base-donnees-td-filaments' : '/tools/filament-td-database'}" class="card featured">
+        <span class="tag">${isFr ? 'BASE GRATUITE' : 'FREE DATABASE'}</span>
+        <h2>${isFr ? `Base TD ${spoolCount} Filaments 3D` : `${spoolCount} Filament TD Database`}</h2>
+        <p>${isFr ? 'Recherchez les valeurs de Transmission Distance (TD mm) et codes HEX pour Bambu Lab, Polymaker, Sunlu, eSUN et Prusament.' : 'Search Transmission Distance (TD mm) and HEX codes for Bambu Lab, Polymaker, Sunlu, eSUN, and Prusament spools.'}</p>
+      </a>` : '';
+
+  const cards = (isTools ? nicheTools : comparisons).map(item => `
+      <a href="${isFr ? `/fr/${kind}/${item.id}` : `/${kind}/${item.id}`}" class="card">
+        <h2>${isFr ? item.h1Fr : item.h1En}</h2>
+        <p>${trimSeo(isFr ? item.descFr : item.descEn, 145)}</p>
+      </a>`).join('');
+
+  return `<!DOCTYPE html>
+<html lang="${isFr ? 'fr' : 'en'}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${title}</title>
+  <meta name="description" content="${escAttr(desc)}">
+  <link rel="icon" type="image/png" href="/logo_icon_64.png">
+  <link rel="canonical" href="${pageUrl}">
+  <link rel="alternate" hreflang="en" href="https://studios-pro.com${pathEn}">
+  <link rel="alternate" hreflang="fr" href="https://studios-pro.com${pathFr}">
+  <link rel="alternate" hreflang="x-default" href="https://studios-pro.com${pathEn}">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="${pageUrl}">
+  <meta property="og:title" content="${escAttr(title)}">
+  <meta property="og:description" content="${escAttr(desc)}">
+  <meta property="og:image" content="https://studios-pro.com/og_banner.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+  <script defer src="/js/sp-analytics.js"></script>
+  <style>
+    :root { --bg:#030712; --card:rgba(15,23,42,0.8); --accent:#38bdf8; --text:#f8fafc; --muted:#94a3b8; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font-family:'Outfit',system-ui,sans-serif; line-height:1.65; }
+    .nav { padding:14px 28px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.08); background:rgba(3,7,18,0.92); backdrop-filter:blur(12px); position:sticky; top:0; z-index:100; }
+    .logo { display:flex; align-items:center; gap:10px; color:#fff; font-weight:800; font-size:1.3rem; text-decoration:none; }
+    .nav-right { display:flex; gap:8px; align-items:center; }
+    .lang-btn { border:1px solid rgba(255,255,255,0.22); color:var(--muted); padding:5px 11px; border-radius:7px; text-decoration:none; font-weight:700; font-size:0.84rem; }
+    .lang-btn.active { background:#fff; color:#020617; border-color:#fff; }
+    .wrap { max-width:1120px; margin:44px auto 72px; padding:0 18px; }
+    h1 { font-size:clamp(1.9rem,4vw,2.8rem); margin:0 0 12px; background:linear-gradient(135deg,#00f3ff,#3b82f6,#a855f7); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+    .lead { color:var(--muted); font-size:1.08rem; max-width:760px; margin:0 0 34px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(290px,1fr)); gap:18px; }
+    .card { display:block; text-decoration:none; color:inherit; background:var(--card); border:1px solid rgba(255,255,255,0.08); border-radius:16px; padding:22px; transition:0.2s; }
+    .card:hover { border-color:var(--accent); transform:translateY(-3px); }
+    .card.featured { border-color:rgba(56,189,248,0.5); background:linear-gradient(135deg,rgba(6,182,212,0.12),rgba(59,130,246,0.12)); }
+    .tag { display:inline-block; padding:3px 10px; border-radius:999px; background:rgba(56,189,248,0.2); color:#38bdf8; font-size:0.75rem; font-weight:800; margin-bottom:8px; }
+    .card h2 { margin:0 0 8px; font-size:1.15rem; color:#fff; line-height:1.35; }
+    .card p { margin:0; color:var(--muted); font-size:0.92rem; }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <a href="${isFr ? '/fr/' : '/'}" class="logo"><img src="/logo_icon_64.png" width="30" height="30" style="border-radius:6px;" alt="Studios-Pro">Studios-Pro</a>
+    <div class="nav-right">
+      <a href="${pathEn}" hreflang="en" class="lang-btn ${isFr ? '' : 'active'}">EN</a>
+      <a href="${pathFr}" hreflang="fr" class="lang-btn ${isFr ? 'active' : ''}">FR</a>
+    </div>
+  </nav>
+  <main class="wrap">
+    <h1>${isTools ? (isFr ? 'Tous les Outils 3D, 3MF & CNC en Ligne' : 'All Online 3D, 3MF & CNC Tools') : (isFr ? 'Alternatives Gratuites aux Logiciels 3D & CAO' : 'Free Online 3D & CAD Software Alternatives')}</h1>
+    <p class="lead">${desc}</p>
+    <div class="grid">${featuredTd}${cards}</div>
+  </main>
+</body>
+</html>`;
+}
+
 // Setup directories
 const viewerDir = path.join(__dirname, 'public/viewer');
 const convertDir = path.join(__dirname, 'public/convert');
@@ -2357,35 +2643,44 @@ const frCompareDir = path.join(__dirname, 'public/fr/compare');
   if (!fs.existsSync(d)) fs.mkdirSync(d, { recursive: true });
 });
 
-// Generate EN + FR programmatic files with explicit section prefixes (fixes /ar-viewer/* canonical bug!)
+// Generate EN + FR programmatic files (using mtime-preserving writeIfChanged!)
 viewers.forEach(page => {
-  fs.writeFileSync(path.join(viewerDir, `${page.id}.html`), template(page, 'viewer', false), 'utf8');
+  writeIfChanged(path.join(viewerDir, `${page.id}.html`), template(page, 'viewer', false));
 });
 
 converters.forEach(page => {
-  fs.writeFileSync(path.join(convertDir, `${page.id}.html`), template(page, 'convert', false), 'utf8');
+  writeIfChanged(path.join(convertDir, `${page.id}.html`), template(page, 'convert', false));
 });
 
 nicheTools.forEach(page => {
-  fs.writeFileSync(path.join(toolsDir, `${page.id}.html`), template(page, 'tools', true), 'utf8');
-  fs.writeFileSync(path.join(frToolsDir, `${page.id}.html`), templateFrTool(page), 'utf8');
+  writeIfChanged(path.join(toolsDir, `${page.id}.html`), template(page, 'tools', true));
+  writeIfChanged(path.join(frToolsDir, `${page.id}.html`), templateFrTool(page));
 });
 
 comparisons.forEach(comp => {
-  fs.writeFileSync(path.join(compareDir, `${comp.id}.html`), compareTemplate(comp), 'utf8');
-  fs.writeFileSync(path.join(frCompareDir, `${comp.id}.html`), templateFrCompare(comp), 'utf8');
+  writeIfChanged(path.join(compareDir, `${comp.id}.html`), compareTemplate(comp));
+  writeIfChanged(path.join(frCompareDir, `${comp.id}.html`), templateFrCompare(comp));
 });
 
 arViewers.forEach(page => {
-  fs.writeFileSync(path.join(arViewerDir, `${page.id}.html`), template(page, 'ar-viewer', false), 'utf8');
+  writeIfChanged(path.join(arViewerDir, `${page.id}.html`), template(page, 'ar-viewer', false));
 });
 
 cardPages.forEach(page => {
-  fs.writeFileSync(path.join(cardsDir, `${page.id}.html`), template(page, 'cards', false), 'utf8');
+  writeIfChanged(path.join(cardsDir, `${page.id}.html`), template(page, 'cards', false));
 });
 
-fs.writeFileSync(path.join(frRootDir, 'index.html'), generateFrenchHomeHtml(), 'utf8');
-console.log(`Generated EN programmatic pages + FR /fr/ index, ${nicheTools.length} /fr/tools/, ${comparisons.length} /fr/compare/ pages`);
+// Generate 276 Commercial Filament TD Database (EN + FR) + 4 Hub Index pages
+const commercialSpools = parseCommercialSpools();
+writeIfChanged(path.join(toolsDir, 'filament-td-database.html'), generateFilamentTdDatabasePage(commercialSpools, 'en'));
+writeIfChanged(path.join(frToolsDir, 'base-donnees-td-filaments.html'), generateFilamentTdDatabasePage(commercialSpools, 'fr'));
+writeIfChanged(path.join(toolsDir, 'index.html'), generateHubIndexPage('tools', 'en', commercialSpools.length));
+writeIfChanged(path.join(compareDir, 'index.html'), generateHubIndexPage('compare', 'en', commercialSpools.length));
+writeIfChanged(path.join(frToolsDir, 'index.html'), generateHubIndexPage('tools', 'fr', commercialSpools.length));
+writeIfChanged(path.join(frCompareDir, 'index.html'), generateHubIndexPage('compare', 'fr', commercialSpools.length));
+
+writeIfChanged(path.join(frRootDir, 'index.html'), generateFrenchHomeHtml());
+console.log(`Generated EN/FR programmatic pages + 4 hub indexes + ${commercialSpools.length}-spool Filament TD Database (EN & FR)`);
 
 // Helper: real file mtime YYYY-MM-DD (avoid stamping every unchanged URL with today's date)
 const fallbackDate = new Date().toISOString().split('T')[0];
@@ -2418,6 +2713,12 @@ let entries = '';
 // Core EN & FR hubs
 entries += makeUrlEntry('https://studios-pro.com/', fileLastMod('index.html'), 'weekly', '1.0', { en: 'https://studios-pro.com/', fr: 'https://studios-pro.com/fr/' });
 entries += makeUrlEntry('https://studios-pro.com/fr/', fileLastMod('public/fr/index.html'), 'weekly', '0.95', { en: 'https://studios-pro.com/', fr: 'https://studios-pro.com/fr/' });
+entries += makeUrlEntry('https://studios-pro.com/tools/', fileLastMod('public/tools/index.html'), 'weekly', '0.9', { en: 'https://studios-pro.com/tools/', fr: 'https://studios-pro.com/fr/tools/' });
+entries += makeUrlEntry('https://studios-pro.com/fr/tools/', fileLastMod('public/fr/tools/index.html'), 'weekly', '0.85', { en: 'https://studios-pro.com/tools/', fr: 'https://studios-pro.com/fr/tools/' });
+entries += makeUrlEntry('https://studios-pro.com/compare/', fileLastMod('public/compare/index.html'), 'monthly', '0.85', { en: 'https://studios-pro.com/compare/', fr: 'https://studios-pro.com/fr/compare/' });
+entries += makeUrlEntry('https://studios-pro.com/fr/compare/', fileLastMod('public/fr/compare/index.html'), 'monthly', '0.8', { en: 'https://studios-pro.com/compare/', fr: 'https://studios-pro.com/fr/compare/' });
+entries += makeUrlEntry('https://studios-pro.com/tools/filament-td-database', fileLastMod('public/tools/filament-td-database.html'), 'weekly', '0.95', { en: 'https://studios-pro.com/tools/filament-td-database', fr: 'https://studios-pro.com/fr/tools/base-donnees-td-filaments' });
+entries += makeUrlEntry('https://studios-pro.com/fr/tools/base-donnees-td-filaments', fileLastMod('public/fr/tools/base-donnees-td-filaments.html'), 'weekly', '0.9', { en: 'https://studios-pro.com/tools/filament-td-database', fr: 'https://studios-pro.com/fr/tools/base-donnees-td-filaments' });
 entries += makeUrlEntry('https://studios-pro.com/blog/', fileLastMod('public/blog/index.html'), 'weekly', '0.9', { en: 'https://studios-pro.com/blog/', fr: 'https://studios-pro.com/fr/blog/' });
 entries += makeUrlEntry('https://studios-pro.com/fr/blog/', fileLastMod('public/fr/blog/index.html'), 'weekly', '0.85', { en: 'https://studios-pro.com/blog/', fr: 'https://studios-pro.com/fr/blog/' });
 entries += makeUrlEntry('https://studios-pro.com/faq.html', fileLastMod('public/faq.html'), 'monthly', '0.8', { en: 'https://studios-pro.com/faq.html', fr: 'https://studios-pro.com/fr/faq' });
@@ -2507,5 +2808,5 @@ const newSitemap = `<?xml version="1.0" encoding="UTF-8"?>
 ${entries}</urlset>
 `;
 
-fs.writeFileSync(path.join(__dirname, 'public/sitemap.xml'), newSitemap, 'utf8');
-console.log('Regenerated public/sitemap.xml with xhtml:hreflang alternates & real lastmod dates');
+writeIfChanged(path.join(__dirname, 'public/sitemap.xml'), newSitemap);
+console.log('Regenerated public/sitemap.xml with xhtml:hreflang alternates, hub indexes, TD DB & real lastmod dates');

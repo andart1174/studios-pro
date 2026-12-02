@@ -111,8 +111,21 @@ html,
   line-height: 1.4;
 }
 
-@media (max-width: 500px) {
+@media (max-width: 640px) {
+  .modal-overlay {
+    align-items: flex-start;
+    padding: 14px;
+  }
+  .pricing-modal {
+    padding: 22px 18px !important;
+    border-radius: 22px !important;
+    gap: 14px !important;
+  }
   .pricing-grid {
     grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .pricing-card.featured {
+    order: -1;
   }
 }

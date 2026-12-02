@@ -1934,13 +1934,23 @@ async function runCinematicSnapshot() {
 
         const card = document.createElement('div');
         card.className = 'cinematic-card';
-        card.innerHTML = `<img src="${url}" alt="${ang.label}"><div class="card-label">${figName} — ${ang.label}</div><button class="dl-btn" title="Download">⬇</button>`;
-        card.querySelector('.dl-btn').addEventListener('click', () => {
+        const img = document.createElement('img');
+        img.src = url;
+        img.alt = String(ang.label || '');
+        const lbl = document.createElement('div');
+        lbl.className = 'card-label';
+        lbl.textContent = `${figName} — ${ang.label}`;
+        const dlBtn = document.createElement('button');
+        dlBtn.className = 'dl-btn';
+        dlBtn.title = 'Download';
+        dlBtn.textContent = '⬇';
+        dlBtn.addEventListener('click', () => {
             const a = document.createElement('a');
             a.href = url; a.download = `${getExportBaseName()}-${ang.label.replace(/\s+/g, '-')}.png`;
             a.dataset.bypassed = 'true';
             a.click();
         });
+        card.append(img, lbl, dlBtn);
         grid.appendChild(card);
     }
 

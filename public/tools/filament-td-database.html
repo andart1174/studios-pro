@@ -1,0 +1,2135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>266 Filament TD Database (HueForge & Bambu AMS) | Studios-Pro</title>
+  <meta name="description" content="Free searchable database of 266 commercial 3D printer filaments (Bambu Lab, Polymaker, Sunlu, eSUN, Prusament) with Transmission Distance (TD mm) &amp; HEX codes.">
+  <link rel="icon" type="image/png" href="/logo_icon_64.png">
+  <link rel="canonical" href="https://studios-pro.com/tools/filament-td-database">
+  <link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/filament-td-database">
+  <link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/base-donnees-td-filaments">
+  <link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/filament-td-database">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="fr_FR">
+  <meta property="og:url" content="https://studios-pro.com/tools/filament-td-database">
+  <meta property="og:title" content="266 Filament TD Database (HueForge &amp; Bambu AMS) | Studios-Pro">
+  <meta property="og:description" content="Free searchable database of 266 commercial 3D printer filaments (Bambu Lab, Polymaker, Sunlu, eSUN, Prusament) with Transmission Distance (TD mm) &amp; HEX codes.">
+  <meta property="og:image" content="https://studios-pro.com/og_filament_painting_studio.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="266 Filament TD Database (HueForge &amp; Bambu AMS) | Studios-Pro">
+  <meta name="twitter:description" content="Free searchable database of 266 commercial 3D printer filaments (Bambu Lab, Polymaker, Sunlu, eSUN, Prusament) with Transmission Distance (TD mm) &amp; HEX codes.">
+  <meta name="twitter:image" content="https://studios-pro.com/og_filament_painting_studio.jpg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <script defer src="/js/sp-analytics.js"></script>
+  <script type="application/ld+json">
+  [
+    {
+      "@context": "https://schema.org",
+      "@type": "Dataset",
+      "name": "266 Filament TD Database (HueForge & Bambu AMS) | Studios-Pro",
+      "description": "Free searchable database of 266 commercial 3D printer filaments (Bambu Lab, Polymaker, Sunlu, eSUN, Prusament) with Transmission Distance (TD mm) & HEX codes.",
+      "url": "https://studios-pro.com/tools/filament-td-database",
+      "inLanguage": "en",
+      "isAccessibleForFree": true,
+      "creator": { "@type": "Organization", "name": "Studios-Pro", "url": "https://studios-pro.com" },
+      "keywords": ["Filament Transmission Distance", "HueForge TD values", "Bambu Lab PLA TD", "Polymaker TD", "3D Filament Painting", "Kubelka-Munk optical blending"]
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://studios-pro.com/" },
+        { "@type": "ListItem", "position": 2, "name": "Tools", "item": "https://studios-pro.com/tools/" },
+        { "@type": "ListItem", "position": 3, "name": "Filament TD Database", "item": "https://studios-pro.com/tools/filament-td-database" }
+      ]
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "What is Filament Transmission Distance (TD) in 3D printing?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Transmission Distance (TD, measured in millimeters) indicates how deeply light passes through a filament before it reaches full opacity. Low TD (0.4–1.5 mm) creates sharp opaque shadows; high TD (4.5–10 mm) creates smooth optical color blends in HueForge and Studios-Pro Filament Painting Studio."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How can I measure the TD of a custom spool not listed here?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Use the built-in free Smartphone Camera TD Calibrator inside Studios-Pro Filament Painting Studio to photograph a 3D-printed step wedge and compute your exact spool TD in seconds without extra hardware."
+          }
+        }
+      ]
+    }
+  ]
+  </script>
+  <style>
+    :root { --bg:#030712; --surface:#0f172a; --card:rgba(15,23,42,0.78); --accent:#38bdf8; --text:#f8fafc; --muted:#94a3b8; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font-family:'Outfit',system-ui,sans-serif; line-height:1.65; }
+    .nav { padding:14px 28px; display:flex; justify-content:space-between; align-items:center; gap:12px; border-bottom:1px solid rgba(255,255,255,0.08); background:rgba(3,7,18,0.92); backdrop-filter:blur(12px); position:sticky; top:0; z-index:100; }
+    .logo { display:flex; align-items:center; gap:10px; color:#fff; font-weight:800; font-size:1.3rem; text-decoration:none; }
+    .nav-right { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+    .lang-btn { border:1px solid rgba(255,255,255,0.22); color:var(--muted); padding:5px 11px; border-radius:7px; text-decoration:none; font-weight:700; font-size:0.84rem; }
+    .lang-btn.active { background:#fff; color:#020617; border-color:#fff; }
+    .cta-nav { background:linear-gradient(135deg,#06b6d4,#3b82f6); color:#020617; padding:7px 14px; border-radius:9px; text-decoration:none; font-weight:800; font-size:0.86rem; }
+    .wrap { max-width:1180px; margin:38px auto 72px; padding:0 18px; }
+    .hero { text-align:center; margin-bottom:32px; }
+    .pill-tag { display:inline-block; padding:5px 14px; border-radius:999px; background:rgba(56,189,248,0.14); border:1px solid rgba(56,189,248,0.35); color:#38bdf8; font-size:0.84rem; font-weight:700; margin-bottom:14px; }
+    h1 { font-size:clamp(1.9rem,4vw,2.9rem); margin:0 0 12px; line-height:1.18; background:linear-gradient(135deg,#00f3ff,#38bdf8,#a855f7); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+    .lead { color:var(--muted); max-width:780px; margin:0 auto 22px; font-size:1.08rem; }
+    .hero-ctas { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
+    .btn-primary { display:inline-block; background:linear-gradient(135deg,#00f3ff,#3b82f6,#8b5cf6); color:#020617; padding:12px 26px; border-radius:999px; font-weight:800; text-decoration:none; font-size:0.96rem; box-shadow:0 8px 26px rgba(56,189,248,0.28); }
+    .btn-secondary { display:inline-block; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.18); color:#fff; padding:12px 22px; border-radius:999px; font-weight:700; text-decoration:none; font-size:0.94rem; }
+    .controls { display:grid; grid-template-columns:2fr 1.2fr 1.2fr 1fr; gap:12px; background:var(--card); border:1px solid rgba(255,255,255,0.09); border-radius:16px; padding:16px; margin-bottom:16px; }
+    .controls input, .controls select { width:100%; padding:10px 14px; border-radius:10px; border:1px solid rgba(255,255,255,0.14); background:#020617; color:#f8fafc; font-family:inherit; font-size:0.94rem; outline:none; }
+    .controls input:focus, .controls select:focus { border-color:var(--accent); }
+    .stats-bar { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px; color:var(--muted); font-size:0.9rem; }
+    .table-wrap { overflow-x:auto; background:var(--card); border:1px solid rgba(255,255,255,0.09); border-radius:16px; }
+    table { width:100%; border-collapse:collapse; text-align:left; font-size:0.94rem; }
+    th { padding:14px 16px; background:rgba(2,6,23,0.92); color:#cbd5e1; font-size:0.84rem; text-transform:uppercase; letter-spacing:0.6px; border-bottom:1px solid rgba(255,255,255,0.1); position:sticky; top:0; }
+    td { padding:11px 16px; border-bottom:1px solid rgba(255,255,255,0.05); vertical-align:middle; }
+    tr:hover td { background:rgba(56,189,248,0.06); }
+    .swatch { display:inline-block; width:20px; height:20px; border-radius:6px; border:1px solid rgba(255,255,255,0.28); vertical-align:middle; margin-right:10px; box-shadow:0 2px 6px rgba(0,0,0,0.45); }
+    .hex-btn { background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14); color:#e2e8f0; padding:4px 9px; border-radius:7px; font-family:monospace; font-size:0.84rem; cursor:pointer; }
+    .hex-btn:hover { border-color:#38bdf8; color:#38bdf8; }
+    .td-badge { display:inline-block; padding:4px 10px; border-radius:999px; font-weight:800; font-size:0.84rem; }
+    .td-opaque { background:rgba(148,163,184,0.18); color:#e2e8f0; border:1px solid rgba(148,163,184,0.35); }
+    .td-mid { background:rgba(56,189,248,0.16); color:#38bdf8; border:1px solid rgba(56,189,248,0.38); }
+    .td-trans { background:rgba(245,158,11,0.18); color:#fbbf24; border:1px solid rgba(245,158,11,0.38); }
+    .role-cell { color:var(--muted); font-size:0.88rem; }
+    .guide-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:18px; margin-top:42px; }
+    .guide-card { background:var(--card); border:1px solid rgba(255,255,255,0.08); border-radius:16px; padding:22px; }
+    .guide-card h2 { font-size:1.15rem; margin:0 0 8px; color:#38bdf8; }
+    .guide-card p { margin:0; color:var(--muted); font-size:0.93rem; }
+    .footer-links { margin-top:44px; padding-top:22px; border-top:1px solid rgba(255,255,255,0.08); display:flex; flex-wrap:wrap; gap:10px; justify-content:center; }
+    .footer-links a { color:#38bdf8; text-decoration:none; padding:7px 14px; border-radius:8px; background:rgba(56,189,248,0.08); font-size:0.9rem; }
+    @media (max-width:860px) { .controls { grid-template-columns:1fr 1fr; } }
+    @media (max-width:560px) { .controls { grid-template-columns:1fr; } .nav { padding:12px 14px; } }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <a href="/" class="logo">
+      <img src="/logo_icon_64.png" width="30" height="30" style="border-radius:6px;" alt="Studios-Pro Logo">
+      Studios-Pro
+    </a>
+    <div class="nav-right">
+      <a href="/tools/filament-td-database" hreflang="en" class="lang-btn active">EN</a>
+      <a href="/fr/tools/base-donnees-td-filaments" hreflang="fr" class="lang-btn ">FR</a>
+      <a href="/?ref=filament-painting-studio" class="cta-nav" >Open Filament Studio</a>
+    </div>
+  </nav>
+
+  <main class="wrap">
+    <header class="hero">
+      <span class="pill-tag">100% Free Reference • 266 Verified Spools • HueForge & Bambu AMS</span>
+      <h1>266 Commercial 3D Filament TD Database</h1>
+      <p class="lead">Free searchable database of 266 commercial 3D printer filaments (Bambu Lab, Polymaker, Sunlu, eSUN, Prusament) with Transmission Distance (TD mm) & HEX codes.</p>
+      <div class="hero-ctas">
+        <a href="/?ref=filament-painting-studio" class="btn-primary" >🎨 Paint with These Spools (Free HueForge Alt)</a>
+        <a href="/?ref=painter" class="btn-secondary" >🖌️ Multi-Color 3MF Painter</a>
+      </div>
+    </header>
+
+    <section class="controls" aria-label="Filter filaments">
+      <input type="search" id="td-search" placeholder="Search brand, color name, or HEX (e.g. Bambu Jade White, PolyTerra, #00AE42)...">
+      <select id="td-brand" aria-label="Brand">
+        <option value="all">All Brands (15)</option>
+        <option value="Bambu CMYK">Bambu CMYK (4)</option><option value="Bambu Lab">Bambu Lab (30)</option><option value="Bambu Matte">Bambu Matte (24)</option><option value="Bambu Metal">Bambu Metal (4)</option><option value="Bambu PETG">Bambu PETG (7)</option><option value="Bambu Silk">Bambu Silk (9)</option><option value="Creality">Creality (6)</option><option value="Elegoo">Elegoo (22)</option><option value="Hatchbox">Hatchbox (14)</option><option value="Overture">Overture (22)</option><option value="Polymaker">Polymaker (42)</option><option value="Prusament">Prusament (20)</option><option value="Sunlu">Sunlu (30)</option><option value="VoxelPLA">VoxelPLA (4)</option><option value="eSUN">eSUN (28)</option>
+      </select>
+      <select id="td-band" aria-label="TD optical class">
+        <option value="all">All TD Opacity Bands</option>
+        <option value="opaque">Opaque / Shadows (≤ 1.5 mm)</option>
+        <option value="mid">Mid-Blend (1.5 – 4.5 mm)</option>
+        <option value="trans">Translucent / Highlights (> 4.5 mm)</option>
+      </select>
+      <select id="td-sort" aria-label="Sort by">
+        <option value="default">Sort: By Brand</option>
+        <option value="td-asc">TD: Low → High (Opaque first)</option>
+        <option value="td-desc">TD: High → Low (Translucent first)</option>
+      </select>
+    </section>
+
+    <div class="stats-bar">
+      <span id="td-count-label">Showing 266 of 266 commercial spools</span>
+      <span id="td-copy-toast" style="color:#38bdf8;font-weight:700;"></span>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Brand</th>
+            <th>Filament / Color Name</th>
+            <th>HEX</th>
+            <th>TD (mm)</th>
+            <th>Optical Blending Role (0.08 mm Layers)</th>
+          </tr>
+        </thead>
+        <tbody id="td-tbody">
+        <tr data-brand="Bambu Lab" data-band="opaque" data-td="0.6" data-q="bambu lab pla basic black #10141c">
+          <td><span class="swatch" style="background:#10141C;" title="#10141C"></span><strong>Bambu Lab</strong></td>
+          <td>PLA Basic Black</td>
+          <td><button type="button" class="hex-btn" data-hex="#10141C" title="Copy HEX">#10141C</button></td>
+          <td><span class="td-badge td-opaque">0.6 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Bambu Lab" data-band="trans" data-td="5" data-q="bambu lab pla basic jade white #f8fafc">
+          <td><span class="swatch" style="background:#F8FAFC;" title="#F8FAFC"></span><strong>Bambu Lab</strong></td>
+          <td>PLA Basic Jade White</td>
+          <td><button type="button" class="hex-btn" data-hex="#F8FAFC" title="Copy HEX">#F8FAFC</button></td>
+          <td><span class="td-badge td-trans">5.0 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Bambu Lab" data-band="mid" data-td="2" data-q="bambu lab pla basic gray #8b929a">
+          <td><span class="swatch" style="background:#8B929A;" title="#8B929A"></span><strong>Bambu Lab</strong></td>
+          <td>PLA Basic Gray</td>
+          <td><button type="button" class="hex-btn" data-hex="#8B929A" title="Copy HEX">#8B929A</button></td>
+          <td><span class="td-badge td-mid">2.0 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Lab" data-band="mid" data-td="3.5" data-q="bambu lab pla basic light gray #cbd5e1">
+          <td><span class="swatch" style="background:#CBD5E1;" title="#CBD5E1"></span><strong>Bambu Lab</strong></td>
+          <td>PLA Basic Light Gray</td>
+          <td><button type="button" class="hex-btn" data-hex="#CBD5E1" title="Copy HEX">#CBD5E1</button></td>
+          <td><span class="td-badge td-mid">3.5 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Lab" data-band="mid" data-td="3" data-q="bambu lab pla basic blue gray #5b6778">
+          <td><span class="swatch" style="background:#5B6778;" title="#5B6778"></span><strong>Bambu Lab</strong></td>
+          <td>PLA Basic Blue Gray</td>
+          <td><button type="button" class="hex-btn" data-hex="#5B6778" title="Copy HEX">#5B6778</button></td>
+          <td><span class="td-badge td-mid">3.0 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Lab" data-band="mid" data-td="2.5" data-q="bambu lab pla basic silver #a6a9aa">
+          <td><span class="swatch" style="background:#A6A9AA;" title="#A6A9AA"></span><strong>Bambu Lab</strong></td>
+          <td>PLA Basic Silver</td>
+          <td><button type="button" class="hex-btn" data-hex="#A6A9AA" title="Copy HEX">#A6A9AA</button></td>
+          <td><span class="td-badge td-mid">2.5 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Lab" data-band="mid" data-td="4" data-q="bambu lab pla basic red #c12e1f">
+          <td><span class="swatch" style="background:#C12E1F;" title="#C12E1F"></span><strong>Bambu Lab</strong></td>
+          <td>PLA Basic Red</td>
+          <td><button type="button" class="hex-btn" data-hex="#C12E1F" title="Copy HEX">#C12E1F</button></td>
+          <td><span class="td-badge td-mid">4.0 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Lab" data-band="mid" data-td="2.2" data-q="bambu lab pla basic maroon red #7b1d26">
+          <td><span class="swatch" style="background:#7B1D26;" title="#7B1D26"></span><strong>Bambu Lab</strong></td>
+          <td>PLA Basic Maroon Red</td>
+          <td><button type="button" class="hex-btn" data-hex="#7B1D26" title="Copy HEX">#7B1D26</button></td>
+          <td><span class="td-badge td-mid">2.2 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Lab" data-band="mid" data-td="3" data-q="bambu lab pla basic magenta #ec008c">
+          <td><span class="swatch" style="background:#EC008C;" title="#EC008C"></span><strong>Bambu Lab</strong></td>
+          <td>PLA Basic Magenta</td>
+          <td><button type="button" class="hex-btn" data-hex="#EC008C" title="Copy HEX">#EC008C</button></td>
+          <td><span class="td-badge td-mid">3.0 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Lab" data-band="mid" data-td="4.5" data-q="bambu lab pla basic pink #f55a74">
+          <td><span class="swatch" style="background:#F55A74;" title="#F55A74"></span><strong>Bambu Lab</strong></td>
+          <td>PLA Basic Pink</td>
+          <td><button type="button" class="hex-btn" data-hex="#F55A74" title="Copy HEX">#F55A74</button></td>
+          <td><span class="td-badge td-mid">4.5 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Lab" data-band="mid" data-td="3.8" data-q="bambu lab pla basic hot pink #e83e8c">
+          <td><span class="swatch" style="background:#E83E8C;" title="#E83E8C"></span><strong>Bambu Lab</strong></td>
+          <td>PLA Basic Hot Pink</td>
+          <td><button type="button" class="hex-btn" data-hex="#E83E8C" title="Copy HEX">#E83E8C</button></td>
+          <td><span class="td-badge td-mid">3.8 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Lab" data-band="trans" data-td="5" data-q="bambu lab pla basic orange #ff6a13">
+          <td><span class="swatch" style="background:#FF6A13;" title="#FF6A13"></span><strong>Bambu Lab</strong></td>
+          <td>PLA Basic Orange</td>
+          <td><button type="button" class="hex-btn" data-hex="#FF6A13" title="Copy HEX">#FF6A13</button></td>
+          <td><span class="td-badge td-trans">5.0 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Bambu Lab" data-band="trans" data-td="4.8" data-q="bambu lab pla basic pumpkin orange #ff8c00">
+          <td><span class="swatch" style="background:#FF8C00;" title="#FF8C00"></span><strong>Bambu Lab</strong></td>
+          <td>PLA Basic Pumpkin Orange</td>
+          <td><button type="button" class="hex-btn" data-hex="#FF8C00" title="Copy HEX">#FF8C00</button></td>
+          <td><span class="td-badge td-trans">4.8 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Bambu Lab" data-band="trans" data-td="6" data-q="bambu lab pla basic sunflower yellow #fec600">
+          <td><span class="swatch" style="background:#FEC600;" title="#FEC600"></span><strong>Bambu Lab</strong></td>
+          <td>PLA Basic Sunflower Yellow</td>
+          <td><button type="button" class="hex-btn" data-hex="#FEC600" title="Copy HEX">#FEC600</button></td>
+          <td><span class="td-badge td-trans">6.0 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Bambu Lab" data-band="trans" data-td="6" data-q="bambu lab pla basic yellow #f4ee2a">
+          <td><span class="swatch" style="background:#F4EE2A;" title="#F4EE2A"></span><strong>Bambu Lab</strong></td>
+          <td>PLA Basic Yellow</td>
+          <td><button type="button" class="hex-btn" data-hex="#F4EE2A" title="Copy HEX">#F4EE2A</button></td>
+          <td><span class="td-badge td-trans">6.0 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Bambu Lab" data-band="mid" data-td="3.5" data-q="bambu lab pla basic gold #e4bd68">
+          <td><span class="swatch" style="background:#E4BD68;" title="#E4BD68"></span><strong>Bambu Lab</strong></td>
+          <td>PLA Basic Gold</td>
+          <td><button type="button" class="hex-btn" data-hex="#E4BD68" title="Copy HEX">#E4BD68</button></td>
+          <td><span class="td-badge td-mid">3.5 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Lab" data-band="mid" data-td="2" data-q="bambu lab pla basic bronze #847d48">
+          <td><span class="swatch" style="background:#847D48;" title="#847D48"></span><strong>Bambu Lab</strong></td>
+          <td>PLA Basic Bronze</td>
+          <td><button type="button" class="hex-btn" data-hex="#847D48" title="Copy HEX">#847D48</button></td>
+          <td><span class="td-badge td-mid">2.0 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Lab" data-band="mid" data-td="2" data-q="bambu lab pla basic brown #9d432c">
+          <td><span class="swatch" style="background:#9D432C;" title="#9D432C"></span><strong>Bambu Lab</strong></td>
+          <td>PLA Basic Brown</td>
+          <td><button type="button" class="hex-btn" data-hex="#9D432C" title="Copy HEX">#9D432C</button></td>
+          <td><span class="td-badge td-mid">2.0 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Lab" data-band="opaque" data-td="1.2" data-q="bambu lab pla basic cocoa brown #6f5034">
+          <td><span class="swatch" style="background:#6F5034;" title="#6F5034"></span><strong>Bambu Lab</strong></td>
+          <td>PLA Basic Cocoa Brown</td>
+          <td><button type="button" class="hex-btn" data-hex="#6F5034" title="Copy HEX">#6F5034</button></td>
+          <td><span class="td-badge td-opaque">1.2 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Bambu Lab" data-band="trans" data-td="5.5" data-q="bambu lab pla basic beige #f7e6de">
+          <td><span class="swatch" style="background:#F7E6DE;" title="#F7E6DE"></span><strong>Bambu Lab</strong></td>
+          <td>PLA Basic Beige</td>
+          <td><button type="button" class="hex-btn" data-hex="#F7E6DE" title="Copy HEX">#F7E6DE</button></td>
+          <td><span class="td-badge td-trans">5.5 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Bambu Lab" data-band="mid" data-td="4" data-q="bambu lab pla basic bambu green #00ae42">
+          <td><span class="swatch" style="background:#00AE42;" title="#00AE42"></span><strong>Bambu Lab</strong></td>
+          <td>PLA Basic Bambu Green</td>
+          <td><button type="button" class="hex-btn" data-hex="#00AE42" title="Copy HEX">#00AE42</button></td>
+          <td><span class="td-badge td-mid">4.0 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Lab" data-band="mid" data-td="2.5" data-q="bambu lab pla basic mistletoe green #3f8e43">
+          <td><span class="swatch" style="background:#3F8E43;" title="#3F8E43"></span><strong>Bambu Lab</strong></td>
+          <td>PLA Basic Mistletoe Green</td>
+          <td><button type="button" class="hex-btn" data-hex="#3F8E43" title="Copy HEX">#3F8E43</button></td>
+          <td><span class="td-badge td-mid">2.5 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Lab" data-band="trans" data-td="5" data-q="bambu lab pla basic bright green #86efac">
+          <td><span class="swatch" style="background:#86EFAC;" title="#86EFAC"></span><strong>Bambu Lab</strong></td>
+          <td>PLA Basic Bright Green</td>
+          <td><button type="button" class="hex-btn" data-hex="#86EFAC" title="Copy HEX">#86EFAC</button></td>
+          <td><span class="td-badge td-trans">5.0 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Bambu Lab" data-band="mid" data-td="4.5" data-q="bambu lab pla basic turquoise #00b1b7">
+          <td><span class="swatch" style="background:#00B1B7;" title="#00B1B7"></span><strong>Bambu Lab</strong></td>
+          <td>PLA Basic Turquoise</td>
+          <td><button type="button" class="hex-btn" data-hex="#00B1B7" title="Copy HEX">#00B1B7</button></td>
+          <td><span class="td-badge td-mid">4.5 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Lab" data-band="mid" data-td="4" data-q="bambu lab pla basic cyan #0086d6">
+          <td><span class="swatch" style="background:#0086D6;" title="#0086D6"></span><strong>Bambu Lab</strong></td>
+          <td>PLA Basic Cyan</td>
+          <td><button type="button" class="hex-btn" data-hex="#0086D6" title="Copy HEX">#0086D6</button></td>
+          <td><span class="td-badge td-mid">4.0 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Lab" data-band="mid" data-td="2.6" data-q="bambu lab pla basic blue #0a2989">
+          <td><span class="swatch" style="background:#0A2989;" title="#0A2989"></span><strong>Bambu Lab</strong></td>
+          <td>PLA Basic Blue</td>
+          <td><button type="button" class="hex-btn" data-hex="#0A2989" title="Copy HEX">#0A2989</button></td>
+          <td><span class="td-badge td-mid">2.6 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Lab" data-band="mid" data-td="3.4" data-q="bambu lab pla basic cobalt blue #0056b8">
+          <td><span class="swatch" style="background:#0056B8;" title="#0056B8"></span><strong>Bambu Lab</strong></td>
+          <td>PLA Basic Cobalt Blue</td>
+          <td><button type="button" class="hex-btn" data-hex="#0056B8" title="Copy HEX">#0056B8</button></td>
+          <td><span class="td-badge td-mid">3.4 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Lab" data-band="mid" data-td="1.8" data-q="bambu lab pla basic indigo purple #482960">
+          <td><span class="swatch" style="background:#482960;" title="#482960"></span><strong>Bambu Lab</strong></td>
+          <td>PLA Basic Indigo Purple</td>
+          <td><button type="button" class="hex-btn" data-hex="#482960" title="Copy HEX">#482960</button></td>
+          <td><span class="td-badge td-mid">1.8 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Lab" data-band="mid" data-td="2.5" data-q="bambu lab pla basic purple #5e43b7">
+          <td><span class="swatch" style="background:#5E43B7;" title="#5E43B7"></span><strong>Bambu Lab</strong></td>
+          <td>PLA Basic Purple</td>
+          <td><button type="button" class="hex-btn" data-hex="#5E43B7" title="Copy HEX">#5E43B7</button></td>
+          <td><span class="td-badge td-mid">2.5 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Lab" data-band="trans" data-td="4.8" data-q="bambu lab pla basic lavender #b497d6">
+          <td><span class="swatch" style="background:#B497D6;" title="#B497D6"></span><strong>Bambu Lab</strong></td>
+          <td>PLA Basic Lavender</td>
+          <td><button type="button" class="hex-btn" data-hex="#B497D6" title="Copy HEX">#B497D6</button></td>
+          <td><span class="td-badge td-trans">4.8 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Bambu Matte" data-band="opaque" data-td="0.6" data-q="bambu matte matte charcoal #0e1116">
+          <td><span class="swatch" style="background:#0E1116;" title="#0E1116"></span><strong>Bambu Matte</strong></td>
+          <td>Matte Charcoal</td>
+          <td><button type="button" class="hex-btn" data-hex="#0E1116" title="Copy HEX">#0E1116</button></td>
+          <td><span class="td-badge td-opaque">0.6 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Bambu Matte" data-band="mid" data-td="2.4" data-q="bambu matte matte ivory white #ffffff">
+          <td><span class="swatch" style="background:#FFFFFF;" title="#FFFFFF"></span><strong>Bambu Matte</strong></td>
+          <td>Matte Ivory White</td>
+          <td><button type="button" class="hex-btn" data-hex="#FFFFFF" title="Copy HEX">#FFFFFF</button></td>
+          <td><span class="td-badge td-mid">2.4 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Matte" data-band="opaque" data-td="1.5" data-q="bambu matte matte ash gray #9b9ea0">
+          <td><span class="swatch" style="background:#9B9EA0;" title="#9B9EA0"></span><strong>Bambu Matte</strong></td>
+          <td>Matte Ash Gray</td>
+          <td><button type="button" class="hex-btn" data-hex="#9B9EA0" title="Copy HEX">#9B9EA0</button></td>
+          <td><span class="td-badge td-opaque">1.5 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Bambu Matte" data-band="opaque" data-td="1.2" data-q="bambu matte matte nardo gray #757575">
+          <td><span class="swatch" style="background:#757575;" title="#757575"></span><strong>Bambu Matte</strong></td>
+          <td>Matte Nardo Gray</td>
+          <td><button type="button" class="hex-btn" data-hex="#757575" title="Copy HEX">#757575</button></td>
+          <td><span class="td-badge td-opaque">1.2 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Bambu Matte" data-band="mid" data-td="2.6" data-q="bambu matte matte scarlet red #de4343">
+          <td><span class="swatch" style="background:#DE4343;" title="#DE4343"></span><strong>Bambu Matte</strong></td>
+          <td>Matte Scarlet Red</td>
+          <td><button type="button" class="hex-btn" data-hex="#DE4343" title="Copy HEX">#DE4343</button></td>
+          <td><span class="td-badge td-mid">2.6 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Matte" data-band="opaque" data-td="1.5" data-q="bambu matte matte dark red #992222">
+          <td><span class="swatch" style="background:#992222;" title="#992222"></span><strong>Bambu Matte</strong></td>
+          <td>Matte Dark Red</td>
+          <td><button type="button" class="hex-btn" data-hex="#992222" title="Copy HEX">#992222</button></td>
+          <td><span class="td-badge td-opaque">1.5 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Bambu Matte" data-band="mid" data-td="3" data-q="bambu matte matte sakura pink #e8afc2">
+          <td><span class="swatch" style="background:#E8AFC2;" title="#E8AFC2"></span><strong>Bambu Matte</strong></td>
+          <td>Matte Sakura Pink</td>
+          <td><button type="button" class="hex-btn" data-hex="#E8AFC2" title="Copy HEX">#E8AFC2</button></td>
+          <td><span class="td-badge td-mid">3.0 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Matte" data-band="mid" data-td="2.8" data-q="bambu matte matte mandarin orange #f99963">
+          <td><span class="swatch" style="background:#F99963;" title="#F99963"></span><strong>Bambu Matte</strong></td>
+          <td>Matte Mandarin Orange</td>
+          <td><button type="button" class="hex-btn" data-hex="#F99963" title="Copy HEX">#F99963</button></td>
+          <td><span class="td-badge td-mid">2.8 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Matte" data-band="mid" data-td="1.8" data-q="bambu matte matte terracotta #b15533">
+          <td><span class="swatch" style="background:#B15533;" title="#B15533"></span><strong>Bambu Matte</strong></td>
+          <td>Matte Terracotta</td>
+          <td><button type="button" class="hex-btn" data-hex="#B15533" title="Copy HEX">#B15533</button></td>
+          <td><span class="td-badge td-mid">1.8 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Matte" data-band="mid" data-td="2.8" data-q="bambu matte matte desert tan #e8dbb7">
+          <td><span class="swatch" style="background:#E8DBB7;" title="#E8DBB7"></span><strong>Bambu Matte</strong></td>
+          <td>Matte Desert Tan</td>
+          <td><button type="button" class="hex-btn" data-hex="#E8DBB7" title="Copy HEX">#E8DBB7</button></td>
+          <td><span class="td-badge td-mid">2.8 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Matte" data-band="mid" data-td="2" data-q="bambu matte matte latte brown #d3b7a7">
+          <td><span class="swatch" style="background:#D3B7A7;" title="#D3B7A7"></span><strong>Bambu Matte</strong></td>
+          <td>Matte Latte Brown</td>
+          <td><button type="button" class="hex-btn" data-hex="#D3B7A7" title="Copy HEX">#D3B7A7</button></td>
+          <td><span class="td-badge td-mid">2.0 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Matte" data-band="opaque" data-td="0.9" data-q="bambu matte matte dark brown #4d3324">
+          <td><span class="swatch" style="background:#4D3324;" title="#4D3324"></span><strong>Bambu Matte</strong></td>
+          <td>Matte Dark Brown</td>
+          <td><button type="button" class="hex-btn" data-hex="#4D3324" title="Copy HEX">#4D3324</button></td>
+          <td><span class="td-badge td-opaque">0.9 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Bambu Matte" data-band="mid" data-td="2.8" data-q="bambu matte matte lemon yellow #f7d959">
+          <td><span class="swatch" style="background:#F7D959;" title="#F7D959"></span><strong>Bambu Matte</strong></td>
+          <td>Matte Lemon Yellow</td>
+          <td><button type="button" class="hex-btn" data-hex="#F7D959" title="Copy HEX">#F7D959</button></td>
+          <td><span class="td-badge td-mid">2.8 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Matte" data-band="mid" data-td="3.5" data-q="bambu matte matte apple green #c2e189">
+          <td><span class="swatch" style="background:#C2E189;" title="#C2E189"></span><strong>Bambu Matte</strong></td>
+          <td>Matte Apple Green</td>
+          <td><button type="button" class="hex-btn" data-hex="#C2E189" title="Copy HEX">#C2E189</button></td>
+          <td><span class="td-badge td-mid">3.5 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Matte" data-band="mid" data-td="3" data-q="bambu matte matte grass green #61c680">
+          <td><span class="swatch" style="background:#61C680;" title="#61C680"></span><strong>Bambu Matte</strong></td>
+          <td>Matte Grass Green</td>
+          <td><button type="button" class="hex-btn" data-hex="#61C680" title="Copy HEX">#61C680</button></td>
+          <td><span class="td-badge td-mid">3.0 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Matte" data-band="opaque" data-td="1.2" data-q="bambu matte matte dark green #2e5d40">
+          <td><span class="swatch" style="background:#2E5D40;" title="#2E5D40"></span><strong>Bambu Matte</strong></td>
+          <td>Matte Dark Green</td>
+          <td><button type="button" class="hex-btn" data-hex="#2E5D40" title="Copy HEX">#2E5D40</button></td>
+          <td><span class="td-badge td-opaque">1.2 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Bambu Matte" data-band="mid" data-td="3.5" data-q="bambu matte matte ice blue #a3d8e1">
+          <td><span class="swatch" style="background:#A3D8E1;" title="#A3D8E1"></span><strong>Bambu Matte</strong></td>
+          <td>Matte Ice Blue</td>
+          <td><button type="button" class="hex-btn" data-hex="#A3D8E1" title="Copy HEX">#A3D8E1</button></td>
+          <td><span class="td-badge td-mid">3.5 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Matte" data-band="mid" data-td="2.5" data-q="bambu matte matte marine blue #0078bf">
+          <td><span class="swatch" style="background:#0078BF;" title="#0078BF"></span><strong>Bambu Matte</strong></td>
+          <td>Matte Marine Blue</td>
+          <td><button type="button" class="hex-btn" data-hex="#0078BF" title="Copy HEX">#0078BF</button></td>
+          <td><span class="td-badge td-mid">2.5 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Matte" data-band="opaque" data-td="1" data-q="bambu matte matte dark blue #042f56">
+          <td><span class="swatch" style="background:#042F56;" title="#042F56"></span><strong>Bambu Matte</strong></td>
+          <td>Matte Dark Blue</td>
+          <td><button type="button" class="hex-btn" data-hex="#042F56" title="Copy HEX">#042F56</button></td>
+          <td><span class="td-badge td-opaque">1.0 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Bambu Matte" data-band="opaque" data-td="1" data-q="bambu matte matte midnight navy #162844">
+          <td><span class="swatch" style="background:#162844;" title="#162844"></span><strong>Bambu Matte</strong></td>
+          <td>Matte Midnight Navy</td>
+          <td><button type="button" class="hex-btn" data-hex="#162844" title="Copy HEX">#162844</button></td>
+          <td><span class="td-badge td-opaque">1.0 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Bambu Matte" data-band="mid" data-td="3" data-q="bambu matte matte lilac purple #ae96d4">
+          <td><span class="swatch" style="background:#AE96D4;" title="#AE96D4"></span><strong>Bambu Matte</strong></td>
+          <td>Matte Lilac Purple</td>
+          <td><button type="button" class="hex-btn" data-hex="#AE96D4" title="Copy HEX">#AE96D4</button></td>
+          <td><span class="td-badge td-mid">3.0 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Matte" data-band="opaque" data-td="1.4" data-q="bambu matte matte plum #6b2d5c">
+          <td><span class="swatch" style="background:#6B2D5C;" title="#6B2D5C"></span><strong>Bambu Matte</strong></td>
+          <td>Matte Plum</td>
+          <td><button type="button" class="hex-btn" data-hex="#6B2D5C" title="Copy HEX">#6B2D5C</button></td>
+          <td><span class="td-badge td-opaque">1.4 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Bambu Matte" data-band="mid" data-td="3.8" data-q="bambu matte matte bone white #ece6d8">
+          <td><span class="swatch" style="background:#ECE6D8;" title="#ECE6D8"></span><strong>Bambu Matte</strong></td>
+          <td>Matte Bone White</td>
+          <td><button type="button" class="hex-btn" data-hex="#ECE6D8" title="Copy HEX">#ECE6D8</button></td>
+          <td><span class="td-badge td-mid">3.8 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Matte" data-band="mid" data-td="2" data-q="bambu matte matte caramel #bc7a44">
+          <td><span class="swatch" style="background:#BC7A44;" title="#BC7A44"></span><strong>Bambu Matte</strong></td>
+          <td>Matte Caramel</td>
+          <td><button type="button" class="hex-btn" data-hex="#BC7A44" title="Copy HEX">#BC7A44</button></td>
+          <td><span class="td-badge td-mid">2.0 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Silk" data-band="mid" data-td="3.5" data-q="bambu silk silk gold #f4a925">
+          <td><span class="swatch" style="background:#F4A925;" title="#F4A925"></span><strong>Bambu Silk</strong></td>
+          <td>Silk Gold</td>
+          <td><button type="button" class="hex-btn" data-hex="#F4A925" title="Copy HEX">#F4A925</button></td>
+          <td><span class="td-badge td-mid">3.5 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Silk" data-band="mid" data-td="2.8" data-q="bambu silk silk silver #c8ccd0">
+          <td><span class="swatch" style="background:#C8CCD0;" title="#C8CCD0"></span><strong>Bambu Silk</strong></td>
+          <td>Silk Silver</td>
+          <td><button type="button" class="hex-btn" data-hex="#C8CCD0" title="Copy HEX">#C8CCD0</button></td>
+          <td><span class="td-badge td-mid">2.8 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Silk" data-band="mid" data-td="2.2" data-q="bambu silk silk copper #b86843">
+          <td><span class="swatch" style="background:#B86843;" title="#B86843"></span><strong>Bambu Silk</strong></td>
+          <td>Silk Copper</td>
+          <td><button type="button" class="hex-btn" data-hex="#B86843" title="Copy HEX">#B86843</button></td>
+          <td><span class="td-badge td-mid">2.2 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Silk" data-band="mid" data-td="3" data-q="bambu silk silk rose gold #e09f97">
+          <td><span class="swatch" style="background:#E09F97;" title="#E09F97"></span><strong>Bambu Silk</strong></td>
+          <td>Silk Rose Gold</td>
+          <td><button type="button" class="hex-btn" data-hex="#E09F97" title="Copy HEX">#E09F97</button></td>
+          <td><span class="td-badge td-mid">3.0 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Silk" data-band="mid" data-td="3.2" data-q="bambu silk silk candy red #d61c38">
+          <td><span class="swatch" style="background:#D61C38;" title="#D61C38"></span><strong>Bambu Silk</strong></td>
+          <td>Silk Candy Red</td>
+          <td><button type="button" class="hex-btn" data-hex="#D61C38" title="Copy HEX">#D61C38</button></td>
+          <td><span class="td-badge td-mid">3.2 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Silk" data-band="mid" data-td="3.4" data-q="bambu silk silk blue #1d66c2">
+          <td><span class="swatch" style="background:#1D66C2;" title="#1D66C2"></span><strong>Bambu Silk</strong></td>
+          <td>Silk Blue</td>
+          <td><button type="button" class="hex-btn" data-hex="#1D66C2" title="Copy HEX">#1D66C2</button></td>
+          <td><span class="td-badge td-mid">3.4 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Silk" data-band="mid" data-td="3.5" data-q="bambu silk silk green #2ca85c">
+          <td><span class="swatch" style="background:#2CA85C;" title="#2CA85C"></span><strong>Bambu Silk</strong></td>
+          <td>Silk Green</td>
+          <td><button type="button" class="hex-btn" data-hex="#2CA85C" title="Copy HEX">#2CA85C</button></td>
+          <td><span class="td-badge td-mid">3.5 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Silk" data-band="mid" data-td="2.6" data-q="bambu silk silk purple #7b4cc2">
+          <td><span class="swatch" style="background:#7B4CC2;" title="#7B4CC2"></span><strong>Bambu Silk</strong></td>
+          <td>Silk Purple</td>
+          <td><button type="button" class="hex-btn" data-hex="#7B4CC2" title="Copy HEX">#7B4CC2</button></td>
+          <td><span class="td-badge td-mid">2.6 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Silk" data-band="mid" data-td="4.5" data-q="bambu silk silk white #f5f6f8">
+          <td><span class="swatch" style="background:#F5F6F8;" title="#F5F6F8"></span><strong>Bambu Silk</strong></td>
+          <td>Silk White</td>
+          <td><button type="button" class="hex-btn" data-hex="#F5F6F8" title="Copy HEX">#F5F6F8</button></td>
+          <td><span class="td-badge td-mid">4.5 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Metal" data-band="mid" data-td="1.8" data-q="bambu metal iridium gold metallic #b39b84">
+          <td><span class="swatch" style="background:#B39B84;" title="#B39B84"></span><strong>Bambu Metal</strong></td>
+          <td>Iridium Gold Metallic</td>
+          <td><button type="button" class="hex-btn" data-hex="#B39B84" title="Copy HEX">#B39B84</button></td>
+          <td><span class="td-badge td-mid">1.8 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Metal" data-band="opaque" data-td="0.9" data-q="bambu metal iron gray metallic #43403d">
+          <td><span class="swatch" style="background:#43403D;" title="#43403D"></span><strong>Bambu Metal</strong></td>
+          <td>Iron Gray Metallic</td>
+          <td><button type="button" class="hex-btn" data-hex="#43403D" title="Copy HEX">#43403D</button></td>
+          <td><span class="td-badge td-opaque">0.9 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Bambu Metal" data-band="mid" data-td="1.6" data-q="bambu metal cobalt blue metallic #39699e">
+          <td><span class="swatch" style="background:#39699E;" title="#39699E"></span><strong>Bambu Metal</strong></td>
+          <td>Cobalt Blue Metallic</td>
+          <td><button type="button" class="hex-btn" data-hex="#39699E" title="Copy HEX">#39699E</button></td>
+          <td><span class="td-badge td-mid">1.6 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Bambu Metal" data-band="opaque" data-td="1.4" data-q="bambu metal oxide green metallic #1d7c6a">
+          <td><span class="swatch" style="background:#1D7C6A;" title="#1D7C6A"></span><strong>Bambu Metal</strong></td>
+          <td>Oxide Green Metallic</td>
+          <td><button type="button" class="hex-btn" data-hex="#1D7C6A" title="Copy HEX">#1D7C6A</button></td>
+          <td><span class="td-badge td-opaque">1.4 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Bambu CMYK" data-band="trans" data-td="5.5" data-q="bambu cmyk cmyk lithophane cyan #0096d6">
+          <td><span class="swatch" style="background:#0096D6;" title="#0096D6"></span><strong>Bambu CMYK</strong></td>
+          <td>CMYK Lithophane Cyan</td>
+          <td><button type="button" class="hex-btn" data-hex="#0096D6" title="Copy HEX">#0096D6</button></td>
+          <td><span class="td-badge td-trans">5.5 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Bambu CMYK" data-band="trans" data-td="5" data-q="bambu cmyk cmyk lithophane magenta #e5007d">
+          <td><span class="swatch" style="background:#E5007D;" title="#E5007D"></span><strong>Bambu CMYK</strong></td>
+          <td>CMYK Lithophane Magenta</td>
+          <td><button type="button" class="hex-btn" data-hex="#E5007D" title="Copy HEX">#E5007D</button></td>
+          <td><span class="td-badge td-trans">5.0 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Bambu CMYK" data-band="trans" data-td="7.5" data-q="bambu cmyk cmyk lithophane yellow #ffe600">
+          <td><span class="swatch" style="background:#FFE600;" title="#FFE600"></span><strong>Bambu CMYK</strong></td>
+          <td>CMYK Lithophane Yellow</td>
+          <td><button type="button" class="hex-btn" data-hex="#FFE600" title="Copy HEX">#FFE600</button></td>
+          <td><span class="td-badge td-trans">7.5 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Bambu CMYK" data-band="trans" data-td="5" data-q="bambu cmyk cmyk lithophane white #ffffff">
+          <td><span class="swatch" style="background:#FFFFFF;" title="#FFFFFF"></span><strong>Bambu CMYK</strong></td>
+          <td>CMYK Lithophane White</td>
+          <td><button type="button" class="hex-btn" data-hex="#FFFFFF" title="Copy HEX">#FFFFFF</button></td>
+          <td><span class="td-badge td-trans">5.0 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Bambu PETG" data-band="opaque" data-td="0.8" data-q="bambu petg petg hf black #14171d">
+          <td><span class="swatch" style="background:#14171D;" title="#14171D"></span><strong>Bambu PETG</strong></td>
+          <td>PETG HF Black</td>
+          <td><button type="button" class="hex-btn" data-hex="#14171D" title="Copy HEX">#14171D</button></td>
+          <td><span class="td-badge td-opaque">0.8 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Bambu PETG" data-band="trans" data-td="6.5" data-q="bambu petg petg hf white #f8fafc">
+          <td><span class="swatch" style="background:#F8FAFC;" title="#F8FAFC"></span><strong>Bambu PETG</strong></td>
+          <td>PETG HF White</td>
+          <td><button type="button" class="hex-btn" data-hex="#F8FAFC" title="Copy HEX">#F8FAFC</button></td>
+          <td><span class="td-badge td-trans">6.5 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Bambu PETG" data-band="trans" data-td="5.5" data-q="bambu petg petg hf red #c92a2a">
+          <td><span class="swatch" style="background:#C92A2A;" title="#C92A2A"></span><strong>Bambu PETG</strong></td>
+          <td>PETG HF Red</td>
+          <td><button type="button" class="hex-btn" data-hex="#C92A2A" title="Copy HEX">#C92A2A</button></td>
+          <td><span class="td-badge td-trans">5.5 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Bambu PETG" data-band="trans" data-td="5" data-q="bambu petg petg hf blue #1c5db5">
+          <td><span class="swatch" style="background:#1C5DB5;" title="#1C5DB5"></span><strong>Bambu PETG</strong></td>
+          <td>PETG HF Blue</td>
+          <td><button type="button" class="hex-btn" data-hex="#1C5DB5" title="Copy HEX">#1C5DB5</button></td>
+          <td><span class="td-badge td-trans">5.0 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Bambu PETG" data-band="trans" data-td="14" data-q="bambu petg petg translucent clear #e2e8f0">
+          <td><span class="swatch" style="background:#E2E8F0;" title="#E2E8F0"></span><strong>Bambu PETG</strong></td>
+          <td>PETG Translucent Clear</td>
+          <td><button type="button" class="hex-btn" data-hex="#E2E8F0" title="Copy HEX">#E2E8F0</button></td>
+          <td><span class="td-badge td-trans">14.0 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Bambu PETG" data-band="trans" data-td="11" data-q="bambu petg petg translucent teal #38bdf8">
+          <td><span class="swatch" style="background:#38BDF8;" title="#38BDF8"></span><strong>Bambu PETG</strong></td>
+          <td>PETG Translucent Teal</td>
+          <td><button type="button" class="hex-btn" data-hex="#38BDF8" title="Copy HEX">#38BDF8</button></td>
+          <td><span class="td-badge td-trans">11.0 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Bambu PETG" data-band="trans" data-td="10.5" data-q="bambu petg petg translucent orange #fb923c">
+          <td><span class="swatch" style="background:#FB923C;" title="#FB923C"></span><strong>Bambu PETG</strong></td>
+          <td>PETG Translucent Orange</td>
+          <td><button type="button" class="hex-btn" data-hex="#FB923C" title="Copy HEX">#FB923C</button></td>
+          <td><span class="td-badge td-trans">10.5 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="opaque" data-td="0.5" data-q="polymaker polylite black #111111">
+          <td><span class="swatch" style="background:#111111;" title="#111111"></span><strong>Polymaker</strong></td>
+          <td>PolyLite Black</td>
+          <td><button type="button" class="hex-btn" data-hex="#111111" title="Copy HEX">#111111</button></td>
+          <td><span class="td-badge td-opaque">0.5 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="trans" data-td="5" data-q="polymaker polylite white #f5f5f5">
+          <td><span class="swatch" style="background:#F5F5F5;" title="#F5F5F5"></span><strong>Polymaker</strong></td>
+          <td>PolyLite White</td>
+          <td><button type="button" class="hex-btn" data-hex="#F5F5F5" title="Copy HEX">#F5F5F5</button></td>
+          <td><span class="td-badge td-trans">5.0 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="trans" data-td="9.5" data-q="polymaker polylite natural #ede8dc">
+          <td><span class="swatch" style="background:#EDE8DC;" title="#EDE8DC"></span><strong>Polymaker</strong></td>
+          <td>PolyLite Natural</td>
+          <td><button type="button" class="hex-btn" data-hex="#EDE8DC" title="Copy HEX">#EDE8DC</button></td>
+          <td><span class="td-badge td-trans">9.5 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="mid" data-td="2" data-q="polymaker polylite grey #7a8086">
+          <td><span class="swatch" style="background:#7A8086;" title="#7A8086"></span><strong>Polymaker</strong></td>
+          <td>PolyLite Grey</td>
+          <td><button type="button" class="hex-btn" data-hex="#7A8086" title="Copy HEX">#7A8086</button></td>
+          <td><span class="td-badge td-mid">2.0 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="trans" data-td="5.2" data-q="polymaker polylite cold white #ffffff">
+          <td><span class="swatch" style="background:#FFFFFF;" title="#FFFFFF"></span><strong>Polymaker</strong></td>
+          <td>PolyLite Cold White</td>
+          <td><button type="button" class="hex-btn" data-hex="#FFFFFF" title="Copy HEX">#FFFFFF</button></td>
+          <td><span class="td-badge td-trans">5.2 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="trans" data-td="5.8" data-q="polymaker polylite warm white #fdf5e6">
+          <td><span class="swatch" style="background:#FDF5E6;" title="#FDF5E6"></span><strong>Polymaker</strong></td>
+          <td>PolyLite Warm White</td>
+          <td><button type="button" class="hex-btn" data-hex="#FDF5E6" title="Copy HEX">#FDF5E6</button></td>
+          <td><span class="td-badge td-trans">5.8 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="mid" data-td="4.2" data-q="polymaker polylite red #dc2626">
+          <td><span class="swatch" style="background:#DC2626;" title="#DC2626"></span><strong>Polymaker</strong></td>
+          <td>PolyLite Red</td>
+          <td><button type="button" class="hex-btn" data-hex="#DC2626" title="Copy HEX">#DC2626</button></td>
+          <td><span class="td-badge td-mid">4.2 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="mid" data-td="2.4" data-q="polymaker polylite crimson red #8b1e24">
+          <td><span class="swatch" style="background:#8B1E24;" title="#8B1E24"></span><strong>Polymaker</strong></td>
+          <td>PolyLite Crimson Red</td>
+          <td><button type="button" class="hex-btn" data-hex="#8B1E24" title="Copy HEX">#8B1E24</button></td>
+          <td><span class="td-badge td-mid">2.4 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="mid" data-td="4.5" data-q="polymaker polylite magenta #db2777">
+          <td><span class="swatch" style="background:#DB2777;" title="#DB2777"></span><strong>Polymaker</strong></td>
+          <td>PolyLite Magenta</td>
+          <td><button type="button" class="hex-btn" data-hex="#DB2777" title="Copy HEX">#DB2777</button></td>
+          <td><span class="td-badge td-mid">4.5 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="trans" data-td="5" data-q="polymaker polylite pink #f472b6">
+          <td><span class="swatch" style="background:#F472B6;" title="#F472B6"></span><strong>Polymaker</strong></td>
+          <td>PolyLite Pink</td>
+          <td><button type="button" class="hex-btn" data-hex="#F472B6" title="Copy HEX">#F472B6</button></td>
+          <td><span class="td-badge td-trans">5.0 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="trans" data-td="5.5" data-q="polymaker polylite orange #f97316">
+          <td><span class="swatch" style="background:#F97316;" title="#F97316"></span><strong>Polymaker</strong></td>
+          <td>PolyLite Orange</td>
+          <td><button type="button" class="hex-btn" data-hex="#F97316" title="Copy HEX">#F97316</button></td>
+          <td><span class="td-badge td-trans">5.5 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="trans" data-td="6.5" data-q="polymaker polylite yellow #eab308">
+          <td><span class="swatch" style="background:#EAB308;" title="#EAB308"></span><strong>Polymaker</strong></td>
+          <td>PolyLite Yellow</td>
+          <td><button type="button" class="hex-btn" data-hex="#EAB308" title="Copy HEX">#EAB308</button></td>
+          <td><span class="td-badge td-trans">6.5 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="mid" data-td="2.6" data-q="polymaker polylite metallic gold #d4a64a">
+          <td><span class="swatch" style="background:#D4A64A;" title="#D4A64A"></span><strong>Polymaker</strong></td>
+          <td>PolyLite Metallic Gold</td>
+          <td><button type="button" class="hex-btn" data-hex="#D4A64A" title="Copy HEX">#D4A64A</button></td>
+          <td><span class="td-badge td-mid">2.6 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="mid" data-td="4" data-q="polymaker polylite green #22c55e">
+          <td><span class="swatch" style="background:#22C55E;" title="#22C55E"></span><strong>Polymaker</strong></td>
+          <td>PolyLite Green</td>
+          <td><button type="button" class="hex-btn" data-hex="#22C55E" title="Copy HEX">#22C55E</button></td>
+          <td><span class="td-badge td-mid">4.0 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="trans" data-td="5.5" data-q="polymaker polylite lime green #84cc16">
+          <td><span class="swatch" style="background:#84CC16;" title="#84CC16"></span><strong>Polymaker</strong></td>
+          <td>PolyLite Lime Green</td>
+          <td><button type="button" class="hex-btn" data-hex="#84CC16" title="Copy HEX">#84CC16</button></td>
+          <td><span class="td-badge td-trans">5.5 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="mid" data-td="3.5" data-q="polymaker polylite teal #14b8a6">
+          <td><span class="swatch" style="background:#14B8A6;" title="#14B8A6"></span><strong>Polymaker</strong></td>
+          <td>PolyLite Teal</td>
+          <td><button type="button" class="hex-btn" data-hex="#14B8A6" title="Copy HEX">#14B8A6</button></td>
+          <td><span class="td-badge td-mid">3.5 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="trans" data-td="4.8" data-q="polymaker polylite cyan #06b6d4">
+          <td><span class="swatch" style="background:#06B6D4;" title="#06B6D4"></span><strong>Polymaker</strong></td>
+          <td>PolyLite Cyan</td>
+          <td><button type="button" class="hex-btn" data-hex="#06B6D4" title="Copy HEX">#06B6D4</button></td>
+          <td><span class="td-badge td-trans">4.8 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="mid" data-td="3.5" data-q="polymaker polylite blue #1d4ed8">
+          <td><span class="swatch" style="background:#1D4ED8;" title="#1D4ED8"></span><strong>Polymaker</strong></td>
+          <td>PolyLite Blue</td>
+          <td><button type="button" class="hex-btn" data-hex="#1D4ED8" title="Copy HEX">#1D4ED8</button></td>
+          <td><span class="td-badge td-mid">3.5 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="opaque" data-td="1.2" data-q="polymaker polylite starlight mercury #4b5563">
+          <td><span class="swatch" style="background:#4B5563;" title="#4B5563"></span><strong>Polymaker</strong></td>
+          <td>PolyLite Starlight Mercury</td>
+          <td><button type="button" class="hex-btn" data-hex="#4B5563" title="Copy HEX">#4B5563</button></td>
+          <td><span class="td-badge td-opaque">1.2 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="mid" data-td="2.8" data-q="polymaker polylite purple #7c3aed">
+          <td><span class="swatch" style="background:#7C3AED;" title="#7C3AED"></span><strong>Polymaker</strong></td>
+          <td>PolyLite Purple</td>
+          <td><button type="button" class="hex-btn" data-hex="#7C3AED" title="Copy HEX">#7C3AED</button></td>
+          <td><span class="td-badge td-mid">2.8 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="mid" data-td="2.8" data-q="polymaker polylite silk gold #d9a426">
+          <td><span class="swatch" style="background:#D9A426;" title="#D9A426"></span><strong>Polymaker</strong></td>
+          <td>PolyLite Silk Gold</td>
+          <td><button type="button" class="hex-btn" data-hex="#D9A426" title="Copy HEX">#D9A426</button></td>
+          <td><span class="td-badge td-mid">2.8 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="mid" data-td="2.4" data-q="polymaker polylite silk silver #d1d5db">
+          <td><span class="swatch" style="background:#D1D5DB;" title="#D1D5DB"></span><strong>Polymaker</strong></td>
+          <td>PolyLite Silk Silver</td>
+          <td><button type="button" class="hex-btn" data-hex="#D1D5DB" title="Copy HEX">#D1D5DB</button></td>
+          <td><span class="td-badge td-mid">2.4 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="opaque" data-td="0.4" data-q="polymaker polyterra charcoal black #14171a">
+          <td><span class="swatch" style="background:#14171A;" title="#14171A"></span><strong>Polymaker</strong></td>
+          <td>PolyTerra Charcoal Black</td>
+          <td><button type="button" class="hex-btn" data-hex="#14171A" title="Copy HEX">#14171A</button></td>
+          <td><span class="td-badge td-opaque">0.4 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="mid" data-td="2.3" data-q="polymaker polyterra cotton white #f3f4f6">
+          <td><span class="swatch" style="background:#F3F4F6;" title="#F3F4F6"></span><strong>Polymaker</strong></td>
+          <td>PolyTerra Cotton White</td>
+          <td><button type="button" class="hex-btn" data-hex="#F3F4F6" title="Copy HEX">#F3F4F6</button></td>
+          <td><span class="td-badge td-mid">2.3 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="mid" data-td="1.8" data-q="polymaker polyterra fossil grey #8d9299">
+          <td><span class="swatch" style="background:#8D9299;" title="#8D9299"></span><strong>Polymaker</strong></td>
+          <td>PolyTerra Fossil Grey</td>
+          <td><button type="button" class="hex-btn" data-hex="#8D9299" title="Copy HEX">#8D9299</button></td>
+          <td><span class="td-badge td-mid">1.8 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="opaque" data-td="1.5" data-q="polymaker polyterra army red #a1302e">
+          <td><span class="swatch" style="background:#A1302E;" title="#A1302E"></span><strong>Polymaker</strong></td>
+          <td>PolyTerra Army Red</td>
+          <td><button type="button" class="hex-btn" data-hex="#A1302E" title="Copy HEX">#A1302E</button></td>
+          <td><span class="td-badge td-opaque">1.5 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="mid" data-td="2.8" data-q="polymaker polyterra lava red #d93829">
+          <td><span class="swatch" style="background:#D93829;" title="#D93829"></span><strong>Polymaker</strong></td>
+          <td>PolyTerra Lava Red</td>
+          <td><button type="button" class="hex-btn" data-hex="#D93829" title="Copy HEX">#D93829</button></td>
+          <td><span class="td-badge td-mid">2.8 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="mid" data-td="3.5" data-q="polymaker polyterra sunrise orange #f27830">
+          <td><span class="swatch" style="background:#F27830;" title="#F27830"></span><strong>Polymaker</strong></td>
+          <td>PolyTerra Sunrise Orange</td>
+          <td><button type="button" class="hex-btn" data-hex="#F27830" title="Copy HEX">#F27830</button></td>
+          <td><span class="td-badge td-mid">3.5 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="mid" data-td="4.2" data-q="polymaker polyterra savanna yellow #e8b931">
+          <td><span class="swatch" style="background:#E8B931;" title="#E8B931"></span><strong>Polymaker</strong></td>
+          <td>PolyTerra Savanna Yellow</td>
+          <td><button type="button" class="hex-btn" data-hex="#E8B931" title="Copy HEX">#E8B931</button></td>
+          <td><span class="td-badge td-mid">4.2 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="mid" data-td="2" data-q="polymaker polyterra peanut #c29263">
+          <td><span class="swatch" style="background:#C29263;" title="#C29263"></span><strong>Polymaker</strong></td>
+          <td>PolyTerra Peanut</td>
+          <td><button type="button" class="hex-btn" data-hex="#C29263" title="Copy HEX">#C29263</button></td>
+          <td><span class="td-badge td-mid">2.0 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="opaque" data-td="1.1" data-q="polymaker polyterra earth brown #7c4d32">
+          <td><span class="swatch" style="background:#7C4D32;" title="#7C4D32"></span><strong>Polymaker</strong></td>
+          <td>PolyTerra Earth Brown</td>
+          <td><button type="button" class="hex-btn" data-hex="#7C4D32" title="Copy HEX">#7C4D32</button></td>
+          <td><span class="td-badge td-opaque">1.1 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="mid" data-td="1.6" data-q="polymaker polyterra wood brown #a67b5b">
+          <td><span class="swatch" style="background:#A67B5B;" title="#A67B5B"></span><strong>Polymaker</strong></td>
+          <td>PolyTerra Wood Brown</td>
+          <td><button type="button" class="hex-btn" data-hex="#A67B5B" title="Copy HEX">#A67B5B</button></td>
+          <td><span class="td-badge td-mid">1.6 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="mid" data-td="1.8" data-q="polymaker polyterra forest green #2d6a4f">
+          <td><span class="swatch" style="background:#2D6A4F;" title="#2D6A4F"></span><strong>Polymaker</strong></td>
+          <td>PolyTerra Forest Green</td>
+          <td><button type="button" class="hex-btn" data-hex="#2D6A4F" title="Copy HEX">#2D6A4F</button></td>
+          <td><span class="td-badge td-mid">1.8 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="mid" data-td="4.2" data-q="polymaker polyterra mint #80ed99">
+          <td><span class="swatch" style="background:#80ED99;" title="#80ED99"></span><strong>Polymaker</strong></td>
+          <td>PolyTerra Mint</td>
+          <td><button type="button" class="hex-btn" data-hex="#80ED99" title="Copy HEX">#80ED99</button></td>
+          <td><span class="td-badge td-mid">4.2 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="opaque" data-td="1.4" data-q="polymaker polyterra army green #546a47">
+          <td><span class="swatch" style="background:#546A47;" title="#546A47"></span><strong>Polymaker</strong></td>
+          <td>PolyTerra Army Green</td>
+          <td><button type="button" class="hex-btn" data-hex="#546A47" title="Copy HEX">#546A47</button></td>
+          <td><span class="td-badge td-opaque">1.4 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="mid" data-td="2.5" data-q="polymaker polyterra sapphire blue #1e40af">
+          <td><span class="swatch" style="background:#1E40AF;" title="#1E40AF"></span><strong>Polymaker</strong></td>
+          <td>PolyTerra Sapphire Blue</td>
+          <td><button type="button" class="hex-btn" data-hex="#1E40AF" title="Copy HEX">#1E40AF</button></td>
+          <td><span class="td-badge td-mid">2.5 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="mid" data-td="4" data-q="polymaker polyterra artic teal #4cc9f0">
+          <td><span class="swatch" style="background:#4CC9F0;" title="#4CC9F0"></span><strong>Polymaker</strong></td>
+          <td>PolyTerra Artic Teal</td>
+          <td><button type="button" class="hex-btn" data-hex="#4CC9F0" title="Copy HEX">#4CC9F0</button></td>
+          <td><span class="td-badge td-mid">4.0 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="mid" data-td="2" data-q="polymaker polyterra muted blue #577399">
+          <td><span class="swatch" style="background:#577399;" title="#577399"></span><strong>Polymaker</strong></td>
+          <td>PolyTerra Muted Blue</td>
+          <td><button type="button" class="hex-btn" data-hex="#577399" title="Copy HEX">#577399</button></td>
+          <td><span class="td-badge td-mid">2.0 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="mid" data-td="3.2" data-q="polymaker polyterra lavender purple #9d8df1">
+          <td><span class="swatch" style="background:#9D8DF1;" title="#9D8DF1"></span><strong>Polymaker</strong></td>
+          <td>PolyTerra Lavender Purple</td>
+          <td><button type="button" class="hex-btn" data-hex="#9D8DF1" title="Copy HEX">#9D8DF1</button></td>
+          <td><span class="td-badge td-mid">3.2 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="mid" data-td="3.8" data-q="polymaker polyterra pastel peach #f7b29c">
+          <td><span class="swatch" style="background:#F7B29C;" title="#F7B29C"></span><strong>Polymaker</strong></td>
+          <td>PolyTerra Pastel Peach</td>
+          <td><button type="button" class="hex-btn" data-hex="#F7B29C" title="Copy HEX">#F7B29C</button></td>
+          <td><span class="td-badge td-mid">3.8 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="mid" data-td="2.4" data-q="polymaker panchroma matte army beige #c7b89c">
+          <td><span class="swatch" style="background:#C7B89C;" title="#C7B89C"></span><strong>Polymaker</strong></td>
+          <td>Panchroma Matte Army Beige</td>
+          <td><button type="button" class="hex-btn" data-hex="#C7B89C" title="Copy HEX">#C7B89C</button></td>
+          <td><span class="td-badge td-mid">2.4 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Polymaker" data-band="mid" data-td="3.6" data-q="polymaker panchroma matte sakura pink #f2b5c4">
+          <td><span class="swatch" style="background:#F2B5C4;" title="#F2B5C4"></span><strong>Polymaker</strong></td>
+          <td>Panchroma Matte Sakura Pink</td>
+          <td><button type="button" class="hex-btn" data-hex="#F2B5C4" title="Copy HEX">#F2B5C4</button></td>
+          <td><span class="td-badge td-mid">3.6 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Sunlu" data-band="opaque" data-td="0.5" data-q="sunlu pla+ black #0d0f12">
+          <td><span class="swatch" style="background:#0D0F12;" title="#0D0F12"></span><strong>Sunlu</strong></td>
+          <td>PLA+ Black</td>
+          <td><button type="button" class="hex-btn" data-hex="#0D0F12" title="Copy HEX">#0D0F12</button></td>
+          <td><span class="td-badge td-opaque">0.5 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Sunlu" data-band="trans" data-td="5.5" data-q="sunlu pla+ white #fafafa">
+          <td><span class="swatch" style="background:#FAFAFA;" title="#FAFAFA"></span><strong>Sunlu</strong></td>
+          <td>PLA+ White</td>
+          <td><button type="button" class="hex-btn" data-hex="#FAFAFA" title="Copy HEX">#FAFAFA</button></td>
+          <td><span class="td-badge td-trans">5.5 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Sunlu" data-band="mid" data-td="2.2" data-q="sunlu pla+ grey #80848a">
+          <td><span class="swatch" style="background:#80848A;" title="#80848A"></span><strong>Sunlu</strong></td>
+          <td>PLA+ Grey</td>
+          <td><button type="button" class="hex-btn" data-hex="#80848A" title="Copy HEX">#80848A</button></td>
+          <td><span class="td-badge td-mid">2.2 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Sunlu" data-band="mid" data-td="2.5" data-q="sunlu pla+ silver #b0b5bc">
+          <td><span class="swatch" style="background:#B0B5BC;" title="#B0B5BC"></span><strong>Sunlu</strong></td>
+          <td>PLA+ Silver</td>
+          <td><button type="button" class="hex-btn" data-hex="#B0B5BC" title="Copy HEX">#B0B5BC</button></td>
+          <td><span class="td-badge td-mid">2.5 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Sunlu" data-band="mid" data-td="4" data-q="sunlu pla+ red #cc2929">
+          <td><span class="swatch" style="background:#CC2929;" title="#CC2929"></span><strong>Sunlu</strong></td>
+          <td>PLA+ Red</td>
+          <td><button type="button" class="hex-btn" data-hex="#CC2929" title="Copy HEX">#CC2929</button></td>
+          <td><span class="td-badge td-mid">4.0 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Sunlu" data-band="mid" data-td="3" data-q="sunlu pla+ cherry red #a61c2e">
+          <td><span class="swatch" style="background:#A61C2E;" title="#A61C2E"></span><strong>Sunlu</strong></td>
+          <td>PLA+ Cherry Red</td>
+          <td><button type="button" class="hex-btn" data-hex="#A61C2E" title="Copy HEX">#A61C2E</button></td>
+          <td><span class="td-badge td-mid">3.0 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Sunlu" data-band="trans" data-td="5" data-q="sunlu pla+ pink #f472b6">
+          <td><span class="swatch" style="background:#F472B6;" title="#F472B6"></span><strong>Sunlu</strong></td>
+          <td>PLA+ Pink</td>
+          <td><button type="button" class="hex-btn" data-hex="#F472B6" title="Copy HEX">#F472B6</button></td>
+          <td><span class="td-badge td-trans">5.0 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Sunlu" data-band="mid" data-td="4.2" data-q="sunlu pla+ magenta #d946ef">
+          <td><span class="swatch" style="background:#D946EF;" title="#D946EF"></span><strong>Sunlu</strong></td>
+          <td>PLA+ Magenta</td>
+          <td><button type="button" class="hex-btn" data-hex="#D946EF" title="Copy HEX">#D946EF</button></td>
+          <td><span class="td-badge td-mid">4.2 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Sunlu" data-band="trans" data-td="5.8" data-q="sunlu pla+ orange #f97316">
+          <td><span class="swatch" style="background:#F97316;" title="#F97316"></span><strong>Sunlu</strong></td>
+          <td>PLA+ Orange</td>
+          <td><button type="button" class="hex-btn" data-hex="#F97316" title="Copy HEX">#F97316</button></td>
+          <td><span class="td-badge td-trans">5.8 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Sunlu" data-band="trans" data-td="7" data-q="sunlu pla+ yellow #facc15">
+          <td><span class="swatch" style="background:#FACC15;" title="#FACC15"></span><strong>Sunlu</strong></td>
+          <td>PLA+ Yellow</td>
+          <td><button type="button" class="hex-btn" data-hex="#FACC15" title="Copy HEX">#FACC15</button></td>
+          <td><span class="td-badge td-trans">7.0 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Sunlu" data-band="trans" data-td="6" data-q="sunlu pla+ sunny orange #fb923c">
+          <td><span class="swatch" style="background:#FB923C;" title="#FB923C"></span><strong>Sunlu</strong></td>
+          <td>PLA+ Sunny Orange</td>
+          <td><button type="button" class="hex-btn" data-hex="#FB923C" title="Copy HEX">#FB923C</button></td>
+          <td><span class="td-badge td-trans">6.0 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Sunlu" data-band="opaque" data-td="1.2" data-q="sunlu pla+ coffee brown #5c3a21">
+          <td><span class="swatch" style="background:#5C3A21;" title="#5C3A21"></span><strong>Sunlu</strong></td>
+          <td>PLA+ Coffee Brown</td>
+          <td><button type="button" class="hex-btn" data-hex="#5C3A21" title="Copy HEX">#5C3A21</button></td>
+          <td><span class="td-badge td-opaque">1.2 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Sunlu" data-band="mid" data-td="4.5" data-q="sunlu pla+ skin beige #e8c4a2">
+          <td><span class="swatch" style="background:#E8C4A2;" title="#E8C4A2"></span><strong>Sunlu</strong></td>
+          <td>PLA+ Skin Beige</td>
+          <td><button type="button" class="hex-btn" data-hex="#E8C4A2" title="Copy HEX">#E8C4A2</button></td>
+          <td><span class="td-badge td-mid">4.5 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Sunlu" data-band="mid" data-td="3.8" data-q="sunlu pla+ green #16a34a">
+          <td><span class="swatch" style="background:#16A34A;" title="#16A34A"></span><strong>Sunlu</strong></td>
+          <td>PLA+ Green</td>
+          <td><button type="button" class="hex-btn" data-hex="#16A34A" title="Copy HEX">#16A34A</button></td>
+          <td><span class="td-badge td-mid">3.8 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Sunlu" data-band="trans" data-td="5" data-q="sunlu pla+ grass green #4ade80">
+          <td><span class="swatch" style="background:#4ADE80;" title="#4ADE80"></span><strong>Sunlu</strong></td>
+          <td>PLA+ Grass Green</td>
+          <td><button type="button" class="hex-btn" data-hex="#4ADE80" title="Copy HEX">#4ADE80</button></td>
+          <td><span class="td-badge td-trans">5.0 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Sunlu" data-band="mid" data-td="1.6" data-q="sunlu pla+ olive green #556b2f">
+          <td><span class="swatch" style="background:#556B2F;" title="#556B2F"></span><strong>Sunlu</strong></td>
+          <td>PLA+ Olive Green</td>
+          <td><button type="button" class="hex-btn" data-hex="#556B2F" title="Copy HEX">#556B2F</button></td>
+          <td><span class="td-badge td-mid">1.6 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Sunlu" data-band="trans" data-td="4.8" data-q="sunlu pla+ cyan #06b6d4">
+          <td><span class="swatch" style="background:#06B6D4;" title="#06B6D4"></span><strong>Sunlu</strong></td>
+          <td>PLA+ Cyan</td>
+          <td><button type="button" class="hex-btn" data-hex="#06B6D4" title="Copy HEX">#06B6D4</button></td>
+          <td><span class="td-badge td-trans">4.8 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Sunlu" data-band="mid" data-td="3.5" data-q="sunlu pla+ blue #1d4ed8">
+          <td><span class="swatch" style="background:#1D4ED8;" title="#1D4ED8"></span><strong>Sunlu</strong></td>
+          <td>PLA+ Blue</td>
+          <td><button type="button" class="hex-btn" data-hex="#1D4ED8" title="Copy HEX">#1D4ED8</button></td>
+          <td><span class="td-badge td-mid">3.5 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Sunlu" data-band="trans" data-td="5.2" data-q="sunlu pla+ sky blue #38bdf8">
+          <td><span class="swatch" style="background:#38BDF8;" title="#38BDF8"></span><strong>Sunlu</strong></td>
+          <td>PLA+ Sky Blue</td>
+          <td><button type="button" class="hex-btn" data-hex="#38BDF8" title="Copy HEX">#38BDF8</button></td>
+          <td><span class="td-badge td-trans">5.2 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Sunlu" data-band="mid" data-td="2.8" data-q="sunlu pla+ purple #7e22ce">
+          <td><span class="swatch" style="background:#7E22CE;" title="#7E22CE"></span><strong>Sunlu</strong></td>
+          <td>PLA+ Purple</td>
+          <td><button type="button" class="hex-btn" data-hex="#7E22CE" title="Copy HEX">#7E22CE</button></td>
+          <td><span class="td-badge td-mid">2.8 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Sunlu" data-band="opaque" data-td="0.6" data-q="sunlu pla meta black #12151a">
+          <td><span class="swatch" style="background:#12151A;" title="#12151A"></span><strong>Sunlu</strong></td>
+          <td>PLA Meta Black</td>
+          <td><button type="button" class="hex-btn" data-hex="#12151A" title="Copy HEX">#12151A</button></td>
+          <td><span class="td-badge td-opaque">0.6 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Sunlu" data-band="trans" data-td="5" data-q="sunlu pla meta white #f8fafc">
+          <td><span class="swatch" style="background:#F8FAFC;" title="#F8FAFC"></span><strong>Sunlu</strong></td>
+          <td>PLA Meta White</td>
+          <td><button type="button" class="hex-btn" data-hex="#F8FAFC" title="Copy HEX">#F8FAFC</button></td>
+          <td><span class="td-badge td-trans">5.0 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Sunlu" data-band="trans" data-td="4.8" data-q="sunlu pla meta cream white #f5ecd7">
+          <td><span class="swatch" style="background:#F5ECD7;" title="#F5ECD7"></span><strong>Sunlu</strong></td>
+          <td>PLA Meta Cream White</td>
+          <td><button type="button" class="hex-btn" data-hex="#F5ECD7" title="Copy HEX">#F5ECD7</button></td>
+          <td><span class="td-badge td-trans">4.8 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Sunlu" data-band="mid" data-td="3.6" data-q="sunlu pla meta teal #0d9488">
+          <td><span class="swatch" style="background:#0D9488;" title="#0D9488"></span><strong>Sunlu</strong></td>
+          <td>PLA Meta Teal</td>
+          <td><button type="button" class="hex-btn" data-hex="#0D9488" title="Copy HEX">#0D9488</button></td>
+          <td><span class="td-badge td-mid">3.6 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Sunlu" data-band="opaque" data-td="0.5" data-q="sunlu matte pla black #141418">
+          <td><span class="swatch" style="background:#141418;" title="#141418"></span><strong>Sunlu</strong></td>
+          <td>Matte PLA Black</td>
+          <td><button type="button" class="hex-btn" data-hex="#141418" title="Copy HEX">#141418</button></td>
+          <td><span class="td-badge td-opaque">0.5 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Sunlu" data-band="mid" data-td="3.6" data-q="sunlu matte pla white #f0f0ec">
+          <td><span class="swatch" style="background:#F0F0EC;" title="#F0F0EC"></span><strong>Sunlu</strong></td>
+          <td>Matte PLA White</td>
+          <td><button type="button" class="hex-btn" data-hex="#F0F0EC" title="Copy HEX">#F0F0EC</button></td>
+          <td><span class="td-badge td-mid">3.6 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Sunlu" data-band="mid" data-td="2" data-q="sunlu matte pla terracotta #c45b3b">
+          <td><span class="swatch" style="background:#C45B3B;" title="#C45B3B"></span><strong>Sunlu</strong></td>
+          <td>Matte PLA Terracotta</td>
+          <td><button type="button" class="hex-btn" data-hex="#C45B3B" title="Copy HEX">#C45B3B</button></td>
+          <td><span class="td-badge td-mid">2.0 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Sunlu" data-band="mid" data-td="3.2" data-q="sunlu silk gold #eab308">
+          <td><span class="swatch" style="background:#EAB308;" title="#EAB308"></span><strong>Sunlu</strong></td>
+          <td>Silk Gold</td>
+          <td><button type="button" class="hex-btn" data-hex="#EAB308" title="Copy HEX">#EAB308</button></td>
+          <td><span class="td-badge td-mid">3.2 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Sunlu" data-band="mid" data-td="2.6" data-q="sunlu silk silver #cbd5e1">
+          <td><span class="swatch" style="background:#CBD5E1;" title="#CBD5E1"></span><strong>Sunlu</strong></td>
+          <td>Silk Silver</td>
+          <td><button type="button" class="hex-btn" data-hex="#CBD5E1" title="Copy HEX">#CBD5E1</button></td>
+          <td><span class="td-badge td-mid">2.6 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Sunlu" data-band="mid" data-td="2.1" data-q="sunlu silk copper #b86f49">
+          <td><span class="swatch" style="background:#B86F49;" title="#B86F49"></span><strong>Sunlu</strong></td>
+          <td>Silk Copper</td>
+          <td><button type="button" class="hex-btn" data-hex="#B86F49" title="Copy HEX">#B86F49</button></td>
+          <td><span class="td-badge td-mid">2.1 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="eSUN" data-band="opaque" data-td="0.5" data-q="esun pla+ black #0f0f0f">
+          <td><span class="swatch" style="background:#0F0F0F;" title="#0F0F0F"></span><strong>eSUN</strong></td>
+          <td>PLA+ Black</td>
+          <td><button type="button" class="hex-btn" data-hex="#0F0F0F" title="Copy HEX">#0F0F0F</button></td>
+          <td><span class="td-badge td-opaque">0.5 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="eSUN" data-band="trans" data-td="5.5" data-q="esun pla+ cold white #ffffff">
+          <td><span class="swatch" style="background:#FFFFFF;" title="#FFFFFF"></span><strong>eSUN</strong></td>
+          <td>PLA+ Cold White</td>
+          <td><button type="button" class="hex-btn" data-hex="#FFFFFF" title="Copy HEX">#FFFFFF</button></td>
+          <td><span class="td-badge td-trans">5.5 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="eSUN" data-band="trans" data-td="5.2" data-q="esun pla+ warm white #f6efe2">
+          <td><span class="swatch" style="background:#F6EFE2;" title="#F6EFE2"></span><strong>eSUN</strong></td>
+          <td>PLA+ Warm White</td>
+          <td><button type="button" class="hex-btn" data-hex="#F6EFE2" title="Copy HEX">#F6EFE2</button></td>
+          <td><span class="td-badge td-trans">5.2 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="eSUN" data-band="mid" data-td="4.2" data-q="esun pla+ bone white #e8e0cf">
+          <td><span class="swatch" style="background:#E8E0CF;" title="#E8E0CF"></span><strong>eSUN</strong></td>
+          <td>PLA+ Bone White</td>
+          <td><button type="button" class="hex-btn" data-hex="#E8E0CF" title="Copy HEX">#E8E0CF</button></td>
+          <td><span class="td-badge td-mid">4.2 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="eSUN" data-band="mid" data-td="2.1" data-q="esun pla+ grey #7e848c">
+          <td><span class="swatch" style="background:#7E848C;" title="#7E848C"></span><strong>eSUN</strong></td>
+          <td>PLA+ Grey</td>
+          <td><button type="button" class="hex-btn" data-hex="#7E848C" title="Copy HEX">#7E848C</button></td>
+          <td><span class="td-badge td-mid">2.1 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="eSUN" data-band="mid" data-td="2.4" data-q="esun pla+ silver #b5bac2">
+          <td><span class="swatch" style="background:#B5BAC2;" title="#B5BAC2"></span><strong>eSUN</strong></td>
+          <td>PLA+ Silver</td>
+          <td><button type="button" class="hex-btn" data-hex="#B5BAC2" title="Copy HEX">#B5BAC2</button></td>
+          <td><span class="td-badge td-mid">2.4 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="eSUN" data-band="mid" data-td="3.5" data-q="esun pla+ fire engine red #b91c1c">
+          <td><span class="swatch" style="background:#B91C1C;" title="#B91C1C"></span><strong>eSUN</strong></td>
+          <td>PLA+ Fire Engine Red</td>
+          <td><button type="button" class="hex-btn" data-hex="#B91C1C" title="Copy HEX">#B91C1C</button></td>
+          <td><span class="td-badge td-mid">3.5 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="eSUN" data-band="mid" data-td="3.8" data-q="esun pla+ magenta #c026d3">
+          <td><span class="swatch" style="background:#C026D3;" title="#C026D3"></span><strong>eSUN</strong></td>
+          <td>PLA+ Magenta</td>
+          <td><button type="button" class="hex-btn" data-hex="#C026D3" title="Copy HEX">#C026D3</button></td>
+          <td><span class="td-badge td-mid">3.8 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="eSUN" data-band="trans" data-td="5" data-q="esun pla+ pink #f9a8d4">
+          <td><span class="swatch" style="background:#F9A8D4;" title="#F9A8D4"></span><strong>eSUN</strong></td>
+          <td>PLA+ Pink</td>
+          <td><button type="button" class="hex-btn" data-hex="#F9A8D4" title="Copy HEX">#F9A8D4</button></td>
+          <td><span class="td-badge td-trans">5.0 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="eSUN" data-band="trans" data-td="5.5" data-q="esun pla+ orange #ea580c">
+          <td><span class="swatch" style="background:#EA580C;" title="#EA580C"></span><strong>eSUN</strong></td>
+          <td>PLA+ Orange</td>
+          <td><button type="button" class="hex-btn" data-hex="#EA580C" title="Copy HEX">#EA580C</button></td>
+          <td><span class="td-badge td-trans">5.5 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="eSUN" data-band="trans" data-td="6.8" data-q="esun pla+ yellow #fde047">
+          <td><span class="swatch" style="background:#FDE047;" title="#FDE047"></span><strong>eSUN</strong></td>
+          <td>PLA+ Yellow</td>
+          <td><button type="button" class="hex-btn" data-hex="#FDE047" title="Copy HEX">#FDE047</button></td>
+          <td><span class="td-badge td-trans">6.8 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="eSUN" data-band="mid" data-td="3.2" data-q="esun pla+ gold #d9a441">
+          <td><span class="swatch" style="background:#D9A441;" title="#D9A441"></span><strong>eSUN</strong></td>
+          <td>PLA+ Gold</td>
+          <td><button type="button" class="hex-btn" data-hex="#D9A441" title="Copy HEX">#D9A441</button></td>
+          <td><span class="td-badge td-mid">3.2 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="eSUN" data-band="opaque" data-td="1.3" data-q="esun pla+ brown #6b4226">
+          <td><span class="swatch" style="background:#6B4226;" title="#6B4226"></span><strong>eSUN</strong></td>
+          <td>PLA+ Brown</td>
+          <td><button type="button" class="hex-btn" data-hex="#6B4226" title="Copy HEX">#6B4226</button></td>
+          <td><span class="td-badge td-opaque">1.3 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="eSUN" data-band="mid" data-td="2.8" data-q="esun pla+ light brown #b5835a">
+          <td><span class="swatch" style="background:#B5835A;" title="#B5835A"></span><strong>eSUN</strong></td>
+          <td>PLA+ Light Brown</td>
+          <td><button type="button" class="hex-btn" data-hex="#B5835A" title="Copy HEX">#B5835A</button></td>
+          <td><span class="td-badge td-mid">2.8 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="eSUN" data-band="mid" data-td="4" data-q="esun pla+ beige #dfc5a4">
+          <td><span class="swatch" style="background:#DFC5A4;" title="#DFC5A4"></span><strong>eSUN</strong></td>
+          <td>PLA+ Beige</td>
+          <td><button type="button" class="hex-btn" data-hex="#DFC5A4" title="Copy HEX">#DFC5A4</button></td>
+          <td><span class="td-badge td-mid">4.0 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="eSUN" data-band="mid" data-td="3.8" data-q="esun pla+ peak green #16a34a">
+          <td><span class="swatch" style="background:#16A34A;" title="#16A34A"></span><strong>eSUN</strong></td>
+          <td>PLA+ Peak Green</td>
+          <td><button type="button" class="hex-btn" data-hex="#16A34A" title="Copy HEX">#16A34A</button></td>
+          <td><span class="td-badge td-mid">3.8 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="eSUN" data-band="opaque" data-td="1.5" data-q="esun pla+ pine green #1e4d36">
+          <td><span class="swatch" style="background:#1E4D36;" title="#1E4D36"></span><strong>eSUN</strong></td>
+          <td>PLA+ Pine Green</td>
+          <td><button type="button" class="hex-btn" data-hex="#1E4D36" title="Copy HEX">#1E4D36</button></td>
+          <td><span class="td-badge td-opaque">1.5 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="eSUN" data-band="mid" data-td="1.8" data-q="esun pla+ olive green #6b7042">
+          <td><span class="swatch" style="background:#6B7042;" title="#6B7042"></span><strong>eSUN</strong></td>
+          <td>PLA+ Olive Green</td>
+          <td><button type="button" class="hex-btn" data-hex="#6B7042" title="Copy HEX">#6B7042</button></td>
+          <td><span class="td-badge td-mid">1.8 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="eSUN" data-band="trans" data-td="5" data-q="esun pla+ light blue #38bdf8">
+          <td><span class="swatch" style="background:#38BDF8;" title="#38BDF8"></span><strong>eSUN</strong></td>
+          <td>PLA+ Light Blue</td>
+          <td><button type="button" class="hex-btn" data-hex="#38BDF8" title="Copy HEX">#38BDF8</button></td>
+          <td><span class="td-badge td-trans">5.0 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="eSUN" data-band="mid" data-td="3.2" data-q="esun pla+ blue #1e40af">
+          <td><span class="swatch" style="background:#1E40AF;" title="#1E40AF"></span><strong>eSUN</strong></td>
+          <td>PLA+ Blue</td>
+          <td><button type="button" class="hex-btn" data-hex="#1E40AF" title="Copy HEX">#1E40AF</button></td>
+          <td><span class="td-badge td-mid">3.2 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="eSUN" data-band="opaque" data-td="1.4" data-q="esun pla+ dark blue #172554">
+          <td><span class="swatch" style="background:#172554;" title="#172554"></span><strong>eSUN</strong></td>
+          <td>PLA+ Dark Blue</td>
+          <td><button type="button" class="hex-btn" data-hex="#172554" title="Copy HEX">#172554</button></td>
+          <td><span class="td-badge td-opaque">1.4 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="eSUN" data-band="mid" data-td="2.6" data-q="esun pla+ purple #6d28d9">
+          <td><span class="swatch" style="background:#6D28D9;" title="#6D28D9"></span><strong>eSUN</strong></td>
+          <td>PLA+ Purple</td>
+          <td><button type="button" class="hex-btn" data-hex="#6D28D9" title="Copy HEX">#6D28D9</button></td>
+          <td><span class="td-badge td-mid">2.6 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="eSUN" data-band="mid" data-td="3" data-q="esun pla+ very peri #6667ab">
+          <td><span class="swatch" style="background:#6667AB;" title="#6667AB"></span><strong>eSUN</strong></td>
+          <td>PLA+ Very Peri</td>
+          <td><button type="button" class="hex-btn" data-hex="#6667AB" title="Copy HEX">#6667AB</button></td>
+          <td><span class="td-badge td-mid">3.0 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="eSUN" data-band="opaque" data-td="0.4" data-q="esun epla-matte deep black #141619">
+          <td><span class="swatch" style="background:#141619;" title="#141619"></span><strong>eSUN</strong></td>
+          <td>ePLA-Matte Deep Black</td>
+          <td><button type="button" class="hex-btn" data-hex="#141619" title="Copy HEX">#141619</button></td>
+          <td><span class="td-badge td-opaque">0.4 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="eSUN" data-band="mid" data-td="3.5" data-q="esun epla-matte milky white #f4f4f0">
+          <td><span class="swatch" style="background:#F4F4F0;" title="#F4F4F0"></span><strong>eSUN</strong></td>
+          <td>ePLA-Matte Milky White</td>
+          <td><button type="button" class="hex-btn" data-hex="#F4F4F0" title="Copy HEX">#F4F4F0</button></td>
+          <td><span class="td-badge td-mid">3.5 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="eSUN" data-band="mid" data-td="3.8" data-q="esun epla-matte almond yellow #e9d3a3">
+          <td><span class="swatch" style="background:#E9D3A3;" title="#E9D3A3"></span><strong>eSUN</strong></td>
+          <td>ePLA-Matte Almond Yellow</td>
+          <td><button type="button" class="hex-btn" data-hex="#E9D3A3" title="Copy HEX">#E9D3A3</button></td>
+          <td><span class="td-badge td-mid">3.8 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="eSUN" data-band="mid" data-td="3.6" data-q="esun epla-matte mint green #8ad6b4">
+          <td><span class="swatch" style="background:#8AD6B4;" title="#8AD6B4"></span><strong>eSUN</strong></td>
+          <td>ePLA-Matte Mint Green</td>
+          <td><button type="button" class="hex-btn" data-hex="#8AD6B4" title="Copy HEX">#8AD6B4</button></td>
+          <td><span class="td-badge td-mid">3.6 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="eSUN" data-band="mid" data-td="3" data-q="esun esilk gold #e6ae36">
+          <td><span class="swatch" style="background:#E6AE36;" title="#E6AE36"></span><strong>eSUN</strong></td>
+          <td>eSilk Gold</td>
+          <td><button type="button" class="hex-btn" data-hex="#E6AE36" title="Copy HEX">#E6AE36</button></td>
+          <td><span class="td-badge td-mid">3.0 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Elegoo" data-band="opaque" data-td="0.5" data-q="elegoo rapid pla+ black #101216">
+          <td><span class="swatch" style="background:#101216;" title="#101216"></span><strong>Elegoo</strong></td>
+          <td>Rapid PLA+ Black</td>
+          <td><button type="button" class="hex-btn" data-hex="#101216" title="Copy HEX">#101216</button></td>
+          <td><span class="td-badge td-opaque">0.5 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Elegoo" data-band="trans" data-td="5.2" data-q="elegoo rapid pla+ white #f9fafb">
+          <td><span class="swatch" style="background:#F9FAFB;" title="#F9FAFB"></span><strong>Elegoo</strong></td>
+          <td>Rapid PLA+ White</td>
+          <td><button type="button" class="hex-btn" data-hex="#F9FAFB" title="Copy HEX">#F9FAFB</button></td>
+          <td><span class="td-badge td-trans">5.2 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Elegoo" data-band="mid" data-td="2" data-q="elegoo rapid pla+ grey #828890">
+          <td><span class="swatch" style="background:#828890;" title="#828890"></span><strong>Elegoo</strong></td>
+          <td>Rapid PLA+ Grey</td>
+          <td><button type="button" class="hex-btn" data-hex="#828890" title="Copy HEX">#828890</button></td>
+          <td><span class="td-badge td-mid">2.0 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Elegoo" data-band="opaque" data-td="1.2" data-q="elegoo rapid pla+ space grey #4f545c">
+          <td><span class="swatch" style="background:#4F545C;" title="#4F545C"></span><strong>Elegoo</strong></td>
+          <td>Rapid PLA+ Space Grey</td>
+          <td><button type="button" class="hex-btn" data-hex="#4F545C" title="Copy HEX">#4F545C</button></td>
+          <td><span class="td-badge td-opaque">1.2 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Elegoo" data-band="mid" data-td="3.8" data-q="elegoo rapid pla+ red #c82333">
+          <td><span class="swatch" style="background:#C82333;" title="#C82333"></span><strong>Elegoo</strong></td>
+          <td>Rapid PLA+ Red</td>
+          <td><button type="button" class="hex-btn" data-hex="#C82333" title="Copy HEX">#C82333</button></td>
+          <td><span class="td-badge td-mid">3.8 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Elegoo" data-band="trans" data-td="5.2" data-q="elegoo rapid pla+ orange #f97316">
+          <td><span class="swatch" style="background:#F97316;" title="#F97316"></span><strong>Elegoo</strong></td>
+          <td>Rapid PLA+ Orange</td>
+          <td><button type="button" class="hex-btn" data-hex="#F97316" title="Copy HEX">#F97316</button></td>
+          <td><span class="td-badge td-trans">5.2 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Elegoo" data-band="trans" data-td="6.5" data-q="elegoo rapid pla+ yellow #facc15">
+          <td><span class="swatch" style="background:#FACC15;" title="#FACC15"></span><strong>Elegoo</strong></td>
+          <td>Rapid PLA+ Yellow</td>
+          <td><button type="button" class="hex-btn" data-hex="#FACC15" title="Copy HEX">#FACC15</button></td>
+          <td><span class="td-badge td-trans">6.5 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Elegoo" data-band="mid" data-td="3.8" data-q="elegoo rapid pla+ green #16a34a">
+          <td><span class="swatch" style="background:#16A34A;" title="#16A34A"></span><strong>Elegoo</strong></td>
+          <td>Rapid PLA+ Green</td>
+          <td><button type="button" class="hex-btn" data-hex="#16A34A" title="Copy HEX">#16A34A</button></td>
+          <td><span class="td-badge td-mid">3.8 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Elegoo" data-band="mid" data-td="4.5" data-q="elegoo rapid pla+ sea green #2dd4bf">
+          <td><span class="swatch" style="background:#2DD4BF;" title="#2DD4BF"></span><strong>Elegoo</strong></td>
+          <td>Rapid PLA+ Sea Green</td>
+          <td><button type="button" class="hex-btn" data-hex="#2DD4BF" title="Copy HEX">#2DD4BF</button></td>
+          <td><span class="td-badge td-mid">4.5 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Elegoo" data-band="mid" data-td="3.6" data-q="elegoo rapid pla+ blue #2563eb">
+          <td><span class="swatch" style="background:#2563EB;" title="#2563EB"></span><strong>Elegoo</strong></td>
+          <td>Rapid PLA+ Blue</td>
+          <td><button type="button" class="hex-btn" data-hex="#2563EB" title="Copy HEX">#2563EB</button></td>
+          <td><span class="td-badge td-mid">3.6 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Elegoo" data-band="trans" data-td="5" data-q="elegoo rapid pla+ sky blue #60a5fa">
+          <td><span class="swatch" style="background:#60A5FA;" title="#60A5FA"></span><strong>Elegoo</strong></td>
+          <td>Rapid PLA+ Sky Blue</td>
+          <td><button type="button" class="hex-btn" data-hex="#60A5FA" title="Copy HEX">#60A5FA</button></td>
+          <td><span class="td-badge td-trans">5.0 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Elegoo" data-band="mid" data-td="2.8" data-q="elegoo rapid pla+ purple #7c3aed">
+          <td><span class="swatch" style="background:#7C3AED;" title="#7C3AED"></span><strong>Elegoo</strong></td>
+          <td>Rapid PLA+ Purple</td>
+          <td><button type="button" class="hex-btn" data-hex="#7C3AED" title="Copy HEX">#7C3AED</button></td>
+          <td><span class="td-badge td-mid">2.8 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Elegoo" data-band="trans" data-td="4.8" data-q="elegoo rapid pla+ pink #f472b6">
+          <td><span class="swatch" style="background:#F472B6;" title="#F472B6"></span><strong>Elegoo</strong></td>
+          <td>Rapid PLA+ Pink</td>
+          <td><button type="button" class="hex-btn" data-hex="#F472B6" title="Copy HEX">#F472B6</button></td>
+          <td><span class="td-badge td-trans">4.8 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Elegoo" data-band="opaque" data-td="1.4" data-q="elegoo rapid pla+ brown #6e4730">
+          <td><span class="swatch" style="background:#6E4730;" title="#6E4730"></span><strong>Elegoo</strong></td>
+          <td>Rapid PLA+ Brown</td>
+          <td><button type="button" class="hex-btn" data-hex="#6E4730" title="Copy HEX">#6E4730</button></td>
+          <td><span class="td-badge td-opaque">1.4 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Elegoo" data-band="mid" data-td="4.2" data-q="elegoo rapid pla+ beige #e3cfb4">
+          <td><span class="swatch" style="background:#E3CFB4;" title="#E3CFB4"></span><strong>Elegoo</strong></td>
+          <td>Rapid PLA+ Beige</td>
+          <td><button type="button" class="hex-btn" data-hex="#E3CFB4" title="Copy HEX">#E3CFB4</button></td>
+          <td><span class="td-badge td-mid">4.2 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Elegoo" data-band="opaque" data-td="0.4" data-q="elegoo matte pla black #14171a">
+          <td><span class="swatch" style="background:#14171A;" title="#14171A"></span><strong>Elegoo</strong></td>
+          <td>Matte PLA Black</td>
+          <td><button type="button" class="hex-btn" data-hex="#14171A" title="Copy HEX">#14171A</button></td>
+          <td><span class="td-badge td-opaque">0.4 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Elegoo" data-band="mid" data-td="3.4" data-q="elegoo matte pla white #f3f2ed">
+          <td><span class="swatch" style="background:#F3F2ED;" title="#F3F2ED"></span><strong>Elegoo</strong></td>
+          <td>Matte PLA White</td>
+          <td><button type="button" class="hex-btn" data-hex="#F3F2ED" title="Copy HEX">#F3F2ED</button></td>
+          <td><span class="td-badge td-mid">3.4 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Elegoo" data-band="mid" data-td="2" data-q="elegoo matte pla ruby red #a82936">
+          <td><span class="swatch" style="background:#A82936;" title="#A82936"></span><strong>Elegoo</strong></td>
+          <td>Matte PLA Ruby Red</td>
+          <td><button type="button" class="hex-btn" data-hex="#A82936" title="Copy HEX">#A82936</button></td>
+          <td><span class="td-badge td-mid">2.0 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Elegoo" data-band="opaque" data-td="1.2" data-q="elegoo matte pla navy blue #1d3557">
+          <td><span class="swatch" style="background:#1D3557;" title="#1D3557"></span><strong>Elegoo</strong></td>
+          <td>Matte PLA Navy Blue</td>
+          <td><button type="button" class="hex-btn" data-hex="#1D3557" title="Copy HEX">#1D3557</button></td>
+          <td><span class="td-badge td-opaque">1.2 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Elegoo" data-band="mid" data-td="4" data-q="elegoo matte pla sunshine yellow #f4d35e">
+          <td><span class="swatch" style="background:#F4D35E;" title="#F4D35E"></span><strong>Elegoo</strong></td>
+          <td>Matte PLA Sunshine Yellow</td>
+          <td><button type="button" class="hex-btn" data-hex="#F4D35E" title="Copy HEX">#F4D35E</button></td>
+          <td><span class="td-badge td-mid">4.0 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Elegoo" data-band="mid" data-td="3" data-q="elegoo silk pla gold #e5b23a">
+          <td><span class="swatch" style="background:#E5B23A;" title="#E5B23A"></span><strong>Elegoo</strong></td>
+          <td>Silk PLA Gold</td>
+          <td><button type="button" class="hex-btn" data-hex="#E5B23A" title="Copy HEX">#E5B23A</button></td>
+          <td><span class="td-badge td-mid">3.0 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Elegoo" data-band="mid" data-td="2.5" data-q="elegoo silk pla silver #cfd4dc">
+          <td><span class="swatch" style="background:#CFD4DC;" title="#CFD4DC"></span><strong>Elegoo</strong></td>
+          <td>Silk PLA Silver</td>
+          <td><button type="button" class="hex-btn" data-hex="#CFD4DC" title="Copy HEX">#CFD4DC</button></td>
+          <td><span class="td-badge td-mid">2.5 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Overture" data-band="opaque" data-td="0.4" data-q="overture matte pla black #131518">
+          <td><span class="swatch" style="background:#131518;" title="#131518"></span><strong>Overture</strong></td>
+          <td>Matte PLA Black</td>
+          <td><button type="button" class="hex-btn" data-hex="#131518" title="Copy HEX">#131518</button></td>
+          <td><span class="td-badge td-opaque">0.4 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Overture" data-band="mid" data-td="2.3" data-q="overture matte pla white #f5f5f2">
+          <td><span class="swatch" style="background:#F5F5F2;" title="#F5F5F2"></span><strong>Overture</strong></td>
+          <td>Matte PLA White</td>
+          <td><button type="button" class="hex-btn" data-hex="#F5F5F2" title="Copy HEX">#F5F5F2</button></td>
+          <td><span class="td-badge td-mid">2.3 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Overture" data-band="mid" data-td="2.2" data-q="overture matte pla light gray #b8bcc2">
+          <td><span class="swatch" style="background:#B8BCC2;" title="#B8BCC2"></span><strong>Overture</strong></td>
+          <td>Matte PLA Light Gray</td>
+          <td><button type="button" class="hex-btn" data-hex="#B8BCC2" title="Copy HEX">#B8BCC2</button></td>
+          <td><span class="td-badge td-mid">2.2 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Overture" data-band="opaque" data-td="1.5" data-q="overture matte pla cement gray #7a7e85">
+          <td><span class="swatch" style="background:#7A7E85;" title="#7A7E85"></span><strong>Overture</strong></td>
+          <td>Matte PLA Cement Gray</td>
+          <td><button type="button" class="hex-btn" data-hex="#7A7E85" title="Copy HEX">#7A7E85</button></td>
+          <td><span class="td-badge td-opaque">1.5 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Overture" data-band="mid" data-td="2.6" data-q="overture matte pla red #c93434">
+          <td><span class="swatch" style="background:#C93434;" title="#C93434"></span><strong>Overture</strong></td>
+          <td>Matte PLA Red</td>
+          <td><button type="button" class="hex-btn" data-hex="#C93434" title="Copy HEX">#C93434</button></td>
+          <td><span class="td-badge td-mid">2.6 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Overture" data-band="mid" data-td="1.6" data-q="overture matte pla brick red #9c3a32">
+          <td><span class="swatch" style="background:#9C3A32;" title="#9C3A32"></span><strong>Overture</strong></td>
+          <td>Matte PLA Brick Red</td>
+          <td><button type="button" class="hex-btn" data-hex="#9C3A32" title="Copy HEX">#9C3A32</button></td>
+          <td><span class="td-badge td-mid">1.6 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Overture" data-band="mid" data-td="3.8" data-q="overture matte pla pink #f3a4b5">
+          <td><span class="swatch" style="background:#F3A4B5;" title="#F3A4B5"></span><strong>Overture</strong></td>
+          <td>Matte PLA Pink</td>
+          <td><button type="button" class="hex-btn" data-hex="#F3A4B5" title="Copy HEX">#F3A4B5</button></td>
+          <td><span class="td-badge td-mid">3.8 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Overture" data-band="mid" data-td="3.5" data-q="overture matte pla orange #ee7a36">
+          <td><span class="swatch" style="background:#EE7A36;" title="#EE7A36"></span><strong>Overture</strong></td>
+          <td>Matte PLA Orange</td>
+          <td><button type="button" class="hex-btn" data-hex="#EE7A36" title="Copy HEX">#EE7A36</button></td>
+          <td><span class="td-badge td-mid">3.5 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Overture" data-band="mid" data-td="4.5" data-q="overture matte pla yellow #f2cf52">
+          <td><span class="swatch" style="background:#F2CF52;" title="#F2CF52"></span><strong>Overture</strong></td>
+          <td>Matte PLA Yellow</td>
+          <td><button type="button" class="hex-btn" data-hex="#F2CF52" title="Copy HEX">#F2CF52</button></td>
+          <td><span class="td-badge td-mid">4.5 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Overture" data-band="opaque" data-td="0.9" data-q="overture matte pla chocolate #593a28">
+          <td><span class="swatch" style="background:#593A28;" title="#593A28"></span><strong>Overture</strong></td>
+          <td>Matte PLA Chocolate</td>
+          <td><button type="button" class="hex-btn" data-hex="#593A28" title="Copy HEX">#593A28</button></td>
+          <td><span class="td-badge td-opaque">0.9 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Overture" data-band="mid" data-td="2.2" data-q="overture matte pla light brown #b88b61">
+          <td><span class="swatch" style="background:#B88B61;" title="#B88B61"></span><strong>Overture</strong></td>
+          <td>Matte PLA Light Brown</td>
+          <td><button type="button" class="hex-btn" data-hex="#B88B61" title="Copy HEX">#B88B61</button></td>
+          <td><span class="td-badge td-mid">2.2 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Overture" data-band="mid" data-td="2.8" data-q="overture matte pla grass green #58a85c">
+          <td><span class="swatch" style="background:#58A85C;" title="#58A85C"></span><strong>Overture</strong></td>
+          <td>Matte PLA Grass Green</td>
+          <td><button type="button" class="hex-btn" data-hex="#58A85C" title="Copy HEX">#58A85C</button></td>
+          <td><span class="td-badge td-mid">2.8 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Overture" data-band="opaque" data-td="1.4" data-q="overture matte pla olive green #5d6b47">
+          <td><span class="swatch" style="background:#5D6B47;" title="#5D6B47"></span><strong>Overture</strong></td>
+          <td>Matte PLA Olive Green</td>
+          <td><button type="button" class="hex-btn" data-hex="#5D6B47" title="Copy HEX">#5D6B47</button></td>
+          <td><span class="td-badge td-opaque">1.4 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Overture" data-band="opaque" data-td="1.1" data-q="overture matte pla army green #3f523a">
+          <td><span class="swatch" style="background:#3F523A;" title="#3F523A"></span><strong>Overture</strong></td>
+          <td>Matte PLA Army Green</td>
+          <td><button type="button" class="hex-btn" data-hex="#3F523A" title="Copy HEX">#3F523A</button></td>
+          <td><span class="td-badge td-opaque">1.1 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Overture" data-band="mid" data-td="3.8" data-q="overture matte pla light blue #7cc4e8">
+          <td><span class="swatch" style="background:#7CC4E8;" title="#7CC4E8"></span><strong>Overture</strong></td>
+          <td>Matte PLA Light Blue</td>
+          <td><button type="button" class="hex-btn" data-hex="#7CC4E8" title="Copy HEX">#7CC4E8</button></td>
+          <td><span class="td-badge td-mid">3.8 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Overture" data-band="mid" data-td="2.4" data-q="overture matte pla blue #2458a6">
+          <td><span class="swatch" style="background:#2458A6;" title="#2458A6"></span><strong>Overture</strong></td>
+          <td>Matte PLA Blue</td>
+          <td><button type="button" class="hex-btn" data-hex="#2458A6" title="Copy HEX">#2458A6</button></td>
+          <td><span class="td-badge td-mid">2.4 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Overture" data-band="opaque" data-td="1" data-q="overture matte pla navy blue #1c2e4a">
+          <td><span class="swatch" style="background:#1C2E4A;" title="#1C2E4A"></span><strong>Overture</strong></td>
+          <td>Matte PLA Navy Blue</td>
+          <td><button type="button" class="hex-btn" data-hex="#1C2E4A" title="Copy HEX">#1C2E4A</button></td>
+          <td><span class="td-badge td-opaque">1.0 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Overture" data-band="mid" data-td="2.2" data-q="overture matte pla purple #6d4c9c">
+          <td><span class="swatch" style="background:#6D4C9C;" title="#6D4C9C"></span><strong>Overture</strong></td>
+          <td>Matte PLA Purple</td>
+          <td><button type="button" class="hex-btn" data-hex="#6D4C9C" title="Copy HEX">#6D4C9C</button></td>
+          <td><span class="td-badge td-mid">2.2 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Overture" data-band="trans" data-td="5" data-q="overture pla pro white #ffffff">
+          <td><span class="swatch" style="background:#FFFFFF;" title="#FFFFFF"></span><strong>Overture</strong></td>
+          <td>PLA Pro White</td>
+          <td><button type="button" class="hex-btn" data-hex="#FFFFFF" title="Copy HEX">#FFFFFF</button></td>
+          <td><span class="td-badge td-trans">5.0 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Overture" data-band="opaque" data-td="0.5" data-q="overture pla pro black #101010">
+          <td><span class="swatch" style="background:#101010;" title="#101010"></span><strong>Overture</strong></td>
+          <td>PLA Pro Black</td>
+          <td><button type="button" class="hex-btn" data-hex="#101010" title="Copy HEX">#101010</button></td>
+          <td><span class="td-badge td-opaque">0.5 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Overture" data-band="mid" data-td="4" data-q="overture pla pro red #d62828">
+          <td><span class="swatch" style="background:#D62828;" title="#D62828"></span><strong>Overture</strong></td>
+          <td>PLA Pro Red</td>
+          <td><button type="button" class="hex-btn" data-hex="#D62828" title="Copy HEX">#D62828</button></td>
+          <td><span class="td-badge td-mid">4.0 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Overture" data-band="mid" data-td="3.1" data-q="overture silk gold #e0a938">
+          <td><span class="swatch" style="background:#E0A938;" title="#E0A938"></span><strong>Overture</strong></td>
+          <td>Silk Gold</td>
+          <td><button type="button" class="hex-btn" data-hex="#E0A938" title="Copy HEX">#E0A938</button></td>
+          <td><span class="td-badge td-mid">3.1 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Prusament" data-band="opaque" data-td="0.5" data-q="prusament pla jet black #111215">
+          <td><span class="swatch" style="background:#111215;" title="#111215"></span><strong>Prusament</strong></td>
+          <td>PLA Jet Black</td>
+          <td><button type="button" class="hex-btn" data-hex="#111215" title="Copy HEX">#111215</button></td>
+          <td><span class="td-badge td-opaque">0.5 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Prusament" data-band="opaque" data-td="0.7" data-q="prusament pla galaxy black #1f2228">
+          <td><span class="swatch" style="background:#1F2228;" title="#1F2228"></span><strong>Prusament</strong></td>
+          <td>PLA Galaxy Black</td>
+          <td><button type="button" class="hex-btn" data-hex="#1F2228" title="Copy HEX">#1F2228</button></td>
+          <td><span class="td-badge td-opaque">0.7 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Prusament" data-band="trans" data-td="5.2" data-q="prusament pla pristine white #fafaf8">
+          <td><span class="swatch" style="background:#FAFAF8;" title="#FAFAF8"></span><strong>Prusament</strong></td>
+          <td>PLA Pristine White</td>
+          <td><button type="button" class="hex-btn" data-hex="#FAFAF8" title="Copy HEX">#FAFAF8</button></td>
+          <td><span class="td-badge td-trans">5.2 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Prusament" data-band="trans" data-td="4.8" data-q="prusament pla vanilla white #f2ead7">
+          <td><span class="swatch" style="background:#F2EAD7;" title="#F2EAD7"></span><strong>Prusament</strong></td>
+          <td>PLA Vanilla White</td>
+          <td><button type="button" class="hex-btn" data-hex="#F2EAD7" title="Copy HEX">#F2EAD7</button></td>
+          <td><span class="td-badge td-trans">4.8 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Prusament" data-band="mid" data-td="2" data-q="prusament pla galaxy silver #9ea3aa">
+          <td><span class="swatch" style="background:#9EA3AA;" title="#9EA3AA"></span><strong>Prusament</strong></td>
+          <td>PLA Galaxy Silver</td>
+          <td><button type="button" class="hex-btn" data-hex="#9EA3AA" title="Copy HEX">#9EA3AA</button></td>
+          <td><span class="td-badge td-mid">2.0 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Prusament" data-band="mid" data-td="3.8" data-q="prusament pla lipstick red #c81d25">
+          <td><span class="swatch" style="background:#C81D25;" title="#C81D25"></span><strong>Prusament</strong></td>
+          <td>PLA Lipstick Red</td>
+          <td><button type="button" class="hex-btn" data-hex="#C81D25" title="Copy HEX">#C81D25</button></td>
+          <td><span class="td-badge td-mid">3.8 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Prusament" data-band="mid" data-td="2.4" data-q="prusament pla carmine red #9b1c26">
+          <td><span class="swatch" style="background:#9B1C26;" title="#9B1C26"></span><strong>Prusament</strong></td>
+          <td>PLA Carmine Red</td>
+          <td><button type="button" class="hex-btn" data-hex="#9B1C26" title="Copy HEX">#9B1C26</button></td>
+          <td><span class="td-badge td-mid">2.4 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Prusament" data-band="trans" data-td="5.5" data-q="prusament pla prusa orange #fa6831">
+          <td><span class="swatch" style="background:#FA6831;" title="#FA6831"></span><strong>Prusament</strong></td>
+          <td>PLA Prusa Orange</td>
+          <td><button type="button" class="hex-btn" data-hex="#FA6831" title="Copy HEX">#FA6831</button></td>
+          <td><span class="td-badge td-trans">5.5 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Prusament" data-band="trans" data-td="6.2" data-q="prusament pla pineapple yellow #f7d136">
+          <td><span class="swatch" style="background:#F7D136;" title="#F7D136"></span><strong>Prusament</strong></td>
+          <td>PLA Pineapple Yellow</td>
+          <td><button type="button" class="hex-btn" data-hex="#F7D136" title="Copy HEX">#F7D136</button></td>
+          <td><span class="td-badge td-trans">6.2 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Prusament" data-band="mid" data-td="2.8" data-q="prusament pla oh my gold #c99b3b">
+          <td><span class="swatch" style="background:#C99B3B;" title="#C99B3B"></span><strong>Prusament</strong></td>
+          <td>PLA Oh My Gold</td>
+          <td><button type="button" class="hex-btn" data-hex="#C99B3B" title="Copy HEX">#C99B3B</button></td>
+          <td><span class="td-badge td-mid">2.8 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Prusament" data-band="mid" data-td="1.8" data-q="prusament pla viva la bronze #8c673c">
+          <td><span class="swatch" style="background:#8C673C;" title="#8C673C"></span><strong>Prusament</strong></td>
+          <td>PLA Viva La Bronze</td>
+          <td><button type="button" class="hex-btn" data-hex="#8C673C" title="Copy HEX">#8C673C</button></td>
+          <td><span class="td-badge td-mid">1.8 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Prusament" data-band="mid" data-td="3.6" data-q="prusament pla simply green #279b48">
+          <td><span class="swatch" style="background:#279B48;" title="#279B48"></span><strong>Prusament</strong></td>
+          <td>PLA Simply Green</td>
+          <td><button type="button" class="hex-btn" data-hex="#279B48" title="Copy HEX">#279B48</button></td>
+          <td><span class="td-badge td-mid">3.6 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Prusament" data-band="mid" data-td="2.5" data-q="prusament pla opal green #207567">
+          <td><span class="swatch" style="background:#207567;" title="#207567"></span><strong>Prusament</strong></td>
+          <td>PLA Opal Green</td>
+          <td><button type="button" class="hex-btn" data-hex="#207567" title="Copy HEX">#207567</button></td>
+          <td><span class="td-badge td-mid">2.5 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Prusament" data-band="mid" data-td="4.2" data-q="prusament pla azure blue #1e78c8">
+          <td><span class="swatch" style="background:#1E78C8;" title="#1E78C8"></span><strong>Prusament</strong></td>
+          <td>PLA Azure Blue</td>
+          <td><button type="button" class="hex-btn" data-hex="#1E78C8" title="Copy HEX">#1E78C8</button></td>
+          <td><span class="td-badge td-mid">4.2 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Prusament" data-band="mid" data-td="2.4" data-q="prusament pla royal blue #1a3c8c">
+          <td><span class="swatch" style="background:#1A3C8C;" title="#1A3C8C"></span><strong>Prusament</strong></td>
+          <td>PLA Royal Blue</td>
+          <td><button type="button" class="hex-btn" data-hex="#1A3C8C" title="Copy HEX">#1A3C8C</button></td>
+          <td><span class="td-badge td-mid">2.4 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Prusament" data-band="mid" data-td="1.6" data-q="prusament pla galaxy purple #4f2c6e">
+          <td><span class="swatch" style="background:#4F2C6E;" title="#4F2C6E"></span><strong>Prusament</strong></td>
+          <td>PLA Galaxy Purple</td>
+          <td><button type="button" class="hex-btn" data-hex="#4F2C6E" title="Copy HEX">#4F2C6E</button></td>
+          <td><span class="td-badge td-mid">1.6 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Prusament" data-band="opaque" data-td="1.3" data-q="prusament pla mystic brown #5c4033">
+          <td><span class="swatch" style="background:#5C4033;" title="#5C4033"></span><strong>Prusament</strong></td>
+          <td>PLA Mystic Brown</td>
+          <td><button type="button" class="hex-btn" data-hex="#5C4033" title="Copy HEX">#5C4033</button></td>
+          <td><span class="td-badge td-opaque">1.3 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Prusament" data-band="trans" data-td="6.5" data-q="prusament petg signal white #f8fafc">
+          <td><span class="swatch" style="background:#F8FAFC;" title="#F8FAFC"></span><strong>Prusament</strong></td>
+          <td>PETG Signal White</td>
+          <td><button type="button" class="hex-btn" data-hex="#F8FAFC" title="Copy HEX">#F8FAFC</button></td>
+          <td><span class="td-badge td-trans">6.5 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Prusament" data-band="trans" data-td="7.5" data-q="prusament petg prusa orange #ff6600">
+          <td><span class="swatch" style="background:#FF6600;" title="#FF6600"></span><strong>Prusament</strong></td>
+          <td>PETG Prusa Orange</td>
+          <td><button type="button" class="hex-btn" data-hex="#FF6600" title="Copy HEX">#FF6600</button></td>
+          <td><span class="td-badge td-trans">7.5 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Prusament" data-band="trans" data-td="9" data-q="prusament petg carmine red translucent #b91c1c">
+          <td><span class="swatch" style="background:#B91C1C;" title="#B91C1C"></span><strong>Prusament</strong></td>
+          <td>PETG Carmine Red Translucent</td>
+          <td><button type="button" class="hex-btn" data-hex="#B91C1C" title="Copy HEX">#B91C1C</button></td>
+          <td><span class="td-badge td-trans">9.0 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Hatchbox" data-band="opaque" data-td="0.5" data-q="hatchbox pla true black #0f1114">
+          <td><span class="swatch" style="background:#0F1114;" title="#0F1114"></span><strong>Hatchbox</strong></td>
+          <td>PLA True Black</td>
+          <td><button type="button" class="hex-btn" data-hex="#0F1114" title="Copy HEX">#0F1114</button></td>
+          <td><span class="td-badge td-opaque">0.5 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Hatchbox" data-band="trans" data-td="5" data-q="hatchbox pla true white #f8f9fa">
+          <td><span class="swatch" style="background:#F8F9FA;" title="#F8F9FA"></span><strong>Hatchbox</strong></td>
+          <td>PLA True White</td>
+          <td><button type="button" class="hex-btn" data-hex="#F8F9FA" title="Copy HEX">#F8F9FA</button></td>
+          <td><span class="td-badge td-trans">5.0 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Hatchbox" data-band="mid" data-td="2.2" data-q="hatchbox pla cool gray #8c929a">
+          <td><span class="swatch" style="background:#8C929A;" title="#8C929A"></span><strong>Hatchbox</strong></td>
+          <td>PLA Cool Gray</td>
+          <td><button type="button" class="hex-btn" data-hex="#8C929A" title="Copy HEX">#8C929A</button></td>
+          <td><span class="td-badge td-mid">2.2 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Hatchbox" data-band="mid" data-td="3.8" data-q="hatchbox pla true red #cc2229">
+          <td><span class="swatch" style="background:#CC2229;" title="#CC2229"></span><strong>Hatchbox</strong></td>
+          <td>PLA True Red</td>
+          <td><button type="button" class="hex-btn" data-hex="#CC2229" title="Copy HEX">#CC2229</button></td>
+          <td><span class="td-badge td-mid">3.8 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Hatchbox" data-band="trans" data-td="5.2" data-q="hatchbox pla true orange #f47216">
+          <td><span class="swatch" style="background:#F47216;" title="#F47216"></span><strong>Hatchbox</strong></td>
+          <td>PLA True Orange</td>
+          <td><button type="button" class="hex-btn" data-hex="#F47216" title="Copy HEX">#F47216</button></td>
+          <td><span class="td-badge td-trans">5.2 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Hatchbox" data-band="trans" data-td="6.4" data-q="hatchbox pla true yellow #f7d417">
+          <td><span class="swatch" style="background:#F7D417;" title="#F7D417"></span><strong>Hatchbox</strong></td>
+          <td>PLA True Yellow</td>
+          <td><button type="button" class="hex-btn" data-hex="#F7D417" title="Copy HEX">#F7D417</button></td>
+          <td><span class="td-badge td-trans">6.4 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Hatchbox" data-band="mid" data-td="3.6" data-q="hatchbox pla true green #1a9e49">
+          <td><span class="swatch" style="background:#1A9E49;" title="#1A9E49"></span><strong>Hatchbox</strong></td>
+          <td>PLA True Green</td>
+          <td><button type="button" class="hex-btn" data-hex="#1A9E49" title="Copy HEX">#1A9E49</button></td>
+          <td><span class="td-badge td-mid">3.6 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Hatchbox" data-band="trans" data-td="4.8" data-q="hatchbox pla mint green #7ad7b0">
+          <td><span class="swatch" style="background:#7AD7B0;" title="#7AD7B0"></span><strong>Hatchbox</strong></td>
+          <td>PLA Mint Green</td>
+          <td><button type="button" class="hex-btn" data-hex="#7AD7B0" title="Copy HEX">#7AD7B0</button></td>
+          <td><span class="td-badge td-trans">4.8 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Hatchbox" data-band="mid" data-td="3.4" data-q="hatchbox pla true blue #1b57b5">
+          <td><span class="swatch" style="background:#1B57B5;" title="#1B57B5"></span><strong>Hatchbox</strong></td>
+          <td>PLA True Blue</td>
+          <td><button type="button" class="hex-btn" data-hex="#1B57B5" title="Copy HEX">#1B57B5</button></td>
+          <td><span class="td-badge td-mid">3.4 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Hatchbox" data-band="mid" data-td="1.6" data-q="hatchbox pla midnight purple #48286b">
+          <td><span class="swatch" style="background:#48286B;" title="#48286B"></span><strong>Hatchbox</strong></td>
+          <td>PLA Midnight Purple</td>
+          <td><button type="button" class="hex-btn" data-hex="#48286B" title="Copy HEX">#48286B</button></td>
+          <td><span class="td-badge td-mid">1.6 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Hatchbox" data-band="opaque" data-td="1.4" data-q="hatchbox pla brown #6e472b">
+          <td><span class="swatch" style="background:#6E472B;" title="#6E472B"></span><strong>Hatchbox</strong></td>
+          <td>PLA Brown</td>
+          <td><button type="button" class="hex-btn" data-hex="#6E472B" title="Copy HEX">#6E472B</button></td>
+          <td><span class="td-badge td-opaque">1.4 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Hatchbox" data-band="mid" data-td="4.2" data-q="hatchbox pla beige #dfcaa8">
+          <td><span class="swatch" style="background:#DFCAA8;" title="#DFCAA8"></span><strong>Hatchbox</strong></td>
+          <td>PLA Beige</td>
+          <td><button type="button" class="hex-btn" data-hex="#DFCAA8" title="Copy HEX">#DFCAA8</button></td>
+          <td><span class="td-badge td-mid">4.2 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Hatchbox" data-band="mid" data-td="1.8" data-q="hatchbox matte terracotta #b85c3e">
+          <td><span class="swatch" style="background:#B85C3E;" title="#B85C3E"></span><strong>Hatchbox</strong></td>
+          <td>Matte Terracotta</td>
+          <td><button type="button" class="hex-btn" data-hex="#B85C3E" title="Copy HEX">#B85C3E</button></td>
+          <td><span class="td-badge td-mid">1.8 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Hatchbox" data-band="mid" data-td="1.6" data-q="hatchbox matte ash gray #92969c">
+          <td><span class="swatch" style="background:#92969C;" title="#92969C"></span><strong>Hatchbox</strong></td>
+          <td>Matte Ash Gray</td>
+          <td><button type="button" class="hex-btn" data-hex="#92969C" title="Copy HEX">#92969C</button></td>
+          <td><span class="td-badge td-mid">1.6 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Creality" data-band="opaque" data-td="0.6" data-q="creality hyper pla black #101216">
+          <td><span class="swatch" style="background:#101216;" title="#101216"></span><strong>Creality</strong></td>
+          <td>Hyper PLA Black</td>
+          <td><button type="button" class="hex-btn" data-hex="#101216" title="Copy HEX">#101216</button></td>
+          <td><span class="td-badge td-opaque">0.6 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="Creality" data-band="trans" data-td="5" data-q="creality hyper pla white #f9fafb">
+          <td><span class="swatch" style="background:#F9FAFB;" title="#F9FAFB"></span><strong>Creality</strong></td>
+          <td>Hyper PLA White</td>
+          <td><button type="button" class="hex-btn" data-hex="#F9FAFB" title="Copy HEX">#F9FAFB</button></td>
+          <td><span class="td-badge td-trans">5.0 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Creality" data-band="mid" data-td="4" data-q="creality hyper pla red #d62828">
+          <td><span class="swatch" style="background:#D62828;" title="#D62828"></span><strong>Creality</strong></td>
+          <td>Hyper PLA Red</td>
+          <td><button type="button" class="hex-btn" data-hex="#D62828" title="Copy HEX">#D62828</button></td>
+          <td><span class="td-badge td-mid">4.0 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Creality" data-band="mid" data-td="3.6" data-q="creality hyper pla blue #1e5bb8">
+          <td><span class="swatch" style="background:#1E5BB8;" title="#1E5BB8"></span><strong>Creality</strong></td>
+          <td>Hyper PLA Blue</td>
+          <td><button type="button" class="hex-btn" data-hex="#1E5BB8" title="Copy HEX">#1E5BB8</button></td>
+          <td><span class="td-badge td-mid">3.6 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="Creality" data-band="trans" data-td="6.2" data-q="creality hyper pla yellow #f5cb22">
+          <td><span class="swatch" style="background:#F5CB22;" title="#F5CB22"></span><strong>Creality</strong></td>
+          <td>Hyper PLA Yellow</td>
+          <td><button type="button" class="hex-btn" data-hex="#F5CB22" title="Copy HEX">#F5CB22</button></td>
+          <td><span class="td-badge td-trans">6.2 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="Creality" data-band="mid" data-td="2.2" data-q="creality hyper pla grey #858a92">
+          <td><span class="swatch" style="background:#858A92;" title="#858A92"></span><strong>Creality</strong></td>
+          <td>Hyper PLA Grey</td>
+          <td><button type="button" class="hex-btn" data-hex="#858A92" title="Copy HEX">#858A92</button></td>
+          <td><span class="td-badge td-mid">2.2 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="VoxelPLA" data-band="opaque" data-td="0.5" data-q="voxelpla pla pro black #0e1014">
+          <td><span class="swatch" style="background:#0E1014;" title="#0E1014"></span><strong>VoxelPLA</strong></td>
+          <td>PLA Pro Black</td>
+          <td><button type="button" class="hex-btn" data-hex="#0E1014" title="Copy HEX">#0E1014</button></td>
+          <td><span class="td-badge td-opaque">0.5 mm</span></td>
+          <td class="role-cell">Opaque Base / Shadows</td>
+        </tr>
+        <tr data-brand="VoxelPLA" data-band="trans" data-td="5" data-q="voxelpla pla pro white #f7f8fa">
+          <td><span class="swatch" style="background:#F7F8FA;" title="#F7F8FA"></span><strong>VoxelPLA</strong></td>
+          <td>PLA Pro White</td>
+          <td><button type="button" class="hex-btn" data-hex="#F7F8FA" title="Copy HEX">#F7F8FA</button></td>
+          <td><span class="td-badge td-trans">5.0 mm</span></td>
+          <td class="role-cell">Translucent / Highlights</td>
+        </tr>
+        <tr data-brand="VoxelPLA" data-band="mid" data-td="3.8" data-q="voxelpla pla pro red #c92a2a">
+          <td><span class="swatch" style="background:#C92A2A;" title="#C92A2A"></span><strong>VoxelPLA</strong></td>
+          <td>PLA Pro Red</td>
+          <td><button type="button" class="hex-btn" data-hex="#C92A2A" title="Copy HEX">#C92A2A</button></td>
+          <td><span class="td-badge td-mid">3.8 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        <tr data-brand="VoxelPLA" data-band="mid" data-td="3.5" data-q="voxelpla pla pro blue #1c4ed8">
+          <td><span class="swatch" style="background:#1C4ED8;" title="#1C4ED8"></span><strong>VoxelPLA</strong></td>
+          <td>PLA Pro Blue</td>
+          <td><button type="button" class="hex-btn" data-hex="#1C4ED8" title="Copy HEX">#1C4ED8</button></td>
+          <td><span class="td-badge td-mid">3.5 mm</span></td>
+          <td class="role-cell">Mid-Tone Optical Blend</td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <section class="guide-grid">
+      <article class="guide-card">
+        <h2>1. Crisp Shadows (TD ≤ 1.5 mm)</h2>
+        <p>Low-TD blacks, charcoals, and matte darks block light within 2–4 layers. Always place them at the base (0.00–0.60 mm) for razor-sharp contrast.</p>
+      </article>
+      <article class="guide-card">
+        <h2>2. Smooth Gradients (TD 1.5 – 4.5 mm)</h2>
+        <p>Standard and silk PLAs let lower colors bleed through across 4–10 thin layers (0.08 mm), creating natural intermediate shades via Kubelka-Munk optics.</p>
+      </article>
+      <article class="guide-card">
+        <h2>3. Measure Your Own Spools by Camera</h2>
+        <p>Own a spool not listed above? Open the free Smartphone Camera TD Calibrator inside Studios-Pro Filament Painting Studio to measure its exact TD in seconds.</p>
+      </article>
+    </section>
+
+    <nav class="footer-links" aria-label="Related links">
+      <a href="/">Studios-Pro Home</a>
+      <a href="/tools/">All 3D & CNC Tools</a>
+      <a href="/compare/free-alternative-to-hueforge">HueForge vs Studios-Pro</a>
+      <a href="/blog/filament-painting-studio">Filament Painting Guide</a>
+      <a href="https://studios-pro.com/fr/tools/base-donnees-td-filaments" hreflang="fr">Base TD en Français</a>
+    </nav>
+  </main>
+
+  <script>
+  (function () {
+    var searchEl = document.getElementById('td-search');
+    var brandEl = document.getElementById('td-brand');
+    var bandEl = document.getElementById('td-band');
+    var sortEl = document.getElementById('td-sort');
+    var tbody = document.getElementById('td-tbody');
+    var countEl = document.getElementById('td-count-label');
+    var toastEl = document.getElementById('td-copy-toast');
+    var rows = Array.prototype.slice.call(tbody.querySelectorAll('tr'));
+    var total = rows.length;
+    var isFr = false;
+
+    function updateTable() {
+      var q = (searchEl.value || '').trim().toLowerCase();
+      var brand = brandEl.value;
+      var band = bandEl.value;
+      var sort = sortEl.value;
+
+      var sorted = rows.slice();
+      if (sort === 'td-asc') sorted.sort(function (a, b) { return parseFloat(a.dataset.td) - parseFloat(b.dataset.td); });
+      else if (sort === 'td-desc') sorted.sort(function (a, b) { return parseFloat(b.dataset.td) - parseFloat(a.dataset.td); });
+
+      var visible = 0;
+      var frag = document.createDocumentFragment();
+      for (var i = 0; i < sorted.length; i++) {
+        var tr = sorted[i];
+        var ok = (brand === 'all' || tr.dataset.brand === brand) &&
+                 (band === 'all' || tr.dataset.band === band) &&
+                 (!q || tr.dataset.q.indexOf(q) !== -1);
+        tr.style.display = ok ? '' : 'none';
+        if (ok) visible++;
+        frag.appendChild(tr);
+      }
+      tbody.appendChild(frag);
+      countEl.textContent = isFr
+        ? ('Affichage de ' + visible + ' sur ' + total + ' bobines')
+        : ('Showing ' + visible + ' of ' + total + ' commercial spools');
+    }
+
+    searchEl.addEventListener('input', updateTable);
+    brandEl.addEventListener('change', updateTable);
+    bandEl.addEventListener('change', updateTable);
+    sortEl.addEventListener('change', updateTable);
+
+    var toastTimer = null;
+    tbody.addEventListener('click', function (e) {
+      var btn = e.target.closest && e.target.closest('.hex-btn');
+      if (!btn) return;
+      var hex = btn.dataset.hex;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(hex).catch(function () {});
+      } else {
+        try {
+          var ta = document.createElement('textarea');
+          ta.value = hex; ta.style.position = 'fixed'; ta.style.opacity = '0';
+          document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+        } catch (_) {}
+      }
+      toastEl.textContent = (isFr ? 'Copié : ' : 'Copied: ') + hex;
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () { toastEl.textContent = ''; toastTimer = null; }, 2200);
+    });
+  })();
+  </script>
+</body>
+</html>

@@ -76,6 +76,14 @@ const faqs = [
   }
 ];
 
+function writeIfChanged(filePath, content) {
+  try {
+    if (fs.existsSync(filePath) && fs.readFileSync(filePath, 'utf8') === content) return false;
+  } catch (_) {}
+  fs.writeFileSync(filePath, content, 'utf8');
+  return true;
+}
+
 function escapeJson(str) {
   return str.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 }
@@ -175,8 +183,8 @@ const faqEnHtml = `<!DOCTYPE html>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FAQ | Studios-Pro 3D, 4D, 3MF Painter &amp; CAD Suite</title>
-    <meta name="description" content="Answers to frequently asked questions about Studios-Pro: 24+ browser-based 3D/4D studios, Bambu AMS 3MF painting, $10/mo Premium, 5 free exports, WebAR, and privacy.">
+    <title>FAQ | Studios-Pro 3D, 3MF Painter &amp; CAD Suite</title>
+    <meta name="description" content="Answers to FAQs about Studios-Pro: 24+ browser 3D/4D studios, Bambu AMS 3MF painting, 5 free exports, $10/mo Pro plan, WebAR, and privacy.">
     <link rel="canonical" href="https://studios-pro.com/faq.html">
     <link rel="alternate" hreflang="en" href="https://studios-pro.com/faq.html">
     <link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/faq">
@@ -184,77 +192,55 @@ const faqEnHtml = `<!DOCTYPE html>
     <meta property="og:type" content="website">
     <meta property="og:locale" content="en_US">
     <meta property="og:locale:alternate" content="fr_FR">
-    <meta property="og:title" content="FAQ | Studios-Pro 3D, 4D, 3MF Painter &amp; CAD Suite">
-    <meta property="og:description" content="Answers to frequently asked questions about Studios-Pro: 24+ browser-based 3D/4D studios, Bambu AMS 3MF painting, $10/mo Premium, 5 free exports, WebAR, and privacy.">
+    <meta property="og:title" content="FAQ | Studios-Pro 3D, 3MF Painter &amp; CAD Suite">
+    <meta property="og:description" content="Answers to FAQs about Studios-Pro: 24+ browser 3D/4D studios, Bambu AMS 3MF painting, 5 free exports, $10/mo Pro plan, WebAR, and privacy.">
     <meta property="og:image" content="https://studios-pro.com/og_banner.jpg">
     <meta property="og:url" content="https://studios-pro.com/faq.html">
     <meta name="twitter:card" content="summary_large_image">
-    <link rel="icon" type="image/png" href="/logo_studios_pro.png">
+    <link rel="icon" type="image/png" href="/logo_icon_64.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <script defer src="/js/sp-analytics.js"></script>
 ${faqStyles}
 ${buildFaqSchema('en')}
 </head>
-<body class="lang-en">
+<body>
     <nav class="nav">
         <a href="/" class="logo">
-            <img src="/logo_studios_pro.png" width="30" height="30" style="border-radius:6px;" alt="Studios-Pro Logo">
+            <img src="/logo_icon_64.png" width="30" height="30" style="border-radius:6px;" alt="Studios-Pro Logo">
             Studios-Pro
         </a>
         <div class="nav-actions">
             <div class="lang-switch">
-                <button type="button" class="lang-btn active" onclick="setLang('en')">EN</button>
-                <button type="button" class="lang-btn" onclick="setLang('fr')">FR</button>
+                <a href="/faq.html" hreflang="en" class="lang-btn active">EN</a>
+                <a href="/fr/faq" hreflang="fr" class="lang-btn">FR</a>
             </div>
-            <a href="/" class="btn-back"><span data-en>Launch App</span><span data-fr>Lancer l'App</span></a>
+            <a href="/" class="btn-back">Launch App</a>
         </div>
     </nav>
 
     <main class="container">
-        <h1>
-            <span data-en>Frequently Asked Questions</span>
-            <span data-fr>Foire Aux Questions (FAQ)</span>
-        </h1>
-        <p class="lead">
-            <span data-en>Everything you need to know about our 24+ browser-based 3D, 4D, Multi-Color 3MF, WebAR, and CNC/Laser CAD studios.</span>
-            <span data-fr>Tout ce qu'il faut savoir sur nos 24+ studios 3D, 4D, 3MF Multi-Couleurs, WebAR et CAO CNC/Laser directement dans le navigateur.</span>
-        </p>
+        <h1>Frequently Asked Questions</h1>
+        <p class="lead">Everything you need to know about our 24+ browser-based 3D, 4D, Multi-Color 3MF, WebAR, and CNC/Laser CAD studios.</p>
 
-        <div data-en>
 ${enQuestionsHtml}
-        </div>
-
-        <div data-fr>
-${frQuestionsHtml}
-        </div>
 
         <nav class="footer-links" aria-label="Related pages">
-            <a href="/"><span data-en>Home — All 24+ Studios</span><span data-fr>Accueil — Tous les 24+ Studios</span></a>
-            <a href="/blog/"><span data-en>Tutorials &amp; Guides</span><span data-fr>Tutoriels &amp; Guides</span></a>
+            <a href="/">Home — All 24+ Studios</a>
+            <a href="/tools/filament-td-database">266 Filament TD Database</a>
+            <a href="/blog/">Tutorials &amp; Guides</a>
             <a href="/fr/faq" hreflang="fr">Page FAQ Française (/fr/faq)</a>
-            <a href="/apps/rules/"><span data-en>Site Rules &amp; License</span><span data-fr>Règles du Site &amp; Licence</span></a>
-            <a href="/privacy.html"><span data-en>Privacy Policy</span><span data-fr>Politique de Confidentialité</span></a>
+            <a href="/apps/rules/">Site Rules &amp; License</a>
+            <a href="/privacy.html">Privacy Policy</a>
         </nav>
     </main>
-
-    <script>
-        function setLang(l) {
-            const lang = l === 'fr' ? 'fr' : 'en';
-            document.documentElement.lang = lang;
-            document.body.className = 'lang-' + lang;
-            try { localStorage.setItem('sp_lang', lang); } catch (_) {}
-            document.querySelectorAll('.lang-btn').forEach(b => {
-                b.classList.toggle('active', b.textContent.trim().toLowerCase() === lang);
-            });
-        }
-        const urlLang = new URLSearchParams(window.location.search).get('lang');
-        setLang(urlLang || localStorage.getItem('sp_lang') || 'en');
-    </script>
 </body>
 </html>
 `;
 
-fs.writeFileSync(path.join(__dirname, 'public/faq.html'), faqEnHtml, 'utf8');
-console.log('Generated public/faq.html (12 EN/FR FAQs, synced pricing & formats)');
+writeIfChanged(path.join(__dirname, 'public/faq.html'), faqEnHtml);
+console.log('Generated public/faq.html (12 EN FAQs, synced pricing & formats)');
 
 // 2. Generate static French SEO page public/fr/faq.html
 const frDir = path.join(__dirname, 'public/fr');
@@ -265,8 +251,8 @@ const faqFrHtml = `<!DOCTYPE html>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FAQ | Studios-Pro — Studios 3D, 4D, 3MF Multi-Couleurs &amp; CAO</title>
-    <meta name="description" content="Réponses aux questions fréquentes sur Studios-Pro : 24+ studios 3D/4D en ligne, coloration 3MF Bambu AMS, Premium 10 $/mois, 5 exports gratuits, WebAR et confidentialité.">
+    <title>FAQ | Studios-Pro — Studios 3D, 3MF &amp; CAO en Ligne</title>
+    <meta name="description" content="Réponses aux questions sur Studios-Pro : 24+ studios 3D/4D en ligne, coloration 3MF Bambu AMS, 5 exports gratuits, Pro 10 $/mois, WebAR et vie privée.">
     <link rel="canonical" href="https://studios-pro.com/fr/faq">
     <link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/faq">
     <link rel="alternate" hreflang="en" href="https://studios-pro.com/faq.html">
@@ -274,25 +260,28 @@ const faqFrHtml = `<!DOCTYPE html>
     <meta property="og:type" content="website">
     <meta property="og:locale" content="fr_FR">
     <meta property="og:locale:alternate" content="en_US">
-    <meta property="og:title" content="FAQ | Studios-Pro — Studios 3D, 4D, 3MF Multi-Couleurs &amp; CAO">
-    <meta property="og:description" content="Réponses aux questions fréquentes sur Studios-Pro : 24+ studios 3D/4D en ligne, coloration 3MF Bambu AMS, Premium 10 $/mois, 5 exports gratuits, WebAR et confidentialité.">
+    <meta property="og:title" content="FAQ | Studios-Pro — Studios 3D, 3MF &amp; CAO en Ligne">
+    <meta property="og:description" content="Réponses aux questions sur Studios-Pro : 24+ studios 3D/4D en ligne, coloration 3MF Bambu AMS, 5 exports gratuits, Pro 10 $/mois, WebAR et vie privée.">
     <meta property="og:image" content="https://studios-pro.com/og_banner.jpg">
     <meta property="og:url" content="https://studios-pro.com/fr/faq">
     <meta name="twitter:card" content="summary_large_image">
-    <link rel="icon" type="image/png" href="/logo_studios_pro.png">
+    <link rel="icon" type="image/png" href="/logo_icon_64.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <script defer src="/js/sp-analytics.js"></script>
 ${faqStyles}
 ${buildFaqSchema('fr')}
 </head>
 <body>
     <nav class="nav">
         <a href="/fr/" class="logo">
-            <img src="/logo_studios_pro.png" width="30" height="30" style="border-radius:6px;" alt="Logo Studios-Pro">
+            <img src="/logo_icon_64.png" width="30" height="30" style="border-radius:6px;" alt="Logo Studios-Pro">
             Studios-Pro
         </a>
         <div class="nav-actions">
             <div class="lang-switch">
-                <a href="/faq.html?lang=en" hreflang="en" class="lang-btn">EN</a>
+                <a href="/faq.html" hreflang="en" class="lang-btn">EN</a>
                 <a href="/fr/faq" hreflang="fr" class="lang-btn active">FR</a>
             </div>
             <a href="/" class="btn-back" onclick="try{localStorage.setItem('sp_lang','fr');}catch(_){}">Lancer l'App</a>
@@ -307,8 +296,9 @@ ${frQuestionsHtml}
 
         <nav class="footer-links" aria-label="Liens associés">
             <a href="/fr/">Accueil Français (/fr/)</a>
+            <a href="/fr/tools/base-donnees-td-filaments">Base TD 266 Filaments</a>
             <a href="/fr/blog/">Tutoriels &amp; Guides FR</a>
-            <a href="/faq.html?lang=en" hreflang="en">English FAQ</a>
+            <a href="/faq.html" hreflang="en">English FAQ</a>
             <a href="/apps/rules/?lang=fr">Règles du Site &amp; Licence</a>
             <a href="/privacy.html?lang=fr">Politique de Confidentialité</a>
         </nav>
@@ -317,10 +307,10 @@ ${frQuestionsHtml}
 </html>
 `;
 
-fs.writeFileSync(path.join(frDir, 'faq.html'), faqFrHtml, 'utf8');
+writeIfChanged(path.join(frDir, 'faq.html'), faqFrHtml);
 console.log('Generated public/fr/faq.html (native French SEO FAQ page)');
 
-// 3. Clean & synchronize canonical + OG tags across all manual & generated blog HTML files (ZERO space accumulation!)
+// 3. Clean & synchronize canonical + OG + analytics tags across all manual & generated blog HTML files
 const blogDir = path.join(__dirname, 'public/blog');
 const files = fs.readdirSync(blogDir).filter(f => f.endsWith('.html'));
 
@@ -335,25 +325,33 @@ files.forEach(f => {
   const pageDesc = descMatch ? descMatch[1].trim() : 'Online 3D CAD design, procedural modeling, and CNC vector converter tools with Studios-Pro.';
   const slugNoExt = f === 'index.html' ? 'blog/' : `blog/${f.replace(/\.html$/i, '')}`;
   const canonicalUrl = `https://studios-pro.com/${slugNoExt}`;
-  const ogImg = f.includes('filament-painting') ? 'og_filament_painting_studio.jpg' : 'og_banner.jpg';
+  const ogImg = f.includes('filament-painting')
+    ? 'og_filament_painting_studio.jpg'
+    : f.includes('3mf-painter') || f.includes('multicolor')
+    ? 'og_multicolor_3mf_painter.jpg'
+    : f.includes('qr-wifi') || f.includes('coaster')
+    ? 'og_3d_qr_coaster.jpg'
+    : 'og_banner.jpg';
 
   // Strip any previous OG/Twitter/canonical tags INCLUDING leading indentation & blank whitespace runs
   c = c.replace(/^[ \t]*<meta\s+property=["']og:(?:type|title|description|image|url)["'][^>]*>\r?\n?/gim, '');
   c = c.replace(/^[ \t]*<meta\s+name=["']twitter:card["'][^>]*>\r?\n?/gim, '');
   c = c.replace(/^[ \t]*<link\s+rel=["']canonical["'][^>]*>\r?\n?/gim, '');
-  // Clean up any legacy whitespace-bloated empty lines before </head>
   c = c.replace(/[ \t]{20,}(?=<)/g, '    ');
   c = c.replace(/\n{3,}(?=\s*<\/head>)/g, '\n');
 
+  const hasAnalytics = c.includes('/js/sp-analytics.js');
   const uniqueMetaBlock = `    <link rel="canonical" href="${canonicalUrl}">
     <meta property="og:type" content="${f === 'index.html' ? 'website' : 'article'}">
     <meta property="og:title" content="${pageTitle.replace(/"/g, '&quot;')}">
     <meta property="og:description" content="${pageDesc.replace(/"/g, '&quot;')}">
     <meta property="og:image" content="https://studios-pro.com/${ogImg}">
     <meta property="og:url" content="${canonicalUrl}">
-    <meta name="twitter:card" content="summary_large_image">`;
+    <meta name="twitter:card" content="summary_large_image">${hasAnalytics ? '' : '\n    <script defer src="/js/sp-analytics.js"></script>'}`;
 
   c = c.replace('</head>', `${uniqueMetaBlock}\n</head>`);
-  fs.writeFileSync(file, c, 'utf8');
+  // Use lightweight 64x64 navbar logo icon in manual blog posts too
+  c = c.replace(/<img src="\/logo_studios_pro\.png"/g, '<img src="/logo_icon_64.png"');
+  writeIfChanged(file, c);
 });
 console.log(`Normalized canonical & OG tags across ${files.length} public/blog/*.html files`);

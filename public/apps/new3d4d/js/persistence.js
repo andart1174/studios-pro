@@ -225,16 +225,17 @@
       if (closeBtn) closeBtn.onclick = () => { modal.style.display = 'none'; pendingAction = null; };
       const paySingleBtn = document.getElementById('pay-single-btn');
       if (paySingleBtn) {
-        paySingleBtn.onclick = () => {
-          postToHost({ type: 'START_STRIPE_PAYMENT', payload: { type: 'single', ref: STUDIO_REF } });
-          modal.style.display = 'none';
-        };
+        paySingleBtn.style.display = 'none';
       }
       const payPremiumBtn = document.getElementById('pay-premium-btn');
       if (payPremiumBtn) {
         payPremiumBtn.onclick = () => {
-          postToHost({ type: 'START_STRIPE_PAYMENT', payload: { type: 'premium', ref: STUDIO_REF } });
           modal.style.display = 'none';
+          if (window.self === window.top) {
+            window.location.href = '/?upgrade=pro&ref=' + encodeURIComponent(STUDIO_REF);
+            return;
+          }
+          postToHost({ type: 'START_STRIPE_PAYMENT', payload: { type: 'premium', ref: STUDIO_REF } });
         };
       }
     }

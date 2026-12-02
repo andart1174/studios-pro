@@ -10,8 +10,11 @@
     <link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/architect-pro-2">
     <meta property="og:locale" content="en_US">
     <meta property="og:locale:alternate" content="fr_FR">
-    <link rel="icon" type="image/png" href="/logo_studios_pro.png">
+    <link rel="icon" type="image/png" href="/logo_icon_64.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <script defer src="/js/sp-analytics.js"></script>
     <style>
         :root { --bg: #05070a; --surface: #0f172a; --accent: #3b82f6; --text: #f8fafc; --muted: #94a3b8; }
         * { box-sizing: border-box; }
@@ -71,76 +74,43 @@
     <meta property="og:url" content="https://studios-pro.com/blog/architect-pro-2">
     <meta name="twitter:card" content="summary_large_image">
 </head>
-<body class="lang-en">
+<body>
     <nav class="nav">
         <a href="/blog/" class="logo">
-            <img src="/logo_studios_pro.png" width="30" height="30" style="border-radius:6px;" alt="Studios-Pro Logo">
+            <img src="/logo_icon_64.png" width="30" height="30" style="border-radius:6px;" alt="Studios-Pro Logo">
             Studios-Pro
         </a>
         <div style="display:flex; gap: 14px; align-items:center;">
             <div class="lang-switch">
-                <button type="button" class="lang-btn active" onclick="setLang('en')">EN</button>
-                <button type="button" class="lang-btn" onclick="setLang('fr')">FR</button>
+                <a href="/blog/architect-pro-2" hreflang="en" class="lang-btn active">EN</a>
+                <a href="/fr/blog/architect-pro-2" hreflang="fr" class="lang-btn">FR</a>
             </div>
-            <a href="/blog/" class="btn-back"><span data-en>All Tutorials</span><span data-fr>Tous les Tutoriels</span></a>
+            <a href="/blog/" class="btn-back">All Tutorials</a>
         </div>
     </nav>
 
     <main class="container">
         <span class="badge-tag">Architect Pro 2</span>
-        <h1>
-            <span data-en>Advanced 3D House Building with Architect Pro 2</span>
-            <span data-fr>Construction de Maisons 3D Avancée avec Architect Pro 2</span>
-        </h1>
-        <p>
-            <span data-en>Build multi-story 3D houses with procedural roofs, materials, natural lighting, and interactive first-person walkthroughs in your browser.</span>
-            <span data-fr>Construisez des maisons 3D à étages avec toits procéduraux, matériaux, éclairage naturel et visites immersives dans votre navigateur.</span>
-        </p>
+        <h1>Advanced 3D House Building with Architect Pro 2</h1>
+        <p>Build multi-story 3D houses with procedural roofs, materials, natural lighting, and interactive first-person walkthroughs in your browser.</p>
 
-        <h2>
-            <span data-en>Procedural Multi-Story Houses & Roofs</span>
-            <span data-fr>Maisons Multi-Étages & Toits Procéduraux</span>
-        </h2>
-        <p>
-            <span data-en>Go beyond flat floorplans with multi-story stacking, automatic gable/hip roof generation, architectural facades, and customizable surroundings that give realistic context to your building designs.</span>
-            <span data-fr>Allez au-delà des plans simples avec l'empilement d'étages, la génération automatique de toitures, les façades détaillées et les aménagements extérieurs.</span>
-        </p>
+        <h2>Procedural Multi-Story Houses & Roofs</h2>
+        <p>Go beyond flat floorplans with multi-story stacking, automatic gable/hip roof generation, architectural facades, and customizable surroundings that give realistic context to your building designs.</p>
 
-        <h2>
-            <span data-en>Interactive Walkthroughs & 3D Export</span>
-            <span data-fr>Visites Interactives & Export 3D</span>
-        </h2>
-        <p>
-            <span data-en>Explore rooms in first-person camera mode, check daylight angles across interiors, and export your completed architectural model securely to GLB or STL.</span>
-            <span data-fr>Explorez chaque pièce en vue subjective, vérifiez l'ensoleillement naturel et exportez votre maquette architecturale complète en GLB ou STL.</span>
-        </p>
+        <h2>Interactive Walkthroughs & 3D Export</h2>
+        <p>Explore rooms in first-person camera mode, check daylight angles across interiors, and export your completed architectural model securely to GLB or STL.</p>
 
         <div class="cta-container">
-            <a href="/?ref=arp2" class="cta-btn">
-                <span data-en>Open Application</span>
-                <span data-fr>Ouvrir l'application</span>
-            </a>
+            <a href="/?ref=arp2" class="cta-btn">Open Application</a>
         </div>
 
         <nav class="footer-links" aria-label="Related links">
-            <a href="/"><span data-en>All 24+ Studios</span><span data-fr>Tous les 24+ Studios</span></a>
-            <a href="/blog/"><span data-en>All Tutorials</span><span data-fr>Tous les Tutoriels</span></a>
+            <a href="/">All 24+ Studios</a>
+            <a href="/tools/filament-td-database">266 Filament TD Database</a>
+            <a href="/blog/">All Tutorials</a>
             <a href="/fr/blog/architect-pro-2" hreflang="fr">Version Française</a>
             <a href="/faq.html">FAQ</a>
         </nav>
     </main>
-
-    <script>
-        function setLang(l) {
-            const lang = l === 'fr' ? 'fr' : 'en';
-            document.documentElement.lang = lang;
-            document.body.className = 'lang-' + lang;
-            try { localStorage.setItem('sp_lang', lang); } catch (_) {}
-            document.querySelectorAll('.lang-btn').forEach(b => {
-                b.classList.toggle('active', b.textContent.trim().toLowerCase() === lang);
-            });
-        }
-        setLang(new URLSearchParams(window.location.search).get('lang') || localStorage.getItem('sp_lang') || 'en');
-    </script>
 </body>
 </html>

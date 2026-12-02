@@ -10,8 +10,11 @@
     <link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/how-to-view-glb-file-online-free">
     <meta property="og:locale" content="en_US">
     <meta property="og:locale:alternate" content="fr_FR">
-    <link rel="icon" type="image/png" href="/logo_studios_pro.png">
+    <link rel="icon" type="image/png" href="/logo_icon_64.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <script defer src="/js/sp-analytics.js"></script>
     <style>
         :root { --bg: #05070a; --surface: #0f172a; --accent: #3b82f6; --text: #f8fafc; --muted: #94a3b8; }
         * { box-sizing: border-box; }
@@ -71,76 +74,43 @@
     <meta property="og:url" content="https://studios-pro.com/blog/how-to-view-glb-file-online-free">
     <meta name="twitter:card" content="summary_large_image">
 </head>
-<body class="lang-en">
+<body>
     <nav class="nav">
         <a href="/blog/" class="logo">
-            <img src="/logo_studios_pro.png" width="30" height="30" style="border-radius:6px;" alt="Studios-Pro Logo">
+            <img src="/logo_icon_64.png" width="30" height="30" style="border-radius:6px;" alt="Studios-Pro Logo">
             Studios-Pro
         </a>
         <div style="display:flex; gap: 14px; align-items:center;">
             <div class="lang-switch">
-                <button type="button" class="lang-btn active" onclick="setLang('en')">EN</button>
-                <button type="button" class="lang-btn" onclick="setLang('fr')">FR</button>
+                <a href="/blog/how-to-view-glb-file-online-free" hreflang="en" class="lang-btn active">EN</a>
+                <a href="/fr/blog/how-to-view-glb-file-online-free" hreflang="fr" class="lang-btn">FR</a>
             </div>
-            <a href="/blog/" class="btn-back"><span data-en>All Tutorials</span><span data-fr>Tous les Tutoriels</span></a>
+            <a href="/blog/" class="btn-back">All Tutorials</a>
         </div>
     </nav>
 
     <main class="container">
         <span class="badge-tag">3D Viewer</span>
-        <h1>
-            <span data-en>How to Open and View GLB Files Online Free</span>
-            <span data-fr>Comment Ouvrir et Visualiser un Fichier GLB Gratuitement</span>
-        </h1>
-        <p>
-            <span data-en>Open and inspect binary GLB and GLTF 3D models with PBR textures and animations free in your browser — plus instant phone WebAR preview.</span>
-            <span data-fr>Ouvrez et inspectez des fichiers 3D binaires GLB et GLTF avec textures PBR et animations gratuitement dans le navigateur, avec aperçu WebAR mobile.</span>
-        </p>
+        <h1>How to Open and View GLB Files Online Free</h1>
+        <p>Open and inspect binary GLB and GLTF 3D models with PBR textures and animations free in your browser — plus instant phone WebAR preview.</p>
 
-        <h2>
-            <span data-en>What Makes GLB the Standard Format for Web & AR?</span>
-            <span data-fr>Pourquoi GLB est le format standard du Web et de la RA ?</span>
-        </h2>
-        <p>
-            <span data-en>Developed by the Khronos Group, GLB bundles 3D geometry, PBR textures, metallic/roughness maps, and animations into a single compact binary file — making it the gold standard for Three.js, WebAR, Unity, and e-commerce.</span>
-            <span data-fr>Développé par le Khronos Group, le format GLB regroupe géométrie 3D, textures PBR, matériaux et animations en un seul fichier binaire compact, idéal pour Three.js, WebAR, Unity et le e-commerce.</span>
-        </p>
+        <h2>What Makes GLB the Standard Format for Web & AR?</h2>
+        <p>Developed by the Khronos Group, GLB bundles 3D geometry, PBR textures, metallic/roughness maps, and animations into a single compact binary file — making it the gold standard for Three.js, WebAR, Unity, and e-commerce.</p>
 
-        <h2>
-            <span data-en>Inspect GLB Models Locally in Studios-Pro</span>
-            <span data-fr>Inspecter vos Modèles GLB Localement dans Studios-Pro</span>
-        </h2>
-        <p>
-            <span data-en>Drag and drop your .GLB file into Studio 3D Viewer or AR Viewer to inspect PBR materials, measure real dimensions, toggle wireframes, export standalone HTML, or project into your room via QR code.</span>
-            <span data-fr>Glissez votre fichier .GLB dans Studio 3D Viewer ou AR Viewer pour inspecter les matériaux PBR, mesurer les dimensions réelles, exporter en HTML autonome ou projeter dans votre pièce par QR code.</span>
-        </p>
+        <h2>Inspect GLB Models Locally in Studios-Pro</h2>
+        <p>Drag and drop your .GLB file into Studio 3D Viewer or AR Viewer to inspect PBR materials, measure real dimensions, toggle wireframes, export standalone HTML, or project into your room via QR code.</p>
 
         <div class="cta-container">
-            <a href="/?ref=s3dviewer" class="cta-btn">
-                <span data-en>Open Application</span>
-                <span data-fr>Ouvrir l'application</span>
-            </a>
+            <a href="/?ref=s3dviewer" class="cta-btn">Open Application</a>
         </div>
 
         <nav class="footer-links" aria-label="Related links">
-            <a href="/"><span data-en>All 24+ Studios</span><span data-fr>Tous les 24+ Studios</span></a>
-            <a href="/blog/"><span data-en>All Tutorials</span><span data-fr>Tous les Tutoriels</span></a>
+            <a href="/">All 24+ Studios</a>
+            <a href="/tools/filament-td-database">266 Filament TD Database</a>
+            <a href="/blog/">All Tutorials</a>
             <a href="/fr/blog/how-to-view-glb-file-online-free" hreflang="fr">Version Française</a>
             <a href="/faq.html">FAQ</a>
         </nav>
     </main>
-
-    <script>
-        function setLang(l) {
-            const lang = l === 'fr' ? 'fr' : 'en';
-            document.documentElement.lang = lang;
-            document.body.className = 'lang-' + lang;
-            try { localStorage.setItem('sp_lang', lang); } catch (_) {}
-            document.querySelectorAll('.lang-btn').forEach(b => {
-                b.classList.toggle('active', b.textContent.trim().toLowerCase() === lang);
-            });
-        }
-        setLang(new URLSearchParams(window.location.search).get('lang') || localStorage.getItem('sp_lang') || 'en');
-    </script>
 </body>
 </html>

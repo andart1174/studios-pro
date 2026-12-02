@@ -583,19 +583,31 @@ function executePendingExport() {
 }
 
 function requestExportPermission(format, fn) {
-  if (window.parent === window || ui.isPro) {
+  if (ui.isPro) {
     Promise.resolve(fn()).catch(err => setExportStatus('❌ ' + (err?.message || String(err))));
+    return;
+  }
+  if (window.parent === window) {
+    let used = 0;
+    try { used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0; } catch (_) {}
+    if (used < 5) {
+      try { localStorage.setItem('freeExportsUsed', String(used + 1)); } catch (_) {}
+      Promise.resolve(fn()).catch(err => setExportStatus('❌ ' + (err?.message || String(err))));
+    } else {
+      setExportStatus(ui.lang === 'fr' ? 'Limite de 5 exports gratuits atteinte — redirection vers Studios-Pro...' : '5 free exports reached — redirecting to Studios-Pro...');
+      setTimeout(() => { window.location.href = '/?upgrade=pro&ref=desp'; }, 450);
+    }
     return;
   }
   setExportStatus(ui.lang === 'fr' ? '⏳ Vérification de l’autorisation d’export...' : '⏳ Verifying export permission...');
   ui.pendingExport = { format, fn };
   const msg = {
     type: 'TRIGGER_PAYMENT_MODAL',
-    payload: { format, app: 'design-pro-studio' },
+    payload: { format, app: 'design-pro-studio', ref: 'desp' },
     _msgId: 'dp_exp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)
   };
   if (hostChannel) hostChannel.postMessage(msg);
-  else window.parent.postMessage(msg, '*');
+  else window.parent.postMessage(msg, window.location.origin);
 }
 
 function handleHostMessage(d) {

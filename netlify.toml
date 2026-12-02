@@ -29,6 +29,12 @@
   force = false
 
 [[redirects]]
+  from = "/api/create-portal"
+  to = "/.netlify/functions/create-portal"
+  status = 200
+  force = false
+
+[[redirects]]
   from = "/api/ar-proxy"
   to = "/.netlify/functions/ar-proxy"
   status = 200
@@ -62,6 +68,19 @@
 [[redirects]]
   from = "https://www.studios-pro.com/*"
   to = "https://studios-pro.com/:splat"
+  status = 301
+  force = true
+
+# Direct pricing route -> open Pricing Modal cleanly (eliminates /pricing 404s)
+[[redirects]]
+  from = "/pricing"
+  to = "/?upgrade=pro"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/pricing/"
+  to = "/?upgrade=pro"
   status = 301
   force = true
 
@@ -176,22 +195,22 @@
   force = false
 
 [[redirects]]
-  from = "/fr/blog/*.html"
-  to = "/fr/blog/:splat"
-  status = 301
-  force = true
-
-[[redirects]]
   from = "/fr/blog/*"
   to = "/fr/blog/:splat.html"
   status = 200
   force = false
 
 [[redirects]]
-  from = "/fr/tools/*.html"
-  to = "/fr/tools/:splat"
+  from = "/fr/tools"
+  to = "/fr/tools/"
   status = 301
   force = true
+
+[[redirects]]
+  from = "/fr/tools/"
+  to = "/fr/tools/index.html"
+  status = 200
+  force = false
 
 [[redirects]]
   from = "/fr/tools/*"
@@ -200,10 +219,16 @@
   force = false
 
 [[redirects]]
-  from = "/fr/compare/*.html"
-  to = "/fr/compare/:splat"
+  from = "/fr/compare"
+  to = "/fr/compare/"
   status = 301
   force = true
+
+[[redirects]]
+  from = "/fr/compare/"
+  to = "/fr/compare/index.html"
+  status = 200
+  force = false
 
 [[redirects]]
   from = "/fr/compare/*"
@@ -230,22 +255,10 @@
   force = true
 
 [[redirects]]
-  from = "/blog/*.html"
-  to = "/blog/:splat"
-  status = 301
-  force = true
-
-[[redirects]]
   from = "/blog/*"
   to = "/blog/:splat.html"
   status = 200
   force = false
-
-[[redirects]]
-  from = "/viewer/*.html"
-  to = "/viewer/:splat"
-  status = 301
-  force = true
 
 [[redirects]]
   from = "/viewer/*"
@@ -254,22 +267,10 @@
   force = false
 
 [[redirects]]
-  from = "/convert/*.html"
-  to = "/convert/:splat"
-  status = 301
-  force = true
-
-[[redirects]]
   from = "/convert/*"
   to = "/convert/:splat.html"
   status = 200
   force = false
-
-[[redirects]]
-  from = "/ar-viewer/*.html"
-  to = "/ar-viewer/:splat"
-  status = 301
-  force = true
 
 [[redirects]]
   from = "/ar-viewer/*"
@@ -290,22 +291,22 @@
   force = false
 
 [[redirects]]
-  from = "/cards/*.html"
-  to = "/cards/:splat"
-  status = 301
-  force = true
-
-[[redirects]]
   from = "/cards/*"
   to = "/cards/:splat.html"
   status = 200
   force = false
 
 [[redirects]]
-  from = "/tools/*.html"
-  to = "/tools/:splat"
+  from = "/tools"
+  to = "/tools/"
   status = 301
   force = true
+
+[[redirects]]
+  from = "/tools/"
+  to = "/tools/index.html"
+  status = 200
+  force = false
 
 [[redirects]]
   from = "/tools/*"
@@ -314,10 +315,16 @@
   force = false
 
 [[redirects]]
-  from = "/compare/*.html"
-  to = "/compare/:splat"
+  from = "/compare"
+  to = "/compare/"
   status = 301
   force = true
+
+[[redirects]]
+  from = "/compare/"
+  to = "/compare/index.html"
+  status = 200
+  force = false
 
 [[redirects]]
   from = "/compare/*"
@@ -351,22 +358,32 @@ Permissions-Policy = "camera=*, xr-spatial-tracking=*, microphone=(self), displa
 
 # Cache images and fonts for 30 days
 [[headers]]
-  for = "*.png"
+  for = "/*.png"
   [headers.values]
     Cache-Control = "public, max-age=2592000"
 
 [[headers]]
-  for = "*.jpg"
+  for = "/*.jpg"
   [headers.values]
     Cache-Control = "public, max-age=2592000"
 
 [[headers]]
-  for = "*.svg"
+  for = "/*.svg"
   [headers.values]
     Cache-Control = "public, max-age=2592000"
 
 [[headers]]
-  for = "*.webp"
+  for = "/*.webp"
+  [headers.values]
+    Cache-Control = "public, max-age=2592000"
+
+[[headers]]
+  for = "/*.woff2"
+  [headers.values]
+    Cache-Control = "public, max-age=2592000"
+
+[[headers]]
+  for = "/*.ico"
   [headers.values]
     Cache-Control = "public, max-age=2592000"
 
@@ -391,6 +408,7 @@ Permissions-Policy = "camera=*, xr-spatial-tracking=*, microphone=(self), displa
   for = "/apps/scripting-live/viewer.html"
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
+    Content-Security-Policy = "sandbox allow-scripts allow-top-navigation-by-user-activation allow-popups"
 
 # =====================================================
 # 🔮 AR / 3D MODEL HEADERS — REQUIRED FOR GOOGLE SCENVIEWER & IOS QUICKLOOK

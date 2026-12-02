@@ -936,6 +936,22 @@ const manualGuides = [
   }
 ];
 
+function writeIfChanged(filePath, content) {
+  try {
+    if (fs.existsSync(filePath) && fs.readFileSync(filePath, 'utf8') === content) return false;
+  } catch (_) {}
+  fs.writeFileSync(filePath, content, 'utf8');
+  return true;
+}
+
+function trimSeo(str, maxLen) {
+  const s = String(str || '').replace(/\s+/g, ' ').trim();
+  if (s.length <= maxLen) return s;
+  const cut = s.slice(0, maxLen - 1);
+  const sp = cut.lastIndexOf(' ');
+  return (sp > maxLen * 0.65 ? cut.slice(0, sp) : cut).replace(/[\s\-|:;,]+$/, '') + '…';
+}
+
 function escapeJson(str) {
   return String(str).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 }
@@ -972,13 +988,15 @@ const templateEn = (tut) => {
   const ogImg = tut.ogImage || 'https://studios-pro.com/og_banner.jpg';
   const urlEn = `https://studios-pro.com/blog/${tut.id}`;
   const urlFr = `https://studios-pro.com/fr/blog/${tut.id}`;
+  const safeTitle = trimSeo(tut.titleEn, 65);
+  const safeDesc = trimSeo(tut.descEn, 158);
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>${tut.titleEn}</title>
-    <meta name="description" content="${tut.descEn}">
+    <title>${safeTitle}</title>
+    <meta name="description" content="${safeDesc}">
     <link rel="canonical" href="${urlEn}">
     <link rel="alternate" hreflang="en" href="${urlEn}">
     <link rel="alternate" hreflang="fr" href="${urlFr}">
@@ -986,13 +1004,16 @@ const templateEn = (tut) => {
     <meta property="og:type" content="article">
     <meta property="og:locale" content="en_US">
     <meta property="og:locale:alternate" content="fr_FR">
-    <meta property="og:title" content="${tut.titleEn}">
-    <meta property="og:description" content="${tut.descEn}">
+    <meta property="og:title" content="${safeTitle}">
+    <meta property="og:description" content="${safeDesc}">
     <meta property="og:image" content="${ogImg}">
     <meta property="og:url" content="${urlEn}">
     <meta name="twitter:card" content="summary_large_image">
-    <link rel="icon" type="image/png" href="/logo_studios_pro.png">
+    <link rel="icon" type="image/png" href="/logo_icon_64.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <script defer src="/js/sp-analytics.js"></script>
 ${sharedStyles}
     <script type="application/ld+json">
     [
@@ -1000,7 +1021,7 @@ ${sharedStyles}
         "@context": "https://schema.org",
         "@type": "TechArticle",
         "headline": "${escapeJson(tut.h1En)}",
-        "description": "${escapeJson(tut.descEn)}",
+        "description": "${escapeJson(safeDesc)}",
         "image": "${ogImg}",
         "url": "${urlEn}",
         "inLanguage": "en",
@@ -1019,77 +1040,44 @@ ${sharedStyles}
     ]
     </script>
 </head>
-<body class="lang-en">
+<body>
     <nav class="nav">
         <a href="/blog/" class="logo">
-            <img src="/logo_studios_pro.png" width="30" height="30" style="border-radius:6px;" alt="Studios-Pro Logo">
+            <img src="/logo_icon_64.png" width="30" height="30" style="border-radius:6px;" alt="Studios-Pro Logo">
             Studios-Pro
         </a>
         <div style="display:flex; gap: 14px; align-items:center;">
             <div class="lang-switch">
-                <button type="button" class="lang-btn active" onclick="setLang('en')">EN</button>
-                <button type="button" class="lang-btn" onclick="setLang('fr')">FR</button>
+                <a href="/blog/${tut.id}" hreflang="en" class="lang-btn active">EN</a>
+                <a href="/fr/blog/${tut.id}" hreflang="fr" class="lang-btn">FR</a>
             </div>
-            <a href="/blog/" class="btn-back"><span data-en>All Tutorials</span><span data-fr>Tous les Tutoriels</span></a>
+            <a href="/blog/" class="btn-back">All Tutorials</a>
         </div>
     </nav>
 
     <main class="container">
         <span class="badge-tag">${tut.tag}</span>
-        <h1>
-            <span data-en>${tut.h1En}</span>
-            <span data-fr>${tut.h1Fr}</span>
-        </h1>
-        <p>
-            <span data-en>${tut.descEn}</span>
-            <span data-fr>${tut.descFr}</span>
-        </p>
+        <h1>${tut.h1En}</h1>
+        <p>${tut.descEn}</p>
 
-        <h2>
-            <span data-en>${tut.sections[0].h2En}</span>
-            <span data-fr>${tut.sections[0].h2Fr}</span>
-        </h2>
-        <p>
-            <span data-en>${tut.sections[0].pEn}</span>
-            <span data-fr>${tut.sections[0].pFr}</span>
-        </p>
+        <h2>${tut.sections[0].h2En}</h2>
+        <p>${tut.sections[0].pEn}</p>
 
-        <h2>
-            <span data-en>${tut.sections[1].h2En}</span>
-            <span data-fr>${tut.sections[1].h2Fr}</span>
-        </h2>
-        <p>
-            <span data-en>${tut.sections[1].pEn}</span>
-            <span data-fr>${tut.sections[1].pFr}</span>
-        </p>
+        <h2>${tut.sections[1].h2En}</h2>
+        <p>${tut.sections[1].pEn}</p>
 
         <div class="cta-container">
-            <a href="/?ref=${tut.ref}" class="cta-btn">
-                <span data-en>Open Application</span>
-                <span data-fr>Ouvrir l'application</span>
-            </a>
+            <a href="/?ref=${tut.ref}" class="cta-btn">Open Application</a>
         </div>
 
         <nav class="footer-links" aria-label="Related links">
-            <a href="/"><span data-en>All 24+ Studios</span><span data-fr>Tous les 24+ Studios</span></a>
-            <a href="/blog/"><span data-en>All Tutorials</span><span data-fr>Tous les Tutoriels</span></a>
+            <a href="/">All 24+ Studios</a>
+            <a href="/tools/filament-td-database">266 Filament TD Database</a>
+            <a href="/blog/">All Tutorials</a>
             <a href="/fr/blog/${tut.id}" hreflang="fr">Version Française</a>
             <a href="/faq.html">FAQ</a>
         </nav>
     </main>
-
-    <script>
-        function setLang(l) {
-            const lang = l === 'fr' ? 'fr' : 'en';
-            document.documentElement.lang = lang;
-            document.body.className = 'lang-' + lang;
-            try { localStorage.setItem('sp_lang', lang); } catch (_) {}
-            document.querySelectorAll('.lang-btn').forEach(b => {
-                b.classList.toggle('active', b.textContent.trim().toLowerCase() === lang);
-            });
-        }
-        setLang(new URLSearchParams(window.location.search).get('lang') || localStorage.getItem('sp_lang') || 'en');
-    </script>
 </body>
 </html>`;
 };
@@ -1098,13 +1086,15 @@ const templateFr = (tut) => {
   const ogImg = tut.ogImage || 'https://studios-pro.com/og_banner.jpg';
   const urlEn = `https://studios-pro.com/blog/${tut.id}`;
   const urlFr = `https://studios-pro.com/fr/blog/${tut.id}`;
+  const safeTitle = trimSeo(tut.titleFr, 65);
+  const safeDesc = trimSeo(tut.descFr, 158);
   return `<!DOCTYPE html>
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>${tut.titleFr}</title>
-    <meta name="description" content="${tut.descFr}">
+    <title>${safeTitle}</title>
+    <meta name="description" content="${safeDesc}">
     <link rel="canonical" href="${urlFr}">
     <link rel="alternate" hreflang="fr" href="${urlFr}">
     <link rel="alternate" hreflang="en" href="${urlEn}">
@@ -1112,13 +1102,16 @@ const templateFr = (tut) => {
     <meta property="og:type" content="article">
     <meta property="og:locale" content="fr_FR">
     <meta property="og:locale:alternate" content="en_US">
-    <meta property="og:title" content="${tut.titleFr}">
-    <meta property="og:description" content="${tut.descFr}">
+    <meta property="og:title" content="${safeTitle}">
+    <meta property="og:description" content="${safeDesc}">
     <meta property="og:image" content="${ogImg}">
     <meta property="og:url" content="${urlFr}">
     <meta name="twitter:card" content="summary_large_image">
-    <link rel="icon" type="image/png" href="/logo_studios_pro.png">
+    <link rel="icon" type="image/png" href="/logo_icon_64.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <script defer src="/js/sp-analytics.js"></script>
 ${sharedStyles}
     <script type="application/ld+json">
     [
@@ -1126,7 +1119,7 @@ ${sharedStyles}
         "@context": "https://schema.org",
         "@type": "TechArticle",
         "headline": "${escapeJson(tut.h1Fr)}",
-        "description": "${escapeJson(tut.descFr)}",
+        "description": "${escapeJson(safeDesc)}",
         "image": "${ogImg}",
         "url": "${urlFr}",
         "inLanguage": "fr",
@@ -1148,7 +1141,7 @@ ${sharedStyles}
 <body>
     <nav class="nav">
         <a href="/fr/blog/" class="logo">
-            <img src="/logo_studios_pro.png" width="30" height="30" style="border-radius:6px;" alt="Logo Studios-Pro">
+            <img src="/logo_icon_64.png" width="30" height="30" style="border-radius:6px;" alt="Logo Studios-Pro">
             Studios-Pro
         </a>
         <div style="display:flex; gap: 14px; align-items:center;">
@@ -1177,6 +1170,7 @@ ${sharedStyles}
 
         <nav class="footer-links" aria-label="Liens associés">
             <a href="/fr/">Accueil Français</a>
+            <a href="/fr/tools/base-donnees-td-filaments">Base TD 266 Filaments</a>
             <a href="/fr/blog/">Tous les Tutoriels FR</a>
             <a href="/blog/${tut.id}" hreflang="en">English Version</a>
             <a href="/fr/faq">FAQ</a>
@@ -1218,26 +1212,26 @@ const frBlogDir = path.join(__dirname, 'public/fr/blog');
 if (!fs.existsSync(blogDir)) fs.mkdirSync(blogDir, { recursive: true });
 if (!fs.existsSync(frBlogDir)) fs.mkdirSync(frBlogDir, { recursive: true });
 
-// 1. Write EN and FR tutorial pages
+// 1. Write EN and FR tutorial pages (mtime-preserving writeIfChanged)
 tutorials.forEach(tut => {
-  fs.writeFileSync(path.join(blogDir, `${tut.id}.html`), templateEn(tut), 'utf8');
-  fs.writeFileSync(path.join(frBlogDir, `${tut.id}.html`), templateFr(tut), 'utf8');
+  writeIfChanged(path.join(blogDir, `${tut.id}.html`), templateEn(tut));
+  writeIfChanged(path.join(frBlogDir, `${tut.id}.html`), templateFr(tut));
 });
 console.log(`Generated ${tutorials.length} EN tutorials in public/blog/ and ${tutorials.length} FR tutorials in public/fr/blog/`);
 
-// 2. Write EN /blog/index.html linking ALL generated tutorials + ALL 7 manual guides (zero extension .html in links!)
+// 2. Write EN /blog/index.html linking ALL generated tutorials + ALL 7 manual guides (pure EN, zero hidden duplicate FR DOM!)
 const enStudioCards = tutorials.map(tut => `            <a href="/blog/${tut.id}" class="card">
                 <span class="tag">${tut.tag}</span>
-                <h2><span data-en>${tut.cardH2En}</span><span data-fr>${tut.cardH2Fr}</span></h2>
-                <p><span data-en>${tut.cardPEn}</span><span data-fr>${tut.cardPFr}</span></p>
-                <span style="color:#38bdf8; font-weight:600;"><span data-en>Read Tutorial →</span><span data-fr>Lire le Tutoriel →</span></span>
+                <h2>${tut.cardH2En}</h2>
+                <p>${tut.cardPEn}</p>
+                <span style="color:#38bdf8; font-weight:600;">Read Tutorial →</span>
             </a>`).join('\n');
 
 const enGuideCards = manualGuides.map(g => `            <a href="/blog/${g.id}" class="card">
                 <span class="tag">${g.tag}</span>
-                <h2><span data-en>${g.cardH2En}</span><span data-fr>${g.cardH2Fr}</span></h2>
-                <p><span data-en>${g.cardPEn}</span><span data-fr>${g.cardPFr}</span></p>
-                <span style="color:#38bdf8; font-weight:600;"><span data-en>Read Guide →</span><span data-fr>Lire le Guide →</span></span>
+                <h2>${g.cardH2En}</h2>
+                <p>${g.cardPEn}</p>
+                <span style="color:#38bdf8; font-weight:600;">Read Guide →</span>
             </a>`).join('\n');
 
 const blogIndexEn = `<!DOCTYPE html>
@@ -1245,8 +1239,8 @@ const blogIndexEn = `<!DOCTYPE html>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Studios-Pro | 3D, 4D, Multi-Color 3MF &amp; CNC Tutorials</title>
-    <meta name="description" content="Complete tutorials and step-by-step guides for Studios-Pro's 24+ studios: Filament Painting, Bambu AMS 3MF Painter, QR Coasters, 3D/4D Relief, WebAR, and CNC CAD.">
+    <title>Studios-Pro | 3D, Multi-Color 3MF &amp; CNC Tutorials</title>
+    <meta name="description" content="Step-by-step tutorials for Studios-Pro's 24+ studios: Filament Painting, Bambu AMS 3MF Painter, QR Coasters, 3D/4D Relief, WebAR, and CNC CAD.">
     <link rel="canonical" href="https://studios-pro.com/blog/">
     <link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/">
     <link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/">
@@ -1254,61 +1248,51 @@ const blogIndexEn = `<!DOCTYPE html>
     <meta property="og:type" content="website">
     <meta property="og:locale" content="en_US">
     <meta property="og:locale:alternate" content="fr_FR">
-    <meta property="og:title" content="Studios-Pro | 3D, 4D, Multi-Color 3MF &amp; CNC Tutorials">
-    <meta property="og:description" content="Complete tutorials and step-by-step guides for Studios-Pro's 24+ studios: Filament Painting, Bambu AMS 3MF Painter, QR Coasters, 3D/4D Relief, WebAR, and CNC CAD.">
+    <meta property="og:title" content="Studios-Pro | 3D, Multi-Color 3MF &amp; CNC Tutorials">
+    <meta property="og:description" content="Step-by-step tutorials for Studios-Pro's 24+ studios: Filament Painting, Bambu AMS 3MF Painter, QR Coasters, 3D/4D Relief, WebAR, and CNC CAD.">
     <meta property="og:image" content="https://studios-pro.com/og_banner.jpg">
     <meta property="og:url" content="https://studios-pro.com/blog/">
     <meta name="twitter:card" content="summary_large_image">
-    <link rel="icon" type="image/png" href="/logo_studios_pro.png">
+    <link rel="icon" type="image/png" href="/logo_icon_64.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <script defer src="/js/sp-analytics.js"></script>
 ${blogIndexStyles}
 </head>
-<body class="lang-en">
+<body>
     <nav class="nav">
         <a href="/" class="logo">
-            <img src="/logo_studios_pro.png" width="30" height="30" style="border-radius:6px;" alt="Studios-Pro Logo">
+            <img src="/logo_icon_64.png" width="30" height="30" style="border-radius:6px;" alt="Studios-Pro Logo">
             Studios-Pro
         </a>
         <div style="display:flex; gap: 14px; align-items:center;">
             <div class="lang-switch">
-                <button type="button" class="lang-btn active" onclick="setLang('en')">EN</button>
-                <button type="button" class="lang-btn" onclick="setLang('fr')">FR</button>
+                <a href="/blog/" hreflang="en" class="lang-btn active">EN</a>
+                <a href="/fr/blog/" hreflang="fr" class="lang-btn">FR</a>
             </div>
-            <a href="/" class="btn-back"><span data-en>Launch App</span><span data-fr>Lancer l'App</span></a>
+            <a href="/" class="btn-back">Launch App</a>
         </div>
     </nav>
 
     <main class="container">
-        <h1><span data-en>Tutorials &amp; Guides</span><span data-fr>Tutoriels et Guides</span></h1>
-        <p class="subtitle"><span data-en>Master all 24+ browser-based 3D, 4D, Multi-Color 3MF, WebAR, and CNC/Laser CAD studios.</span><span data-fr>Maîtrisez l'ensemble de nos 24+ studios 3D, 4D, 3MF Multi-Couleurs, WebAR et CAO CNC/Laser.</span></p>
+        <h1>Tutorials &amp; Guides</h1>
+        <p class="subtitle">Master all 24+ browser-based 3D, 4D, Multi-Color 3MF, WebAR, and CNC/Laser CAD studios.</p>
 
-        <h2 class="section-heading"><span data-en>Studio Tutorials &amp; Format Guides</span><span data-fr>Tutoriels des Studios &amp; Formats</span></h2>
+        <h2 class="section-heading">Studio Tutorials &amp; Format Guides</h2>
         <div class="grid">
 ${enStudioCards}
         </div>
 
-        <h2 class="section-heading"><span data-en>In-Depth Practical Guides</span><span data-fr>Guides Pratiques Approfondis</span></h2>
+        <h2 class="section-heading">In-Depth Practical Guides</h2>
         <div class="grid">
 ${enGuideCards}
         </div>
     </main>
-
-    <script>
-        function setLang(l) {
-            const lang = l === 'fr' ? 'fr' : 'en';
-            document.documentElement.lang = lang;
-            document.body.className = 'lang-' + lang;
-            try { localStorage.setItem('sp_lang', lang); } catch (_) {}
-            document.querySelectorAll('.lang-btn').forEach(b => {
-                b.classList.toggle('active', b.textContent.trim().toLowerCase() === lang);
-            });
-        }
-        setLang(new URLSearchParams(window.location.search).get('lang') || localStorage.getItem('sp_lang') || 'en');
-    </script>
 </body>
 </html>`;
 
-fs.writeFileSync(path.join(blogDir, 'index.html'), blogIndexEn, 'utf8');
+writeIfChanged(path.join(blogDir, 'index.html'), blogIndexEn);
 
 // 3. Write native French /fr/blog/index.html
 const frStudioCards = tutorials.map(tut => `            <a href="/fr/blog/${tut.id}" class="card">
@@ -1318,7 +1302,7 @@ const frStudioCards = tutorials.map(tut => `            <a href="/fr/blog/${tut.
                 <span style="color:#38bdf8; font-weight:600;">Lire le Tutoriel →</span>
             </a>`).join('\n');
 
-const frGuideCards = manualGuides.map(g => `            <a href="/blog/${g.id}?lang=fr" class="card">
+const frGuideCards = manualGuides.map(g => `            <a href="/blog/${g.id}" class="card">
                 <span class="tag">${g.tag}</span>
                 <h2>${g.cardH2Fr}</h2>
                 <p>${g.cardPFr}</p>
@@ -1330,8 +1314,8 @@ const blogIndexFr = `<!DOCTYPE html>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Studios-Pro | Tutoriels 3D, 4D, 3MF Multi-Couleurs &amp; CNC</title>
-    <meta name="description" content="Tutoriels complets et guides pratiques en français pour les 24+ studios Studios-Pro : Filament Painting, 3MF Painter Bambu AMS, Sous-verres QR 3D, WebAR et CNC.">
+    <title>Studios-Pro | Tutoriels 3D, 3MF Multi-Couleurs &amp; CNC</title>
+    <meta name="description" content="Tutoriels complets et guides pratiques en français : Filament Painting, 3MF Painter Bambu AMS, Sous-verres QR 3D, WebAR et CNC.">
     <link rel="canonical" href="https://studios-pro.com/fr/blog/">
     <link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/">
     <link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/">
@@ -1339,24 +1323,27 @@ const blogIndexFr = `<!DOCTYPE html>
     <meta property="og:type" content="website">
     <meta property="og:locale" content="fr_FR">
     <meta property="og:locale:alternate" content="en_US">
-    <meta property="og:title" content="Studios-Pro | Tutoriels 3D, 4D, 3MF Multi-Couleurs &amp; CNC">
-    <meta property="og:description" content="Tutoriels complets et guides pratiques en français pour les 24+ studios Studios-Pro : Filament Painting, 3MF Painter Bambu AMS, Sous-verres QR 3D, WebAR et CNC.">
+    <meta property="og:title" content="Studios-Pro | Tutoriels 3D, 3MF Multi-Couleurs &amp; CNC">
+    <meta property="og:description" content="Tutoriels complets et guides pratiques en français : Filament Painting, 3MF Painter Bambu AMS, Sous-verres QR 3D, WebAR et CNC.">
     <meta property="og:image" content="https://studios-pro.com/og_banner.jpg">
     <meta property="og:url" content="https://studios-pro.com/fr/blog/">
     <meta name="twitter:card" content="summary_large_image">
-    <link rel="icon" type="image/png" href="/logo_studios_pro.png">
+    <link rel="icon" type="image/png" href="/logo_icon_64.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <script defer src="/js/sp-analytics.js"></script>
 ${blogIndexStyles}
 </head>
 <body>
     <nav class="nav">
         <a href="/fr/" class="logo">
-            <img src="/logo_studios_pro.png" width="30" height="30" style="border-radius:6px;" alt="Logo Studios-Pro">
+            <img src="/logo_icon_64.png" width="30" height="30" style="border-radius:6px;" alt="Logo Studios-Pro">
             Studios-Pro
         </a>
         <div style="display:flex; gap: 14px; align-items:center;">
             <div class="lang-switch">
-                <a href="/blog/?lang=en" hreflang="en" class="lang-btn">EN</a>
+                <a href="/blog/" hreflang="en" class="lang-btn">EN</a>
                 <a href="/fr/blog/" hreflang="fr" class="lang-btn active">FR</a>
             </div>
             <a href="/" class="btn-back" onclick="try{localStorage.setItem('sp_lang','fr');}catch(_){}">Lancer l'App</a>
@@ -1380,5 +1367,5 @@ ${frGuideCards}
 </body>
 </html>`;
 
-fs.writeFileSync(path.join(frBlogDir, 'index.html'), blogIndexFr, 'utf8');
+writeIfChanged(path.join(frBlogDir, 'index.html'), blogIndexFr);
 console.log('Regenerated public/blog/index.html & public/fr/blog/index.html (all 24 tutorials + 7 manual guides linked)');

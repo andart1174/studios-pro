@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Convert STL to Interactive HTML Exporter | Studios-Pro</title>
     <meta name="description" content="Package STL 3D printing files into offline-ready, standalone interactive HTML files for preview.">
-    <link rel="icon" type="image/png" href="/logo_studios_pro.png">
+    <link rel="icon" type="image/png" href="/logo_icon_64.png">
     
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
@@ -26,7 +26,10 @@
     <link rel="canonical" href="https://studios-pro.com/convert/stl-to-html" />
 
 
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <script defer src="/js/sp-analytics.js"></script>
     <style>
         :root {
             --bg: #05070a;
@@ -202,7 +205,7 @@
             100% { transform: scale(1); opacity: 0.8; }
         }
     </style>
-    <!-- Structured Data Schema.org JSON-LD — SoftwareApplication + HowTo Rich Snippet -->
+    <!-- Structured Data Schema.org JSON-LD — SoftwareApplication + FAQPage -->
     <script type="application/ld+json">
     [
       {
@@ -211,12 +214,22 @@
         "name": "Convert STL to Interactive HTML Exporter | Studios-Pro",
         "operatingSystem": "Web",
         "applicationCategory": "DesignApplication",
-        "offers": {
-          "@type": "Offer",
-          "price": "0.00",
-          "priceCurrency": "USD",
-          "availability": "https://schema.org/InStock"
-        },
+        "offers": [
+          {
+            "@type": "Offer",
+            "name": "Free Tier (5 Exports Included)",
+            "price": "0.00",
+            "priceCurrency": "USD",
+            "availability": "https://schema.org/InStock"
+          },
+          {
+            "@type": "Offer",
+            "name": "Studios-Pro Unlimited Monthly",
+            "price": "10.00",
+            "priceCurrency": "USD",
+            "availability": "https://schema.org/InStock"
+          }
+        ],
         "description": "Package STL 3D printing files into offline-ready, standalone interactive HTML files for preview.",
         "url": "https://studios-pro.com/convert/stl-to-html",
         "screenshot": "https://studios-pro.com/og_banner.jpg",
@@ -229,37 +242,6 @@
       },
       {
         "@context": "https://schema.org",
-        "@type": "HowTo",
-        "name": "Convert STL to Standalone Interactive HTML Page",
-        "description": "Package STL 3D printing files into offline-ready, standalone interactive HTML files for preview.",
-        "totalTime": "PT1M",
-        "tool": {
-          "@type": "HowToTool",
-          "name": "Studios-Pro Web Browser"
-        },
-        "step": [
-          {
-            "@type": "HowToStep",
-            "position": 1,
-            "name": "Open the free tool",
-            "text": "Visit studios-pro.com and open the free tool directly in your web browser. No download or sign up required."
-          },
-          {
-            "@type": "HowToStep",
-            "position": 2,
-            "name": "Upload or create your file",
-            "text": "Drag and drop your file or use the built-in creative tools. All processing runs locally — your files never leave your computer."
-          },
-          {
-            "@type": "HowToStep",
-            "position": 3,
-            "name": "Export and download",
-            "text": "Color and lighting customization, distance measurement tools, slicing, and HTML download."
-          }
-        ]
-      },
-      {
-        "@context": "https://schema.org",
         "@type": "FAQPage",
         "mainEntity": [
           {
@@ -267,7 +249,7 @@
             "name": "Is Convert STL to Standalone Interactive HTML Page free to use online?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Yes, Studios-Pro provides this tool 100% free directly in your web browser with no account registration or software installation required."
+              "text": "Yes. Studios-Pro is free to explore and design in your browser with 5 free production exports included. An optional $10/month Pro subscription unlocks unlimited exports and a full commercial license."
             }
           },
           {
@@ -291,182 +273,106 @@
     ]
     </script>
 </head>
-<body class="lang-en">
+<body>
     <nav class="nav">
         <a href="/" class="logo">
-            <img src="/logo_studios_pro.png" width="30" height="30" alt="Logo">
+            <img src="/logo_icon_64.png" width="30" height="30" alt="Studios-Pro Logo">
             Studios-Pro
         </a>
         <div class="lang-switch">
-            <button class="lang-btn active" onclick="setLang('en')">EN</button>
-            <button class="lang-btn" onclick="setLang('fr')">FR</button>
+            <a href="/convert/stl-to-html" hreflang="en" class="lang-btn active" style="text-decoration:none;">EN</a>
+            <a href="/fr/" hreflang="fr" class="lang-btn" style="text-decoration:none;">FR</a>
         </div>
     </nav>
 
     <div class="container">
         <div class="hero">
-            <h1>
-                <span data-en>Convert STL to Standalone Interactive HTML Page</span>
-                <span data-fr>Convertir STL en Page HTML Interactive Autonome</span>
-            </h1>
-            <p class="subtitle">
-                <span data-en>Package STL 3D printing files into offline-ready, standalone interactive HTML files for preview.</span>
-                <span data-fr>Emballez des fichiers STL en documents HTML interactifs autonomes pour prévisualisation.</span>
-            </p>
+            <h1>Convert STL to Standalone Interactive HTML Page</h1>
+            <p class="subtitle">Package STL 3D printing files into offline-ready, standalone interactive HTML files for preview.</p>
             <a href="/?ref=s3dviewer" class="cta-btn" style="display:inline-block;background:linear-gradient(135deg,#00f3ff,#3b82f6,#a855f7);color:#000;padding:16px 48px;border-radius:50px;font-size:1.25rem;font-weight:800;text-decoration:none;text-transform:uppercase;letter-spacing:1.5px;transition:0.3s;box-shadow:0 10px 30px rgba(59,130,246,0.4);margin-top:20px;">
-                <span data-en>🚀 Open Free Tool — No Sign Up</span>
-                <span data-fr>🚀 Ouvrir l'Outil Gratuit — Sans Inscription</span>
+                🚀 Open Free Tool — 5 Free Exports
             </a>
         </div>
 
-        <!-- How-To Steps (indexable by Google, triggers HowTo Rich Result) -->
         <section style="margin:60px 0;padding:40px;background:var(--surface);border-radius:24px;border:1px solid rgba(59,130,246,0.15);">
-            <h2 style="font-size:2rem;font-weight:800;margin-top:0;color:white;">
-                <span data-en>How to use this tool — 3 Easy Steps</span>
-                <span data-fr>Comment utiliser cet outil — 3 Étapes Simples</span>
-            </h2>
+            <h2 style="font-size:2rem;font-weight:800;margin-top:0;color:white;">How to use this tool — 3 Easy Steps</h2>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:24px;margin-top:30px;">
                 <div style="padding:24px;background:rgba(59,130,246,0.08);border-radius:16px;border:1px solid rgba(59,130,246,0.2);">
                     <div style="font-size:2rem;margin-bottom:12px;">1️⃣</div>
-                    <h3 style="color:white;margin:0 0 10px 0;font-size:1.15rem;">
-                        <span data-en>Open the free app</span>
-                        <span data-fr>Ouvrir l'application gratuite</span>
-                    </h3>
-                    <p style="color:var(--muted);margin:0;font-size:0.95rem;">
-                        <span data-en>No download, no sign up required. Works in any modern web browser on desktop and mobile.</span>
-                        <span data-fr>Pas de téléchargement ni d'inscription requise. Fonctionne dans tout navigateur moderne.</span>
-                    </p>
+                    <h3 style="color:white;margin:0 0 10px 0;font-size:1.15rem;">Open the browser app</h3>
+                    <p style="color:var(--muted);margin:0;font-size:0.95rem;">No download required. Works directly in Chrome, Safari, Edge, or Firefox on desktop, iPad, and mobile.</p>
                 </div>
                 <div style="padding:24px;background:rgba(168,85,247,0.08);border-radius:16px;border:1px solid rgba(168,85,247,0.2);">
                     <div style="font-size:2rem;margin-bottom:12px;">2️⃣</div>
-                    <h3 style="color:white;margin:0 0 10px 0;font-size:1.15rem;">
-                        <span data-en>Upload or create your file</span>
-                        <span data-fr>Importer ou créer votre fichier</span>
-                    </h3>
-                    <p style="color:var(--muted);margin:0;font-size:0.95rem;">
-                        <span data-en>Drag and drop your file or use the built-in creative tools. All processing runs locally in your browser — your files never leave your computer.</span>
-                        <span data-fr>Glissez-déposez votre fichier ou utilisez les outils créatifs intégrés. Tout est traité localement.</span>
-                    </p>
+                    <h3 style="color:white;margin:0 0 10px 0;font-size:1.15rem;">Upload or create your file</h3>
+                    <p style="color:var(--muted);margin:0;font-size:0.95rem;">Drag and drop your file or use the built-in CAD tools. All processing runs 100% locally — your files never leave your computer.</p>
                 </div>
                 <div style="padding:24px;background:rgba(0,243,255,0.06);border-radius:16px;border:1px solid rgba(0,243,255,0.15);">
                     <div style="font-size:2rem;margin-bottom:12px;">3️⃣</div>
-                    <h3 style="color:white;margin:0 0 10px 0;font-size:1.15rem;">
-                        <span data-en>Export & download</span>
-                        <span data-fr>Exporter et télécharger</span>
-                    </h3>
-                    <p style="color:var(--muted);margin:0;font-size:0.95rem;">
-                        <span data-en>Color and lighting customization, distance measurement tools, slicing, and HTML download.</span>
-                        <span data-fr>Personnalisation des couleurs, outils de mesure de distance, coupe de section et export HTML.</span>
-                    </p>
+                    <h3 style="color:white;margin:0 0 10px 0;font-size:1.15rem;">Export &amp; download</h3>
+                    <p style="color:var(--muted);margin:0;font-size:0.95rem;">Color and lighting customization, distance measurement tools, slicing, and HTML download.</p>
                 </div>
             </div>
         </section>
 
         <div class="features-grid">
             <div class="feature-card">
-                <h3>
-                    <span data-en>Feature Highlights</span>
-                    <span data-fr>Points Forts</span>
-                </h3>
-                <p>
-                    <span data-en>Color and lighting customization, distance measurement tools, slicing, and HTML download.</span>
-                    <span data-fr>Personnalisation des couleurs, outils de mesure de distance, coupe de section et export HTML.</span>
-                </p>
+                <h3>Feature Highlights</h3>
+                <p>Color and lighting customization, distance measurement tools, slicing, and HTML download.</p>
             </div>
             <div class="feature-card">
-                <h3>
-                    <span data-en>Secure & Private</span>
-                    <span data-fr>Sécurisé & Privé</span>
-                </h3>
-                <p>
-                    <span data-en>Files are processed directly in your browser. Your design data never leaves your computer.</span>
-                    <span data-fr>Les fichiers sont traités localement. Vos données de conception ne quittent jamais votre ordinateur.</span>
-                </p>
+                <h3>Secure &amp; Private</h3>
+                <p>Files are processed directly in your browser. Your design data never leaves your computer.</p>
             </div>
             <div class="feature-card">
-                <h3>
-                    <span data-en>Premium HTML Export</span>
-                    <span data-fr>Export HTML Premium</span>
-                </h3>
-                <p>
-                    <span data-en>Package your layout, lighting, colors, and 3D scenes into standalone interactive HTML documents.</span>
-                    <span data-fr>Emballez vos conceptions, éclairages et scènes 3D dans des documents HTML autonomes.</span>
-                </p>
+                <h3>Free &amp; Pro Plans</h3>
+                <p>Start with 5 free production exports (no credit card). Upgrade to Unlimited Pro ($10/mo) anytime for commercial rights.</p>
             </div>
         </div>
 
-        <!-- FAQ Accordion Section -->
         <div class="faq-section" style="margin-top: 60px; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 40px;">
-            <h2 style="font-size: 2.2rem; margin-bottom: 30px; font-weight: 800; background: linear-gradient(135deg, #00f3ff, #3b82f6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; text-align: center;">
-                <span data-en>Frequently Asked Questions</span>
-                <span data-fr>Questions Fréquentes</span>
-            </h2>
+            <h2 style="font-size: 2.2rem; margin-bottom: 30px; font-weight: 800; background: linear-gradient(135deg, #00f3ff, #3b82f6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; text-align: center;">Frequently Asked Questions</h2>
             <div class="faq-card" style="background: var(--surface); border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; padding: 24px; margin-bottom: 16px;">
-                <h4 style="margin: 0 0 10px 0; font-size: 1.15rem; color: white;">
-                    <span data-en>Is this tool completely free to use?</span>
-                    <span data-fr>Cet outil est-il complètement gratuit ?</span>
-                </h4>
-                <p style="margin: 0; color: var(--muted); font-size: 0.95rem;">
-                    <span data-en>Yes, our tools are 100% free for basic modeling, viewing, and layout creation directly inside your web browser. Premium features are available for advanced batch export.</span>
-                    <span data-fr>Oui, nos outils sont 100% gratuits pour la modélisation de base, la visualisation et la création de mises en page. Les fonctions premium sont proposées pour des exports avancés.</span>
-                </p>
+                <h3 style="margin: 0 0 10px 0; font-size: 1.15rem; color: white;">Is this tool free to use?</h3>
+                <p style="margin: 0; color: var(--muted); font-size: 0.95rem;">Yes. You can design for free with 5 complimentary exports included across all 24+ studios, or upgrade to Studios-Pro Unlimited ($10/month) for unlimited exports and commercial usage rights.</p>
             </div>
             <div class="faq-card" style="background: var(--surface); border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; padding: 24px; margin-bottom: 16px;">
-                <h4 style="margin: 0 0 10px 0; font-size: 1.15rem; color: white;">
-                    <span data-en>Are my design files uploaded to a remote server?</span>
-                    <span data-fr>Mes fichiers sont-ils envoyés sur un serveur distant ?</span>
-                </h4>
-                <p style="margin: 0; color: var(--muted); font-size: 0.95rem;">
-                    <span data-en>No. All 3D rendering, mesh parsing, and CAD vector algorithms run locally on your device via client-side WebAssembly and WebGL, guaranteeing complete file privacy.</span>
-                    <span data-fr>Non. Tout le rendu 3D, l'analyse de maillage et les conversions vectorielles s'exécutent à 100 % localement sur votre appareil via WebAssembly et WebGL, garantissant une confidentialité totale.</span>
-                </p>
+                <h3 style="margin: 0 0 10px 0; font-size: 1.15rem; color: white;">Are my design files uploaded to a remote server?</h3>
+                <p style="margin: 0; color: var(--muted); font-size: 0.95rem;">No. All 3D rendering, mesh parsing, and CAD vector algorithms run locally on your device via client-side WebAssembly and WebGL, guaranteeing complete file privacy.</p>
             </div>
             <div class="faq-card" style="background: var(--surface); border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; padding: 24px;">
-                <h4 style="margin: 0 0 10px 0; font-size: 1.15rem; color: white;">
-                    <span data-en>What export features are supported?</span>
-                    <span data-fr>Quelles fonctionnalités d'exportation sont prises en charge ?</span>
-                </h4>
-                <p style="margin: 0; color: var(--muted); font-size: 0.95rem;">
-                    <span data-en>Color and lighting customization, distance measurement tools, slicing, and HTML download.</span>
-                    <span data-fr>Personnalisation des couleurs, outils de mesure de distance, coupe de section et export HTML.</span>
-                </p>
+                <h3 style="margin: 0 0 10px 0; font-size: 1.15rem; color: white;">What export features are supported?</h3>
+                <p style="margin: 0; color: var(--muted); font-size: 0.95rem;">Color and lighting customization, distance measurement tools, slicing, and HTML download.</p>
             </div>
         </div>
 
         <div class="cta-container">
-            <a href="/?ref=s3dviewer" class="cta-btn">
-                <span data-en>Open Free App</span>
-                <span data-fr>Ouvrir l'App Gratuite</span>
-            </a>
+            <a href="/?ref=s3dviewer" class="cta-btn">Open Free App</a>
         </div>
 
-        <!-- Technical Specifications & Workflow Table -->
         <section style="margin-top: 55px; background: var(--surface); border: 1px solid rgba(255,255,255,0.08); border-radius: 20px; padding: 32px; overflow-x: auto;">
-            <h2 style="font-size: 1.65rem; font-weight: 800; margin-top: 0; margin-bottom: 18px; color: #38bdf8;">
-                <span data-en>Technical Specifications &amp; Hardware Compatibility</span>
-                <span data-fr>Spécifications Techniques &amp; Compatibilité Matérielle</span>
-            </h2>
+            <h2 style="font-size: 1.65rem; font-weight: 800; margin-top: 0; margin-bottom: 18px; color: #38bdf8;">Technical Specifications &amp; Hardware Compatibility</h2>
             <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.95rem;">
                 <tbody>
                     <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
-                        <th style="padding: 12px 14px; color: var(--muted); width: 35%;"><span data-en>Tool / Module</span><span data-fr>Outil / Module</span></th>
-                        <td style="padding: 12px 14px; color: #fff; font-weight: 600;"><span data-en>Convert STL to Standalone Interactive HTML Page</span><span data-fr>Convertir STL en Page HTML Interactive Autonome</span></td>
+                        <th style="padding: 12px 14px; color: var(--muted); width: 35%;">Tool / Module</th>
+                        <td style="padding: 12px 14px; color: #fff; font-weight: 600;">Convert STL to Standalone Interactive HTML Page</td>
                     </tr>
                     <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
-                        <th style="padding: 12px 14px; color: var(--muted);"><span data-en>Core Capabilities</span><span data-fr>Fonctionnalités Clés</span></th>
-                        <td style="padding: 12px 14px; color: #e2e8f0;"><span data-en>Color and lighting customization, distance measurement tools, slicing, and HTML download.</span><span data-fr>Personnalisation des couleurs, outils de mesure de distance, coupe de section et export HTML.</span></td>
+                        <th style="padding: 12px 14px; color: var(--muted);">Core Capabilities</th>
+                        <td style="padding: 12px 14px; color: #e2e8f0;">Color and lighting customization, distance measurement tools, slicing, and HTML download.</td>
                     </tr>
                     <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
-                        <th style="padding: 12px 14px; color: var(--muted);"><span data-en>Supported Formats</span><span data-fr>Formats Supportés</span></th>
+                        <th style="padding: 12px 14px; color: var(--muted);">Supported Formats</th>
                         <td style="padding: 12px 14px; color: #38bdf8; font-weight: 600;">STL, OBJ, 3MF (Bambu AMS / OrcaSlicer), GLB / GLTF 2.0, DXF, SVG, G-Code, PNG/JPG</td>
                     </tr>
                     <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
-                        <th style="padding: 12px 14px; color: var(--muted);"><span data-en>Target Machines</span><span data-fr>Machines Compatibles</span></th>
+                        <th style="padding: 12px 14px; color: var(--muted);">Target Machines</th>
                         <td style="padding: 12px 14px; color: #e2e8f0;">Bambu Lab (X1C, P1S, A1 AMS), Prusa, Creality, Anycubic, Elegoo Resin, GRBL CNC &amp; Diode/CO2 Laser</td>
                     </tr>
                     <tr>
-                        <th style="padding: 12px 14px; color: var(--muted);"><span data-en>Execution &amp; Privacy</span><span data-fr>Exécution &amp; Confidentialité</span></th>
-                        <td style="padding: 12px 14px; color: #10b981; font-weight: 600;"><span data-en>100% Local In-Browser WebGL2 / WebAssembly (Desktop &amp; Mobile — No Cloud Upload)</span><span data-fr>100% Local dans le Navigateur WebGL2 / WebAssembly (PC &amp; Mobile — Aucun Envoi Cloud)</span></td>
+                        <th style="padding: 12px 14px; color: var(--muted);">Execution &amp; Privacy</th>
+                        <td style="padding: 12px 14px; color: #10b981; font-weight: 600;">100% Local In-Browser WebGL2 / WebAssembly (Desktop &amp; Mobile — No Cloud Upload)</td>
                     </tr>
                 </tbody>
             </table>
@@ -474,20 +380,17 @@
 
         <!-- Internal SEO Cross-Linking Directory -->
         <nav aria-label="Studios-Pro Complete Tool Directory" style="margin-top: 50px; padding: 32px; background: rgba(15, 23, 42, 0.45); border: 1px solid rgba(255,255,255,0.07); border-radius: 20px;">
-            <h2 style="font-size: 1.4rem; font-weight: 800; color: #fff; margin-top: 0; margin-bottom: 16px;">
-                <span data-en>Explore All Free 3D, 4D, Multi-Color 3MF &amp; CNC Studios</span>
-                <span data-fr>Explorer Tous les Studios 3D, 4D, 3MF Multi-Couleurs &amp; CNC Gratuits</span>
-            </h2>
+            <h2 style="font-size: 1.4rem; font-weight: 800; color: #fff; margin-top: 0; margin-bottom: 16px;">Explore All 3D, 4D, Multi-Color 3MF &amp; CNC Studios</h2>
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 18px; font-size: 0.9rem;">
                 <div>
                     <strong style="color: #38bdf8; display: block; margin-bottom: 8px;">🔥 Flagship 3D &amp; 4D Studios</strong>
                     <ul style="list-style: none; padding: 0; margin: 0; line-height: 2;">
+                        <li><a href="/tools/filament-td-database" style="color: #38bdf8; font-weight:600; text-decoration: none;">📊 266 Filament TD Database (Free)</a></li>
                         <li><a href="/tools/photo-to-3d-4d-relief-glb-stl" style="color: var(--muted); text-decoration: none;">Photo to 3D/4D Relief &amp; GLB</a></li>
                         <li><a href="/tools/multicolor-3mf-painter" style="color: var(--muted); text-decoration: none;">Multi-Color 3MF Painter (AMS)</a></li>
                         <li><a href="/tools/3d-qr-wifi-coaster-generator" style="color: var(--muted); text-decoration: none;">3D QR Wi-Fi Coaster Maker</a></li>
                         <li><a href="/tools/filament-painting-studio-online" style="color: var(--muted); text-decoration: none;">Filament Layer-Swap Painting</a></li>
                         <li><a href="/tools/3d-portrait-bas-relief-coin-medal-maker" style="color: var(--muted); text-decoration: none;">3D Portrait Coin &amp; Medal STL</a></li>
-                        <li><a href="/tools/animated-4d-glb-hologram-creator" style="color: var(--muted); text-decoration: none;">4D Animated GLB &amp; Video Maker</a></li>
                     </ul>
                 </div>
                 <div>
@@ -526,18 +429,5 @@
             </div>
         </nav>
     </div>
-
-    <script>
-        function setLang(l) {
-            document.body.className = 'lang-' + l;
-            localStorage.setItem('sp_lang', l);
-            document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
-            document.querySelectorAll('.lang-btn').forEach(b => {
-                if(b.innerText.toLowerCase() === l) b.classList.add('active');
-            });
-        }
-        const saved = localStorage.getItem('sp_lang') || 'en';
-        setLang(saved);
-    </script>
 </body>
 </html>

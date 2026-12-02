@@ -10,8 +10,11 @@
     <link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/studio-pro-2">
     <meta property="og:locale" content="en_US">
     <meta property="og:locale:alternate" content="fr_FR">
-    <link rel="icon" type="image/png" href="/logo_studios_pro.png">
+    <link rel="icon" type="image/png" href="/logo_icon_64.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <script defer src="/js/sp-analytics.js"></script>
     <style>
         :root { --bg: #05070a; --surface: #0f172a; --accent: #3b82f6; --text: #f8fafc; --muted: #94a3b8; }
         * { box-sizing: border-box; }
@@ -71,76 +74,43 @@
     <meta property="og:url" content="https://studios-pro.com/blog/studio-pro-2">
     <meta name="twitter:card" content="summary_large_image">
 </head>
-<body class="lang-en">
+<body>
     <nav class="nav">
         <a href="/blog/" class="logo">
-            <img src="/logo_studios_pro.png" width="30" height="30" style="border-radius:6px;" alt="Studios-Pro Logo">
+            <img src="/logo_icon_64.png" width="30" height="30" style="border-radius:6px;" alt="Studios-Pro Logo">
             Studios-Pro
         </a>
         <div style="display:flex; gap: 14px; align-items:center;">
             <div class="lang-switch">
-                <button type="button" class="lang-btn active" onclick="setLang('en')">EN</button>
-                <button type="button" class="lang-btn" onclick="setLang('fr')">FR</button>
+                <a href="/blog/studio-pro-2" hreflang="en" class="lang-btn active">EN</a>
+                <a href="/fr/blog/studio-pro-2" hreflang="fr" class="lang-btn">FR</a>
             </div>
-            <a href="/blog/" class="btn-back"><span data-en>All Tutorials</span><span data-fr>Tous les Tutoriels</span></a>
+            <a href="/blog/" class="btn-back">All Tutorials</a>
         </div>
     </nav>
 
     <main class="container">
         <span class="badge-tag">Studio Pro 2</span>
-        <h1>
-            <span data-en>Studio PBR Lighting & 3D Scene Staging in Studio Pro 2</span>
-            <span data-fr>Éclairage PBR Studio & Mise en Scène 3D dans Studio Pro 2</span>
-        </h1>
-        <p>
-            <span data-en>Build multi-object 3D compositions with studio PBR lighting, custom materials, camera controls, and rapid STL, OBJ, GLB, and HTML exports.</span>
-            <span data-fr>Construisez des compositions 3D multi-objets avec éclairage PBR studio, matériaux personnalisés et exportations rapides STL, OBJ, GLB et HTML.</span>
-        </p>
+        <h1>Studio PBR Lighting & 3D Scene Staging in Studio Pro 2</h1>
+        <p>Build multi-object 3D compositions with studio PBR lighting, custom materials, camera controls, and rapid STL, OBJ, GLB, and HTML exports.</p>
 
-        <h2>
-            <span data-en>Studio Lighting, PBR Shaders & Environment Controls</span>
-            <span data-fr>Éclairage Studio, Shaders PBR & Contrôle d'Environnement</span>
-        </h2>
-        <p>
-            <span data-en>Arrange multiple 3D assets, tune directional shadows, reflections, roughness, and metallic finishes in real time inside your web browser to prepare crisp product visuals and presentation views.</span>
-            <span data-fr>Disposez plusieurs objets 3D, ajustez les ombres, reflets, rugosité et finitions métalliques en temps réel dans votre navigateur pour produire des visuels produits nets.</span>
-        </p>
+        <h2>Studio Lighting, PBR Shaders & Environment Controls</h2>
+        <p>Arrange multiple 3D assets, tune directional shadows, reflections, roughness, and metallic finishes in real time inside your web browser to prepare crisp product visuals and presentation views.</p>
 
-        <h2>
-            <span data-en>Multi-Format Export for Web, Print & Presentations</span>
-            <span data-fr>Export Multi-Format pour Web, Impression & Présentations</span>
-        </h2>
-        <p>
-            <span data-en>Download clean 3D mesh files, capture transparent or studio-lit screenshots, and export interactive scenes ready to share with clients.</span>
-            <span data-fr>Téléchargez vos maillages 3D propres, capturez des rendus studio haute résolution et exportez des scènes interactives prêtes à partager.</span>
-        </p>
+        <h2>Multi-Format Export for Web, Print & Presentations</h2>
+        <p>Download clean 3D mesh files, capture transparent or studio-lit screenshots, and export interactive scenes ready to share with clients.</p>
 
         <div class="cta-container">
-            <a href="/?ref=spro2" class="cta-btn">
-                <span data-en>Open Application</span>
-                <span data-fr>Ouvrir l'application</span>
-            </a>
+            <a href="/?ref=spro2" class="cta-btn">Open Application</a>
         </div>
 
         <nav class="footer-links" aria-label="Related links">
-            <a href="/"><span data-en>All 24+ Studios</span><span data-fr>Tous les 24+ Studios</span></a>
-            <a href="/blog/"><span data-en>All Tutorials</span><span data-fr>Tous les Tutoriels</span></a>
+            <a href="/">All 24+ Studios</a>
+            <a href="/tools/filament-td-database">266 Filament TD Database</a>
+            <a href="/blog/">All Tutorials</a>
             <a href="/fr/blog/studio-pro-2" hreflang="fr">Version Française</a>
             <a href="/faq.html">FAQ</a>
         </nav>
     </main>
-
-    <script>
-        function setLang(l) {
-            const lang = l === 'fr' ? 'fr' : 'en';
-            document.documentElement.lang = lang;
-            document.body.className = 'lang-' + lang;
-            try { localStorage.setItem('sp_lang', lang); } catch (_) {}
-            document.querySelectorAll('.lang-btn').forEach(b => {
-                b.classList.toggle('active', b.textContent.trim().toLowerCase() === lang);
-            });
-        }
-        setLang(new URLSearchParams(window.location.search).get('lang') || localStorage.getItem('sp_lang') || 'en');
-    </script>
 </body>
 </html>

@@ -3,15 +3,18 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Studio 3D Viewer — Online CAD Inspector, Measure & Slice | Studios-Pro</title>
+    <title>Studio 3D Viewer — Online CAD Inspector, Measure & Slice…</title>
     <meta name="description" content="Free online CAD viewer. Drag & drop STL, OBJ, GLB, GLTF, PLY, and 3MF files to inspect, measure in mm, slice cross-sections, and export.">
     <link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/studio-3d-viewer">
     <link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/studio-3d-viewer">
     <link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/studio-3d-viewer">
     <meta property="og:locale" content="en_US">
     <meta property="og:locale:alternate" content="fr_FR">
-    <link rel="icon" type="image/png" href="/logo_studios_pro.png">
+    <link rel="icon" type="image/png" href="/logo_icon_64.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <script defer src="/js/sp-analytics.js"></script>
     <style>
         :root { --bg: #05070a; --surface: #0f172a; --accent: #3b82f6; --text: #f8fafc; --muted: #94a3b8; }
         * { box-sizing: border-box; }
@@ -65,82 +68,49 @@
     </script>
     <link rel="canonical" href="https://studios-pro.com/blog/studio-3d-viewer">
     <meta property="og:type" content="article">
-    <meta property="og:title" content="Studio 3D Viewer — Online CAD Inspector, Measure & Slice | Studios-Pro">
+    <meta property="og:title" content="Studio 3D Viewer — Online CAD Inspector, Measure & Slice…">
     <meta property="og:description" content="Free online CAD viewer. Drag & drop STL, OBJ, GLB, GLTF, PLY, and 3MF files to inspect, measure in mm, slice cross-sections, and export.">
     <meta property="og:image" content="https://studios-pro.com/og_banner.jpg">
     <meta property="og:url" content="https://studios-pro.com/blog/studio-3d-viewer">
     <meta name="twitter:card" content="summary_large_image">
 </head>
-<body class="lang-en">
+<body>
     <nav class="nav">
         <a href="/blog/" class="logo">
-            <img src="/logo_studios_pro.png" width="30" height="30" style="border-radius:6px;" alt="Studios-Pro Logo">
+            <img src="/logo_icon_64.png" width="30" height="30" style="border-radius:6px;" alt="Studios-Pro Logo">
             Studios-Pro
         </a>
         <div style="display:flex; gap: 14px; align-items:center;">
             <div class="lang-switch">
-                <button type="button" class="lang-btn active" onclick="setLang('en')">EN</button>
-                <button type="button" class="lang-btn" onclick="setLang('fr')">FR</button>
+                <a href="/blog/studio-3d-viewer" hreflang="en" class="lang-btn active">EN</a>
+                <a href="/fr/blog/studio-3d-viewer" hreflang="fr" class="lang-btn">FR</a>
             </div>
-            <a href="/blog/" class="btn-back"><span data-en>All Tutorials</span><span data-fr>Tous les Tutoriels</span></a>
+            <a href="/blog/" class="btn-back">All Tutorials</a>
         </div>
     </nav>
 
     <main class="container">
         <span class="badge-tag">3D Viewer</span>
-        <h1>
-            <span data-en>Online 3D Model Inspection, Slicing & Measurement</span>
-            <span data-fr>Inspection de Modèles 3D, Coupe et Mesure en Ligne</span>
-        </h1>
-        <p>
-            <span data-en>Free online CAD viewer. Drag & drop STL, OBJ, GLB, GLTF, PLY, and 3MF files to inspect, measure in mm, slice cross-sections, and export.</span>
-            <span data-fr>Visualiseur CAO gratuit en ligne. Glissez-déposez des fichiers STL, OBJ, GLB, GLTF, PLY et 3MF pour inspecter, mesurer en mm et couper en section.</span>
-        </p>
+        <h1>Online 3D Model Inspection, Slicing & Measurement</h1>
+        <p>Free online CAD viewer. Drag & drop STL, OBJ, GLB, GLTF, PLY, and 3MF files to inspect, measure in mm, slice cross-sections, and export.</p>
 
-        <h2>
-            <span data-en>Cross-Section Clipping Planes & Internal Inspection</span>
-            <span data-fr>Plans de Coupe Transversale & Inspection Interne</span>
-        </h2>
-        <p>
-            <span data-en>Slice cleanly through any 3D model along X, Y, or Z axes with color-filled section caps to verify wall thickness, hollow cavities, and mechanical clearances before printing.</span>
-            <span data-fr>Coupez n'importe quel modèle 3D selon les axes X, Y ou Z avec remplissage de coupe pour vérifier l'épaisseur des parois, les cavités internes et les jeux mécaniques avant impression.</span>
-        </p>
+        <h2>Cross-Section Clipping Planes & Internal Inspection</h2>
+        <p>Slice cleanly through any 3D model along X, Y, or Z axes with color-filled section caps to verify wall thickness, hollow cavities, and mechanical clearances before printing.</p>
 
-        <h2>
-            <span data-en>Point-to-Point Millimeter CAD Measurement</span>
-            <span data-fr>Mesure CAO Point à Point en Millimètres</span>
-        </h2>
-        <p>
-            <span data-en>Click any two surface points to compute exact real-world distances in millimeters, inspect bounding boxes and triangle counts, and export standalone interactive HTML previews.</span>
-            <span data-fr>Cliquez sur deux points de la surface pour calculer la distance réelle en millimètres, vérifier la boîte englobante et exporter des aperçus HTML interactifs autonomes.</span>
-        </p>
+        <h2>Point-to-Point Millimeter CAD Measurement</h2>
+        <p>Click any two surface points to compute exact real-world distances in millimeters, inspect bounding boxes and triangle counts, and export standalone interactive HTML previews.</p>
 
         <div class="cta-container">
-            <a href="/?ref=s3dviewer" class="cta-btn">
-                <span data-en>Open Application</span>
-                <span data-fr>Ouvrir l'application</span>
-            </a>
+            <a href="/?ref=s3dviewer" class="cta-btn">Open Application</a>
         </div>
 
         <nav class="footer-links" aria-label="Related links">
-            <a href="/"><span data-en>All 24+ Studios</span><span data-fr>Tous les 24+ Studios</span></a>
-            <a href="/blog/"><span data-en>All Tutorials</span><span data-fr>Tous les Tutoriels</span></a>
+            <a href="/">All 24+ Studios</a>
+            <a href="/tools/filament-td-database">266 Filament TD Database</a>
+            <a href="/blog/">All Tutorials</a>
             <a href="/fr/blog/studio-3d-viewer" hreflang="fr">Version Française</a>
             <a href="/faq.html">FAQ</a>
         </nav>
     </main>
-
-    <script>
-        function setLang(l) {
-            const lang = l === 'fr' ? 'fr' : 'en';
-            document.documentElement.lang = lang;
-            document.body.className = 'lang-' + lang;
-            try { localStorage.setItem('sp_lang', lang); } catch (_) {}
-            document.querySelectorAll('.lang-btn').forEach(b => {
-                b.classList.toggle('active', b.textContent.trim().toLowerCase() === lang);
-            });
-        }
-        setLang(new URLSearchParams(window.location.search).get('lang') || localStorage.getItem('sp_lang') || 'en');
-    </script>
 </body>
 </html>

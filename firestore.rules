@@ -17,9 +17,12 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == userId;
     }
 
-    // Protected entitlement fields — ONLY server-side Admin SDK / Admin may modify!
+    // Protected entitlement & identity fields — ONLY server-side Admin SDK / Admin may modify!
     function touchesProtectedUserFields() {
       return request.resource.data.diff(resource.data).affectedKeys().hasAny([
+        'email',
+        'createdAt',
+        'migratedFromVip',
         'isPremium',
         'premiumUntil',
         'hasExportCredit',
@@ -35,37 +38,40 @@ service cloud.firestore {
       ]);
     }
 
-    // 1. USERS COLLECTION (Zero client self-upgrade!)
+    // 1. USERS COLLECTION (Zero client self-upgrade or email spoofing!)
     match /users/{userId} {
       allow get: if isAdmin() || isOwner(userId);
       allow list: if isAdmin();
 
-      // New user profile creation: ALWAYS starts non-premium with zero credits.
+      // New user profile creation: ALWAYS starts non-premium with zero credits and valid non-negative freeExportsUsed.
       // Premium upgrades & VIP migrations run exclusively server-side via Admin SDK!
       allow create: if isAdmin() || (
         isOwner(userId) &&
+        request.resource.data.keys().hasOnly(['email', 'displayName', 'isPremium', 'freeExportsUsed', 'createdAt', 'updatedAt']) &&
         request.resource.data.email == request.auth.token.email &&
         request.resource.data.isPremium == false &&
-        (!('premiumUntil' in request.resource.data) || request.resource.data.premiumUntil == null) &&
-        (!('hasExportCredit' in request.resource.data) || request.resource.data.hasExportCredit == false) &&
-        (!('banned' in request.resource.data) || request.resource.data.banned == false) &&
-        !('stripeSessionId' in request.resource.data) &&
-        !('stripeSubscriptionId' in request.resource.data) &&
-        !('stripeCustomerId' in request.resource.data) &&
-        !('role' in request.resource.data) &&
-        !('admin' in request.resource.data)
+        (!('displayName' in request.resource.data) || (request.resource.data.displayName is string && request.resource.data.displayName.size() <= 120)) &&
+        (!('freeExportsUsed' in request.resource.data) || (request.resource.data.freeExportsUsed is int && request.resource.data.freeExportsUsed >= 0 && request.resource.data.freeExportsUsed <= 10)) &&
+        (!('createdAt' in request.resource.data) || (request.resource.data.createdAt is string && request.resource.data.createdAt.size() <= 40)) &&
+        (!('updatedAt' in request.resource.data) || (request.resource.data.updatedAt is string && request.resource.data.updatedAt.size() <= 40))
       );
 
-      // Regular users may ONLY increment freeExportsUsed or update non-privileged fields.
+      // Regular users may ONLY increment freeExportsUsed (monotonic, cannot delete or reset) or update displayName/updatedAt.
       allow update: if isAdmin() || (
         isOwner(userId) &&
+        resource.data.banned != true &&
         !touchesProtectedUserFields() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['freeExportsUsed', 'displayName', 'updatedAt']) &&
+        (!('displayName' in request.resource.data) || (request.resource.data.displayName is string && request.resource.data.displayName.size() <= 120)) &&
+        (!('updatedAt' in request.resource.data) || (request.resource.data.updatedAt is string && request.resource.data.updatedAt.size() <= 40)) &&
         (
-          !('freeExportsUsed' in request.resource.data) ||
-          !('freeExportsUsed' in resource.data) ||
+          (!('freeExportsUsed' in resource.data) && (!('freeExportsUsed' in request.resource.data) || (request.resource.data.freeExportsUsed is int && request.resource.data.freeExportsUsed >= 0 && request.resource.data.freeExportsUsed <= 10))) ||
           (
+            ('freeExportsUsed' in resource.data) &&
+            ('freeExportsUsed' in request.resource.data) &&
             request.resource.data.freeExportsUsed is int &&
-            request.resource.data.freeExportsUsed >= resource.data.freeExportsUsed
+            request.resource.data.freeExportsUsed >= resource.data.freeExportsUsed &&
+            request.resource.data.freeExportsUsed <= resource.data.freeExportsUsed + 10
           )
         )
       );
@@ -73,7 +79,7 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // 2. CONTACT MESSAGES (Strict field allowlist & length caps)
+    // 2. CONTACT MESSAGES (Strict field allowlist, regex & length caps)
     match /messages/{messageId} {
       allow create: if request.resource.data.keys().hasOnly(['name', 'email', 'message', 'timestamp', 'read', 'lang']) &&
                        request.resource.data.keys().hasAll(['name', 'email', 'message', 'timestamp']) &&
@@ -81,11 +87,15 @@ service cloud.firestore {
                        request.resource.data.name.size() >= 1 &&
                        request.resource.data.name.size() <= 120 &&
                        request.resource.data.email is string &&
-                       request.resource.data.email.size() >= 3 &&
+                       request.resource.data.email.size() >= 5 &&
                        request.resource.data.email.size() <= 254 &&
+                       request.resource.data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$') &&
                        request.resource.data.message is string &&
                        request.resource.data.message.size() >= 1 &&
                        request.resource.data.message.size() <= 5000 &&
+                       request.resource.data.timestamp is string &&
+                       request.resource.data.timestamp.size() <= 40 &&
+                       (!('lang' in request.resource.data) || (request.resource.data.lang is string && request.resource.data.lang in ['en', 'fr'])) &&
                        (!('read' in request.resource.data) || request.resource.data.read == false);
       allow read, update, delete: if isAdmin();
     }
@@ -102,21 +112,33 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // 5. NEWSLETTER SUBSCRIPTIONS (Strict field allowlist, Admin-only read/delete)
+    // 5. NEWSLETTER SUBSCRIPTIONS (Strict field allowlist & validation, Admin-only read/delete)
     match /newsletter/{subId} {
       allow create: if request.resource.data.keys().hasOnly(['email', 'timestamp', 'lang', 'source']) &&
+                       request.resource.data.keys().hasAll(['email', 'timestamp']) &&
                        request.resource.data.email is string &&
                        request.resource.data.email.size() >= 5 &&
-                       request.resource.data.email.size() <= 254;
+                       request.resource.data.email.size() <= 254 &&
+                       request.resource.data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$') &&
+                       request.resource.data.timestamp is string &&
+                       request.resource.data.timestamp.size() <= 40 &&
+                       (!('lang' in request.resource.data) || (request.resource.data.lang is string && request.resource.data.lang in ['en', 'fr'])) &&
+                       (!('source' in request.resource.data) || (request.resource.data.source is string && request.resource.data.source.size() <= 40));
       allow read, update, delete: if isAdmin();
     }
 
-    // 6. LIVE COLLABORATION ROOMS (Authenticated only + strict schema & size caps)
+    // 6. LIVE COLLABORATION ROOMS (Verified authenticated users only + strict sender UID & size caps)
     match /scripting_rooms/{roomId}/messages/{msgId} {
       allow read: if request.auth != null && roomId.matches('^[a-zA-Z0-9_-]{4,32}$');
       allow create: if request.auth != null &&
+                       request.auth.token.email_verified == true &&
                        roomId.matches('^[a-zA-Z0-9_-]{4,32}$') &&
                        request.resource.data.keys().hasOnly(['userId', 'type', 'code', 'text', 'timestamp', 'uid']) &&
+                       request.resource.data.uid == request.auth.uid &&
+                       request.resource.data.userId is string &&
+                       request.resource.data.userId.size() <= 32 &&
+                       request.resource.data.timestamp is string &&
+                       request.resource.data.timestamp.size() <= 40 &&
                        request.resource.data.type is string &&
                        request.resource.data.type in ['CODE_SYNC', 'CHAT'] &&
                        (!('code' in request.resource.data) || (request.resource.data.code is string && request.resource.data.code.size() <= 40000)) &&

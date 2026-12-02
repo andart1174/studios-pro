@@ -6,7 +6,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
@@ -15,16 +15,70 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.95</priority>
+  </url>
+  <url>
+    <loc>https://studios-pro.com/tools/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/" />
+    <lastmod>2026-12-02</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://studios-pro.com/fr/tools/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/" />
+    <lastmod>2026-12-02</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://studios-pro.com/compare/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/compare/" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/compare/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/compare/" />
+    <lastmod>2026-12-02</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://studios-pro.com/fr/compare/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/compare/" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/compare/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/compare/" />
+    <lastmod>2026-12-02</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://studios-pro.com/tools/filament-td-database</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/filament-td-database" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/base-donnees-td-filaments" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/filament-td-database" />
+    <lastmod>2026-12-02</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
+  </url>
+  <url>
+    <loc>https://studios-pro.com/fr/tools/base-donnees-td-filaments</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/filament-td-database" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/base-donnees-td-filaments" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/filament-td-database" />
+    <lastmod>2026-12-02</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/blog/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
@@ -33,7 +87,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -42,7 +96,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/faq.html" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/faq" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/faq.html" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -51,19 +105,19 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/faq.html" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/faq" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/faq.html" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/privacy.html</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/apps/rules/</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.5</priority>
   </url>
@@ -75,145 +129,145 @@
   </url>
   <url>
     <loc>https://studios-pro.com/apps/filament-painting-studio/</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.95</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/apps/multicolor-3mf-painter/</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.95</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/apps/qr-wifi-coaster-generator/</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.95</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/apps/polymorph-3d/</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.95</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/apps/new3d4d/</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/apps/artgen/</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/apps/vector-cnc/</loc>
-    <lastmod>2026-11-25</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/apps/studio-pro/</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/apps/scripting-live/</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/apps/figure-builder/</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/apps/studio-3d-viewer/</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/apps/ap3d/</loc>
-    <lastmod>2026-11-25</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/apps/dfx/</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/apps/depth-maps/</loc>
-    <lastmod>2026-11-25</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/apps/mech-gen-pro/</loc>
-    <lastmod>2026-11-25</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/apps/jewelry-pro/</loc>
-    <lastmod>2026-11-25</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/apps/maker7/</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/apps/studio-pro-2/</loc>
-    <lastmod>2026-11-25</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/apps/music-composer/</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/apps/aura-gen/</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/apps/architect-pro-1/</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/apps/architect-pro-2/</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/apps/design-pro-studio/</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/apps/sandbox/</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -222,7 +276,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/lithophane-maker-online" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/lithophane-maker-online" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/lithophane-maker-online" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
@@ -231,7 +285,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/lithophane-maker-online" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/lithophane-maker-online" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/lithophane-maker-online" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -240,7 +294,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/cookie-cutter-stl-generator" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/cookie-cutter-stl-generator" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/cookie-cutter-stl-generator" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
@@ -249,7 +303,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/cookie-cutter-stl-generator" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/cookie-cutter-stl-generator" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/cookie-cutter-stl-generator" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -258,7 +312,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/3d-keychain-name-generator" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/3d-keychain-name-generator" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/3d-keychain-name-generator" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
@@ -267,7 +321,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/3d-keychain-name-generator" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/3d-keychain-name-generator" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/3d-keychain-name-generator" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -276,7 +330,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/laser-cut-box-generator" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/laser-cut-box-generator" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/laser-cut-box-generator" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
@@ -285,7 +339,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/laser-cut-box-generator" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/laser-cut-box-generator" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/laser-cut-box-generator" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -294,7 +348,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/gcode-previewer-online" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/gcode-previewer-online" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/gcode-previewer-online" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
@@ -303,7 +357,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/gcode-previewer-online" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/gcode-previewer-online" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/gcode-previewer-online" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -312,7 +366,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/image-to-cnc-relief" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/image-to-cnc-relief" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/image-to-cnc-relief" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
@@ -321,7 +375,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/image-to-cnc-relief" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/image-to-cnc-relief" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/image-to-cnc-relief" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -330,7 +384,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/gear-sprocket-generator-dxf" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/gear-sprocket-generator-dxf" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/gear-sprocket-generator-dxf" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
@@ -339,7 +393,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/gear-sprocket-generator-dxf" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/gear-sprocket-generator-dxf" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/gear-sprocket-generator-dxf" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -348,7 +402,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/custom-3d-ring-designer" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/custom-3d-ring-designer" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/custom-3d-ring-designer" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
@@ -357,7 +411,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/custom-3d-ring-designer" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/custom-3d-ring-designer" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/custom-3d-ring-designer" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -366,7 +420,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/svg-to-gcode-laser-engraver" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/svg-to-gcode-laser-engraver" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/svg-to-gcode-laser-engraver" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
@@ -375,7 +429,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/svg-to-gcode-laser-engraver" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/svg-to-gcode-laser-engraver" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/svg-to-gcode-laser-engraver" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -384,7 +438,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/3d-text-extruder-online" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/3d-text-extruder-online" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/3d-text-extruder-online" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
@@ -393,7 +447,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/3d-text-extruder-online" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/3d-text-extruder-online" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/3d-text-extruder-online" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -402,7 +456,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/3d-print-file-analyzer" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/3d-print-file-analyzer" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/3d-print-file-analyzer" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
@@ -411,7 +465,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/3d-print-file-analyzer" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/3d-print-file-analyzer" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/3d-print-file-analyzer" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -420,7 +474,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/3d-watch-mechanism-generator" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/3d-watch-mechanism-generator" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/3d-watch-mechanism-generator" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
@@ -429,7 +483,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/3d-watch-mechanism-generator" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/3d-watch-mechanism-generator" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/3d-watch-mechanism-generator" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -438,7 +492,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/cryptex-puzzle-box-stl-generator" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/cryptex-puzzle-box-stl-generator" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/cryptex-puzzle-box-stl-generator" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
@@ -447,7 +501,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/cryptex-puzzle-box-stl-generator" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/cryptex-puzzle-box-stl-generator" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/cryptex-puzzle-box-stl-generator" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -456,7 +510,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/ambiguous-cylinder-illusion-maker" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/ambiguous-cylinder-illusion-maker" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/ambiguous-cylinder-illusion-maker" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
@@ -465,7 +519,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/ambiguous-cylinder-illusion-maker" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/ambiguous-cylinder-illusion-maker" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/ambiguous-cylinder-illusion-maker" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -474,7 +528,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/pepakura-papercraft-3d-unfolder" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/pepakura-papercraft-3d-unfolder" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/pepakura-papercraft-3d-unfolder" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
@@ -483,7 +537,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/pepakura-papercraft-3d-unfolder" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/pepakura-papercraft-3d-unfolder" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/pepakura-papercraft-3d-unfolder" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -492,7 +546,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/flexi-articulated-3d-generator" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/flexi-articulated-3d-generator" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/flexi-articulated-3d-generator" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
@@ -501,7 +555,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/flexi-articulated-3d-generator" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/flexi-articulated-3d-generator" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/flexi-articulated-3d-generator" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -510,7 +564,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/dungeon-tiles-rpg-scenery-generator" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/dungeon-tiles-rpg-scenery-generator" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/dungeon-tiles-rpg-scenery-generator" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
@@ -519,7 +573,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/dungeon-tiles-rpg-scenery-generator" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/dungeon-tiles-rpg-scenery-generator" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/dungeon-tiles-rpg-scenery-generator" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -528,7 +582,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/3d-topographic-terrain-cityscape-generator" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/3d-topographic-terrain-cityscape-generator" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/3d-topographic-terrain-cityscape-generator" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
@@ -537,7 +591,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/3d-topographic-terrain-cityscape-generator" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/3d-topographic-terrain-cityscape-generator" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/3d-topographic-terrain-cityscape-generator" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -546,7 +600,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/voronoi-parametric-lamp-vase-generator" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/voronoi-parametric-lamp-vase-generator" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/voronoi-parametric-lamp-vase-generator" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
@@ -555,7 +609,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/voronoi-parametric-lamp-vase-generator" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/voronoi-parametric-lamp-vase-generator" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/voronoi-parametric-lamp-vase-generator" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -564,7 +618,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/multicolor-3mf-painter" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/multicolor-3mf-painter" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/multicolor-3mf-painter" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
@@ -573,7 +627,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/multicolor-3mf-painter" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/multicolor-3mf-painter" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/multicolor-3mf-painter" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -582,7 +636,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/3d-qr-wifi-coaster-generator" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/3d-qr-wifi-coaster-generator" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/3d-qr-wifi-coaster-generator" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
@@ -591,7 +645,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/3d-qr-wifi-coaster-generator" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/3d-qr-wifi-coaster-generator" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/3d-qr-wifi-coaster-generator" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -600,7 +654,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/filament-painting-studio-online" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/filament-painting-studio-online" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/filament-painting-studio-online" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
@@ -609,7 +663,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/filament-painting-studio-online" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/filament-painting-studio-online" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/filament-painting-studio-online" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -618,7 +672,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/photo-to-3d-4d-relief-glb-stl" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/photo-to-3d-4d-relief-glb-stl" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/photo-to-3d-4d-relief-glb-stl" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
@@ -627,7 +681,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/photo-to-3d-4d-relief-glb-stl" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/photo-to-3d-4d-relief-glb-stl" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/photo-to-3d-4d-relief-glb-stl" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -636,7 +690,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/3d-portrait-bas-relief-coin-medal-maker" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/3d-portrait-bas-relief-coin-medal-maker" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/3d-portrait-bas-relief-coin-medal-maker" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
@@ -645,7 +699,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/3d-portrait-bas-relief-coin-medal-maker" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/3d-portrait-bas-relief-coin-medal-maker" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/3d-portrait-bas-relief-coin-medal-maker" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -654,7 +708,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/animated-4d-glb-hologram-creator" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/animated-4d-glb-hologram-creator" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/animated-4d-glb-hologram-creator" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
@@ -663,7 +717,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/animated-4d-glb-hologram-creator" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/animated-4d-glb-hologram-creator" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/animated-4d-glb-hologram-creator" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -672,7 +726,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/compare/free-alternative-to-meshmixer" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/compare/free-alternative-to-meshmixer" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/compare/free-alternative-to-meshmixer" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -681,7 +735,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/compare/free-alternative-to-meshmixer" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/compare/free-alternative-to-meshmixer" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/compare/free-alternative-to-meshmixer" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -690,7 +744,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/compare/free-online-tinkercad-alternative" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/compare/free-online-tinkercad-alternative" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/compare/free-online-tinkercad-alternative" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -699,7 +753,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/compare/free-online-tinkercad-alternative" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/compare/free-online-tinkercad-alternative" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/compare/free-online-tinkercad-alternative" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -708,7 +762,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/compare/vectric-aspire-free-alternative-browser" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/compare/vectric-aspire-free-alternative-browser" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/compare/vectric-aspire-free-alternative-browser" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -717,7 +771,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/compare/vectric-aspire-free-alternative-browser" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/compare/vectric-aspire-free-alternative-browser" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/compare/vectric-aspire-free-alternative-browser" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -726,7 +780,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/compare/lightburn-free-dxf-alternative" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/compare/lightburn-free-dxf-alternative" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/compare/lightburn-free-dxf-alternative" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -735,7 +789,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/compare/lightburn-free-dxf-alternative" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/compare/lightburn-free-dxf-alternative" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/compare/lightburn-free-dxf-alternative" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -744,7 +798,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/compare/photoshop-3d-relief-alternative" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/compare/photoshop-3d-relief-alternative" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/compare/photoshop-3d-relief-alternative" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -753,7 +807,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/compare/photoshop-3d-relief-alternative" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/compare/photoshop-3d-relief-alternative" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/compare/photoshop-3d-relief-alternative" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -762,7 +816,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/compare/blender-for-3d-printing-simple-alternative" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/compare/blender-for-3d-printing-simple-alternative" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/compare/blender-for-3d-printing-simple-alternative" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -771,7 +825,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/compare/blender-for-3d-printing-simple-alternative" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/compare/blender-for-3d-printing-simple-alternative" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/compare/blender-for-3d-printing-simple-alternative" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -780,7 +834,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/compare/sketchfab-free-alternative-ar-viewer" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/compare/sketchfab-free-alternative-ar-viewer" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/compare/sketchfab-free-alternative-ar-viewer" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -789,7 +843,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/compare/sketchfab-free-alternative-ar-viewer" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/compare/sketchfab-free-alternative-ar-viewer" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/compare/sketchfab-free-alternative-ar-viewer" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -798,7 +852,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/compare/free-alternative-to-hueforge" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/compare/free-alternative-to-hueforge" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/compare/free-alternative-to-hueforge" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -807,7 +861,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/compare/free-alternative-to-hueforge" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/compare/free-alternative-to-hueforge" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/compare/free-alternative-to-hueforge" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -816,7 +870,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/compare/free-alternative-to-bambu-studio-color-painting" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/compare/free-alternative-to-bambu-studio-color-painting" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/compare/free-alternative-to-bambu-studio-color-painting" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -825,7 +879,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/compare/free-alternative-to-bambu-studio-color-painting" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/compare/free-alternative-to-bambu-studio-color-painting" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/compare/free-alternative-to-bambu-studio-color-painting" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -834,7 +888,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/compare/free-photo-to-3d-relief-sculptok-itslitho-alternative" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/compare/free-photo-to-3d-relief-sculptok-itslitho-alternative" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/compare/free-photo-to-3d-relief-sculptok-itslitho-alternative" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -843,13 +897,13 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/compare/free-photo-to-3d-relief-sculptok-itslitho-alternative" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/compare/free-photo-to-3d-relief-sculptok-itslitho-alternative" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/compare/free-photo-to-3d-relief-sculptok-itslitho-alternative" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/blog/3d-4d-studio</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -858,7 +912,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/3d-studio" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/3d-studio" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/3d-studio" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -867,7 +921,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/3d-studio" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/3d-studio" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/3d-studio" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -876,7 +930,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/ar-viewer" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/ar-viewer" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/ar-viewer" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -885,7 +939,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/ar-viewer" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/ar-viewer" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/ar-viewer" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -894,7 +948,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/architect-pro-1" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/architect-pro-1" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/architect-pro-1" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -903,7 +957,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/architect-pro-1" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/architect-pro-1" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/architect-pro-1" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -912,7 +966,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/architect-pro-2" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/architect-pro-2" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/architect-pro-2" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -921,7 +975,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/architect-pro-2" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/architect-pro-2" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/architect-pro-2" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -930,7 +984,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/artgen" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/artgen" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/artgen" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -939,13 +993,13 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/artgen" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/artgen" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/artgen" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/blog/aura-ai</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -954,7 +1008,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/best-free-online-3d-model-viewer-no-download" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/best-free-online-3d-model-viewer-no-download" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/best-free-online-3d-model-viewer-no-download" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -963,7 +1017,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/best-free-online-3d-model-viewer-no-download" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/best-free-online-3d-model-viewer-no-download" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/best-free-online-3d-model-viewer-no-download" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -972,7 +1026,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/depth-maps" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/depth-maps" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/depth-maps" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -981,7 +1035,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/depth-maps" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/depth-maps" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/depth-maps" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -990,7 +1044,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/design-pro-studio" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/design-pro-studio" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/design-pro-studio" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -999,7 +1053,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/design-pro-studio" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/design-pro-studio" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/design-pro-studio" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1008,7 +1062,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/dfx-studio" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/dfx-studio" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/dfx-studio" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -1017,7 +1071,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/dfx-studio" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/dfx-studio" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/dfx-studio" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1026,7 +1080,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/figure-builder" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/figure-builder" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/figure-builder" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -1035,7 +1089,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/figure-builder" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/figure-builder" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/figure-builder" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1044,7 +1098,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/filament-painting-studio" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/filament-painting-studio" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/filament-painting-studio" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -1053,7 +1107,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/filament-painting-studio" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/filament-painting-studio" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/filament-painting-studio" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1062,7 +1116,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/free-ai-image-to-3d-model-generator-online" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/free-ai-image-to-3d-model-generator-online" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/free-ai-image-to-3d-model-generator-online" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -1071,7 +1125,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/free-ai-image-to-3d-model-generator-online" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/free-ai-image-to-3d-model-generator-online" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/free-ai-image-to-3d-model-generator-online" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1080,7 +1134,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/free-dxf-viewer-online-autocad-alternative" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/free-dxf-viewer-online-autocad-alternative" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/free-dxf-viewer-online-autocad-alternative" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -1089,7 +1143,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/free-dxf-viewer-online-autocad-alternative" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/free-dxf-viewer-online-autocad-alternative" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/free-dxf-viewer-online-autocad-alternative" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1098,7 +1152,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/free-laser-cut-svg-generator-online" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/free-laser-cut-svg-generator-online" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/free-laser-cut-svg-generator-online" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -1107,13 +1161,13 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/free-laser-cut-svg-generator-online" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/free-laser-cut-svg-generator-online" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/free-laser-cut-svg-generator-online" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/blog/how-to-convert-2d-image-to-3d-model-online</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -1122,7 +1176,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/how-to-convert-stl-to-obj-online-free" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/how-to-convert-stl-to-obj-online-free" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/how-to-convert-stl-to-obj-online-free" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -1131,19 +1185,19 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/how-to-convert-stl-to-obj-online-free" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/how-to-convert-stl-to-obj-online-free" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/how-to-convert-stl-to-obj-online-free" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/blog/how-to-do-filament-painting-without-hueforge</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/blog/how-to-open-dxf-file-on-mac-without-autocad</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -1152,7 +1206,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/how-to-view-glb-file-online-free" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/how-to-view-glb-file-online-free" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/how-to-view-glb-file-online-free" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -1161,19 +1215,19 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/how-to-view-glb-file-online-free" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/how-to-view-glb-file-online-free" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/how-to-view-glb-file-online-free" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/blog/how-to-view-stl-files-on-ipad-online</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/blog/ia-architecte</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -1182,7 +1236,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/jewelry-maker-pro" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/jewelry-maker-pro" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/jewelry-maker-pro" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -1191,7 +1245,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/jewelry-maker-pro" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/jewelry-maker-pro" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/jewelry-maker-pro" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1200,7 +1254,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/maker-studio-7" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/maker-studio-7" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/maker-studio-7" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -1209,7 +1263,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/maker-studio-7" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/maker-studio-7" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/maker-studio-7" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1218,7 +1272,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/mech-gen-pro" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/mech-gen-pro" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/mech-gen-pro" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -1227,7 +1281,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/mech-gen-pro" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/mech-gen-pro" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/mech-gen-pro" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1236,7 +1290,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/multicolor-3mf-painter" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/multicolor-3mf-painter" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/multicolor-3mf-painter" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -1245,7 +1299,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/multicolor-3mf-painter" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/multicolor-3mf-painter" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/multicolor-3mf-painter" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1254,7 +1308,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/music-composer" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/music-composer" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/music-composer" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -1263,7 +1317,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/music-composer" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/music-composer" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/music-composer" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1272,7 +1326,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/new-3d-4d" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/new-3d-4d" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/new-3d-4d" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -1281,7 +1335,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/new-3d-4d" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/new-3d-4d" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/new-3d-4d" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1290,7 +1344,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/polymorph-3d" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/polymorph-3d" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/polymorph-3d" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -1299,7 +1353,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/polymorph-3d" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/polymorph-3d" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/polymorph-3d" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1308,7 +1362,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/qr-wifi-coaster-generator" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/qr-wifi-coaster-generator" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/qr-wifi-coaster-generator" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -1317,7 +1371,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/qr-wifi-coaster-generator" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/qr-wifi-coaster-generator" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/qr-wifi-coaster-generator" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1326,7 +1380,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/scripting-studio" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/scripting-studio" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/scripting-studio" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -1335,7 +1389,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/scripting-studio" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/scripting-studio" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/scripting-studio" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1344,7 +1398,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/studio-3d-viewer" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/studio-3d-viewer" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/studio-3d-viewer" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -1353,7 +1407,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/studio-3d-viewer" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/studio-3d-viewer" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/studio-3d-viewer" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1362,7 +1416,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/studio-pro-2" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/studio-pro-2" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/studio-pro-2" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -1371,7 +1425,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/studio-pro-2" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/studio-pro-2" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/studio-pro-2" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1380,7 +1434,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/studio-pro" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/studio-pro" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/studio-pro" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -1389,7 +1443,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/studio-pro" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/studio-pro" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/studio-pro" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1398,7 +1452,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/vector-cnc" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/vector-cnc" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/vector-cnc" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -1407,7 +1461,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/vector-cnc" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/vector-cnc" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/vector-cnc" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1416,7 +1470,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/zen-sandscape" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/zen-sandscape" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/zen-sandscape" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
@@ -1425,205 +1479,205 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/zen-sandscape" />
     <xhtml:link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/zen-sandscape" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/zen-sandscape" />
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/viewer/stl</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/viewer/obj</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/viewer/glb</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/viewer/gltf</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/viewer/ply</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/viewer/3mf</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/viewer/dxf</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/viewer/svg</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/viewer/gcode</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/convert/png-to-svg</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/convert/jpg-to-svg</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/convert/dxf-to-svg</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/convert/glb-to-html</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/convert/stl-to-html</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/convert/2d-sketch-to-3d</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/convert/text-to-3d-model</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/convert/svg-to-3d-model</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/convert/ai-art-generator</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/convert/procedural-logo-maker</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/convert/2d-canvas-to-3d-relief</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/convert/obj-to-stl</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/convert/stl-to-obj</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/convert/2d-image-to-3d-stl</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/convert/image-to-depth-map</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/convert/svg-to-dxf</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/convert/dxf-to-gcode</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/convert/photo-to-3d-relief-stl</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/convert/photo-to-filament-painting-3mf</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/ar-viewer/stl</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/ar-viewer/obj</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/ar-viewer/glb</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/cards/pokemon-card-maker</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://studios-pro.com/cards/custom-3d-card-generator</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>

@@ -3,15 +3,18 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DFX Studio — Online AutoCAD DXF Viewer & Vector Tool | Studios-Pro</title>
+    <title>DFX Studio — Online AutoCAD DXF Viewer & Vector Tool…</title>
     <meta name="description" content="Open AutoCAD DXF blueprints in your browser without AutoCAD, toggle layers, inspect vector dimensions, and export SVG or standalone HTML.">
     <link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/dfx-studio">
     <link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/dfx-studio">
     <link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/dfx-studio">
     <meta property="og:locale" content="en_US">
     <meta property="og:locale:alternate" content="fr_FR">
-    <link rel="icon" type="image/png" href="/logo_studios_pro.png">
+    <link rel="icon" type="image/png" href="/logo_icon_64.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <script defer src="/js/sp-analytics.js"></script>
     <style>
         :root { --bg: #05070a; --surface: #0f172a; --accent: #3b82f6; --text: #f8fafc; --muted: #94a3b8; }
         * { box-sizing: border-box; }
@@ -65,82 +68,49 @@
     </script>
     <link rel="canonical" href="https://studios-pro.com/blog/dfx-studio">
     <meta property="og:type" content="article">
-    <meta property="og:title" content="DFX Studio — Online AutoCAD DXF Viewer & Vector Tool | Studios-Pro">
+    <meta property="og:title" content="DFX Studio — Online AutoCAD DXF Viewer & Vector Tool…">
     <meta property="og:description" content="Open AutoCAD DXF blueprints in your browser without AutoCAD, toggle layers, inspect vector dimensions, and export SVG or standalone HTML.">
     <meta property="og:image" content="https://studios-pro.com/og_banner.jpg">
     <meta property="og:url" content="https://studios-pro.com/blog/dfx-studio">
     <meta name="twitter:card" content="summary_large_image">
 </head>
-<body class="lang-en">
+<body>
     <nav class="nav">
         <a href="/blog/" class="logo">
-            <img src="/logo_studios_pro.png" width="30" height="30" style="border-radius:6px;" alt="Studios-Pro Logo">
+            <img src="/logo_icon_64.png" width="30" height="30" style="border-radius:6px;" alt="Studios-Pro Logo">
             Studios-Pro
         </a>
         <div style="display:flex; gap: 14px; align-items:center;">
             <div class="lang-switch">
-                <button type="button" class="lang-btn active" onclick="setLang('en')">EN</button>
-                <button type="button" class="lang-btn" onclick="setLang('fr')">FR</button>
+                <a href="/blog/dfx-studio" hreflang="en" class="lang-btn active">EN</a>
+                <a href="/fr/blog/dfx-studio" hreflang="fr" class="lang-btn">FR</a>
             </div>
-            <a href="/blog/" class="btn-back"><span data-en>All Tutorials</span><span data-fr>Tous les Tutoriels</span></a>
+            <a href="/blog/" class="btn-back">All Tutorials</a>
         </div>
     </nav>
 
     <main class="container">
         <span class="badge-tag">DFX Studio</span>
-        <h1>
-            <span data-en>Online AutoCAD DXF Blueprint Viewer & Vector Inspector</span>
-            <span data-fr>Visualiseur de Plans AutoCAD DXF & Inspecteur Vectoriel</span>
-        </h1>
-        <p>
-            <span data-en>Open AutoCAD DXF blueprints in your browser without AutoCAD, toggle layers, inspect vector dimensions, and export SVG or standalone HTML.</span>
-            <span data-fr>Ouvrez vos plans AutoCAD DXF dans le navigateur sans AutoCAD, gérez les calques, inspectez les tracés et exportez en SVG ou HTML autonome.</span>
-        </p>
+        <h1>Online AutoCAD DXF Blueprint Viewer & Vector Inspector</h1>
+        <p>Open AutoCAD DXF blueprints in your browser without AutoCAD, toggle layers, inspect vector dimensions, and export SVG or standalone HTML.</p>
 
-        <h2>
-            <span data-en>Instant AutoCAD DXF Parsing & Layer Controls</span>
-            <span data-fr>Lecture Instantanée DXF AutoCAD & Contrôle des Calques</span>
-        </h2>
-        <p>
-            <span data-en>Drop any DXF CAD drawing directly into DFX Studio to inspect polylines, arcs, circles, and named AutoCAD layers with smooth pan and zoom — 100% locally in your browser.</span>
-            <span data-fr>Glissez n'importe quel fichier DXF dans DFX Studio pour inspecter polylignes, arcs, cercles et calques AutoCAD avec zoom fluide, 100 % localement dans votre navigateur.</span>
-        </p>
+        <h2>Instant AutoCAD DXF Parsing & Layer Controls</h2>
+        <p>Drop any DXF CAD drawing directly into DFX Studio to inspect polylines, arcs, circles, and named AutoCAD layers with smooth pan and zoom — 100% locally in your browser.</p>
 
-        <h2>
-            <span data-en>Clean SVG & Standalone Interactive Export</span>
-            <span data-fr>Export SVG Propre & HTML Interactif</span>
-        </h2>
-        <p>
-            <span data-en>Convert CAD blueprints into scalable SVG files for LightBurn, Inkscape, and web publishing, or package them as interactive shareable HTML views.</span>
-            <span data-fr>Convertissez vos plans CAO en fichiers SVG propres pour LightBurn, Inkscape ou le web, ou exportez-les en vues HTML interactives.</span>
-        </p>
+        <h2>Clean SVG & Standalone Interactive Export</h2>
+        <p>Convert CAD blueprints into scalable SVG files for LightBurn, Inkscape, and web publishing, or package them as interactive shareable HTML views.</p>
 
         <div class="cta-container">
-            <a href="/?ref=dfx" class="cta-btn">
-                <span data-en>Open Application</span>
-                <span data-fr>Ouvrir l'application</span>
-            </a>
+            <a href="/?ref=dfx" class="cta-btn">Open Application</a>
         </div>
 
         <nav class="footer-links" aria-label="Related links">
-            <a href="/"><span data-en>All 24+ Studios</span><span data-fr>Tous les 24+ Studios</span></a>
-            <a href="/blog/"><span data-en>All Tutorials</span><span data-fr>Tous les Tutoriels</span></a>
+            <a href="/">All 24+ Studios</a>
+            <a href="/tools/filament-td-database">266 Filament TD Database</a>
+            <a href="/blog/">All Tutorials</a>
             <a href="/fr/blog/dfx-studio" hreflang="fr">Version Française</a>
             <a href="/faq.html">FAQ</a>
         </nav>
     </main>
-
-    <script>
-        function setLang(l) {
-            const lang = l === 'fr' ? 'fr' : 'en';
-            document.documentElement.lang = lang;
-            document.body.className = 'lang-' + lang;
-            try { localStorage.setItem('sp_lang', lang); } catch (_) {}
-            document.querySelectorAll('.lang-btn').forEach(b => {
-                b.classList.toggle('active', b.textContent.trim().toLowerCase() === lang);
-            });
-        }
-        setLang(new URLSearchParams(window.location.search).get('lang') || localStorage.getItem('sp_lang') || 'en');
-    </script>
 </body>
 </html>

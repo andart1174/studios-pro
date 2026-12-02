@@ -3775,9 +3775,81 @@ const SketchExtruder = (() => {
           const R = m.surfaceRange || 8, N = m.surfaceRes || 40;
           const geo = new THREE.PlaneGeometry(R*2, R*2, N, N); geo.rotateX(-Math.PI/2);
           const pos = geo.attributes.position;
-          let compiledFn = () => 0;
-          try { compiledFn = new Function('x','y','t','sin','cos','tan','sqrt','abs','pow','exp','log','PI','atan2','floor','ceil','return ('+(m.formula||'0')+')'); } catch (_) {}
-          const ef = (x,y,t) => { try{ return compiledFn(x,y,t,Math.sin,Math.cos,Math.tan,Math.sqrt,Math.abs,Math.pow,Math.exp,Math.log,Math.PI,Math.atan2,Math.floor,Math.ceil)||0; } catch(e){return 0;} };
+          const compileSafeMathExpr = (raw) => {
+            const src = String(raw || '0').slice(0, 500);
+            const tokens = [];
+            const re = /\s*(?:(\d+(?:\.\d*)?|\.\d+)|([A-Za-z_][A-Za-z0-9_]*)|([+\-*/%^(),]))/g;
+            let last = 0, mm;
+            while ((mm = re.exec(src)) !== null) {
+              if (mm.index !== last) return () => 0;
+              last = re.lastIndex;
+              if (mm[1] !== undefined) tokens.push({ t: 'num', v: parseFloat(mm[1]) });
+              else if (mm[2] !== undefined) tokens.push({ t: 'id', v: mm[2] });
+              else tokens.push({ t: 'op', v: mm[3] });
+            }
+            if (last !== src.trimEnd().length) return () => 0;
+            let p = 0;
+            const pk = () => tokens[p];
+            const FNS = { sin: Math.sin, cos: Math.cos, tan: Math.tan, sqrt: Math.sqrt, abs: Math.abs, pow: Math.pow, exp: Math.exp, log: Math.log, atan2: Math.atan2, floor: Math.floor, ceil: Math.ceil, min: Math.min, max: Math.max };
+            const pExpr = () => {
+              let fn = pTerm();
+              while (pk() && pk().t === 'op' && (pk().v === '+' || pk().v === '-')) {
+                const op = tokens[p++].v, rhs = pTerm(), lhs = fn;
+                fn = op === '+' ? (x,y,t) => lhs(x,y,t) + rhs(x,y,t) : (x,y,t) => lhs(x,y,t) - rhs(x,y,t);
+              }
+              return fn;
+            };
+            const pTerm = () => {
+              let fn = pPow();
+              while (pk() && pk().t === 'op' && (pk().v === '*' || pk().v === '/' || pk().v === '%')) {
+                const op = tokens[p++].v, rhs = pPow(), lhs = fn;
+                fn = op === '*' ? (x,y,t) => lhs(x,y,t) * rhs(x,y,t) : op === '/' ? (x,y,t) => lhs(x,y,t) / rhs(x,y,t) : (x,y,t) => lhs(x,y,t) % rhs(x,y,t);
+              }
+              return fn;
+            };
+            const pPow = () => {
+              let fn = pUnary();
+              if (pk() && pk().t === 'op' && pk().v === '^') { p++; const rhs = pPow(), lhs = fn; return (x,y,t) => Math.pow(lhs(x,y,t), rhs(x,y,t)); }
+              return fn;
+            };
+            const pUnary = () => {
+              if (pk() && pk().t === 'op' && pk().v === '+') { p++; return pUnary(); }
+              if (pk() && pk().t === 'op' && pk().v === '-') { p++; const inner = pUnary(); return (x,y,t) => -inner(x,y,t); }
+              return pPrimary();
+            };
+            const pPrimary = () => {
+              const tk = pk();
+              if (!tk) throw new Error('eof');
+              if (tk.t === 'num') { p++; const v = tk.v; return () => v; }
+              if (tk.t === 'op' && tk.v === '(') { p++; const inner = pExpr(); if (!pk() || pk().v !== ')') throw new Error(')'); p++; return inner; }
+              if (tk.t === 'id') {
+                p++;
+                if (tk.v === 'x') return (x) => x;
+                if (tk.v === 'y') return (x,y) => y;
+                if (tk.v === 't') return (x,y,t) => t;
+                if (tk.v === 'PI') return () => Math.PI;
+                if (tk.v === 'E') return () => Math.E;
+                if (Object.prototype.hasOwnProperty.call(FNS, tk.v) && pk() && pk().v === '(') {
+                  p++;
+                  const args = [];
+                  if (!(pk() && pk().v === ')')) {
+                    args.push(pExpr());
+                    while (pk() && pk().v === ',') { p++; args.push(pExpr()); }
+                  }
+                  if (!pk() || pk().v !== ')') throw new Error(')');
+                  p++;
+                  const f = FNS[tk.v];
+                  if (args.length === 1) { const a0 = args[0]; return (x,y,t) => f(a0(x,y,t)); }
+                  if (args.length === 2) { const a0 = args[0], a1 = args[1]; return (x,y,t) => f(a0(x,y,t), a1(x,y,t)); }
+                  return (x,y,t) => f.apply(null, args.map(a => a(x,y,t)));
+                }
+              }
+              throw new Error('bad token');
+            };
+            try { const ast = pExpr(); return p === tokens.length ? ast : () => 0; } catch (_) { return () => 0; }
+          };
+          const compiledFn = compileSafeMathExpr(m.formula || '0');
+          const ef = (x,y,t) => { try { return compiledFn(x,y,t) || 0; } catch(e) { return 0; } };
           let mn=1e9, mx=-1e9; const hs=new Float32Array(pos.count);
           for(let i=0;i<pos.count;i++){ 
             const v=ef(pos.getX(i), pos.getZ(i), 0); hs[i]=isFinite(v)?v:0;

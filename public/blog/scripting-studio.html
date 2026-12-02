@@ -3,15 +3,18 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Scripting Studio PRO — Parametric 3D CAD JavaScript IDE | Studios-Pro</title>
+    <title>Scripting Studio PRO — Parametric 3D CAD JavaScript IDE…</title>
     <meta name="description" content="Code parametric 3D CAD assemblies in JavaScript with real Three.js CSG, planetary gearboxes, live parameter sliders, and STL, OBJ, GLB & WebAR export.">
     <link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/scripting-studio">
     <link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/scripting-studio">
     <link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/scripting-studio">
     <meta property="og:locale" content="en_US">
     <meta property="og:locale:alternate" content="fr_FR">
-    <link rel="icon" type="image/png" href="/logo_studios_pro.png">
+    <link rel="icon" type="image/png" href="/logo_icon_64.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <script defer src="/js/sp-analytics.js"></script>
     <style>
         :root { --bg: #05070a; --surface: #0f172a; --accent: #3b82f6; --text: #f8fafc; --muted: #94a3b8; }
         * { box-sizing: border-box; }
@@ -65,82 +68,49 @@
     </script>
     <link rel="canonical" href="https://studios-pro.com/blog/scripting-studio">
     <meta property="og:type" content="article">
-    <meta property="og:title" content="Scripting Studio PRO — Parametric 3D CAD JavaScript IDE | Studios-Pro">
+    <meta property="og:title" content="Scripting Studio PRO — Parametric 3D CAD JavaScript IDE…">
     <meta property="og:description" content="Code parametric 3D CAD assemblies in JavaScript with real Three.js CSG, planetary gearboxes, live parameter sliders, and STL, OBJ, GLB & WebAR export.">
     <meta property="og:image" content="https://studios-pro.com/og_banner.jpg">
     <meta property="og:url" content="https://studios-pro.com/blog/scripting-studio">
     <meta name="twitter:card" content="summary_large_image">
 </head>
-<body class="lang-en">
+<body>
     <nav class="nav">
         <a href="/blog/" class="logo">
-            <img src="/logo_studios_pro.png" width="30" height="30" style="border-radius:6px;" alt="Studios-Pro Logo">
+            <img src="/logo_icon_64.png" width="30" height="30" style="border-radius:6px;" alt="Studios-Pro Logo">
             Studios-Pro
         </a>
         <div style="display:flex; gap: 14px; align-items:center;">
             <div class="lang-switch">
-                <button type="button" class="lang-btn active" onclick="setLang('en')">EN</button>
-                <button type="button" class="lang-btn" onclick="setLang('fr')">FR</button>
+                <a href="/blog/scripting-studio" hreflang="en" class="lang-btn active">EN</a>
+                <a href="/fr/blog/scripting-studio" hreflang="fr" class="lang-btn">FR</a>
             </div>
-            <a href="/blog/" class="btn-back"><span data-en>All Tutorials</span><span data-fr>Tous les Tutoriels</span></a>
+            <a href="/blog/" class="btn-back">All Tutorials</a>
         </div>
     </nav>
 
     <main class="container">
         <span class="badge-tag">Scripting Studio</span>
-        <h1>
-            <span data-en>Parametric 3D CAD Coding with Scripting Studio PRO</span>
-            <span data-fr>Conception CAO 3D Paramétrique par Code avec Scripting Studio PRO</span>
-        </h1>
-        <p>
-            <span data-en>Code parametric 3D CAD assemblies in JavaScript with real Three.js CSG, planetary gearboxes, live parameter sliders, and STL, OBJ, GLB & WebAR export.</span>
-            <span data-fr>Codez des assemblages CAO 3D paramétriques en JavaScript avec CSG Three.js, trains planétaires, curseurs temps réel et export STL, OBJ, GLB & WebAR.</span>
-        </p>
+        <h1>Parametric 3D CAD Coding with Scripting Studio PRO</h1>
+        <p>Code parametric 3D CAD assemblies in JavaScript with real Three.js CSG, planetary gearboxes, live parameter sliders, and STL, OBJ, GLB & WebAR export.</p>
 
-        <h2>
-            <span data-en>Real Parametric Engineering API & Live Sliders</span>
-            <span data-fr>API d'Ingénierie Paramétrique & Curseurs en Direct</span>
-        </h2>
-        <p>
-            <span data-en>Build precision mechanical assemblies — from planetary gearboxes and enclosures to architectural lattices — using clean JavaScript and built-in solid primitives, extrusions, lofts, threads, and CSG operations. Declare custom sliders directly in code to tweak dimensions in real time.</span>
-            <span data-fr>Concevez des assemblages mécaniques précis — trains planétaires, boîtiers, treillis architecturaux — en JavaScript grâce aux primitives solides, extrusions, filetages et opérations booléennes CSG, pilotés par des curseurs temps réel.</span>
-        </p>
+        <h2>Real Parametric Engineering API & Live Sliders</h2>
+        <p>Build precision mechanical assemblies — from planetary gearboxes and enclosures to architectural lattices — using clean JavaScript and built-in solid primitives, extrusions, lofts, threads, and CSG operations. Declare custom sliders directly in code to tweak dimensions in real time.</p>
 
-        <h2>
-            <span data-en>Direct 3D Printing STL/OBJ, Binary GLB & AR Export</span>
-            <span data-fr>Export STL/OBJ Impression 3D, GLB Binaire & AR</span>
-        </h2>
-        <p>
-            <span data-en>Inspect real-world millimeter bounding dimensions, export watertight STL and OBJ files for your slicer, download PBR GLB scenes, or launch your scripted prototype straight into AR Viewer to inspect it on your desk.</span>
-            <span data-fr>Vérifiez les dimensions réelles en millimètres, exportez des fichiers STL et OBJ étanches pour votre trancheur, téléchargez des scènes GLB PBR ou projetez votre prototype en AR Viewer.</span>
-        </p>
+        <h2>Direct 3D Printing STL/OBJ, Binary GLB & AR Export</h2>
+        <p>Inspect real-world millimeter bounding dimensions, export watertight STL and OBJ files for your slicer, download PBR GLB scenes, or launch your scripted prototype straight into AR Viewer to inspect it on your desk.</p>
 
         <div class="cta-container">
-            <a href="/?ref=scripting" class="cta-btn">
-                <span data-en>Open Application</span>
-                <span data-fr>Ouvrir l'application</span>
-            </a>
+            <a href="/?ref=scripting" class="cta-btn">Open Application</a>
         </div>
 
         <nav class="footer-links" aria-label="Related links">
-            <a href="/"><span data-en>All 24+ Studios</span><span data-fr>Tous les 24+ Studios</span></a>
-            <a href="/blog/"><span data-en>All Tutorials</span><span data-fr>Tous les Tutoriels</span></a>
+            <a href="/">All 24+ Studios</a>
+            <a href="/tools/filament-td-database">266 Filament TD Database</a>
+            <a href="/blog/">All Tutorials</a>
             <a href="/fr/blog/scripting-studio" hreflang="fr">Version Française</a>
             <a href="/faq.html">FAQ</a>
         </nav>
     </main>
-
-    <script>
-        function setLang(l) {
-            const lang = l === 'fr' ? 'fr' : 'en';
-            document.documentElement.lang = lang;
-            document.body.className = 'lang-' + lang;
-            try { localStorage.setItem('sp_lang', lang); } catch (_) {}
-            document.querySelectorAll('.lang-btn').forEach(b => {
-                b.classList.toggle('active', b.textContent.trim().toLowerCase() === lang);
-            });
-        }
-        setLang(new URLSearchParams(window.location.search).get('lang') || localStorage.getItem('sp_lang') || 'en');
-    </script>
 </body>
 </html>

@@ -9,6 +9,13 @@ const {
   writeAuditLog,
 } = require('./_firebase-admin');
 
+function extractId(val) {
+  if (!val) return '';
+  if (typeof val === 'string') return val;
+  if (typeof val === 'object' && typeof val.id === 'string') return val.id;
+  return '';
+}
+
 exports.handler = async (event) => {
   const headers = getCorsHeaders(event);
 
@@ -32,6 +39,16 @@ exports.handler = async (event) => {
       };
     }
 
+    // Fail loud if server admin DB credentials are missing — NEVER fake verified:true without persisting!
+    if (!parseServiceAccount()) {
+      console.error('[Verify-Session] Missing FIREBASE_SERVICE_ACCOUNT — refusing unpersisted activation');
+      return {
+        statusCode: 503,
+        headers,
+        body: JSON.stringify({ verified: false, error: 'Server account activation service temporarily unavailable' }),
+      };
+    }
+
     // Require authenticated Firebase user so paid sessions cannot be replayed or probed anonymously
     const auth = await verifyFirebaseIdToken(event);
     if (!auth.ok) {
@@ -42,7 +59,18 @@ exports.handler = async (event) => {
       };
     }
 
-    const { sessionId } = JSON.parse(event.body || '{}');
+    let body = {};
+    try {
+      body = JSON.parse(event.body || '{}');
+    } catch (_) {
+      return {
+        statusCode: 400,
+        headers,
+        body: JSON.stringify({ verified: false, error: 'Invalid request body' }),
+      };
+    }
+
+    const { sessionId } = body;
     if (!sessionId || typeof sessionId !== 'string' || !/^cs_(test|live)_[a-zA-Z0-9]+$/.test(sessionId)) {
       return {
         statusCode: 400,
@@ -75,8 +103,9 @@ exports.handler = async (event) => {
     }
 
     // Enforce UID ownership when session was bound at checkout time
-    if (session.client_reference_id && session.client_reference_id !== auth.uid) {
-      console.warn(`[Verify-Session] UID mismatch: token=${auth.uid} session=${session.client_reference_id}`);
+    const boundUid = session.client_reference_id || (session.metadata && session.metadata.uid) || null;
+    if (boundUid && boundUid !== auth.uid) {
+      console.warn(`[Verify-Session] UID mismatch: token=${auth.uid} session=${boundUid}`);
       return {
         statusCode: 403,
         headers,
@@ -84,12 +113,19 @@ exports.handler = async (event) => {
       };
     }
 
-    const expiryDate = new Date();
-    expiryDate.setDate(expiryDate.getDate() + 35); // 30-day cycle + 5-day renewal buffer
-    const premiumUntil = expiryDate.toISOString();
+    const subId = extractId(session.subscription);
+    const custId = extractId(session.customer);
 
-    // Prevent cross-account session replay & grant Pro strictly server-side
-    if (parseServiceAccount()) {
+    // Atomic create-first replay guard (closes TOCTOU race between parallel requests & webhook)
+    const createRes = await fsCreateDoc('redeemed_sessions', session.id, {
+      uid: auth.uid,
+      email: auth.email || '',
+      redeemedAt: new Date().toISOString(),
+      subscriptionId: subId,
+      source: 'verify_session',
+    });
+
+    if (createRes && createRes.alreadyExists) {
       const existing = await fsGetDoc('redeemed_sessions', session.id);
       if (existing && existing.uid && existing.uid !== auth.uid) {
         console.warn(`[Verify-Session] Replay blocked: session=${session.id} already redeemed by ${existing.uid}`);
@@ -99,36 +135,33 @@ exports.handler = async (event) => {
           body: JSON.stringify({ verified: false, error: 'This checkout session has already been redeemed' }),
         };
       }
-
-      if (!existing) {
-        await fsCreateDoc('redeemed_sessions', session.id, {
-          uid: auth.uid,
-          email: auth.email || '',
-          redeemedAt: new Date().toISOString(),
-          subscriptionId: typeof session.subscription === 'string' ? session.subscription : '',
-        });
-      }
-
-      await fsPatchDoc('users', auth.uid, {
-        email: auth.email || '',
-        isPremium: true,
-        premiumUntil,
-        planType: 'stripe_monthly',
-        subscriptionStatus: 'active',
-        stripeSessionId: session.id,
-        stripeSubscriptionId: typeof session.subscription === 'string' ? session.subscription : '',
-        stripeCustomerId: typeof session.customer === 'string' ? session.customer : '',
-        updatedAt: new Date().toISOString(),
-      });
-
-      await writeAuditLog('stripe_session_verified', auth.email || auth.uid, {
-        uid: auth.uid,
-        sessionId: session.id,
-        premiumUntil,
-      });
     }
 
-    // Never expose customer_email or internal fields publicly
+    const expiryDate = new Date();
+    expiryDate.setDate(expiryDate.getDate() + 35); // 30-day cycle + 5-day renewal buffer
+    const premiumUntil = expiryDate.toISOString();
+
+    const patchData = {
+      email: auth.email || '',
+      isPremium: true,
+      premiumUntil,
+      planType: 'stripe_monthly',
+      subscriptionStatus: 'active',
+      stripeSessionId: session.id,
+      updatedAt: new Date().toISOString(),
+    };
+    if (subId) patchData.stripeSubscriptionId = subId;
+    if (custId) patchData.stripeCustomerId = custId;
+
+    await fsPatchDoc('users', auth.uid, patchData);
+
+    await writeAuditLog('stripe_session_verified', auth.email || auth.uid, {
+      uid: auth.uid,
+      sessionId: session.id,
+      subId,
+      premiumUntil,
+    });
+
     return {
       statusCode: 200,
       headers,

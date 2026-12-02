@@ -443,9 +443,31 @@ const ScriptingEngine3D = (() => {
         });
     }
 
-    // ─── Infinite-Loop Guard (Protects UI thread from while(true){}) ─────────
+    // ─── Script Security Guard & Infinite-Loop Protection ───────────────────
+    const FORBIDDEN_SCRIPT_RE = /\b(?:window|document|globalThis|self|top|parent|frames|indexedDB|localStorage|sessionStorage|cookie|fetch|XMLHttpRequest|WebSocket|EventSource|BroadcastChannel|navigator|location|importScripts|Function|eval|Proxy|Reflect|constructor|__proto__|prototype|getPrototypeOf|setPrototypeOf|defineProperty|defineProperties|SharedWorker|Worker|ServiceWorker)\b|\bimport\s*\(/;
+    const SANDBOX_SHADOW_PARAMS = [
+        'api', 'THREE',
+        'window', 'document', 'globalThis', 'self', 'top', 'parent', 'frames',
+        'indexedDB', 'localStorage', 'sessionStorage', 'fetch', 'XMLHttpRequest',
+        'WebSocket', 'EventSource', 'BroadcastChannel', 'navigator', 'location',
+        'Function', 'Proxy', 'Reflect', 'Worker', 'SharedWorker'
+    ];
+
+    function assertSafeScript(code) {
+        const stripped = stripCommentsAndStrings(String(code || ''));
+        const bad = stripped.match(FORBIDDEN_SCRIPT_RE);
+        if (bad) {
+            throw new Error(`Security sandbox blocked restricted identifier: "${bad[0]}"`);
+        }
+        // Also block computed bracket access like ["constructor"] or ['window']
+        if (/\[\s*['"`](?:constructor|__proto__|prototype|window|document|globalThis|indexedDB|localStorage|fetch|eval|Function)['"`]\s*\]/.test(String(code || ''))) {
+            throw new Error('Security sandbox blocked restricted bracket property access');
+        }
+        return stripped;
+    }
+
     function instrumentCode(code) {
-        const guardDecl = 'let __lc = 0; const __g = () => { if (++__lc > 180000) throw new Error("Loop guard: exceeded 180,000 iterations (possible infinite loop)"); };\n';
+        const guardDecl = '"use strict";\nlet __lc = 0; const __g = () => { if (++__lc > 180000) throw new Error("Loop guard: exceeded 180,000 iterations (possible infinite loop)"); };\n';
         // Inject __g(); at opening brace of for/while/do loops
         const safe = code
             .replace(/\b(for|while)\s*\(([^;{}()]*|\([^()]*\))*\)\s*\{/g, (m) => `${m} __g(); `)
@@ -921,10 +943,10 @@ const ScriptingEngine3D = (() => {
         physBodies = [];
 
         try {
-            const stripped = stripCommentsAndStrings(code);
+            const stripped = assertSafeScript(code);
             const wantsAnim = /\bapi\.(?:time|frame|getAudioData|getCameraData|stepPhysics|keys|mouse)\b/.test(stripped);
             const guarded = instrumentCode(code);
-            compiledFn = new Function('api', 'THREE', guarded);
+            compiledFn = new Function(...SANDBOX_SHADOW_PARAMS, guarded);
             isAnimating = wantsAnim;
             animStartMs = performance.now();
 
@@ -942,7 +964,7 @@ const ScriptingEngine3D = (() => {
         disposeGroup(rootGroup);
         const ctx = createExecutionContext(isFrameUpdate);
         try {
-            compiledFn(ctx.api, THREE);
+            compiledFn.call(undefined, ctx.api, THREE);
             ctx.finalizeRawGeometry();
 
             if (!isFrameUpdate) {
@@ -967,12 +989,13 @@ const ScriptingEngine3D = (() => {
         if (!rootGroup) return { ok: false, error: 'Engine not initialized' };
         const ctx = createExecutionContext(false);
         try {
-            const fn = new Function('api', 'THREE', `return (${cmd});`);
+            assertSafeScript(cmd);
+            const fn = new Function(...SANDBOX_SHADOW_PARAMS, `"use strict"; return (${cmd});`);
             let val;
-            try { val = fn(ctx.api, THREE); }
+            try { val = fn.call(undefined, ctx.api, THREE); }
             catch (_) {
-                const stmt = new Function('api', 'THREE', instrumentCode(cmd));
-                val = stmt(ctx.api, THREE);
+                const stmt = new Function(...SANDBOX_SHADOW_PARAMS, instrumentCode(cmd));
+                val = stmt.call(undefined, ctx.api, THREE);
             }
             ctx.finalizeRawGeometry();
             const stats = countSceneStats();

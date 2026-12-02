@@ -335,8 +335,10 @@
       .studio-body { grid-template-columns: 1fr 290px; }
     }
   </style>
+  <script defer src="/js/sp-analytics.js"></script>
 </head>
 <body>
+  <h1 style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;">Studio Pro 4D v4.5 — Professional 2D to 3D/4D Composer, 66+ Modules & AR</h1>
   <!-- ==================== CLEAN TOPBAR ==================== -->
   <header class="topbar">
     <div class="tb-left">
@@ -765,14 +767,26 @@
         toast(currentLang === 'fr' ? '⚠️ Ajoutez d’abord un objet 3D à la scène !' : '⚠️ Add a 3D object to the scene first!');
         return;
       }
-      if (window.parent === window || isPro) {
+      if (isPro) {
         Promise.resolve(fn()).catch(err => toast('❌ ' + (err?.message || String(err))));
+        return;
+      }
+      if (window.parent === window) {
+        let used = 0;
+        try { used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0; } catch (_) {}
+        if (used < 5) {
+          try { localStorage.setItem('freeExportsUsed', String(used + 1)); } catch (_) {}
+          Promise.resolve(fn()).catch(err => toast('❌ ' + (err?.message || String(err))));
+        } else {
+          toast(currentLang === 'fr' ? 'Limite de 5 exports gratuits atteinte — redirection vers Studios-Pro...' : '5 free exports reached — redirecting to Studios-Pro...');
+          setTimeout(() => { window.location.href = '/?upgrade=pro&ref=spro'; }, 450);
+        }
         return;
       }
       pendingExport = { format, fn };
       const msg = { type: 'TRIGGER_PAYMENT_MODAL', payload: { format, app: 'studio-pro', ref: 'spro' }, _msgId: 'sp4d_' + Date.now() };
       if (hostChannel) hostChannel.postMessage(msg);
-      else window.parent.postMessage(msg, '*');
+      else window.parent.postMessage(msg, window.location.origin);
     }
 
     function handleHostMsg(d) {

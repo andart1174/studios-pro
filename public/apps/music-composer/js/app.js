@@ -452,22 +452,34 @@ function requestExportPermission(format, runFn) {
   if (format === 'wav' || format === 'mp4' || format === 'html' || format === 'stems') {
     AE.ensureReady().catch(() => {});
   }
-  // Standalone local run OR verified Premium/Admin user -> immediate export!
-  if (window.parent === window || state.isPro) {
+  // Verified Premium/Admin user -> immediate export!
+  if (state.isPro) {
     Promise.resolve(runFn()).catch(err => setExportStatus('❌ Export error: ' + (err && err.message ? err.message : String(err))));
+    return;
+  }
+  if (window.parent === window) {
+    let used = 0;
+    try { used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0; } catch (_) {}
+    if (used < 5) {
+      try { localStorage.setItem('freeExportsUsed', String(used + 1)); } catch (_) {}
+      Promise.resolve(runFn()).catch(err => setExportStatus('❌ Export error: ' + (err && err.message ? err.message : String(err))));
+    } else {
+      setExportStatus(state.lang === 'fr' ? 'Limite de 5 exports gratuits atteinte — redirection vers Studios-Pro...' : '5 free exports reached — redirecting to Studios-Pro...');
+      setTimeout(() => { window.location.href = '/?upgrade=pro&ref=musc'; }, 450);
+    }
     return;
   }
   setExportStatus(state.lang === 'fr' ? '⏳ Vérification de l’autorisation d’export...' : '⏳ Verifying export permission...');
   state.pendingExportAction = { format, runFn };
   const msg = {
     type: 'TRIGGER_PAYMENT_MODAL',
-    payload: { format, app: 'music-composer' },
+    payload: { format, app: 'music-composer', ref: 'musc' },
     _msgId: 'mc_exp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)
   };
   if (hostChannel) {
     hostChannel.postMessage(msg);
   } else {
-    window.parent.postMessage(msg, '*');
+    window.parent.postMessage(msg, window.location.origin);
   }
 }
 

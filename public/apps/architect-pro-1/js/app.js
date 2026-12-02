@@ -382,19 +382,19 @@
   let isPremiumUser = false;
   let pendingExportFn = null;
   const broadcastCh = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('studios_pro_channel') : null;
-  const FREE_KEY = 'sp_arch1_free_exports';
+  const FREE_KEY = 'freeExportsUsed';
 
   function gatedExport(fn) {
     if (isPremiumUser) { fn(); return; }
     if (window.parent && window.parent !== window) {
       pendingExportFn = fn;
-      window.parent.postMessage({ type: 'CHECK_EXPORT_LIMIT', studio: 'architect-pro-1' }, '*');
+      window.parent.postMessage({ type: 'CHECK_EXPORT_LIMIT', studio: 'architect-pro-1', payload: { ref: 'arp1' } }, window.location.origin);
       setTimeout(() => {
         if (pendingExportFn === fn) {
           pendingExportFn = null;
           localQuotaCheck(fn);
         }
-      }, 850);
+      }, 950);
     } else {
       localQuotaCheck(fn);
     }
@@ -421,10 +421,9 @@
     } else if (d.type === 'EXPORT_ALLOWED') {
       if (d.payload && d.payload.isPremium) isPremiumUser = true;
       if (pendingExportFn) { const f = pendingExportFn; pendingExportFn = null; f(); }
-    } else if (d.type === 'EXPORT_DENIED' || d.type === 'EXPORT_LIMIT_REACHED') {
+    } else if (d.type === 'EXPORT_BLOCKED' || d.type === 'EXPORT_DENIED' || d.type === 'EXPORT_LIMIT_REACHED') {
       pendingExportFn = null;
-      if (window.parent && window.parent !== window) window.parent.postMessage({ type: 'SHOW_PAYWALL_MODAL' }, '*');
-      else $('paymentModal').classList.add('show');
+      if (!(window.parent && window.parent !== window)) $('paymentModal').classList.add('show');
     }
   }
 
@@ -748,8 +747,11 @@
 
     $('btnUpgradePro').addEventListener('click', () => {
       $('paymentModal').classList.remove('show');
-      if (window.parent && window.parent !== window) window.parent.postMessage({ type: 'SHOW_PAYWALL_MODAL' }, '*');
-      if (broadcastCh) broadcastCh.postMessage({ type: 'START_STRIPE_PAYMENT', payload: { type: 'premium', ref: 'arp1' } });
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'SHOW_PAYWALL_MODAL', payload: { ref: 'arp1' } }, window.location.origin);
+      } else {
+        window.location.href = '/?upgrade=pro&ref=arp1';
+      }
     });
 
     // Complete Keyboard Shortcuts (ALL TOOLS + Ctrl+Z/Y + Del!)

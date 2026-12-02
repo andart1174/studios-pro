@@ -162,60 +162,54 @@
   }
 
   function checkExportGate() {
+    const checkLocalShared = () => {
+      let used = 0;
+      try { used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0; } catch (_) {}
+      const rem = Math.max(0, 5 - used);
+      cachedCredits.remaining = rem;
+      updateCreditsBadge();
+      if (rem > 0) return { allowed: true, isPro: false };
+      openModal('paymentModal');
+      return { allowed: false, isPro: false };
+    };
     return new Promise((resolve) => {
       if (window.parent && window.parent !== window) {
         let settled = false;
-        const handler = (ev) => {
-          if (ev.data && ev.data.type === 'EXPORT_LIMIT_RESULT') {
+        const onWinMsg = (ev) => {
+          if (ev.origin !== window.location.origin) return;
+          const d = ev.data;
+          if (d && d.type === 'EXPORT_LIMIT_RESULT') {
             settled = true;
-            window.removeEventListener('message', handler);
-            const d = ev.data;
-            cachedCredits.isPro = !!d.isPro;
+            window.removeEventListener('message', onWinMsg);
+            cachedCredits.isPro = !!(d.isPro || d.isPremium);
             cachedCredits.remaining = typeof d.remaining === 'number' ? d.remaining : (d.allowed ? 1 : 0);
             updateCreditsBadge();
-            if (d.allowed) {
-              resolve({ allowed: true, isPro: !!d.isPro });
-            } else if (d.reason === 'not_authenticated') {
-              window.parent.postMessage({ type: 'SHOW_AUTH_MODAL' }, '*');
-              resolve({ allowed: false, isPro: false });
-            } else {
-              window.parent.postMessage({ type: 'SHOW_PAYWALL_MODAL' }, '*');
-              resolve({ allowed: false, isPro: false });
-            }
+            resolve({ allowed: !!d.allowed, isPro: cachedCredits.isPro });
           }
         };
-        window.addEventListener('message', (e) => { if (e.origin !== window.location.origin) return; handler(e); });
-        window.parent.postMessage({ type: 'CHECK_EXPORT_LIMIT', studio: 'jewelry-pro' }, '*');
+        window.addEventListener('message', onWinMsg);
+        window.parent.postMessage({ type: 'CHECK_EXPORT_LIMIT', studio: 'jewelry-pro', payload: { ref: 'jwly' } }, window.location.origin);
         setTimeout(() => {
           if (!settled) {
-            window.removeEventListener('message', handler);
-            resolve({ allowed: true, isPro: cachedCredits.isPro });
+            settled = true;
+            window.removeEventListener('message', onWinMsg);
+            resolve(checkLocalShared());
           }
         }, 1200);
       } else {
-        // Standalone fallback (5 free exports in localStorage)
-        let used = 0;
-        try { used = parseInt(localStorage.getItem('sp_jewelry_exports') || '0', 10) || 0; } catch (_) {}
-        const rem = Math.max(0, 5 - used);
-        cachedCredits.remaining = rem;
-        updateCreditsBadge();
-        if (rem > 0) {
-          resolve({ allowed: true, isPro: false });
-        } else {
-          openModal('paymentModal');
-          resolve({ allowed: false, isPro: false });
-        }
+        resolve(checkLocalShared());
       }
     });
   }
 
   function recordExportUsed() {
     if (window.parent && window.parent !== window) {
-      window.parent.postMessage({ type: 'INCREMENT_EXPORT_COUNT', studio: 'jewelry-pro' }, '*');
+      // Host already incremented quota during CHECK_EXPORT_LIMIT
+      return;
     } else {
       try {
-        const used = (parseInt(localStorage.getItem('sp_jewelry_exports') || '0', 10) || 0) + 1;
-        localStorage.setItem('sp_jewelry_exports', String(used));
+        const used = (parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0) + 1;
+        localStorage.setItem('freeExportsUsed', String(used));
         cachedCredits.remaining = Math.max(0, 5 - used);
         updateCreditsBadge();
       } catch (_) {}
@@ -1145,9 +1139,9 @@
     $('btnUpgradePro').addEventListener('click', () => {
       closeModal('paymentModal');
       if (window.parent && window.parent !== window) {
-        window.parent.postMessage({ type: 'SHOW_PAYWALL_MODAL' }, '*');
+        window.parent.postMessage({ type: 'SHOW_PAYWALL_MODAL', payload: { ref: 'jwly' } }, window.location.origin);
       } else {
-        window.open('/pricing', '_blank');
+        window.location.href = '/?upgrade=pro&ref=jwly';
       }
     });
 

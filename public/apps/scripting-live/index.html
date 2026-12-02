@@ -16,6 +16,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="./style.css?v=5">
+  <script defer src="/js/sp-analytics.js"></script>
 </head>
 <body>
 
@@ -31,7 +32,6 @@
         channel.onmessage = (e) => {
           const msg = e.data || {};
           if (msg.type === 'EXPORT_ALLOWED') {
-            singleExportExpiresAt = Date.now() + 10000;
             if (msg.payload && msg.payload.isPremium) {
               isPremiumUser = true;
               window.isPremiumUser = true;
@@ -39,8 +39,14 @@
             if (typeof pendingCallback === 'function') {
               const fn = pendingCallback;
               pendingCallback = null;
+              singleExportExpiresAt = 0;
               fn();
+            } else {
+              singleExportExpiresAt = Date.now() + 1500;
             }
+          } else if (msg.type === 'EXPORT_BLOCKED') {
+            pendingCallback = null;
+            singleExportExpiresAt = 0;
           } else if (msg.type === 'USER_STATUS_RESPONSE' || msg.type === 'USER_STATUS_CHANGED') {
             isPremiumUser = !!(msg.payload && msg.payload.isPremium);
             window.isPremiumUser = isPremiumUser;
@@ -57,7 +63,7 @@
             if (inIframe) {
               try { window.parent.postMessage({ type: 'CLOSE_STUDIO' }, window.location.origin); } catch (_) {}
             } else {
-              try { channel.postMessage({ type: 'CLOSE_STUDIO' }); } catch (_) {}
+              window.location.href = '/';
             }
           },
           requireExport(label, fn) {
@@ -68,14 +74,21 @@
               return;
             }
             if (window.self === window.top) {
-              fn();
+              let used = 0;
+              try { used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0; } catch (_) {}
+              if (used < 5) {
+                try { localStorage.setItem('freeExportsUsed', String(used + 1)); } catch (_) {}
+                fn();
+                return;
+              }
+              window.location.href = '/?upgrade=pro&ref=scripting';
               return;
             }
             pendingCallback = () => {
               fn();
               try { channel.postMessage({ type: 'EXPORT_COMPLETED' }); } catch (_) {}
             };
-            channel.postMessage({ type: 'TRIGGER_PAYMENT_MODAL', payload: { ref: 'scripting-live', action: label } });
+            channel.postMessage({ type: 'TRIGGER_PAYMENT_MODAL', payload: { ref: 'scripting', action: label } });
           }
         };
       })();

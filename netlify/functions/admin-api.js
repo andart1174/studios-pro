@@ -19,12 +19,19 @@ const {
   fsPatchDoc,
   fsCreateDoc,
   fsDeleteDoc,
+  fsQueryByField,
   fsListCollection,
   authDeleteUser,
   authSetDisabled,
   writeAuditLog,
   isUserCurrentlyPremium,
 } = require('./_firebase-admin');
+
+const SAFE_DOC_ID_RE = /^[a-zA-Z0-9_-]{1,128}$/;
+
+function isValidDocId(id) {
+  return typeof id === 'string' && SAFE_DOC_ID_RE.test(id);
+}
 
 function sanitizeEmailId(email) {
   return String(email || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '_');
@@ -195,7 +202,7 @@ exports.handler = async (event) => {
 
     if (action === 'grant_premium') {
       const { userId, days } = body;
-      if (!userId) return { statusCode: 400, headers, body: JSON.stringify({ error: 'Missing userId' }) };
+      if (!isValidDocId(userId)) return { statusCode: 400, headers, body: JSON.stringify({ error: 'Invalid userId' }) };
       const d = Number(days) || 0;
       let premiumUntil = null;
       if (d > 0) {
@@ -215,7 +222,7 @@ exports.handler = async (event) => {
 
     if (action === 'revoke_premium') {
       const { userId, cancelStripe } = body;
-      if (!userId) return { statusCode: 400, headers, body: JSON.stringify({ error: 'Missing userId' }) };
+      if (!isValidDocId(userId)) return { statusCode: 400, headers, body: JSON.stringify({ error: 'Invalid userId' }) };
       const existing = await fsGetDoc('users', userId);
       let stripeCanceled = false;
       if (cancelStripe && stripe && existing && existing.stripeSubscriptionId) {
@@ -238,7 +245,7 @@ exports.handler = async (event) => {
 
     if (action === 'set_export_credit') {
       const { userId, grant } = body;
-      if (!userId) return { statusCode: 400, headers, body: JSON.stringify({ error: 'Missing userId' }) };
+      if (!isValidDocId(userId)) return { statusCode: 400, headers, body: JSON.stringify({ error: 'Invalid userId' }) };
       await fsPatchDoc('users', userId, { hasExportCredit: !!grant, updatedAt: new Date().toISOString() });
       await writeAuditLog('admin_set_export_credit', admin.email, { userId, grant: !!grant });
       return { statusCode: 200, headers, body: JSON.stringify({ ok: true }) };
@@ -246,7 +253,7 @@ exports.handler = async (event) => {
 
     if (action === 'preregister_vip') {
       const cleanEmail = String(body.email || '').trim().toLowerCase();
-      if (!cleanEmail || !cleanEmail.includes('@')) {
+      if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || cleanEmail.length > 254) {
         return { statusCode: 400, headers, body: JSON.stringify({ error: 'Invalid email address' }) };
       }
       const d = Number(body.days) || 0;
@@ -256,9 +263,15 @@ exports.handler = async (event) => {
         exp.setDate(exp.getDate() + d);
         premiumUntil = exp.toISOString();
       }
-      // Avoid creating duplicate docs if user already registered!
-      const allUsers = await fsListCollection('users', 500);
-      const existing = allUsers.find((u) => (u.email || '').toLowerCase().trim() === cleanEmail);
+      // Indexed email lookup first (works beyond 3,000 users!), fallback to collection scan
+      let existing = null;
+      try {
+        const matched = await fsQueryByField('users', 'email', cleanEmail, 5);
+        existing = matched.find((u) => !u.preRegistered) || matched[0] || null;
+      } catch (_) {
+        const allUsers = await fsListCollection('users', 500);
+        existing = allUsers.find((u) => (u.email || '').toLowerCase().trim() === cleanEmail) || null;
+      }
       const targetId = existing ? existing.id : sanitizeEmailId(cleanEmail);
       const payload = {
         email: cleanEmail,
@@ -277,7 +290,10 @@ exports.handler = async (event) => {
 
     if (action === 'toggle_ban') {
       const { userId, banned } = body;
-      if (!userId) return { statusCode: 400, headers, body: JSON.stringify({ error: 'Missing userId' }) };
+      if (!isValidDocId(userId)) return { statusCode: 400, headers, body: JSON.stringify({ error: 'Invalid userId' }) };
+      if (userId === admin.uid) {
+        return { statusCode: 400, headers, body: JSON.stringify({ error: 'Cannot ban your own admin account' }) };
+      }
       await fsPatchDoc('users', userId, { banned: !!banned, updatedAt: new Date().toISOString() });
       const authRes = await authSetDisabled(userId, !!banned);
       await writeAuditLog(banned ? 'admin_ban_user' : 'admin_unban_user', admin.email, { userId, authUpdated: authRes.ok });
@@ -286,7 +302,10 @@ exports.handler = async (event) => {
 
     if (action === 'delete_user') {
       const { userId, cancelStripe } = body;
-      if (!userId) return { statusCode: 400, headers, body: JSON.stringify({ error: 'Missing userId' }) };
+      if (!isValidDocId(userId)) return { statusCode: 400, headers, body: JSON.stringify({ error: 'Invalid userId' }) };
+      if (userId === admin.uid) {
+        return { statusCode: 400, headers, body: JSON.stringify({ error: 'Cannot delete your own admin account' }) };
+      }
       const existing = await fsGetDoc('users', userId);
       let stripeCanceled = false;
       if (cancelStripe !== false && stripe && existing && existing.stripeSubscriptionId) {
@@ -314,7 +333,7 @@ exports.handler = async (event) => {
 
     if (action === 'delete_newsletter') {
       const { subId } = body;
-      if (!subId) return { statusCode: 400, headers, body: JSON.stringify({ error: 'Missing subId' }) };
+      if (!isValidDocId(subId)) return { statusCode: 400, headers, body: JSON.stringify({ error: 'Invalid subId' }) };
       await fsDeleteDoc('newsletter', subId);
       await writeAuditLog('admin_delete_newsletter', admin.email, { subId });
       return { statusCode: 200, headers, body: JSON.stringify({ ok: true }) };

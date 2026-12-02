@@ -10,8 +10,11 @@
     <link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/music-composer">
     <meta property="og:locale" content="en_US">
     <meta property="og:locale:alternate" content="fr_FR">
-    <link rel="icon" type="image/png" href="/logo_studios_pro.png">
+    <link rel="icon" type="image/png" href="/logo_icon_64.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <script defer src="/js/sp-analytics.js"></script>
     <style>
         :root { --bg: #05070a; --surface: #0f172a; --accent: #3b82f6; --text: #f8fafc; --muted: #94a3b8; }
         * { box-sizing: border-box; }
@@ -71,76 +74,43 @@
     <meta property="og:url" content="https://studios-pro.com/blog/music-composer">
     <meta name="twitter:card" content="summary_large_image">
 </head>
-<body class="lang-en">
+<body>
     <nav class="nav">
         <a href="/blog/" class="logo">
-            <img src="/logo_studios_pro.png" width="30" height="30" style="border-radius:6px;" alt="Studios-Pro Logo">
+            <img src="/logo_icon_64.png" width="30" height="30" style="border-radius:6px;" alt="Studios-Pro Logo">
             Studios-Pro
         </a>
         <div style="display:flex; gap: 14px; align-items:center;">
             <div class="lang-switch">
-                <button type="button" class="lang-btn active" onclick="setLang('en')">EN</button>
-                <button type="button" class="lang-btn" onclick="setLang('fr')">FR</button>
+                <a href="/blog/music-composer" hreflang="en" class="lang-btn active">EN</a>
+                <a href="/fr/blog/music-composer" hreflang="fr" class="lang-btn">FR</a>
             </div>
-            <a href="/blog/" class="btn-back"><span data-en>All Tutorials</span><span data-fr>Tous les Tutoriels</span></a>
+            <a href="/blog/" class="btn-back">All Tutorials</a>
         </div>
     </nav>
 
     <main class="container">
         <span class="badge-tag">4D Music</span>
-        <h1>
-            <span data-en>Interactive Audio-Visual Composition in 4D Music Composer</span>
-            <span data-fr>Composition Audio-Visuelle Interactive dans 4D Music Composer</span>
-        </h1>
-        <p>
-            <span data-en>Compose melodies with polyphonic synths and drum loops synced to real-time 3D visuals, and export WAV audio plus HD music videos.</span>
-            <span data-fr>Composez des mélodies avec synthétiseurs polyphoniques et boucles rythmiques synchronisés à des visuels 3D, puis exportez en WAV et vidéo HD.</span>
-        </p>
+        <h1>Interactive Audio-Visual Composition in 4D Music Composer</h1>
+        <p>Compose melodies with polyphonic synths and drum loops synced to real-time 3D visuals, and export WAV audio plus HD music videos.</p>
 
-        <h2>
-            <span data-en>Polyphonic Synthesizer, Drum Sequencer & Loop Layers</span>
-            <span data-fr>Synthétiseur Polyphonique, Séquenceur & Couches de Boucles</span>
-        </h2>
-        <p>
-            <span data-en>Perform live using your computer keyboard or on-screen piano, trigger quantized drum grooves, and layer multi-track loops in tight BPM synchronization with zero external DAW installation.</span>
-            <span data-fr>Jouez en direct au clavier ou sur le piano intégré, programmez des rythmes quantifiés et superposez des pistes en boucle parfaitement synchronisées au BPM sans installer de DAW.</span>
-        </p>
+        <h2>Polyphonic Synthesizer, Drum Sequencer & Loop Layers</h2>
+        <p>Perform live using your computer keyboard or on-screen piano, trigger quantized drum grooves, and layer multi-track loops in tight BPM synchronization with zero external DAW installation.</p>
 
-        <h2>
-            <span data-en>Real-Time 3D Spectrum Visuals, WAV & Video Export</span>
-            <span data-fr>Visuels 3D Temps Réel, Export WAV & Vidéo</span>
-        </h2>
-        <p>
-            <span data-en>Every bass hit and chord drives real-time 3D geometry, particles, and lighting shaders. Export clean studio WAV audio tracks or record synchronized audio-visual clips ready for social media.</span>
-            <span data-fr>Chaque basse et chaque accord anime en direct la géométrie 3D, les particules et les shaders lumineux. Exportez vos pistes audio WAV ou enregistrez des clips vidéo synchronisés.</span>
-        </p>
+        <h2>Real-Time 3D Spectrum Visuals, WAV & Video Export</h2>
+        <p>Every bass hit and chord drives real-time 3D geometry, particles, and lighting shaders. Export clean studio WAV audio tracks or record synchronized audio-visual clips ready for social media.</p>
 
         <div class="cta-container">
-            <a href="/?ref=musc" class="cta-btn">
-                <span data-en>Open Application</span>
-                <span data-fr>Ouvrir l'application</span>
-            </a>
+            <a href="/?ref=musc" class="cta-btn">Open Application</a>
         </div>
 
         <nav class="footer-links" aria-label="Related links">
-            <a href="/"><span data-en>All 24+ Studios</span><span data-fr>Tous les 24+ Studios</span></a>
-            <a href="/blog/"><span data-en>All Tutorials</span><span data-fr>Tous les Tutoriels</span></a>
+            <a href="/">All 24+ Studios</a>
+            <a href="/tools/filament-td-database">266 Filament TD Database</a>
+            <a href="/blog/">All Tutorials</a>
             <a href="/fr/blog/music-composer" hreflang="fr">Version Française</a>
             <a href="/faq.html">FAQ</a>
         </nav>
     </main>
-
-    <script>
-        function setLang(l) {
-            const lang = l === 'fr' ? 'fr' : 'en';
-            document.documentElement.lang = lang;
-            document.body.className = 'lang-' + lang;
-            try { localStorage.setItem('sp_lang', lang); } catch (_) {}
-            document.querySelectorAll('.lang-btn').forEach(b => {
-                b.classList.toggle('active', b.textContent.trim().toLowerCase() === lang);
-            });
-        }
-        setLang(new URLSearchParams(window.location.search).get('lang') || localStorage.getItem('sp_lang') || 'en');
-    </script>
 </body>
 </html>

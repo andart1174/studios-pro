@@ -587,7 +587,7 @@
                 <span id="txt-share-btn">SHARE ON TIKTOK / REELS</span>
             </button>
 
-            <a href="https://studios-pro.com" target="_blank" class="btn-primary btn-platform">
+            <a href="https://studios-pro.com" target="_blank" rel="noopener noreferrer" class="btn-primary btn-platform">
                 <span id="txt-create-btn">EXPLORE STUDIOS-PRO.COM</span>
                 <span>→</span>
             </a>
@@ -618,15 +618,17 @@
 
         window.addEventListener('DOMContentLoaded', () => {
             const urlParams = new URLSearchParams(window.location.search);
-            const cardParam = urlParams.get('card') || urlParams.get('id') || '184';
+            const rawCard = (urlParams.get('card') || urlParams.get('id') || '184').trim();
+            const cardParam = /^[a-zA-Z0-9_-]{1,32}$/.test(rawCard) ? rawCard : '184';
             currentCardId = cardParam;
 
-            document.getElementById('cardSerialDisplay').innerText = 'SERIAL: #' + cardParam;
+            document.getElementById('cardSerialDisplay').textContent = 'SERIAL: #' + cardParam;
             const viewer = document.getElementById('cardModelViewer');
-            viewer.src = `models/card-${cardParam}.glb`;
+            viewer.src = `models/card-${encodeURIComponent(cardParam)}.glb`;
 
             // Apply URL material parameter if provided (e.g. ?card=184&mat=original)
-            const matParam = urlParams.get('mat') || urlParams.get('material') || 'original';
+            const rawMat = (urlParams.get('mat') || urlParams.get('material') || 'original').trim().toLowerCase();
+            const matParam = Object.prototype.hasOwnProperty.call(MATERIALS, rawMat) ? rawMat : 'original';
             viewer.addEventListener('load', () => {
                 if (viewer.model && viewer.model.materials) {
                     originalMaterials = viewer.model.materials.map(m => {
@@ -647,15 +649,18 @@
         });
 
         function applyMaterial(key, btnEl = null) {
-            const mat = MATERIALS[key] || MATERIALS.original;
+            const safeKey = Object.prototype.hasOwnProperty.call(MATERIALS, key) ? key : 'original';
+            const mat = MATERIALS[safeKey];
             const nameEl = document.getElementById('activeMatName');
-            if (nameEl) nameEl.innerText = mat.name;
+            if (nameEl) nameEl.textContent = mat.name;
 
             if (btnEl) {
                 document.querySelectorAll('.mat-btn').forEach(b => b.classList.remove('active'));
                 btnEl.classList.add('active');
             } else {
-                const targetBtn = document.querySelector(`.mat-btn[onclick*="'${key}'"]`);
+                const targetBtn = Array.from(document.querySelectorAll('.mat-btn')).find(
+                    b => (b.getAttribute('onclick') || '').includes("'" + safeKey + "'")
+                );
                 if (targetBtn) {
                     document.querySelectorAll('.mat-btn').forEach(b => b.classList.remove('active'));
                     targetBtn.classList.add('active');
@@ -664,7 +669,7 @@
 
             const viewer = document.getElementById('cardModelViewer');
             if (viewer && viewer.model && viewer.model.materials) {
-                if (key === 'original') {
+                if (safeKey === 'original') {
                     viewer.model.materials.forEach((m, idx) => {
                         const orig = originalMaterials[idx];
                         if (orig && m.pbrMetallicRoughness) {

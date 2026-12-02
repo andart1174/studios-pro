@@ -73,8 +73,10 @@
   <meta property="og:description" content="Rapid AI-assisted architectural concept and 3D floorplan ideation directly in your browser." />
   <meta property="og:url" content="https://studios-pro.com/apps/ia-architecte/" />
   <meta property="og:image" content="https://studios-pro.com/og_banner.jpg" />
+  <script defer src="/js/sp-analytics.js"></script>
 </head>
 <body>
+  <h1 style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;">IA Architecte — AI Architectural Floorplan & 3D House Generator</h1>
 <!-- Back Button and Payment logic -->
   <style>
     .back-to-studios {
@@ -286,20 +288,22 @@
       }
 
       // Hide local payment modal if any (since some apps have local modals)
+      const openStandalonePaywall = () => {
+        if (localModal) { localModal.style.display = 'flex'; }
+        else { window.location.href = '/?upgrade=pro&ref=iaar'; }
+      };
       const localModal = document.getElementById('local-payment-modal');
       if (localModal) {
         localModal.style.display = 'none';
         const localCloseBtn = document.getElementById('modal-close-btn');
         if (localCloseBtn) localCloseBtn.onclick = () => { localModal.style.display = 'none'; pendingTarget = null; };
         const localPaySingleBtn = document.getElementById('pay-single-btn');
-        if (localPaySingleBtn) localPaySingleBtn.onclick = () => {
-          channel.postMessage({ type: 'START_STRIPE_PAYMENT', payload: { type: 'single', ref: 'iaar' } });
-          localModal.style.display = 'none';
-        };
+        if (localPaySingleBtn) localPaySingleBtn.style.display = 'none';
         const localPayPremiumBtn = document.getElementById('pay-premium-btn');
         if (localPayPremiumBtn) localPayPremiumBtn.onclick = () => {
-          channel.postMessage({ type: 'START_STRIPE_PAYMENT', payload: { type: 'premium', ref: 'iaar' } });
           localModal.style.display = 'none';
+          if (window.self === window.top) { window.location.href = '/?upgrade=pro&ref=iaar'; return; }
+          channel.postMessage({ type: 'START_STRIPE_PAYMENT', payload: { type: 'premium', ref: 'iaar' } });
         };
       }
 
@@ -307,7 +311,7 @@
         if (e.data.type === 'EXPORT_ALLOWED') {
           isAllowed = true;
           window.isExportAllowed = true;
-          singleExportExpiresAt = Date.now() + 8000;
+          singleExportExpiresAt = Date.now() + 1500;
           isPremiumUser = !!(e.data.payload && e.data.payload.isPremium);
           window.isPremiumUser = isPremiumUser;
           if (localModal) localModal.style.display = 'none';
@@ -322,6 +326,11 @@
             a.click();
             setTimeout(() => { try { delete a.dataset.bypassed; } catch (_) {} }, 1000);
           }
+        } else if (e.data.type === 'EXPORT_BLOCKED') {
+          pendingTarget = null;
+          pendingAnchor = null;
+          isAllowed = false;
+          singleExportExpiresAt = 0;
         } else if (e.data.type === 'USER_STATUS_RESPONSE' || e.data.type === 'USER_STATUS_CHANGED') {
           isPremiumUser = !!(e.data.payload && e.data.payload.isPremium);
           window.isPremiumUser = isPremiumUser;
@@ -474,13 +483,13 @@
               localStorage.setItem('freeExportsUsed', String(used));
               isAllowed = true;
               window.isExportAllowed = true;
-              singleExportExpiresAt = Date.now() + 8000;
+              singleExportExpiresAt = Date.now() + 1500;
               return;
             }
             e.stopImmediatePropagation();
             e.preventDefault();
             pendingTarget = target;
-            if (localModal) localModal.style.display = 'flex';
+            openStandalonePaywall();
             return;
           }
           e.stopImmediatePropagation();
@@ -503,9 +512,9 @@
                 localStorage.setItem('freeExportsUsed', String(used));
                 isAllowed = true;
                 window.isExportAllowed = true;
-                singleExportExpiresAt = Date.now() + 8000;
+                singleExportExpiresAt = 0;
               } else {
-                if (localModal) localModal.style.display = 'flex';
+                openStandalonePaywall();
                 return;
               }
             } else {
@@ -513,9 +522,10 @@
               return;
             }
           }
-          if (isAllowed) {
+          if (isAllowed || singleExportExpiresAt > 0) {
             isAllowed = false;
             window.isExportAllowed = false;
+            singleExportExpiresAt = 0;
             channel.postMessage({ type: 'EXPORT_COMPLETED' });
           }
           const fileUrl = this.href;
@@ -548,9 +558,9 @@
                   localStorage.setItem('freeExportsUsed', String(used));
                   isAllowed = true;
                   window.isExportAllowed = true;
-                  singleExportExpiresAt = Date.now() + 8000;
+                  singleExportExpiresAt = 0;
                 } else {
-                  if (localModal) localModal.style.display = 'flex';
+                  openStandalonePaywall();
                   return false;
                 }
               } else {
@@ -558,9 +568,10 @@
                 return false;
               }
             }
-            if (isAllowed) {
+            if (isAllowed || singleExportExpiresAt > 0) {
               isAllowed = false;
               window.isExportAllowed = false;
+              singleExportExpiresAt = 0;
               channel.postMessage({ type: 'EXPORT_COMPLETED' });
             }
             const fileUrl = this.href;

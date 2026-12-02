@@ -33,12 +33,17 @@
       if (pendingTarget) {
         const target = pendingTarget;
         pendingTarget = null;
+        isAllowed = false;
         target.dataset.bypassed = 'true';
         target.click();
+        channel.postMessage({ type: 'EXPORT_COMPLETED' });
         setTimeout(function() {
           delete target.dataset.bypassed;
         }, 1000);
       }
+    } else if (msg.type === 'EXPORT_BLOCKED') {
+      pendingTarget = null;
+      isAllowed = false;
     } else if (msg.type === 'USER_STATUS_RESPONSE' || msg.type === 'USER_STATUS_CHANGED') {
       isPremiumUser = !!(msg.payload && msg.payload.isPremium);
       window.isPremiumUser = isPremiumUser;
@@ -423,11 +428,15 @@
     const payBtn = document.getElementById('pay-premium-btn');
     if (payBtn) {
       payBtn.onclick = function() {
+        modal.style.display = 'none';
+        if (window.parent === window) {
+          window.location.href = '/?upgrade=pro&ref=polymorph';
+          return;
+        }
         channel.postMessage({
           type: 'START_STRIPE_PAYMENT',
           payload: { type: 'premium', ref: 'polymorph' }
         });
-        modal.style.display = 'none';
       };
     }
   }
@@ -477,6 +486,22 @@
       exportRegex.test(text) || exportRegex.test(titleAttr) || exportRegex.test(aria) || exportRegex.test(id.replace(/[-_]/g, ' '));
 
     if (isExport) {
+      if (window.parent === window) {
+        let used = 0;
+        try { used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0; } catch (_) {}
+        if (used < 5) {
+          try { localStorage.setItem('freeExportsUsed', String(used + 1)); } catch (_) {}
+          return;
+        }
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        pendingTarget = target;
+        const localModal = document.getElementById('local-payment-modal');
+        if (localModal) localModal.style.display = 'flex';
+        else window.location.href = '/?upgrade=pro&ref=polymorph';
+        return;
+      }
+
       e.preventDefault();
       e.stopImmediatePropagation();
       pendingTarget = target;
@@ -486,12 +511,6 @@
         type: 'TRIGGER_PAYMENT_MODAL',
         payload: { ref: 'polymorph' }
       });
-
-      // Show local fallback modal if standalone
-      if (window.parent === window) {
-        const localModal = document.getElementById('local-payment-modal');
-        if (localModal) localModal.style.display = 'flex';
-      }
     }
   }, true); // Capturing phase
 
@@ -500,15 +519,27 @@
   HTMLAnchorElement.prototype.click = function() {
     if (this.download && this.href && !this.dataset.bypassed) {
       if (!isPremiumUser && !window.isPremiumUser && !isAllowed) {
+        if (window.parent === window) {
+          let used = 0;
+          try { used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0; } catch (_) {}
+          if (used < 5) {
+            try { localStorage.setItem('freeExportsUsed', String(used + 1)); } catch (_) {}
+            return origAnchorClick.apply(this, arguments);
+          }
+          const localModal = document.getElementById('local-payment-modal');
+          if (localModal) localModal.style.display = 'flex';
+          else window.location.href = '/?upgrade=pro&ref=polymorph';
+          return;
+        }
         channel.postMessage({
           type: 'TRIGGER_PAYMENT_MODAL',
           payload: { ref: 'polymorph' }
         });
-        if (window.parent === window) {
-          const localModal = document.getElementById('local-payment-modal');
-          if (localModal) localModal.style.display = 'flex';
-        }
         return;
+      }
+      if (isAllowed) {
+        isAllowed = false;
+        channel.postMessage({ type: 'EXPORT_COMPLETED' });
       }
     }
     return origAnchorClick.apply(this, arguments);

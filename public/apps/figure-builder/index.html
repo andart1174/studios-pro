@@ -13,6 +13,7 @@
   <meta property="og:description" content="Explore real 4D polytopes (Tesseract, 24-Cell, 120-Cell), convert photos to 4D sculptures, and export GLB, STL, AR, and video." />
   <meta property="og:url" content="https://studios-pro.com/apps/figure-builder/" />
   <meta property="og:image" content="https://studios-pro.com/og_banner.jpg" />
+  <script defer src="/js/sp-analytics.js"></script>
 </head>
 <body>
 
@@ -29,7 +30,6 @@
         channel.onmessage = (e) => {
           const msg = e.data || {};
           if (msg.type === 'EXPORT_ALLOWED') {
-            singleExportExpiresAt = Date.now() + 10000;
             if (msg.payload && msg.payload.isPremium) {
               isPremiumUser = true;
               window.isPremiumUser = true;
@@ -37,8 +37,14 @@
             if (typeof pendingCallback === 'function') {
               const fn = pendingCallback;
               pendingCallback = null;
+              singleExportExpiresAt = 0;
               fn();
+            } else {
+              singleExportExpiresAt = Date.now() + 1500;
             }
+          } else if (msg.type === 'EXPORT_BLOCKED') {
+            pendingCallback = null;
+            singleExportExpiresAt = 0;
           } else if (msg.type === 'USER_STATUS_RESPONSE' || msg.type === 'USER_STATUS_CHANGED') {
             isPremiumUser = !!(msg.payload && msg.payload.isPremium);
             window.isPremiumUser = isPremiumUser;
@@ -56,9 +62,9 @@
             }
             const inIframe = window.parent && window.parent !== window;
             if (inIframe) {
-              try { window.parent.postMessage({ type: 'CLOSE_STUDIO' }, '*'); } catch (_) {}
+              try { window.parent.postMessage({ type: 'CLOSE_STUDIO' }, window.location.origin); } catch (_) {}
             } else {
-              try { channel.postMessage({ type: 'CLOSE_STUDIO' }); } catch (_) {}
+              window.location.href = '/';
             }
           },
           requireExport(label, fn) {
@@ -69,13 +75,13 @@
               return;
             }
             if (window.self === window.top) {
-              let used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10);
-              if (used < 10) {
+              let used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0;
+              if (used < 5) {
                 localStorage.setItem('freeExportsUsed', String(used + 1));
                 fn();
                 return;
               }
-              fn();
+              window.location.href = '/?upgrade=pro&ref=figb';
               return;
             }
             pendingCallback = () => {

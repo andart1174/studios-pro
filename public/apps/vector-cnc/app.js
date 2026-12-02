@@ -114,6 +114,12 @@ const StudiosProGate = (() => {
           if (pendingResolver) {
             const r = pendingResolver; pendingResolver = null; isWaiting = false; r(true);
           }
+        } else if (type === 'EXPORT_BLOCKED') {
+          if (pendingResolver) {
+            const r = pendingResolver; pendingResolver = null; isWaiting = false; r(false);
+          } else {
+            isWaiting = false;
+          }
         } else if (type === 'USER_STATUS_RESPONSE') {
           isPremiumUser = !!(payload && payload.isPremium);
           window.isPremiumUser = isPremiumUser;

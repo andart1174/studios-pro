@@ -559,7 +559,7 @@
   // Unified Studios-Pro Export Metering Bridge
   const credits = { isPro: false, remaining: 5 };
   try {
-    const used = parseInt(localStorage.getItem('sp_mech_exports_used') || '0', 10) || 0;
+    const used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0;
     credits.remaining = Math.max(0, 5 - used);
   } catch (_) {}
 
@@ -589,25 +589,29 @@
     if (window.parent && window.parent !== window) {
       return new Promise((resolve) => {
         pendingExportResolve = resolve;
-        window.parent.postMessage({ type: 'CHECK_EXPORT_LIMIT', studio: 'mech-gen-pro' }, '*');
+        window.parent.postMessage({ type: 'CHECK_EXPORT_LIMIT', studio: 'mech-gen-pro', payload: { ref: 'mechgen' } }, window.location.origin);
         setTimeout(() => {
           if (pendingExportResolve === resolve) {
             pendingExportResolve = null;
             resolve(consumeLocalCredit());
           }
-        }, 700);
+        }, 1200);
       });
     }
     return Promise.resolve(consumeLocalCredit());
   }
 
   function consumeLocalCredit() {
+    let used = 0;
+    try { used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0; } catch (_) {}
+    credits.remaining = Math.max(0, 5 - used);
     if (credits.remaining <= 0) {
       $('paymentModal').classList.add('open');
+      updateCreditsBadge();
       return false;
     }
     credits.remaining--;
-    try { localStorage.setItem('sp_mech_exports_used', String(5 - credits.remaining)); } catch (_) {}
+    try { localStorage.setItem('freeExportsUsed', String(used + 1)); } catch (_) {}
     updateCreditsBadge();
     return true;
   }
@@ -1095,8 +1099,8 @@ window.addEventListener('resize',()=>{cam.aspect=el.clientWidth/el.clientHeight;
 
     $('btnUpgradePro').addEventListener('click', () => {
       $('paymentModal').classList.remove('open');
-      if (window.parent && window.parent !== window) window.parent.postMessage({ type: 'SHOW_PAYWALL_MODAL' }, '*');
-      else window.open('/pricing', '_blank');
+      if (window.parent && window.parent !== window) window.parent.postMessage({ type: 'SHOW_PAYWALL_MODAL', payload: { ref: 'mechgen' } }, window.location.origin);
+      else window.location.href = '/?upgrade=pro&ref=mechgen';
     });
 
     document.querySelectorAll('[data-close-modal]').forEach((b) => {

@@ -96,7 +96,7 @@
   let isPremiumUser = false;
   let pendingExportAction = null;
   const broadcastCh = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('studios_pro_channel') : null;
-  const FREE_EXPORTS_KEY = 'sp_dfx_free_exports';
+  const FREE_EXPORTS_KEY = 'freeExportsUsed';
 
   // ============================================================================
   // SMART PRESETS (ALL 6 GENUINELY WIRED!)
@@ -1189,9 +1189,10 @@
     $('btnUpgradePro').addEventListener('click', () => {
       $('paymentModal').classList.remove('show');
       if (window.parent && window.parent !== window) {
-        window.parent.postMessage({ type: 'SHOW_PAYWALL_MODAL' }, '*');
+        window.parent.postMessage({ type: 'SHOW_PAYWALL_MODAL', payload: { ref: 'dfx' } }, window.location.origin);
+      } else {
+        window.location.href = '/?upgrade=pro&ref=dfx';
       }
-      if (broadcastCh) broadcastCh.postMessage({ type: 'START_STRIPE_PAYMENT', payload: { type: 'premium', ref: 'dfx' } });
     });
   }
 
@@ -1229,11 +1230,9 @@
         pendingExportAction = null;
         fn();
       }
-    } else if (d.type === 'EXPORT_DENIED' || d.type === 'EXPORT_LIMIT_REACHED') {
+    } else if (d.type === 'EXPORT_BLOCKED' || d.type === 'EXPORT_DENIED' || d.type === 'EXPORT_LIMIT_REACHED') {
       pendingExportAction = null;
-      if (window.parent && window.parent !== window) {
-        window.parent.postMessage({ type: 'SHOW_PAYWALL_MODAL' }, '*');
-      } else {
+      if (!(window.parent && window.parent !== window)) {
         $('paymentModal').classList.add('show');
       }
     } else if (d.type === 'LOAD_EXTERNAL_FILE' && d.payload) {

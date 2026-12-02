@@ -136,43 +136,50 @@
     else { b.textContent = t(`${credits.remaining} Free`, `${credits.remaining} Gratuits`); b.className = credits.remaining > 0 ? 'pill' : 'pill warn'; }
   }
   function checkExportGate() {
+    const checkLocalShared = () => {
+      let used = 0;
+      try { used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0; } catch (_) {}
+      const rem = Math.max(0, 5 - used);
+      credits.remaining = rem; updateCreditsBadge();
+      if (rem > 0) return { allowed: true, isPro: false };
+      $('paymentModal').classList.add('open');
+      return { allowed: false, isPro: false };
+    };
     return new Promise((resolve) => {
       if (window.parent && window.parent !== window) {
         let done = false;
-        const onMsg = (ev) => {
-          if (ev.data && ev.data.type === 'EXPORT_LIMIT_RESULT') {
-            done = true; window.removeEventListener('message', onMsg);
-            const d = ev.data;
-            credits.isPro = !!d.isPro;
+        const onWinMsg = (ev) => {
+          if (ev.origin !== window.location.origin) return;
+          const d = ev.data;
+          if (d && d.type === 'EXPORT_LIMIT_RESULT') {
+            done = true; window.removeEventListener('message', onWinMsg);
+            credits.isPro = !!(d.isPro || d.isPremium);
             credits.remaining = typeof d.remaining === 'number' ? d.remaining : (d.allowed ? 1 : 0);
             updateCreditsBadge();
-            if (d.allowed) resolve({ allowed: true, isPro: !!d.isPro });
-            else {
-              window.parent.postMessage({ type: d.reason === 'not_authenticated' ? 'SHOW_AUTH_MODAL' : 'SHOW_PAYWALL_MODAL' }, '*');
-              resolve({ allowed: false, isPro: false });
-            }
+            resolve({ allowed: !!d.allowed, isPro: credits.isPro });
           }
         };
-        window.addEventListener('message', (e) => { if (e.origin !== window.location.origin) return; onMsg(e); });
-        window.parent.postMessage({ type: 'CHECK_EXPORT_LIMIT', studio: 'maker7' }, '*');
-        setTimeout(() => { if (!done) { window.removeEventListener('message', onMsg); resolve({ allowed: true, isPro: credits.isPro }); } }, 1200);
+        window.addEventListener('message', onWinMsg);
+        window.parent.postMessage({ type: 'CHECK_EXPORT_LIMIT', studio: 'maker7', payload: { ref: 'mkr7' } }, window.location.origin);
+        setTimeout(() => {
+          if (!done) {
+            done = true; window.removeEventListener('message', onWinMsg);
+            resolve(checkLocalShared());
+          }
+        }, 1200);
       } else {
-        let used = 0;
-        try { used = parseInt(localStorage.getItem('sp_maker7_exports') || '0', 10) || 0; } catch (_) {}
-        const rem = Math.max(0, 5 - used);
-        credits.remaining = rem; updateCreditsBadge();
-        if (rem > 0) resolve({ allowed: true, isPro: false });
-        else { $('paymentModal').classList.add('open'); resolve({ allowed: false, isPro: false }); }
+        resolve(checkLocalShared());
       }
     });
   }
   function markExportUsed() {
     if (window.parent && window.parent !== window) {
-      window.parent.postMessage({ type: 'INCREMENT_EXPORT_COUNT', studio: 'maker7' }, '*');
+      // Host already incremented quota during CHECK_EXPORT_LIMIT
+      return;
     } else {
       try {
-        const used = (parseInt(localStorage.getItem('sp_maker7_exports') || '0', 10) || 0) + 1;
-        localStorage.setItem('sp_maker7_exports', String(used));
+        const used = (parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0) + 1;
+        localStorage.setItem('freeExportsUsed', String(used));
         credits.remaining = Math.max(0, 5 - used); updateCreditsBadge();
       } catch (_) {}
     }
@@ -999,8 +1006,8 @@
 
     $('btnUpgradePro').addEventListener('click', () => {
       $('paymentModal').classList.remove('open');
-      if (window.parent && window.parent !== window) window.parent.postMessage({ type: 'SHOW_PAYWALL_MODAL' }, '*');
-      else window.open('/pricing', '_blank');
+      if (window.parent && window.parent !== window) window.parent.postMessage({ type: 'SHOW_PAYWALL_MODAL', payload: { ref: 'mkr7' } }, window.location.origin);
+      else window.location.href = '/?upgrade=pro&ref=mkr7';
     });
 
     document.querySelectorAll('[data-close-modal]').forEach((b) => {

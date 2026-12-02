@@ -186,7 +186,6 @@ export default defineConfig({
         manualChunks: {
           'vendor-react':  ['react', 'react-dom'],
           'vendor-firebase': ['firebase/app', 'firebase/auth', 'firebase/firestore'],
-          'vendor-stripe':   ['@stripe/stripe-js'],
           'vendor-motion':   ['framer-motion'],
           'vendor-icons':    ['lucide-react'],
         }

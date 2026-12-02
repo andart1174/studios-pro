@@ -787,20 +787,36 @@ function updateFramePreview() {
   return fc;
 }
 
-function requestExport(kind, fn) {
-  const inIframe = window.parent && window.parent !== window;
-  if (!inIframe) {
+function runStandaloneQuotaArtGen(fn) {
+  if (S.userTier === 'pro' || S.userTier === 'premium' || S.userTier === 'vip' || window.isPremiumUser) {
     Promise.resolve(fn()).catch(err => toast('Export error: ' + err.message));
     return;
   }
+  let used = 0;
+  try { used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0; } catch (_) {}
+  if (used < 5) {
+    try { localStorage.setItem('freeExportsUsed', String(used + 1)); } catch (_) {}
+    Promise.resolve(fn()).catch(err => toast('Export error: ' + err.message));
+  } else {
+    toast('5 free exports reached — redirecting to Studios-Pro ($10/mo)...');
+    setTimeout(() => { window.location.href = '/?upgrade=pro&ref=artgen'; }, 450);
+  }
+}
+
+function requestExport(kind, fn) {
+  const inIframe = window.parent && window.parent !== window;
+  if (!inIframe) {
+    runStandaloneQuotaArtGen(fn);
+    return;
+  }
   _pendingExport = { kind, fn };
-  window.parent.postMessage({ type: 'CHECK_EXPORT_LIMIT', studio: 'artgen', format: kind }, '*');
+  window.parent.postMessage({ type: 'CHECK_EXPORT_LIMIT', studio: 'artgen', format: kind, payload: { ref: 'artgen' } }, window.location.origin);
   setTimeout(() => {
     if (_pendingExport && _pendingExport.fn === fn) {
       const cb = _pendingExport.fn; _pendingExport = null;
-      Promise.resolve(cb()).catch(err => toast('Export error: ' + err.message));
+      runStandaloneQuotaArtGen(cb);
     }
-  }, 650);
+  }, 1200);
 }
 
 window.addEventListener('message', ev => {

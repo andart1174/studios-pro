@@ -10,8 +10,11 @@
     <link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/ar-viewer">
     <meta property="og:locale" content="en_US">
     <meta property="og:locale:alternate" content="fr_FR">
-    <link rel="icon" type="image/png" href="/logo_studios_pro.png">
+    <link rel="icon" type="image/png" href="/logo_icon_64.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <script defer src="/js/sp-analytics.js"></script>
     <style>
         :root { --bg: #05070a; --surface: #0f172a; --accent: #3b82f6; --text: #f8fafc; --muted: #94a3b8; }
         * { box-sizing: border-box; }
@@ -71,76 +74,43 @@
     <meta property="og:url" content="https://studios-pro.com/blog/ar-viewer">
     <meta name="twitter:card" content="summary_large_image">
 </head>
-<body class="lang-en">
+<body>
     <nav class="nav">
         <a href="/blog/" class="logo">
-            <img src="/logo_studios_pro.png" width="30" height="30" style="border-radius:6px;" alt="Studios-Pro Logo">
+            <img src="/logo_icon_64.png" width="30" height="30" style="border-radius:6px;" alt="Studios-Pro Logo">
             Studios-Pro
         </a>
         <div style="display:flex; gap: 14px; align-items:center;">
             <div class="lang-switch">
-                <button type="button" class="lang-btn active" onclick="setLang('en')">EN</button>
-                <button type="button" class="lang-btn" onclick="setLang('fr')">FR</button>
+                <a href="/blog/ar-viewer" hreflang="en" class="lang-btn active">EN</a>
+                <a href="/fr/blog/ar-viewer" hreflang="fr" class="lang-btn">FR</a>
             </div>
-            <a href="/blog/" class="btn-back"><span data-en>All Tutorials</span><span data-fr>Tous les Tutoriels</span></a>
+            <a href="/blog/" class="btn-back">All Tutorials</a>
         </div>
     </nav>
 
     <main class="container">
         <span class="badge-tag">AR Viewer</span>
-        <h1>
-            <span data-en>Instant WebAR 3D Model Projection on iOS & Android</span>
-            <span data-fr>Projection de Modèles 3D en WebAR sur iOS et Android</span>
-        </h1>
-        <p>
-            <span data-en>Upload STL, OBJ, or GLB 3D models and project them at real-world scale in Augmented Reality on iPhone and Android via QR code without installing an app.</span>
-            <span data-fr>Importez des modèles 3D STL, OBJ ou GLB et projetez-les à taille réelle en Réalité Augmentée sur iPhone et Android par QR code sans installer d'application.</span>
-        </p>
+        <h1>Instant WebAR 3D Model Projection on iOS & Android</h1>
+        <p>Upload STL, OBJ, or GLB 3D models and project them at real-world scale in Augmented Reality on iPhone and Android via QR code without installing an app.</p>
 
-        <h2>
-            <span data-en>Zero-App Mobile Projection via QR Code</span>
-            <span data-fr>Projection Mobile Sans Application par QR Code</span>
-        </h2>
-        <p>
-            <span data-en>Open Studios-Pro AR Viewer, load any STL, OBJ, or GLB file (or send a scene directly from any Studios-Pro studio), adjust color and placement (floor or wall), and scan the generated QR code. Android launches Google SceneViewer and iOS opens Apple QuickLook automatically.</span>
-            <span data-fr>Ouvrez Studios-Pro AR Viewer, chargez un fichier STL, OBJ ou GLB (ou transférez depuis n'importe quel studio), choisissez la couleur et le placement (sol ou mur), puis scannez le QR code. Android ouvre Google SceneViewer et iOS lance Apple QuickLook automatiquement.</span>
-        </p>
+        <h2>Zero-App Mobile Projection via QR Code</h2>
+        <p>Open Studios-Pro AR Viewer, load any STL, OBJ, or GLB file (or send a scene directly from any Studios-Pro studio), adjust color and placement (floor or wall), and scan the generated QR code. Android launches Google SceneViewer and iOS opens Apple QuickLook automatically.</p>
 
-        <h2>
-            <span data-en>Client-Side Conversion & Real-World Scale</span>
-            <span data-fr>Conversion Locale & Échelle Réelle</span>
-        </h2>
-        <p>
-            <span data-en>Raw STL and OBJ printing meshes are converted to optimized binary GLB directly in your browser using a dedicated Web Worker, preserving millimeter dimensions so clients and makers can verify real physical scale before printing.</span>
-            <span data-fr>Les fichiers STL et OBJ sont convertis en GLB binaire optimisé directement dans votre navigateur via Web Worker, en conservant les dimensions en millimètres pour valider l'échelle réelle avant l'impression 3D.</span>
-        </p>
+        <h2>Client-Side Conversion & Real-World Scale</h2>
+        <p>Raw STL and OBJ printing meshes are converted to optimized binary GLB directly in your browser using a dedicated Web Worker, preserving millimeter dimensions so clients and makers can verify real physical scale before printing.</p>
 
         <div class="cta-container">
-            <a href="/?ref=arviewer" class="cta-btn">
-                <span data-en>Open Application</span>
-                <span data-fr>Ouvrir l'application</span>
-            </a>
+            <a href="/?ref=arviewer" class="cta-btn">Open Application</a>
         </div>
 
         <nav class="footer-links" aria-label="Related links">
-            <a href="/"><span data-en>All 24+ Studios</span><span data-fr>Tous les 24+ Studios</span></a>
-            <a href="/blog/"><span data-en>All Tutorials</span><span data-fr>Tous les Tutoriels</span></a>
+            <a href="/">All 24+ Studios</a>
+            <a href="/tools/filament-td-database">266 Filament TD Database</a>
+            <a href="/blog/">All Tutorials</a>
             <a href="/fr/blog/ar-viewer" hreflang="fr">Version Française</a>
             <a href="/faq.html">FAQ</a>
         </nav>
     </main>
-
-    <script>
-        function setLang(l) {
-            const lang = l === 'fr' ? 'fr' : 'en';
-            document.documentElement.lang = lang;
-            document.body.className = 'lang-' + lang;
-            try { localStorage.setItem('sp_lang', lang); } catch (_) {}
-            document.querySelectorAll('.lang-btn').forEach(b => {
-                b.classList.toggle('active', b.textContent.trim().toLowerCase() === lang);
-            });
-        }
-        setLang(new URLSearchParams(window.location.search).get('lang') || localStorage.getItem('sp_lang') || 'en');
-    </script>
 </body>
 </html>

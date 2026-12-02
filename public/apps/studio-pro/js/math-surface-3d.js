@@ -54,11 +54,71 @@ var _fnSrc='', _fnCompiled=null;
 function compileFormula(f){
   if(_fnSrc===f && _fnCompiled) return _fnCompiled;
   _fnSrc=f;
-  try{ _fnCompiled=new Function('x','y','t','sin','cos','tan','sqrt','abs','pow','exp','log','PI','atan2','floor','ceil','return ('+f+')'); }
+  var src=String(f||'0').slice(0,500), tokens=[], re=/\s*(?:(\d+(?:\.\d*)?|\.\d+)|([A-Za-z_][A-Za-z0-9_]*)|([+\-*/%^(),]))/g, last=0, m;
+  while((m=re.exec(src))!==null){
+    if(m.index!==last){ _fnCompiled=function(){return 0;}; return _fnCompiled; }
+    last=re.lastIndex;
+    if(m[1]!==undefined) tokens.push({t:'num',v:parseFloat(m[1])});
+    else if(m[2]!==undefined) tokens.push({t:'id',v:m[2]});
+    else tokens.push({t:'op',v:m[3]});
+  }
+  if(last!==src.trimEnd().length){ _fnCompiled=function(){return 0;}; return _fnCompiled; }
+  var p=0, FNS={sin:Math.sin,cos:Math.cos,tan:Math.tan,sqrt:Math.sqrt,abs:Math.abs,pow:Math.pow,exp:Math.exp,log:Math.log,atan2:Math.atan2,floor:Math.floor,ceil:Math.ceil,min:Math.min,max:Math.max};
+  function pk(){return tokens[p];}
+  function pExpr(){
+    var fn=pTerm();
+    while(pk()&&pk().t==='op'&&(pk().v==='+'||pk().v==='-')){
+      var op=tokens[p++].v, rhs=pTerm(), lhs=fn;
+      fn=op==='+'?function(x,y,t){return lhs(x,y,t)+rhs(x,y,t);}:function(x,y,t){return lhs(x,y,t)-rhs(x,y,t);};
+    }
+    return fn;
+  }
+  function pTerm(){
+    var fn=pPow();
+    while(pk()&&pk().t==='op'&&(pk().v==='*'||pk().v==='/'||pk().v==='%')){
+      var op=tokens[p++].v, rhs=pPow(), lhs=fn;
+      fn=op==='*'?function(x,y,t){return lhs(x,y,t)*rhs(x,y,t);}:op==='/'?function(x,y,t){return lhs(x,y,t)/rhs(x,y,t);}:function(x,y,t){return lhs(x,y,t)%rhs(x,y,t);};
+    }
+    return fn;
+  }
+  function pPow(){
+    var fn=pUnary();
+    if(pk()&&pk().t==='op'&&pk().v==='^'){ p++; var rhs=pPow(), lhs=fn; return function(x,y,t){return Math.pow(lhs(x,y,t),rhs(x,y,t));}; }
+    return fn;
+  }
+  function pUnary(){
+    if(pk()&&pk().t==='op'&&pk().v==='+'){ p++; return pUnary(); }
+    if(pk()&&pk().t==='op'&&pk().v==='-'){ p++; var inner=pUnary(); return function(x,y,t){return -inner(x,y,t);}; }
+    return pPrimary();
+  }
+  function pPrimary(){
+    var tk=pk(); if(!tk) throw new Error('eof');
+    if(tk.t==='num'){ p++; var v=tk.v; return function(){return v;}; }
+    if(tk.t==='op'&&tk.v==='('){ p++; var inner=pExpr(); if(!pk()||pk().v!==')') throw new Error(')'); p++; return inner; }
+    if(tk.t==='id'){
+      p++;
+      if(tk.v==='x') return function(x){return x;};
+      if(tk.v==='y') return function(x,y){return y;};
+      if(tk.v==='t') return function(x,y,t){return t;};
+      if(tk.v==='PI') return function(){return Math.PI;};
+      if(tk.v==='E') return function(){return Math.E;};
+      if(Object.prototype.hasOwnProperty.call(FNS,tk.v)&&pk()&&pk().v==='('){
+        p++; var args=[];
+        if(!(pk()&&pk().v===')')){ args.push(pExpr()); while(pk()&&pk().v===','){ p++; args.push(pExpr()); } }
+        if(!pk()||pk().v!==')') throw new Error(')');
+        p++; var fnRef=FNS[tk.v];
+        if(args.length===1){ var a0=args[0]; return function(x,y,t){return fnRef(a0(x,y,t));}; }
+        if(args.length===2){ var b0=args[0],b1=args[1]; return function(x,y,t){return fnRef(b0(x,y,t),b1(x,y,t));}; }
+        return function(x,y,t){return fnRef.apply(null,args.map(function(a){return a(x,y,t);}));};
+      }
+    }
+    throw new Error('bad');
+  }
+  try{ var ast=pExpr(); _fnCompiled=(p===tokens.length)?ast:function(){return 0;}; }
   catch(e){ _fnCompiled=function(){return 0;}; }
   return _fnCompiled;
 }
-function ef(f,x,y,t){try{return compileFormula(f)(x,y,t,Math.sin,Math.cos,Math.tan,Math.sqrt,Math.abs,Math.pow,Math.exp,Math.log,Math.PI,Math.atan2,Math.floor,Math.ceil)||0;}catch(e){return 0;}}
+function ef(f,x,y,t){try{return compileFormula(f)(x,y,t)||0;}catch(e){return 0;}}
 var mesh=null,t=0;
 function doRebuild(){
   if(mesh){scene.remove(mesh);mesh.geometry.dispose();mesh.material.dispose();}
