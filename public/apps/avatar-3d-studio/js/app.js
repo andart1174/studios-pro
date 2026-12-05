@@ -188,16 +188,22 @@
     plaqueText: 'AVATAR 3D',
     plaqueIcon: 'none',
     backPlaqueText: '',
-    blisterSub: 'LIMITED EDITION'
+    blisterSub: 'LIMITED EDITION',
+    customModelPedestal: false
   };
 
-  let scene, camera, renderer, controls;
+  let scene, camera, renderer, controls, transformControls;
   let hemiLight, keyLight, fillLight, rimLight;
   let avatarRoot, sceneExtrasGroup, selectionRingMesh, buildPlateGroup, gltfLoader;
   let slots = [];
   let webcamStream = null;
   let toastTimer = null;
   let resculptQueued = false;
+  let customGizmoMode = 'off';
+  let pickFaceMode = false;
+  let compareOrigActive = false;
+  let customRecessQueued = false;
+  let isSyncingFromGizmo = false;
 
   // 360° Studio Turntable Video Recorder state
   let recordState = { active: false, recorder: null, chunks: [], startTime: 0, durationMs: 5500, startRotY: 0 };
@@ -309,6 +315,31 @@
       badgeBack: true,
       statusText: '',
       statusSuccess: false,
+      isCustomModel: false,
+      customModelName: '',
+      customModelExt: 'GLB',
+      customModelRaw: null,
+      customModelOrient: { yawDeg: 0, standUp: false },
+      customModelSampleColor: '#cbd5e1',
+      customModelSampleMetal: 0.25,
+      customModelSampleRough: 0.45,
+      customFace: {
+        enabled: false,
+        x: 0,
+        y: 1.42,
+        z: 0.14,
+        scale: 0.92,
+        scaleX: 1.0,
+        scaleY: 1.0,
+        yaw: 0,
+        pitch: 0,
+        roll: 0,
+        curvature: 0.78,
+        recess: 0.65,
+        style: 'photo',
+        visorFrame: false,
+        autoAnchor: null
+      },
       colors: {
         costume: '#ffffff',
         secondary: '#334155',
@@ -437,12 +468,51 @@
 
     gltfLoader = new THREE.GLTFLoader();
 
-    // DIRECT 3D CLICK-TO-SELECT AVATAR IN COUPLE / FAMILY MODE!
+    // 3D INTERACTIVE TRANSFORM GIZMO FOR CUSTOM MODEL FACE-REPLACE (Never exported!)
+    if (typeof THREE.TransformControls === 'function') {
+      transformControls = new THREE.TransformControls(camera, canvas);
+      transformControls.setSize(0.72);
+      transformControls.visible = false;
+      transformControls.enabled = false;
+      transformControls.userData.ignoreExport = true;
+      transformControls.userData.isHelper = true;
+      transformControls.addEventListener('dragging-changed', (e) => {
+        controls.enabled = !e.value;
+        if (!e.value) scheduleUndoPush();
+      });
+      transformControls.addEventListener('objectChange', () => {
+        if (isSyncingFromGizmo) return;
+        const slot = getActiveSlot();
+        if (!slot || !slot.isCustomModel || !slot.customFace.enabled || !transformControls.object) return;
+        const cf = slot.customFace;
+        const obj = slot.headSocketGroup;
+        cf.x = Math.max(-0.80, Math.min(0.80, obj.position.x));
+        cf.y = Math.max(0.05, Math.min(1.90, obj.position.y));
+        cf.z = Math.max(-0.80, Math.min(0.80, obj.position.z));
+        const eul = new THREE.Euler().setFromQuaternion(obj.quaternion, 'YXZ');
+        cf.yaw = Math.max(-180, Math.min(180, Math.round((eul.y * 180) / Math.PI)));
+        cf.pitch = Math.max(-55, Math.min(55, Math.round((eul.x * 180) / Math.PI)));
+        cf.roll = Math.max(-45, Math.min(45, Math.round((eul.z * 180) / Math.PI)));
+        const avgSc = Math.max(0.25, Math.min(2.60, (obj.scale.x + obj.scale.y) * 0.5));
+        cf.scale = Number(avgSc.toFixed(2));
+        cf.scaleX = Number(Math.max(0.60, Math.min(1.60, obj.scale.x / avgSc)).toFixed(2));
+        cf.scaleY = Number(Math.max(0.60, Math.min(1.60, obj.scale.y / avgSc)).toFixed(2));
+        syncCustomFaceSlidersUI();
+        scheduleCustomFaceRecess(slot);
+        updateHudStats();
+      });
+      scene.add(transformControls);
+    }
+
+    // DIRECT 3D CLICK-TO-PLACE FACE (CUSTOM MODEL) + CLICK-TO-SELECT AVATAR (COUPLE / FAMILY MODE)
     let downPt = null;
     canvas.addEventListener('pointerdown', (e) => { downPt = { x: e.clientX, y: e.clientY }; });
     canvas.addEventListener('pointerup', (e) => {
-      if (!downPt || state.squadCount < 2 || state.medallionMode) return;
-      if (Math.hypot(e.clientX - downPt.x, e.clientY - downPt.y) > 6) return; // was an orbit drag!
+      if (!downPt) return;
+      const dragDist = Math.hypot(e.clientX - downPt.x, e.clientY - downPt.y);
+      downPt = null;
+      if (dragDist > 6) return; // was an orbit/gizmo drag!
+
       const rect = canvas.getBoundingClientRect();
       const ndc = new THREE.Vector2(
         ((e.clientX - rect.left) / rect.width) * 2 - 1,
@@ -450,6 +520,18 @@
       );
       const rc = new THREE.Raycaster();
       rc.setFromCamera(ndc, camera);
+
+      // 1) Click-to-Place 3D Face directly on Custom Model surface!
+      if (pickFaceMode) {
+        const slot = getActiveSlot();
+        if (slot && slot.isCustomModel && !state.medallionMode) {
+          handleClickPlaceFaceOnCustomModel(slot, rc);
+        }
+        return;
+      }
+
+      // 2) Couple / Family Click-to-Select Avatar
+      if (state.squadCount < 2 || state.medallionMode) return;
       const visibleSlotRoots = [];
       for (let i = 0; i < state.squadCount; i++) visibleSlotRoots.push(slots[i].slotRoot);
       const hits = rc.intersectObjects(visibleSlotRoots, true);
@@ -518,6 +600,7 @@
     }
     frameCameraForCurrentMode();
     if (selectionRingMesh) selectionRingMesh.visible = false; // Hide UI selection ring during video!
+    if (transformControls) { transformControls.visible = false; transformControls.enabled = false; }
 
     const stream = canvas.captureStream(60);
     const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
@@ -551,6 +634,7 @@
     avatarRoot.rotation.y = recordState.startRotY;
     document.getElementById('btn-record-360').classList.remove('recording');
     updateSelectionRing();
+    syncCustomGizmo();
   }
 
   // ==========================================================================
@@ -588,6 +672,11 @@
     slot.modelId = spec.id;
     slot.spec = spec;
     slot.initialized = true;
+    slot.isCustomModel = false;
+    slot.customModelName = '';
+    slot.customModelRaw = null;
+    slot.customFace.enabled = false;
+    setPickFaceMode(false);
     clearGroup(slot.bodyGroup);
 
     let gltf = null;
@@ -643,50 +732,727 @@
     rebuildChestBadgeForSlot(slot);
     updateSceneLayout();
     updateSquadBarsUI();
+    syncCustomGizmo();
 
     if (slot.index === state.activeSlot) syncUIForActiveSlot();
   }
 
-  function loadCustomGLBFile(file) {
+  // ==========================================================================
+  // UNIVERSAL 3D MODEL IMPORTER (.GLB / .GLTF / .STL / .OBJ) & FACE-REPLACE ENGINE
+  // ==========================================================================
+  function smooth01(e0, e1, x) {
+    const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+    return t * t * (3 - 2 * t);
+  }
+
+  function setPickFaceMode(on) {
+    pickFaceMode = !!on;
+    const stage = document.getElementById('viewport-stage');
+    const banner = document.getElementById('pick-face-banner');
+    const btn = document.getElementById('btn-pick-face');
+    if (stage) stage.classList.toggle('pick-face-active', pickFaceMode);
+    if (banner) banner.classList.toggle('visible', pickFaceMode);
+    if (btn) btn.classList.toggle('active', pickFaceMode);
+  }
+
+  function setCustomGizmoMode(mode) {
+    customGizmoMode = mode || 'off';
+    document.querySelectorAll('.gizmo-row [data-gizmo]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.gizmo === customGizmoMode);
+    });
+    syncCustomGizmo();
+  }
+
+  function syncCustomGizmo() {
+    if (!transformControls) return;
     const slot = getActiveSlot();
-    const reader = new FileReader();
-    reader.onload = () => {
-      gltfLoader.parse(reader.result, '', (gltf) => {
-        clearGroup(slot.bodyGroup);
-        const root = gltf.scene;
-        const box = new THREE.Box3().setFromObject(root);
-        const size = new THREE.Vector3();
-        box.getSize(size);
-        const s = 1.48 / (size.y || 1);
-        root.scale.setScalar(s);
-        root.updateMatrixWorld(true);
-        const box2 = new THREE.Box3().setFromObject(root);
-        const center = new THREE.Vector3();
-        box2.getCenter(center);
-        root.position.set(-center.x, -box2.min.y, -center.z);
-        root.traverse((o) => {
-          if (o.isMesh) {
-            o.castShadow = true; o.receiveShadow = true;
-            if (o.material && o.material.map) {
-              o.material.map.encoding = THREE.sRGBEncoding;
-              o.userData.originalMap = o.material.map;
-            }
-            if (!o.name.startsWith('zone_')) o.name = 'zone_costume';
+    const canShow = !!(
+      slot && slot.isCustomModel && slot.customFace.enabled &&
+      !state.medallionMode && !compareOrigActive && !recordState.active &&
+      customGizmoMode !== 'off'
+    );
+    if (!canShow) {
+      transformControls.detach();
+      transformControls.visible = false;
+      transformControls.enabled = false;
+      return;
+    }
+    isSyncingFromGizmo = true;
+    try {
+      transformControls.setMode(customGizmoMode);
+      transformControls.setSpace('local');
+      if (transformControls.object !== slot.headSocketGroup) {
+        transformControls.attach(slot.headSocketGroup);
+      }
+      transformControls.visible = true;
+      transformControls.enabled = true;
+    } finally {
+      isSyncingFromGizmo = false;
+    }
+  }
+
+  function restoreCustomModelGeometryForSlot(slot) {
+    if (!slot || !slot.bodyGroup) return;
+    slot.bodyGroup.traverse((obj) => {
+      if (obj.isMesh && obj.geometry && obj.geometry.attributes.position && obj.userData._customOrigPos) {
+        const pos = obj.geometry.attributes.position;
+        if (pos.array.length === obj.userData._customOrigPos.length) {
+          pos.array.set(obj.userData._customOrigPos);
+          pos.needsUpdate = true;
+          obj.geometry.computeVertexNormals();
+        }
+      }
+    });
+  }
+
+  function applyCustomFaceRecessForSlot(slot) {
+    if (!slot || !slot.isCustomModel || !slot.bodyGroup) return;
+    restoreCustomModelGeometryForSlot(slot);
+    if (!slot.customFace.enabled || compareOrigActive || state.medallionMode) return;
+    const strength = Math.max(0, Math.min(1, slot.customFace.recess || 0));
+    if (strength <= 0.005) return;
+
+    slot.scalePivot.updateMatrixWorld(true);
+    const invHead = new THREE.Matrix4().copy(slot.headSocketGroup.matrixWorld).invert();
+    const toFace = new THREE.Matrix4();
+    const fromFace = new THREE.Matrix4();
+    const v = new THREE.Vector3();
+    const meshBoxFace = new THREE.Box3();
+    const corner = new THREE.Vector3();
+
+    slot.bodyGroup.traverse((obj) => {
+      if (!obj.isMesh || !obj.visible || !obj.geometry || !obj.userData._customOrigPos) return;
+      const geo = obj.geometry;
+      const pos = geo.attributes.position;
+      if (!geo.boundingBox) geo.computeBoundingBox();
+
+      toFace.multiplyMatrices(invHead, obj.matrixWorld);
+      // Fast AABB early-reject in Face local space (skips legs/torso/arms in 0.01ms!)
+      meshBoxFace.makeEmpty();
+      const bb = geo.boundingBox;
+      for (let cx = 0; cx < 2; cx++) {
+        for (let cy = 0; cy < 2; cy++) {
+          for (let cz = 0; cz < 2; cz++) {
+            corner.set(cx ? bb.max.x : bb.min.x, cy ? bb.max.y : bb.min.y, cz ? bb.max.z : bb.min.z).applyMatrix4(toFace);
+            meshBoxFace.expandByPoint(corner);
           }
-        });
-        slot.bodyGroup.add(root);
-        slot.modelId = 'custom_glb';
-        slot.spec = {
-          id: 'custom_glb', headPos: [0, 1.58, 0], headScale: 0.96, headRotX: 0,
-          plaquePos: [0, 0.082, 0.38], plaqueSize: [0.34, 0.082], defaultColors: { ...slot.colors }
-        };
-        rebuildChestBadgeForSlot(slot);
-        updateSceneLayout();
-        updateSquadBarsUI();
-        showToast('Custom .GLB body loaded!');
-      });
+        }
+      }
+      if (meshBoxFace.max.x < -0.15 || meshBoxFace.min.x > 0.15 ||
+          meshBoxFace.max.y < -0.19 || meshBoxFace.min.y > 0.19 ||
+          meshBoxFace.max.z < -0.10 || meshBoxFace.min.z > 0.25) {
+        return;
+      }
+
+      fromFace.copy(toFace).invert();
+      let modified = false;
+      const targetZ = -0.028;
+
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(toFace);
+        if (v.z > -0.095 && v.z < 0.24) {
+          const d = Math.hypot(v.x / 0.120, v.y / 0.150);
+          if (d < 1.18 && v.z > targetZ) {
+            const wOval = smooth01(1.18, 0.64, d);
+            const wFront = smooth01(-0.095, -0.005, v.z);
+            const push = wOval * wFront * strength;
+            if (push > 0.001) {
+              v.z = v.z - (v.z - targetZ) * push;
+              v.applyMatrix4(fromFace);
+              pos.setXYZ(i, v.x, v.y, v.z);
+              modified = true;
+            }
+          }
+        }
+      }
+      if (modified) {
+        pos.needsUpdate = true;
+        geo.computeVertexNormals();
+      }
+    });
+  }
+
+  function scheduleCustomFaceRecess(slot) {
+    if (customRecessQueued) return;
+    customRecessQueued = true;
+    requestAnimationFrame(() => {
+      customRecessQueued = false;
+      applyCustomFaceRecessForSlot(slot);
+    });
+  }
+
+  function sampleMeshMaterialAtHit(hit, slot) {
+    if (!hit || !hit.object || !slot) return;
+    const obj = hit.object;
+    const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+    if (mat) {
+      slot.customModelSampleRough = typeof obj.userData.originalRoughness === 'number' ? obj.userData.originalRoughness : 0.45;
+      slot.customModelSampleMetal = typeof obj.userData.originalMetalness === 'number' ? obj.userData.originalMetalness : 0.20;
+    }
+    if (obj.userData.originalMap && obj.userData.originalMap.image && hit.uv) {
+      try {
+        const c = document.createElement('canvas');
+        c.width = 64; c.height = 64;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(obj.userData.originalMap.image, 0, 0, 64, 64);
+        const u = ((hit.uv.x % 1) + 1) % 1;
+        const vRaw = ((hit.uv.y % 1) + 1) % 1;
+        const vCoord = obj.userData.originalMap.flipY !== false ? (1 - vRaw) : vRaw;
+        const px = Math.max(0, Math.min(63, Math.round(u * 63)));
+        const py = Math.max(0, Math.min(63, Math.round(vCoord * 63)));
+        const d = ctx.getImageData(px, py, 1, 1).data;
+        const toHex = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
+        slot.customModelSampleColor = `#${toHex(d[0])}${toHex(d[1])}${toHex(d[2])}`;
+        return;
+      } catch (_) {}
+    }
+    if (obj.userData.originalColor) {
+      slot.customModelSampleColor = obj.userData.originalColor;
+    } else if (mat && mat.color) {
+      slot.customModelSampleColor = '#' + mat.color.getHexString();
+    }
+  }
+
+  function applyCustomModelOrientationAndNormalize(slot) {
+    if (!slot || !slot.customModelRaw) return;
+    restoreCustomModelGeometryForSlot(slot);
+    const raw = slot.customModelRaw;
+    raw.rotation.order = 'YXZ';
+    raw.rotation.set(
+      slot.customModelOrient.standUp ? -Math.PI / 2 : 0,
+      ((slot.customModelOrient.yawDeg || 0) * Math.PI) / 180,
+      0
+    );
+    raw.scale.setScalar(1);
+    raw.position.set(0, 0, 0);
+    raw.updateMatrixWorld(true);
+
+    const box = new THREE.Box3().setFromObject(raw);
+    const size = new THREE.Vector3();
+    box.getSize(size);
+    const s = Math.min(
+      1.68 / Math.max(size.y, 0.0001),
+      1.85 / Math.max(size.x, size.z, 0.0001)
+    );
+    raw.scale.setScalar(s);
+    raw.updateMatrixWorld(true);
+
+    const box2 = new THREE.Box3().setFromObject(raw);
+    const center = new THREE.Vector3();
+    box2.getCenter(center);
+    raw.position.set(-center.x, -box2.min.y, -center.z);
+    raw.updateMatrixWorld(true);
+  }
+
+  function detectCustomModelHead(slot) {
+    if (!slot || !slot.isCustomModel || !slot.bodyGroup) return null;
+    restoreCustomModelGeometryForSlot(slot);
+    const wasHeadVis = slot.headSocketGroup.visible;
+    slot.headSocketGroup.visible = false;
+    slot.scalePivot.updateMatrixWorld(true);
+
+    const invPivot = new THREE.Matrix4().copy(slot.scalePivot.matrixWorld).invert();
+    const meshes = [];
+    slot.bodyGroup.traverse((o) => { if (o.isMesh && o.geometry && o.geometry.attributes.position) meshes.push(o); });
+    if (!meshes.length) { slot.headSocketGroup.visible = wasHeadVis; return null; }
+
+    // Overall model bounds in scalePivot local space
+    const modelBox = new THREE.Box3();
+    const vTmp = new THREE.Vector3();
+    const relMat = new THREE.Matrix4();
+    const allSamples = [];
+
+    // Stage A: Check for explicitly named head/face/helmet/visor meshes in GLB/OBJ
+    let namedHeadBox = null;
+    const headNameRe = /(head|face|visor|helmet|cranium|skull|tete)/i;
+    const headExcludeRe = /(headset|headband|headlight|arrowhead|figurehead)/i;
+
+    for (const m of meshes) {
+      relMat.multiplyMatrices(invPivot, m.matrixWorld);
+      const pos = m.geometry.attributes.position;
+      const step = Math.max(1, Math.floor(pos.count / 3500));
+      const mBox = new THREE.Box3();
+      for (let i = 0; i < pos.count; i += step) {
+        vTmp.fromBufferAttribute(pos, i).applyMatrix4(relMat);
+        modelBox.expandByPoint(vTmp);
+        mBox.expandByPoint(vTmp);
+        allSamples.push(vTmp.x, vTmp.y, vTmp.z);
+      }
+      const nLow = (m.userData.originalName || m.name || '').toLowerCase();
+      if (headNameRe.test(nLow) && !headExcludeRe.test(nLow) && !mBox.isEmpty()) {
+        if (!namedHeadBox) namedHeadBox = mBox.clone();
+        else namedHeadBox.union(mBox);
+      }
+    }
+
+    const mSize = new THREE.Vector3();
+    const mCenter = new THREE.Vector3();
+    modelBox.getSize(mSize);
+    modelBox.getCenter(mCenter);
+
+    let headCenterX = mCenter.x;
+    let headCenterY = modelBox.min.y + mSize.y * 0.86;
+    let headWidth = Math.max(0.18, mSize.x * 0.34);
+    let headHeight = Math.max(0.20, mSize.y * 0.16);
+    let detectedBy = 'fallback';
+
+    // Validate Stage A named head box (must be in upper portion & reasonable proportion)
+    if (namedHeadBox && !namedHeadBox.isEmpty()) {
+      const nbSize = new THREE.Vector3();
+      const nbCenter = new THREE.Vector3();
+      namedHeadBox.getSize(nbSize);
+      namedHeadBox.getCenter(nbCenter);
+      if (nbCenter.y > modelBox.min.y + mSize.y * 0.42 && nbSize.y < mSize.y * 0.65 && nbSize.y > mSize.y * 0.06) {
+        headCenterX = nbCenter.x;
+        headCenterY = nbCenter.y;
+        headWidth = nbSize.x;
+        headHeight = nbSize.y;
+        detectedBy = 'mesh';
+      }
+    }
+
+    // Stage B: 40-Slice Horizontal Width Profile Analysis (works on single-mesh GLB, STL & OBJ!)
+    if (detectedBy !== 'mesh' && allSamples.length >= 60) {
+      const SLICES = 40;
+      const slMinX = new Float32Array(SLICES).fill(Infinity);
+      const slMaxX = new Float32Array(SLICES).fill(-Infinity);
+      const slCnt = new Int32Array(SLICES);
+      const invH = 1 / Math.max(mSize.y, 0.0001);
+
+      for (let i = 0; i < allSamples.length; i += 3) {
+        const vx = allSamples[i], vy = allSamples[i + 1];
+        const k = Math.max(0, Math.min(SLICES - 1, Math.floor((vy - modelBox.min.y) * invH * SLICES)));
+        if (vx < slMinX[k]) slMinX[k] = vx;
+        if (vx > slMaxX[k]) slMaxX[k] = vx;
+        slCnt[k]++;
+      }
+
+      const rawW = new Float32Array(SLICES);
+      const rawCx = new Float32Array(SLICES);
+      for (let k = 0; k < SLICES; k++) {
+        if (slCnt[k] > 0) {
+          rawW[k] = slMaxX[k] - slMinX[k];
+          rawCx[k] = (slMinX[k] + slMaxX[k]) * 0.5;
+        }
+      }
+      // 3-point smoothed widths
+      const smW = new Float32Array(SLICES);
+      for (let k = 0; k < SLICES; k++) {
+        const a = k > 0 ? rawW[k - 1] : rawW[k];
+        const b = rawW[k];
+        const c = k < SLICES - 1 ? rawW[k + 1] : rawW[k];
+        smW[k] = (a + b * 2 + c) * 0.25;
+      }
+
+      // Find strongest neck constriction between 50% and 88% height
+      let bestNeckK = -1;
+      let bestScore = 0;
+      for (let k = Math.floor(SLICES * 0.48); k <= Math.floor(SLICES * 0.88); k++) {
+        if (smW[k] <= 0.01) continue;
+        let shoulderMax = 0;
+        for (let j = Math.max(2, k - 9); j < k - 1; j++) {
+          if (smW[j] > shoulderMax) shoulderMax = smW[j];
+        }
+        let aboveCount = 0;
+        let aboveMax = 0;
+        for (let j = k + 1; j < SLICES; j++) {
+          if (slCnt[j] > 0) aboveCount++;
+          if (smW[j] > aboveMax) aboveMax = smW[j];
+        }
+        if (aboveCount >= 3 && shoulderMax > smW[k] * 1.18) {
+          const ratio = shoulderMax / Math.max(smW[k], 0.02);
+          const headPresence = aboveMax / Math.max(smW[k], 0.02);
+          const heightBias = (k / SLICES) > 0.62 ? 1.15 : 0.92;
+          const score = ratio * Math.min(1.6, headPresence) * heightBias;
+          if (score > bestScore) {
+            bestScore = score;
+            bestNeckK = k;
+          }
+        }
+      }
+
+      if (bestNeckK >= 0) {
+        // Ignore thin robot antennas / helmet plumes above the true skull dome!
+        let headMaxW = 0;
+        for (let k = bestNeckK + 1; k < SLICES; k++) {
+          if (rawW[k] > headMaxW) headMaxW = rawW[k];
+        }
+        let headTopK = SLICES - 1;
+        while (headTopK > bestNeckK + 2 && rawW[headTopK] < headMaxW * 0.26) headTopK--;
+
+        const yBot = modelBox.min.y + ((bestNeckK + 0.5) / SLICES) * mSize.y;
+        const yTop = modelBox.min.y + ((headTopK + 0.8) / SLICES) * mSize.y;
+        headHeight = Math.max(0.14, yTop - yBot);
+        headCenterY = yBot + headHeight * 0.48;
+        let cxSum = 0, cxN = 0;
+        for (let k = bestNeckK + 1; k <= headTopK; k++) {
+          if (slCnt[k] > 0 && rawW[k] >= headMaxW * 0.35) { cxSum += rawCx[k]; cxN++; }
+        }
+        if (cxN > 0) headCenterX = cxSum / cxN;
+        headWidth = Math.max(0.14, headMaxW);
+        detectedBy = 'profile';
+      } else {
+        const aspect = mSize.y / Math.max(mSize.x, mSize.z, 0.001);
+        if (aspect > 1.45) {
+          // Tall figurine without sharp neck constriction (bulky armor/cloak)
+          headHeight = mSize.y * 0.17;
+          headCenterY = modelBox.min.y + mSize.y * 0.86;
+          headWidth = mSize.x * 0.40;
+        } else {
+          // Standalone helmet / skull / mug / compact object -> front center!
+          headHeight = mSize.y * 0.46;
+          headCenterY = modelBox.min.y + mSize.y * 0.54;
+          headWidth = mSize.x * 0.52;
+        }
+      }
+    }
+
+    // Stage C: 5×5 Frontal (+Z) Raycast Probe onto the detected head surface!
+    const rc = new THREE.Raycaster();
+    const probeZStart = modelBox.max.z + 1.2;
+    const pivotMatW = slot.scalePivot.matrixWorld;
+    const dirW = new THREE.Vector3(0, 0, -1).transformDirection(pivotMatW).normalize();
+    const centerHits = [];
+    const edgeHits = [];
+    const normSum = new THREE.Vector3();
+    const normalMat3 = new THREE.Matrix3();
+    const invPivotRot = new THREE.Matrix3().setFromMatrix4(invPivot);
+    let primaryHit = null;
+
+    const spanX = Math.max(0.04, headWidth * 0.34);
+    const spanY = Math.max(0.04, headHeight * 0.34);
+
+    for (let gx = -2; gx <= 2; gx++) {
+      for (let gy = -2; gy <= 2; gy++) {
+        const px = headCenterX + (gx / 2) * spanX;
+        const py = headCenterY + (gy / 2) * spanY;
+        const origW = new THREE.Vector3(px, py, probeZStart).applyMatrix4(pivotMatW);
+        rc.set(origW, dirW);
+        const hits = rc.intersectObjects(meshes, false);
+        if (hits.length > 0) {
+          const h = hits[0];
+          const lp = h.point.clone().applyMatrix4(invPivot);
+          if (Math.abs(lp.y - headCenterY) <= headHeight * 0.72) {
+            const isCenter = Math.abs(gx) <= 1 && Math.abs(gy) <= 1;
+            if (isCenter) centerHits.push(lp);
+            else edgeHits.push(lp);
+            if (gx === 0 && gy === 0) primaryHit = h;
+            if (!primaryHit && isCenter) primaryHit = h;
+            if (h.face) {
+              normalMat3.getNormalMatrix(h.object.matrixWorld);
+              const wn = h.face.normal.clone().applyMatrix3(normalMat3).normalize();
+              if (wn.dot(dirW) > 0) wn.negate();
+              const ln = wn.applyMatrix3(invPivotRot).normalize();
+              if (isCenter) normSum.add(ln);
+            }
+          }
+        }
+      }
+    }
+
+    let surfaceZ = modelBox.max.z * 0.55;
+    let estCurvature = 0.78;
+    let estPitch = 0;
+
+    if (centerHits.length > 0) {
+      centerHits.sort((a, b) => b.z - a.z);
+      const topIdx = Math.min(centerHits.length - 1, Math.floor(centerHits.length * 0.25));
+      surfaceZ = centerHits[topIdx].z;
+      if (edgeHits.length > 0) {
+        const avgEdgeZ = edgeHits.reduce((acc, p) => acc + p.z, 0) / edgeHits.length;
+        const drop = Math.max(0, surfaceZ - avgEdgeZ);
+        estCurvature = Number(Math.max(0.20, Math.min(1.25, (drop / Math.max(0.04, spanX)) * 1.45)).toFixed(2));
+      }
+      if (normSum.lengthSq() > 0.001) {
+        normSum.normalize();
+        estPitch = Math.max(-22, Math.min(22, Math.round((-Math.asin(Math.max(-1, Math.min(1, normSum.y))) * 180) / Math.PI)));
+      }
+    }
+
+    if (primaryHit) sampleMeshMaterialAtHit(primaryHit, slot);
+
+    // Calibrate face shell scale smoothly to head dimensions (anatomical face is ~0.24W × 0.29H at scale 1.0)
+    const rawScale = Math.min((headWidth * 0.78) / 0.24, (headHeight * 0.80) / 0.29);
+    const faceScale = Number(Math.max(0.32, Math.min(2.40, rawScale || 0.88)).toFixed(2));
+
+    slot.headSocketGroup.visible = wasHeadVis;
+    return {
+      x: Number(headCenterX.toFixed(3)),
+      y: Number(headCenterY.toFixed(3)),
+      z: Number((surfaceZ + 0.005).toFixed(3)),
+      scale: faceScale,
+      scaleX: 1.0,
+      scaleY: 1.0,
+      yaw: 0,
+      pitch: estPitch,
+      roll: 0,
+      curvature: estCurvature,
+      detectedBy
     };
-    reader.readAsArrayBuffer(file);
+  }
+
+  function applyAutoDetectedFaceToSlot(slot, showFeedback = false) {
+    if (!slot || !slot.isCustomModel) return;
+    const anchor = detectCustomModelHead(slot);
+    if (!anchor) return;
+    slot.customFace.autoAnchor = { ...anchor };
+    slot.customFace.x = anchor.x;
+    slot.customFace.y = anchor.y;
+    slot.customFace.z = anchor.z;
+    slot.customFace.scale = anchor.scale;
+    slot.customFace.scaleX = anchor.scaleX;
+    slot.customFace.scaleY = anchor.scaleY;
+    slot.customFace.yaw = anchor.yaw;
+    slot.customFace.pitch = anchor.pitch;
+    slot.customFace.roll = anchor.roll;
+    slot.customFace.curvature = anchor.curvature;
+    slot.faceSession.updateFacePatchGeometry(slot.headBundle, slot.customFace.curvature);
+    if (slot.customFace.enabled) {
+      updateSceneLayout();
+      syncCustomGizmo();
+    }
+    if (slot.index === state.activeSlot) syncUIForActiveSlot();
+    if (showFeedback) {
+      showToast(state.lang === 'fr'
+        ? '🤖 Tête détectée ! Votre visage 3D est aligné — ajustez librement.'
+        : '🤖 Head detected! Your 3D face is aligned — fine-tune freely.');
+    }
+  }
+
+  function handleClickPlaceFaceOnCustomModel(slot, raycaster) {
+    if (!slot || !slot.isCustomModel || !slot.bodyGroup) return;
+    restoreCustomModelGeometryForSlot(slot);
+    const prevHeadVis = slot.headSocketGroup.visible;
+    slot.headSocketGroup.visible = false;
+    slot.scalePivot.updateMatrixWorld(true);
+
+    const meshes = [];
+    slot.bodyGroup.traverse((o) => { if (o.isMesh && o.visible) meshes.push(o); });
+    const hits = raycaster.intersectObjects(meshes, false);
+    if (!hits.length) {
+      slot.headSocketGroup.visible = prevHeadVis;
+      applyCustomFaceRecessForSlot(slot);
+      showToast(state.lang === 'fr' ? 'Cliquez directement sur le modèle 3D !' : 'Click directly onto the 3D model!');
+      return;
+    }
+
+    const h = hits[0];
+    const invPivot = new THREE.Matrix4().copy(slot.scalePivot.matrixWorld).invert();
+    const lp = h.point.clone().applyMatrix4(invPivot);
+
+    let yawDeg = 0;
+    let pitchDeg = 0;
+    if (h.face) {
+      const nMat = new THREE.Matrix3().getNormalMatrix(h.object.matrixWorld);
+      const wn = h.face.normal.clone().applyMatrix3(nMat).normalize();
+      if (wn.dot(raycaster.ray.direction) > 0) wn.negate();
+      const invRot = new THREE.Matrix3().setFromMatrix4(invPivot);
+      const ln = wn.applyMatrix3(invRot).normalize();
+      yawDeg = Math.max(-180, Math.min(180, Math.round((Math.atan2(ln.x, ln.z) * 180) / Math.PI)));
+      pitchDeg = Math.max(-55, Math.min(55, Math.round((-Math.asin(Math.max(-1, Math.min(1, ln.y))) * 180) / Math.PI)));
+    }
+
+    sampleMeshMaterialAtHit(h, slot);
+
+    slot.customFace.enabled = true;
+    slot.customFace.x = Number(Math.max(-0.80, Math.min(0.80, lp.x)).toFixed(3));
+    slot.customFace.y = Number(Math.max(0.05, Math.min(1.90, lp.y)).toFixed(3));
+    slot.customFace.z = Number(Math.max(-0.80, Math.min(0.80, lp.z + 0.005)).toFixed(3));
+    slot.customFace.yaw = yawDeg;
+    slot.customFace.pitch = pitchDeg;
+    slot.customFace.roll = 0;
+
+    setPickFaceMode(false);
+    updateSceneLayout();
+    syncUIForActiveSlot();
+    syncCustomGizmo();
+    pushUndoSnapshot();
+    showToast(state.lang === 'fr'
+      ? '🎯 Visage 3D placé ! Ajustez avec les curseurs ou le Gizmo 3D.'
+      : '🎯 3D Face placed! Fine-tune with sliders or 3D Gizmo.');
+  }
+
+  function prepareCustomModelScene(rawScene, extUpper) {
+    const seenGeos = new Set();
+    let meshCount = 0;
+    rawScene.traverse((o) => {
+      if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+      meshCount++;
+      if (seenGeos.has(o.geometry)) o.geometry = o.geometry.clone();
+      seenGeos.add(o.geometry);
+      if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
+      o.geometry.computeBoundingBox();
+
+      o.castShadow = true;
+      o.receiveShadow = true;
+      o.userData.originalName = o.name || `part_${meshCount}`;
+      o.userData.isCustomModelMesh = true;
+      o.userData._customOrigPos = new Float32Array(o.geometry.attributes.position.array);
+
+      const isSingleMat = !Array.isArray(o.material);
+      const mats = isSingleMat ? [o.material] : o.material;
+      const converted = mats.map((m) => {
+        if (!m) {
+          o.userData.isUntexturedCustom = true;
+          return new THREE.MeshStandardMaterial({ color: new THREE.Color('#cbd5e1'), roughness: 0.44, metalness: 0.14 });
+        }
+        if (m.map) {
+          m.map.encoding = THREE.sRGBEncoding;
+          m.map.anisotropy = 4;
+        }
+        const std = new THREE.MeshStandardMaterial({
+          map: m.map || null,
+          normalMap: m.normalMap || null,
+          roughnessMap: m.roughnessMap || null,
+          metalnessMap: m.metalnessMap || null,
+          color: m.color ? m.color.clone() : new THREE.Color('#ffffff'),
+          roughness: typeof m.roughness === 'number' ? m.roughness : (m.map ? 0.52 : 0.44),
+          metalness: typeof m.metalness === 'number' ? m.metalness : (m.map ? 0.08 : 0.14),
+          vertexColors: !!m.vertexColors,
+          side: m.side !== undefined ? m.side : THREE.FrontSide,
+          envMapIntensity: 0.90
+        });
+        std.userData.originalMap = std.map || null;
+        std.userData.originalColor = '#' + std.color.getHexString();
+        std.userData.originalRoughness = std.roughness;
+        std.userData.originalMetalness = std.metalness;
+        return std;
+      });
+      o.material = isSingleMat ? converted[0] : converted;
+      const firstM = converted[0];
+      if (firstM) {
+        if (firstM.map) o.userData.originalMap = firstM.map;
+        o.userData.originalColor = firstM.userData.originalColor;
+        o.userData.originalRoughness = firstM.userData.originalRoughness;
+        o.userData.originalMetalness = firstM.userData.originalMetalness;
+      }
+      if (extUpper === 'STL' || (extUpper === 'OBJ' && !o.userData.originalMap)) {
+        o.userData.isUntexturedCustom = true;
+      }
+    });
+    return meshCount;
+  }
+
+  async function loadCustom3DModelFile(file) {
+    if (!file) return;
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    if (!['glb', 'gltf', 'stl', 'obj'].includes(ext)) {
+      showToast(state.lang === 'fr'
+        ? 'Format non supporté. Utilisez .GLB, .GLTF, .STL ou .OBJ !'
+        : 'Unsupported format. Please use .GLB, .GLTF, .STL or .OBJ!');
+      return;
+    }
+
+    // Automatically exit Medallion Mode so the user immediately sees their imported 3D model!
+    if (state.medallionMode) {
+      state.medallionMode = false;
+      state.heightMm = state.savedBodyHeightMm || 150;
+      const chkMed = document.getElementById('chk-medallion');
+      if (chkMed) chkMed.checked = false;
+      syncHeightSliderUI();
+    }
+
+    const slot = getActiveSlot();
+    const cleanName = file.name.replace(/\.(glb|gltf|stl|obj)$/i, '').slice(0, 22) || 'Custom 3D';
+    const extUpper = ext.toUpperCase();
+
+    try {
+      let parsedRoot = null;
+      if (ext === 'glb' || ext === 'gltf') {
+        const buf = await file.arrayBuffer();
+        const gltf = await new Promise((resolve, reject) => gltfLoader.parse(buf, '', resolve, reject));
+        parsedRoot = gltf.scene;
+      } else if (ext === 'stl') {
+        if (typeof THREE.STLLoader !== 'function') throw new Error('STLLoader not loaded');
+        const buf = await file.arrayBuffer();
+        const geo = new THREE.STLLoader().parse(buf);
+        geo.computeVertexNormals();
+        const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.42, metalness: 0.14 }));
+        mesh.name = cleanName;
+        const grp = new THREE.Group();
+        grp.add(mesh);
+        parsedRoot = grp;
+      } else if (ext === 'obj') {
+        if (typeof THREE.OBJLoader !== 'function') throw new Error('OBJLoader not loaded');
+        const txt = await file.text();
+        parsedRoot = new THREE.OBJLoader().parse(txt);
+      }
+
+      if (!parsedRoot) throw new Error('Empty 3D scene');
+      const meshCount = prepareCustomModelScene(parsedRoot, extUpper);
+      if (meshCount === 0) throw new Error('No 3D geometry found in file');
+
+      // Detect classic Z-Up standing .STL files and stand them upright automatically!
+      const rawBox = new THREE.Box3().setFromObject(parsedRoot);
+      const rawSize = new THREE.Vector3();
+      rawBox.getSize(rawSize);
+      const autoStandUp = ext === 'stl' && rawSize.z > rawSize.y * 1.22;
+
+      clearGroup(slot.bodyGroup);
+      slot.bodyGroup.add(parsedRoot);
+      slot.customModelRaw = parsedRoot;
+      slot.isCustomModel = true;
+      slot.initialized = true;
+      slot.modelId = 'custom_glb';
+      slot.customModelName = cleanName;
+      slot.customModelExt = extUpper;
+      slot.customModelOrient = { yawDeg: 0, standUp: autoStandUp };
+      slot.spec = {
+        id: 'custom_glb',
+        name: { en: cleanName, fr: cleanName },
+        headPos: [0, 1.42, 0.14],
+        headScale: 1.0,
+        headRotX: 0,
+        plaquePos: [0, 0.082, 0.38],
+        plaqueSize: [0.34, 0.082],
+        defaultColors: { ...slot.colors }
+      };
+
+      // Varianta A: Model loads 100% CLEAN & NORMAL with Face OFF! Auto-detect runs silently so 1-click ON is instant!
+      slot.customFace.enabled = false;
+      slot.customFace.style = 'photo';
+      slot.customFace.visorFrame = false;
+      slot.customFace.recess = 0.65;
+      slot.hairStyle = 'none';
+      slot.beardStyle = 'none';
+      slot.accessories.clear();
+      setPickFaceMode(false);
+      setCustomGizmoMode('off');
+
+      applyCustomModelOrientationAndNormalize(slot);
+      await rebuildHairAndAccessoriesForSlot(slot);
+      rebuildChestBadgeForSlot(slot);
+      updateSceneLayout();
+
+      // Silently pre-detect head anchor so toggling ON snaps immediately to the right spot!
+      const detected = detectCustomModelHead(slot);
+      if (detected) {
+        slot.customFace.autoAnchor = { ...detected };
+        Object.assign(slot.customFace, {
+          x: detected.x, y: detected.y, z: detected.z,
+          scale: detected.scale, scaleX: 1.0, scaleY: 1.0,
+          yaw: detected.yaw, pitch: detected.pitch, roll: 0,
+          curvature: detected.curvature
+        });
+        slot.faceSession.updateFacePatchGeometry(slot.headBundle, slot.customFace.curvature);
+      }
+
+      // Open the Face tab automatically so the user immediately sees the Custom Model + "Apply My 3D Face" toggle!
+      const faceTabBtn = document.querySelector('.tab-btn[data-tab="face"]');
+      if (faceTabBtn) faceTabBtn.click();
+
+      updateSquadBarsUI();
+      syncUIForActiveSlot();
+      frameCameraForCurrentMode();
+      pushUndoSnapshot();
+
+      showToast(state.lang === 'fr'
+        ? `📦 Modèle « ${cleanName} » chargé ! Activez « Appliquer mon Visage 3D » à droite pour mettre votre visage.`
+        : `📦 Model "${cleanName}" loaded! Toggle "Apply My 3D Face" on the right to place your face.`);
+    } catch (err) {
+      console.error('[AvatarStudio] Custom model import error:', err);
+      showToast((state.lang === 'fr' ? 'Erreur import modèle 3D : ' : '3D model import error: ') + (err.message || 'Invalid file'));
+    }
   }
 
   // ==========================================================================
@@ -991,19 +1757,25 @@
         if (!show) return;
 
         // Hide neck plug & ears cleanly inside coin so ONLY crisp sculpted face + hair emerge!
+        s.headSocketGroup.visible = true;
         if (s.headBundle) {
+          if (s.headBundle.headMesh) s.headBundle.headMesh.visible = true;
+          if (s.headBundle.facePatchGroup) s.headBundle.facePatchGroup.visible = false;
           if (s.headBundle.plug) s.headBundle.plug.visible = false;
           s.headBundle.group.traverse((o) => { if ((o.name || '').includes('ear')) o.visible = false; });
         }
+        if (s.isCustomModel) restoreCustomModelGeometryForSlot(s);
         const anchor = medRes.headAnchors[i] || medRes.headAnchors[0];
         const ms = s.headScaleMult * (state.medallionScale || 1.0);
         const relZ = (state.medallionRelief || 0.36) * ms;
+        s.headSocketGroup.rotation.order = 'XYZ';
         s.headSocketGroup.position.set(anchor.x, anchor.y + (state.medallionY || 0), medRes.frontZ - 0.004);
         s.headSocketGroup.scale.set(anchor.scale * ms, anchor.scale * ms, relZ);
         s.headSocketGroup.rotation.set(s.headTilt * 0.01745, 0, 0);
         applyMedallionHeadClamp(s, medRes);
       });
 
+      syncCustomGizmo();
       updateSelectionRing();
       applyColorsAndViewMode();
       updateHudStats();
@@ -1012,18 +1784,22 @@
     }
 
     lastMedallionMetrics = null;
-    // Restore normal ears & neck plugs outside Medallion Mode
+    // Restore normal ears, neck plugs & headMesh outside Medallion Mode (custom models override cleanly below)
     for (const s of slots) {
       if (s.headBundle) {
-        if (s.headBundle.plug) s.headBundle.plug.visible = true;
-        s.headBundle.group.traverse((o) => { if ((o.name || '').includes('ear')) o.visible = true; });
+        if (s.headBundle.headMesh) s.headBundle.headMesh.visible = !s.isCustomModel;
+        if (s.headBundle.facePatchGroup) s.headBundle.facePatchGroup.visible = !!(s.isCustomModel && s.customFace.enabled && !compareOrigActive);
+        if (s.headBundle.visorFrameMesh) s.headBundle.visorFrameMesh.visible = !!(s.isCustomModel && s.customFace.enabled && !compareOrigActive && s.customFace.visorFrame);
+        if (s.headBundle.plug) s.headBundle.plug.visible = !s.isCustomModel;
+        s.headBundle.group.traverse((o) => { if ((o.name || '').includes('ear')) o.visible = !s.isCustomModel; });
       }
     }
 
     // 2. SOLO (1) / COUPLE (2) / FAMILY (3) DIORAMA CAST LAYOUT
     const hasSidekick = !!(state.sidekickProp && state.sidekickProp !== 'none');
     const extraWidthFactor = hasSidekick ? (state.sidekickSide === 'both' ? 0.62 : 0.36) : 0;
-    const useSharedThematicPedestal = state.squadCount >= 2 || state.pedestalTheme !== 'classic' || state.cakeTopper || hasSidekick;
+    const isSoloCustom = state.squadCount === 1 && !!(s0 && s0.isCustomModel);
+    const useSharedThematicPedestal = state.squadCount >= 2 || state.pedestalTheme !== 'classic' || state.cakeTopper || hasSidekick || (isSoloCustom && state.customModelPedestal);
     const sp = state.squadSpacing;
     const xPositions = state.squadCount === 1 ? [0]
       : state.squadCount === 2 ? [-sp, sp]
@@ -1040,12 +1816,14 @@
       s.badgeGroup.visible = active;
       if (!active) continue;
 
-      // Hide per-model built-in pedestal when using a Thematic Diorama Pedestal, Cake Topper, Sidekick, or Couple/Family shared base!
-      s.bodyGroup.traverse((obj) => {
-        if (!obj.isMesh) return;
-        const n = (obj.name || '').toLowerCase();
-        if (n.includes('base') || n.includes('plaque')) obj.visible = !useSharedThematicPedestal;
-      });
+      // Hide per-model built-in pedestal ONLY on built-in library models (NEVER hide custom imported model meshes!)
+      if (!s.isCustomModel) {
+        s.bodyGroup.traverse((obj) => {
+          if (!obj.isMesh) return;
+          const n = (obj.name || '').toLowerCase();
+          if (n.includes('base') || n.includes('plaque')) obj.visible = !useSharedThematicPedestal;
+        });
+      }
 
       s.slotRoot.position.set(xPositions[i], 0, i === 1 && state.squadCount === 3 ? -0.04 : 0);
       s.slotRoot.rotation.set(0, defaultYaws[i] + (s.poseYawDeg * Math.PI) / 180, 0);
@@ -1056,7 +1834,7 @@
       s.scalePivot.scale.setScalar(hSc);
       s.scalePivot.position.set(0, floorY * (1 - hSc), 0);
 
-      // Auto-seat bust / own-plinth models cleanly onto the shared pedestal top!
+      // Auto-seat bust / own-plinth / custom models cleanly onto the shared pedestal top!
       if (useSharedThematicPedestal) {
         s.scalePivot.updateMatrixWorld(true);
         const bodyBox = new THREE.Box3();
@@ -1064,12 +1842,26 @@
         if (!bodyBox.isEmpty() && bodyBox.min.y > 0.165) {
           s.scalePivot.position.y -= (bodyBox.min.y - 0.134);
         } else if (!bodyBox.isEmpty() && bodyBox.min.y < 0.04) {
-          // Own-plinth models (Bust / Titan) lift cleanly onto top of thematic pedestal!
+          // Own-plinth & custom models lift cleanly onto top of thematic pedestal!
           s.scalePivot.position.y += (0.132 - bodyBox.min.y);
         }
       }
 
+      if (s.isCustomModel) {
+        const showFace = s.customFace.enabled && !compareOrigActive;
+        s.headSocketGroup.visible = showFace;
+        if (s.headBundle) {
+          if (s.headBundle.headMesh) s.headBundle.headMesh.visible = false;
+          if (s.headBundle.facePatchGroup) s.headBundle.facePatchGroup.visible = showFace;
+          if (s.headBundle.visorFrameMesh) s.headBundle.visorFrameMesh.visible = showFace && !!s.customFace.visorFrame;
+          if (s.headBundle.plug) s.headBundle.plug.visible = false;
+        }
+      } else {
+        s.headSocketGroup.visible = true;
+      }
+
       updateHeadTransformForSlot(s);
+      if (s.isCustomModel) applyCustomFaceRecessForSlot(s);
     }
 
     // 3. CAKE TOPPER OR 9 THEMATIC/FUNCTIONAL PEDESTALS + CENTERED FRONT/BACK 3D TEXT
@@ -1106,7 +1898,7 @@
           sceneExtrasGroup.add(backTxt);
         }
       }
-    } else if (s0.spec) {
+    } else if (s0.spec && !s0.isCustomModel) {
       const [px, py, pz] = s0.spec.plaquePos || [0, 0.080, 0.38];
       const [pw, ph] = s0.spec.plaqueSize || [0.34, 0.078];
       if (hasFrontLabel) {
@@ -1179,6 +1971,7 @@
       if ((slots[i].chestBadge || '').trim()) rebuildChestBadgeForSlot(slots[i]);
     }
 
+    syncCustomGizmo();
     updateSelectionRing();
     applyColorsAndViewMode();
     updateHudStats();
@@ -1191,12 +1984,31 @@
       const anchor = lastMedallionMetrics.headAnchors[slot.index] || lastMedallionMetrics.headAnchors[0];
       const ms = slot.headScaleMult * (state.medallionScale || 1.0);
       const relZ = (state.medallionRelief || 0.36) * ms;
+      slot.headSocketGroup.rotation.order = 'XYZ';
       slot.headSocketGroup.position.set(anchor.x, anchor.y + (state.medallionY || 0), lastMedallionMetrics.frontZ - 0.004);
       slot.headSocketGroup.scale.set(anchor.scale * ms, anchor.scale * ms, relZ);
       slot.headSocketGroup.rotation.set(slot.headTilt * 0.01745, 0, 0);
       applyMedallionHeadClamp(slot, lastMedallionMetrics);
       return;
     }
+    if (slot.isCustomModel) {
+      const cf = slot.customFace;
+      isSyncingFromGizmo = true;
+      try {
+        slot.headSocketGroup.rotation.order = 'YXZ';
+        slot.headSocketGroup.position.set(cf.x, cf.y, cf.z);
+        slot.headSocketGroup.scale.set(cf.scale * cf.scaleX, cf.scale * cf.scaleY, cf.scale);
+        slot.headSocketGroup.rotation.set(
+          ((cf.pitch || 0) * Math.PI) / 180,
+          ((cf.yaw || 0) * Math.PI) / 180,
+          ((cf.roll || 0) * Math.PI) / 180
+        );
+      } finally {
+        isSyncingFromGizmo = false;
+      }
+      return;
+    }
+    slot.headSocketGroup.rotation.order = 'XYZ';
     const [hx, hy, hz] = slot.spec.headPos;
     const finalScale = (slot.spec.headScale || 1.0) * slot.headScaleMult;
     slot.headSocketGroup.position.set(hx, hy, hz);
@@ -1297,11 +2109,12 @@
 
       if (slot.headBundle) {
         const isStatueHead = slot.modelId === 'imperial_bust';
+        const isMatchModelMat = slot.isCustomModel && !state.medallionMode && slot.customFace.style === 'match';
         let headMap = null;
-        if (!isSculpt && !isMonoFinish && !isStatueHead) {
+        if (!isSculpt && !isMonoFinish && !isStatueHead && !isMatchModelMat) {
           headMap = isAmsPreview ? (slot.headBundle.amsTexture || slot.headBundle.faceTexture) : slot.headBundle.faceTexture;
         }
-        const effSkin = isSculpt ? sculptColor : (isMonoFinish ? finishSpec.hex : slot.colors.skin);
+        const effSkin = isSculpt ? sculptColor : (isMonoFinish ? finishSpec.hex : (isMatchModelMat ? slot.customModelSampleColor : slot.colors.skin));
         slot.headBundle.headMat.map = headMap;
         if (headMap) {
           // Fix #3: Manually editing Skin/Face (#col-skin) visibly tints the 3D photo face LIVE & matches .3MF 1:1!
@@ -1313,10 +2126,17 @@
         } else {
           slot.headBundle.headMat.color.set(effSkin);
         }
-        slot.headBundle.headMat.roughness = isSculpt ? 0.45 : (isMonoFinish ? finishSpec.roughness : 0.54);
-        slot.headBundle.headMat.metalness = isSculpt ? 0.06 : (isMonoFinish ? finishSpec.metalness : 0.02);
+        slot.headBundle.headMat.roughness = isSculpt ? 0.45 : (isMonoFinish ? finishSpec.roughness : (isMatchModelMat ? slot.customModelSampleRough : 0.54));
+        slot.headBundle.headMat.metalness = isSculpt ? 0.06 : (isMonoFinish ? finishSpec.metalness : (isMatchModelMat ? slot.customModelSampleMetal : 0.02));
         slot.headBundle.headMat.wireframe = isWire;
         slot.headBundle.headMat.needsUpdate = true;
+
+        if (slot.headBundle.visorMat) {
+          slot.headBundle.visorMat.color.set(isSculpt ? sculptColor : (isMonoFinish ? finishSpec.hex : slot.colors.accent));
+          slot.headBundle.visorMat.roughness = isMonoFinish ? finishSpec.roughness : 0.26;
+          slot.headBundle.visorMat.metalness = isMonoFinish ? finishSpec.metalness : 0.72;
+          slot.headBundle.visorMat.wireframe = isWire;
+        }
 
         slot.headBundle.earMat.color.set(effSkin);
         slot.headBundle.earMat.roughness = slot.headBundle.headMat.roughness;
@@ -1326,7 +2146,7 @@
         slot.headBundle.group.traverse((obj) => {
           if (!obj.isMesh) return;
           obj.castShadow = true; obj.receiveShadow = true;
-          obj.userData.finishOverrideHex = isMonoFinish ? finishSpec.hex : null;
+          obj.userData.finishOverrideHex = isMonoFinish ? finishSpec.hex : (isMatchModelMat && (obj.name || '').toLowerCase().includes('head') ? slot.customModelSampleColor : null);
           const n = (obj.name || '').toLowerCase();
           if (n.includes('beard')) {
             obj.userData.amsColor = effBeardHex;
@@ -1353,6 +2173,60 @@
 
       slot.bodyGroup.traverse((obj) => {
         if (!obj.isMesh) return;
+
+        // CUSTOM IMPORTED 3D MODELS (.GLB / .STL / .OBJ): Preserve ALL original materials, textures & multi-material colors!
+        if (obj.userData.isCustomModelMesh) {
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          const primaryOrigHex = obj.userData.isUntexturedCustom
+            ? (slot.colors.costume && slot.colors.costume !== '#ffffff' ? slot.colors.costume : (obj.userData.originalColor || '#cbd5e1'))
+            : (obj.userData.originalMap ? '#ffffff' : (obj.userData.originalColor || '#cccccc'));
+          const effCustomHex = isMonoFinish ? finishSpec.hex : primaryOrigHex;
+          obj.userData.finishOverrideHex = isMonoFinish ? finishSpec.hex : null;
+          obj.userData.amsColor = effCustomHex;
+
+          mats.forEach((mat) => {
+            if (!mat) return;
+            const mOrigMap = mat.userData.originalMap || null;
+            const mOrigHex = obj.userData.isUntexturedCustom
+              ? (slot.colors.costume && slot.colors.costume !== '#ffffff' ? slot.colors.costume : (mat.userData.originalColor || '#cbd5e1'))
+              : (mat.userData.originalColor || '#ffffff');
+            let bakedTintInMap = false;
+            if (mOrigMap) {
+              if (isSculpt || isMonoFinish) {
+                mat.map = null;
+              } else if (isAmsPreview && !Array.isArray(obj.material)) {
+                const tintKey = '#FFFFFF';
+                if (!obj.userData.amsQuantized || obj.userData.amsQuantizedTint !== tintKey) {
+                  if (obj.userData.amsQuantized && obj.userData.amsQuantized.texture) obj.userData.amsQuantized.texture.dispose();
+                  obj.userData.amsQuantized = window.AvatarExporters.buildQuantizedAmsTexture(mOrigMap, obj.geometry, tintKey);
+                  obj.userData.amsQuantizedTint = tintKey;
+                }
+                if (obj.userData.amsQuantized && obj.userData.amsQuantized.texture) {
+                  mat.map = obj.userData.amsQuantized.texture;
+                  bakedTintInMap = true;
+                } else {
+                  mat.map = mOrigMap;
+                }
+                if (slot.index === state.activeSlot && obj.userData.amsQuantized && obj.userData.amsQuantized.hexColors) {
+                  obj.userData.amsQuantized.hexColors.forEach((hc) => { if (!activeAmsHexes.includes(hc)) activeAmsHexes.push(hc); });
+                }
+              } else {
+                mat.map = mOrigMap;
+              }
+            }
+            mat.color.set(isSculpt ? sculptColor : (isMonoFinish ? finishSpec.hex : (bakedTintInMap ? '#ffffff' : mOrigHex)));
+            mat.roughness = isMonoFinish ? finishSpec.roughness : (typeof mat.userData.originalRoughness === 'number' ? mat.userData.originalRoughness : 0.48);
+            mat.metalness = isMonoFinish ? finishSpec.metalness : (typeof mat.userData.originalMetalness === 'number' ? mat.userData.originalMetalness : 0.10);
+            mat.wireframe = isWire;
+            mat.needsUpdate = true;
+          });
+          if (isAmsPreview && !obj.userData.originalMap && slot.index === state.activeSlot) {
+            const hc = (effCustomHex || '#CCCCCC').toUpperCase();
+            if (!activeAmsHexes.includes(hc)) activeAmsHexes.push(hc);
+          }
+          return;
+        }
+
         const n = (obj.name || '').toLowerCase();
         const isBaseOrPlaque = n.includes('base') || n.includes('plaque');
         let hex = slot.colors.costume;
@@ -1515,14 +2389,15 @@
     restoreMedallionHeadVerticesForSlot(slot);
     const res = await slot.faceSession.processPhoto(imgElement, slot.headBundle, {
       reliefDepth: slot.reliefDepth, noseScale: slot.noseScale, featherEdge: slot.featherEdge,
-      faceBrightness: slot.faceBrightness, expression: slot.expression, previewCanvas
+      faceBrightness: slot.faceBrightness, expression: slot.expression,
+      faceCurvature: slot.customFace.curvature, previewCanvas
     });
 
     if (res.oval) slot.ovalRotDeg = Math.round((res.oval.rot * 180) / Math.PI);
     slot.basePhotoSkinHex = res.colors.skin;
     slot.skinTintActive = false;
     if (slot.modelId !== 'imperial_bust') slot.colors.skin = res.colors.skin;
-    if (autoHairHint && slot.spec) {
+    if (autoHairHint && slot.spec && !slot.isCustomModel) {
       slot.hairStyle = autoHairHint;
       await rebuildHairAndAccessoriesForSlot(slot);
     }
@@ -1546,6 +2421,7 @@
       const res = slot.faceSession.applySculptAndTexture(slot.headBundle, {
         reliefDepth: slot.reliefDepth, noseScale: slot.noseScale, featherEdge: slot.featherEdge,
         faceBrightness: slot.faceBrightness, expression: slot.expression,
+        faceCurvature: slot.customFace.curvature,
         previewCanvas: document.getElementById('face-preview-canvas')
       });
       if (state.medallionMode && lastMedallionMetrics) applyMedallionHeadClamp(slot, lastMedallionMetrics);
@@ -1693,6 +2569,71 @@
     }
   }
 
+  function syncCustomFaceSlidersUI() {
+    const slot = getActiveSlot();
+    if (!slot) return;
+    const cf = slot.customFace;
+    const setSl = (id, valId, v, txt) => {
+      const el = document.getElementById(id);
+      const vEl = document.getElementById(valId);
+      if (el) el.value = v;
+      if (vEl) vEl.textContent = txt;
+    };
+    setSl('sl-cf-x', 'val-cf-x', cf.x, `${cf.x >= 0 ? '+' : ''}${Math.round(cf.x * 100)}`);
+    setSl('sl-cf-y', 'val-cf-y', cf.y, `${Math.round(cf.y * 100)}`);
+    setSl('sl-cf-z', 'val-cf-z', cf.z, `${cf.z >= 0 ? '+' : ''}${Math.round(cf.z * 100)}`);
+    setSl('sl-cf-scale', 'val-cf-scale', cf.scale, `${Math.round(cf.scale * 100)}%`);
+    setSl('sl-cf-sx', 'val-cf-sx', cf.scaleX, `${Math.round(cf.scaleX * 100)}%`);
+    setSl('sl-cf-sy', 'val-cf-sy', cf.scaleY, `${Math.round(cf.scaleY * 100)}%`);
+    setSl('sl-cf-yaw', 'val-cf-yaw', cf.yaw, `${cf.yaw}°`);
+    setSl('sl-cf-pitch', 'val-cf-pitch', cf.pitch, `${cf.pitch}°`);
+    setSl('sl-cf-roll', 'val-cf-roll', cf.roll, `${cf.roll}°`);
+    setSl('sl-cf-curv', 'val-cf-curv', cf.curvature, `${Math.round(cf.curvature * 100)}%`);
+    setSl('sl-cf-recess', 'val-cf-recess', cf.recess, `${Math.round(cf.recess * 100)}%`);
+  }
+
+  function syncCustomModelPanelUI() {
+    const slot = getActiveSlot();
+    const panel = document.getElementById('custom-model-panel');
+    const faceCtrls = document.getElementById('custom-face-controls');
+    const stdScale = document.getElementById('std-head-scale-group');
+    const stdTilt = document.getElementById('std-head-tilt-group');
+    if (!panel || !slot) return;
+
+    const showCustom = !!(slot.isCustomModel && !state.medallionMode);
+    panel.style.display = showCustom ? 'flex' : 'none';
+    if (stdScale) stdScale.style.display = showCustom ? 'none' : 'flex';
+    if (stdTilt) stdTilt.style.display = showCustom ? 'none' : 'flex';
+    if (!showCustom) {
+      setPickFaceMode(false);
+      syncCustomGizmo();
+      return;
+    }
+
+    const titleEl = document.getElementById('custom-model-title');
+    const extEl = document.getElementById('custom-model-ext');
+    const dict = window.AVATAR_I18N[state.lang] || window.AVATAR_I18N.en;
+    if (titleEl) titleEl.textContent = slot.customModelName || dict.lblCustomModelTitle;
+    if (extEl) extEl.textContent = slot.customModelExt || '3D';
+
+    const chkPed = document.getElementById('chk-custom-pedestal');
+    if (chkPed) chkPed.checked = !!state.customModelPedestal;
+
+    const chkFace = document.getElementById('chk-custom-face');
+    if (chkFace) chkFace.checked = !!slot.customFace.enabled;
+    if (faceCtrls) faceCtrls.style.display = slot.customFace.enabled ? 'flex' : 'none';
+
+    const chkVisor = document.getElementById('chk-cf-visor');
+    if (chkVisor) chkVisor.checked = !!slot.customFace.visorFrame;
+
+    document.querySelectorAll('[data-cf-style]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.cfStyle === (slot.customFace.style || 'photo'));
+    });
+
+    syncCustomFaceSlidersUI();
+    syncCustomGizmo();
+  }
+
   // ==========================================================================
   // SYNC UI FOR ACTIVE AVATAR SLOT
   // ==========================================================================
@@ -1700,6 +2641,7 @@
     const slot = getActiveSlot();
     if (!slot) return;
     updateSquadBarsUI();
+    syncCustomModelPanelUI();
 
     const previewCanvas = document.getElementById('face-preview-canvas');
     const hasPhoto = slot.faceSession.hasPhoto();
@@ -2009,12 +2951,22 @@
       'medallionRingSize', 'medallionShowPlaque', 'medallionDeskStand',
       'medallionMagnet', 'medallionBackText', 'blisterCard', 'studioTheme',
       'museumFinish', 'heightMm', 'savedBodyHeightMm', 'plaqueText', 'plaqueIcon',
-      'backPlaqueText', 'blisterSub', 'voiceBars'
+      'backPlaqueText', 'blisterSub', 'voiceBars', 'customModelPedestal'
     ];
     const gObj = {};
     for (const k of gKeys) gObj[k] = state[k] && Array.isArray(state[k]) ? [...state[k]] : state[k];
     const sArr = slots.map((s) => ({
       modelId: s.modelId, initialized: s.initialized,
+      isCustomModel: !!s.isCustomModel,
+      customModelOrient: { ...s.customModelOrient },
+      customFace: {
+        enabled: !!s.customFace.enabled,
+        x: s.customFace.x, y: s.customFace.y, z: s.customFace.z,
+        scale: s.customFace.scale, scaleX: s.customFace.scaleX, scaleY: s.customFace.scaleY,
+        yaw: s.customFace.yaw, pitch: s.customFace.pitch, roll: s.customFace.roll,
+        curvature: s.customFace.curvature, recess: s.customFace.recess,
+        style: s.customFace.style, visorFrame: !!s.customFace.visorFrame
+      },
       heightScale: s.heightScale, poseYawDeg: s.poseYawDeg,
       reliefDepth: s.reliefDepth, noseScale: s.noseScale, expression: s.expression,
       headScaleMult: s.headScaleMult, headTilt: s.headTilt, featherEdge: s.featherEdge,
@@ -2064,6 +3016,16 @@
         const d = snap.slots[i];
         const needModel = d.initialized && d.modelId && d.modelId !== 'custom_glb' && (s.modelId !== d.modelId || !s.initialized);
         if (needModel) await loadModelIntoSlot(s, d.modelId);
+        if (s.isCustomModel && d.customModelOrient) {
+          const orientChanged = s.customModelOrient.yawDeg !== d.customModelOrient.yawDeg ||
+            s.customModelOrient.standUp !== d.customModelOrient.standUp;
+          s.customModelOrient = { ...d.customModelOrient };
+          if (orientChanged) applyCustomModelOrientationAndNormalize(s);
+        }
+        if (s.isCustomModel && d.customFace) {
+          Object.assign(s.customFace, d.customFace);
+          s.faceSession.updateFacePatchGeometry(s.headBundle, s.customFace.curvature);
+        }
         s.heightScale = d.heightScale ?? 1.0;
         s.poseYawDeg = d.poseYawDeg ?? 0;
         s.reliefDepth = d.reliefDepth ?? 1.0;
@@ -2218,6 +3180,7 @@
     });
     document.querySelectorAll('.lang-btn').forEach((b) => b.classList.toggle('active', b.dataset.lang === state.lang));
     updateSquadBarsUI();
+    syncCustomModelPanelUI();
     renderOccasionPresets();
     renderSidekickChips();
     renderMedallionShapeChips();
@@ -2661,7 +3624,8 @@
       if (!slot.faceSession.hasPhoto()) return;
       const res = slot.faceSession.autoFitOval(previewCanvas, slot.headBundle, {
         reliefDepth: slot.reliefDepth, noseScale: slot.noseScale, featherEdge: slot.featherEdge,
-        faceBrightness: slot.faceBrightness, expression: slot.expression
+        faceBrightness: slot.faceBrightness, expression: slot.expression,
+        faceCurvature: slot.customFace.curvature
       });
       if (res && res.oval) {
         const deg = Math.round((res.oval.rot * 180) / Math.PI);
@@ -2682,7 +3646,203 @@
 
     const glbInput = document.getElementById('glb-input');
     document.getElementById('btn-import-glb').onclick = () => glbInput.click();
-    glbInput.onchange = (e) => { if (e.target.files[0]) loadCustomGLBFile(e.target.files[0]); glbInput.value = ''; };
+    glbInput.onchange = (e) => { if (e.target.files[0]) loadCustom3DModelFile(e.target.files[0]); glbInput.value = ''; };
+
+    // DRAG & DROP 3D MODELS (.GLB / .GLTF / .STL / .OBJ) DIRECTLY ONTO 3D VIEWPORT!
+    const vpStage = document.getElementById('viewport-stage');
+    const vpDropOverlay = document.getElementById('viewport-drop-overlay');
+    if (vpStage && vpDropOverlay) {
+      let dragDepth = 0;
+      vpStage.addEventListener('dragenter', (e) => {
+        if (!e.dataTransfer || !e.dataTransfer.types || !Array.from(e.dataTransfer.types).includes('Files')) return;
+        e.preventDefault();
+        dragDepth++;
+        vpDropOverlay.classList.add('visible');
+      });
+      vpStage.addEventListener('dragover', (e) => {
+        if (!e.dataTransfer || !e.dataTransfer.types || !Array.from(e.dataTransfer.types).includes('Files')) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+      });
+      vpStage.addEventListener('dragleave', () => {
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) vpDropOverlay.classList.remove('visible');
+      });
+      vpStage.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dragDepth = 0;
+        vpDropOverlay.classList.remove('visible');
+        const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (!f) return;
+        if (f.type && f.type.startsWith('image/')) {
+          const img = new Image();
+          img.onload = () => handlePortraitImageForSlot(getActiveSlot(), img);
+          img.src = URL.createObjectURL(f);
+        } else {
+          loadCustom3DModelFile(f);
+        }
+      });
+    }
+
+    // CUSTOM IMPORTED 3D MODEL ORIENTATION, FACE-REPLACE SWITCH, AUTO-DETECT, CLICK-TO-PLACE & GIZMO
+    const rotateCustomModel = (deltaYawDeg, toggleStandUp = false) => {
+      const slot = getActiveSlot();
+      if (!slot || !slot.isCustomModel) return;
+      if (toggleStandUp) slot.customModelOrient.standUp = !slot.customModelOrient.standUp;
+      else slot.customModelOrient.yawDeg = ((slot.customModelOrient.yawDeg || 0) + deltaYawDeg + 360) % 360;
+      applyCustomModelOrientationAndNormalize(slot);
+      updateSceneLayout();
+      applyAutoDetectedFaceToSlot(slot, false);
+      updateSceneLayout();
+      syncUIForActiveSlot();
+      pushUndoSnapshot();
+    };
+    const btnRotL = document.getElementById('btn-mod-rot-l');
+    const btnRotR = document.getElementById('btn-mod-rot-r');
+    const btnRot180 = document.getElementById('btn-mod-rot-180');
+    const btnStand = document.getElementById('btn-mod-stand');
+    if (btnRotL) btnRotL.onclick = () => rotateCustomModel(-90);
+    if (btnRotR) btnRotR.onclick = () => rotateCustomModel(90);
+    if (btnRot180) btnRot180.onclick = () => rotateCustomModel(180);
+    if (btnStand) btnStand.onclick = () => rotateCustomModel(0, true);
+
+    const chkCustPed = document.getElementById('chk-custom-pedestal');
+    if (chkCustPed) {
+      chkCustPed.onchange = (e) => {
+        state.customModelPedestal = e.target.checked;
+        updateSceneLayout();
+        scheduleUndoPush();
+      };
+    }
+
+    const chkCustFace = document.getElementById('chk-custom-face');
+    if (chkCustFace) {
+      chkCustFace.onchange = (e) => {
+        const slot = getActiveSlot();
+        if (!slot || !slot.isCustomModel) return;
+        slot.customFace.enabled = e.target.checked;
+        if (slot.customFace.enabled) {
+          if (!slot.customFace.autoAnchor) {
+            applyAutoDetectedFaceToSlot(slot, false);
+          } else {
+            slot.faceSession.updateFacePatchGeometry(slot.headBundle, slot.customFace.curvature);
+          }
+          showToast(state.lang === 'fr'
+            ? '🎭 Visage 3D appliqué sur le modèle ! Ajustez avec les curseurs, le clic ou le Gizmo 3D.'
+            : '🎭 3D Face applied to model! Fine-tune with sliders, click-to-place, or 3D Gizmo.');
+        } else {
+          setPickFaceMode(false);
+          setCustomGizmoMode('off');
+          restoreCustomModelGeometryForSlot(slot);
+        }
+        updateSceneLayout();
+        syncUIForActiveSlot();
+        pushUndoSnapshot();
+      };
+    }
+
+    const btnAutoDetect = document.getElementById('btn-auto-detect-face');
+    if (btnAutoDetect) {
+      btnAutoDetect.onclick = () => {
+        const slot = getActiveSlot();
+        if (!slot || !slot.isCustomModel) return;
+        slot.customFace.enabled = true;
+        applyAutoDetectedFaceToSlot(slot, true);
+        updateSceneLayout();
+        syncUIForActiveSlot();
+        pushUndoSnapshot();
+      };
+    }
+
+    const btnPickFace = document.getElementById('btn-pick-face');
+    if (btnPickFace) {
+      btnPickFace.onclick = () => {
+        const slot = getActiveSlot();
+        if (!slot || !slot.isCustomModel) return;
+        setPickFaceMode(!pickFaceMode);
+        if (pickFaceMode) {
+          setCustomGizmoMode('off');
+          showToast(state.lang === 'fr'
+            ? '🎯 Cliquez directement sur la tête/visage du modèle 3D !'
+            : '🎯 Click directly on the 3D model’s head/face!');
+        }
+      };
+    }
+    const btnCancelPick = document.getElementById('btn-cancel-pick-face');
+    if (btnCancelPick) btnCancelPick.onclick = () => setPickFaceMode(false);
+
+    // Press & Hold "Original" Compare Button (Non-destructive instant preview!)
+    const btnCompare = document.getElementById('btn-compare-orig');
+    if (btnCompare) {
+      const startCompare = (e) => {
+        if (e) e.preventDefault();
+        const slot = getActiveSlot();
+        if (!slot || !slot.isCustomModel || !slot.customFace.enabled) return;
+        compareOrigActive = true;
+        btnCompare.classList.add('active');
+        slot.headSocketGroup.visible = false;
+        restoreCustomModelGeometryForSlot(slot);
+        syncCustomGizmo();
+      };
+      const endCompare = () => {
+        if (!compareOrigActive) return;
+        compareOrigActive = false;
+        btnCompare.classList.remove('active');
+        const slot = getActiveSlot();
+        if (slot && slot.isCustomModel && slot.customFace.enabled && !state.medallionMode) {
+          slot.headSocketGroup.visible = true;
+          applyCustomFaceRecessForSlot(slot);
+          syncCustomGizmo();
+        }
+      };
+      btnCompare.addEventListener('pointerdown', startCompare);
+      window.addEventListener('pointerup', endCompare);
+      window.addEventListener('pointercancel', endCompare);
+    }
+
+    document.querySelectorAll('.gizmo-row [data-gizmo]').forEach((b) => {
+      b.onclick = () => {
+        setPickFaceMode(false);
+        setCustomGizmoMode(b.dataset.gizmo);
+      };
+    });
+
+    document.querySelectorAll('[data-cf-style]').forEach((b) => {
+      b.onclick = () => {
+        const slot = getActiveSlot();
+        if (!slot || !slot.isCustomModel) return;
+        slot.customFace.style = b.dataset.cfStyle;
+        applyColorsAndViewMode();
+        syncCustomModelPanelUI();
+        scheduleUndoPush();
+      };
+    });
+
+    const chkCfVisor = document.getElementById('chk-cf-visor');
+    if (chkCfVisor) {
+      chkCfVisor.onchange = (e) => {
+        const slot = getActiveSlot();
+        if (!slot || !slot.isCustomModel) return;
+        slot.customFace.visorFrame = e.target.checked;
+        updateSceneLayout();
+        scheduleUndoPush();
+      };
+    }
+
+    const btnResetCf = document.getElementById('btn-reset-custom-face');
+    if (btnResetCf) {
+      btnResetCf.onclick = () => {
+        const slot = getActiveSlot();
+        if (!slot || !slot.isCustomModel) return;
+        slot.customFace.recess = 0.65;
+        slot.customFace.style = 'photo';
+        slot.customFace.visorFrame = false;
+        applyAutoDetectedFaceToSlot(slot, false);
+        updateSceneLayout();
+        syncUIForActiveSlot();
+        pushUndoSnapshot();
+      };
+    }
 
     const hairGlbInput = document.getElementById('hair-glb-input');
     document.getElementById('btn-import-hair-glb').onclick = () => hairGlbInput.click();
@@ -2691,8 +3851,40 @@
     // Sliders
     const bindSlider = (id, valId, fmt, cb) => {
       const el = document.getElementById(id), vEl = document.getElementById(valId);
+      if (!el || !vEl) return;
       el.oninput = () => { const v = parseFloat(el.value); vEl.textContent = fmt(v); cb(v); };
     };
+
+    const onCustomFaceTransformSlider = () => {
+      const s = getActiveSlot();
+      if (!s || !s.isCustomModel) return;
+      updateHeadTransformForSlot(s);
+      scheduleCustomFaceRecess(s);
+      updateHudStats();
+      scheduleUndoPush();
+    };
+    bindSlider('sl-cf-x', 'val-cf-x', (v) => `${v >= 0 ? '+' : ''}${Math.round(v * 100)}`, (v) => { getActiveSlot().customFace.x = v; onCustomFaceTransformSlider(); });
+    bindSlider('sl-cf-y', 'val-cf-y', (v) => `${Math.round(v * 100)}`, (v) => { getActiveSlot().customFace.y = v; onCustomFaceTransformSlider(); });
+    bindSlider('sl-cf-z', 'val-cf-z', (v) => `${v >= 0 ? '+' : ''}${Math.round(v * 100)}`, (v) => { getActiveSlot().customFace.z = v; onCustomFaceTransformSlider(); });
+    bindSlider('sl-cf-scale', 'val-cf-scale', (v) => `${Math.round(v * 100)}%`, (v) => { getActiveSlot().customFace.scale = v; onCustomFaceTransformSlider(); });
+    bindSlider('sl-cf-sx', 'val-cf-sx', (v) => `${Math.round(v * 100)}%`, (v) => { getActiveSlot().customFace.scaleX = v; onCustomFaceTransformSlider(); });
+    bindSlider('sl-cf-sy', 'val-cf-sy', (v) => `${Math.round(v * 100)}%`, (v) => { getActiveSlot().customFace.scaleY = v; onCustomFaceTransformSlider(); });
+    bindSlider('sl-cf-yaw', 'val-cf-yaw', (v) => `${v}°`, (v) => { getActiveSlot().customFace.yaw = v; onCustomFaceTransformSlider(); });
+    bindSlider('sl-cf-pitch', 'val-cf-pitch', (v) => `${v}°`, (v) => { getActiveSlot().customFace.pitch = v; onCustomFaceTransformSlider(); });
+    bindSlider('sl-cf-roll', 'val-cf-roll', (v) => `${v}°`, (v) => { getActiveSlot().customFace.roll = v; onCustomFaceTransformSlider(); });
+    bindSlider('sl-cf-curv', 'val-cf-curv', (v) => `${Math.round(v * 100)}%`, (v) => {
+      const s = getActiveSlot();
+      s.customFace.curvature = v;
+      s.faceSession.updateFacePatchGeometry(s.headBundle, v);
+      scheduleCustomFaceRecess(s);
+      scheduleUndoPush();
+    });
+    bindSlider('sl-cf-recess', 'val-cf-recess', (v) => `${Math.round(v * 100)}%`, (v) => {
+      const s = getActiveSlot();
+      s.customFace.recess = v;
+      scheduleCustomFaceRecess(s);
+      scheduleUndoPush();
+    });
 
     bindSlider('sl-relief', 'val-relief', (v) => `${Math.round(v * 100)}%`, (v) => { getActiveSlot().reliefDepth = v; resculptActiveSlotLive(); });
     bindSlider('sl-smooth', 'val-smooth', (v) => `${Math.round(v * 100)}%`, (v) => { getActiveSlot().noseScale = v; resculptActiveSlotLive(); });
@@ -2703,7 +3895,8 @@
       const slot = getActiveSlot(); slot.ovalRotDeg = v;
       slot.faceSession.setOvalRotation((v * Math.PI) / 180, previewCanvas, slot.headBundle, {
         reliefDepth: slot.reliefDepth, noseScale: slot.noseScale, featherEdge: slot.featherEdge,
-        faceBrightness: slot.faceBrightness, expression: slot.expression
+        faceBrightness: slot.faceBrightness, expression: slot.expression,
+        faceCurvature: slot.customFace.curvature
       });
       applyColorsAndViewMode();
     });
@@ -2796,6 +3989,10 @@
     document.getElementById('btn-load-proj').onclick = () => projInput.click();
     projInput.onchange = (e) => { if (e.target.files[0]) loadProjectLocalFile(e.target.files[0]); projInput.value = ''; };
     window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && pickFaceMode) {
+        setPickFaceMode(false);
+        return;
+      }
       const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
       if (tag === 'input' || tag === 'textarea') return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
@@ -2935,20 +4132,36 @@
     document.getElementById('btn-plate').onclick = (e) => { state.showPlate = !state.showPlate; e.currentTarget.classList.toggle('active', state.showPlate); if (buildPlateGroup) buildPlateGroup.visible = state.showPlate; };
     document.getElementById('btn-reset-cam').onclick = frameCameraForCurrentMode;
     document.getElementById('btn-cam-face').onclick = () => {
+      const slot = getActiveSlot();
       const wp = new THREE.Vector3();
-      getActiveSlot().headSocketGroup.getWorldPosition(wp);
+      if (slot.isCustomModel && !slot.customFace.enabled && !state.medallionMode) {
+        const a = slot.customFace.autoAnchor || slot.customFace;
+        slot.scalePivot.updateMatrixWorld(true);
+        wp.set(a.x || 0, a.y || 1.42, a.z || 0.14).applyMatrix4(slot.scalePivot.matrixWorld);
+      } else {
+        slot.headSocketGroup.getWorldPosition(wp);
+      }
       camera.position.set(wp.x + 0.05, wp.y + 0.03, wp.z + (state.medallionMode ? 0.65 : 0.88));
       controls.target.copy(wp); controls.update();
     };
     document.getElementById('btn-cam-profile').onclick = () => {
+      const slot = getActiveSlot();
       const wp = new THREE.Vector3();
-      getActiveSlot().headSocketGroup.getWorldPosition(wp);
+      if (slot.isCustomModel && !slot.customFace.enabled && !state.medallionMode) {
+        const a = slot.customFace.autoAnchor || slot.customFace;
+        slot.scalePivot.updateMatrixWorld(true);
+        wp.set(a.x || 0, a.y || 1.42, a.z || 0.14).applyMatrix4(slot.scalePivot.matrixWorld);
+      } else {
+        slot.headSocketGroup.getWorldPosition(wp);
+      }
       camera.position.set(wp.x + (state.medallionMode ? 0.72 : 1.05), wp.y, wp.z + 0.04);
       controls.target.copy(wp); controls.update();
     };
     document.getElementById('btn-snapshot').onclick = () => {
       const wasRing = selectionRingMesh.visible;
+      const wasGizmo = transformControls ? transformControls.visible : false;
       selectionRingMesh.visible = false;
+      if (transformControls) transformControls.visible = false;
       renderer.render(scene, camera);
       const glCanvas = renderer.domElement;
       const out = document.createElement('canvas');
@@ -2967,6 +4180,7 @@
       octx.drawImage(glCanvas, 0, 0);
       const url = out.toDataURL('image/png');
       selectionRingMesh.visible = wasRing;
+      if (transformControls) transformControls.visible = wasGizmo;
       const a = document.createElement('a');
       a.href = url; a.download = `avatar-3d-${getExportTag()}-${state.studioTheme}.png`; a.click();
       showToast('Studio Snapshot PNG saved!');

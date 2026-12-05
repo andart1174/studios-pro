@@ -9,10 +9,13 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/studio.css" />
 
-  <!-- Three.js r128 + OrbitControls + GLTFLoader + GLTFExporter + JSZip + Lucide -->
+  <!-- Three.js r128 + OrbitControls + TransformControls + GLTF/STL/OBJ Loaders + GLTFExporter + JSZip + Lucide -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/TransformControls.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/STLLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/OBJLoader.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
@@ -163,9 +166,9 @@
 
         <div id="model-grid" class="model-grid"></div>
 
-        <input id="glb-input" type="file" accept=".glb,.gltf" hidden />
+        <input id="glb-input" type="file" accept=".glb,.gltf,.stl,.obj" hidden />
         <button id="btn-import-glb" class="btn-sub" style="width:100%;border-style:dashed;" data-i18n="btnImportGlb">
-          + Load custom .GLB body
+          + Import a .GLB / .STL / .OBJ Model
         </button>
       </section>
     </aside>
@@ -173,6 +176,22 @@
     <!-- CENTER PANEL: 3D STUDIO VIEWPORT -->
     <section id="viewport-stage" class="viewport-stage theme-cyan">
       <canvas id="three-canvas"></canvas>
+
+      <!-- DRAG & DROP 3D MODEL OVERLAY -->
+      <div id="viewport-drop-overlay" class="viewport-drop-overlay">
+        <div class="viewport-drop-box">
+          <div style="font-size:2rem;">📦</div>
+          <div class="viewport-drop-title" data-i18n="dropModelTitle">Drop your 3D Model here</div>
+          <div class="viewport-drop-sub" data-i18n="dropModelSub">.GLB • .GLTF • .STL • .OBJ — 100% Local</div>
+        </div>
+      </div>
+
+      <!-- CLICK-TO-PLACE FACE MODE BANNER -->
+      <div id="pick-face-banner" class="pick-face-banner">
+        <span>🎯</span>
+        <span data-i18n="pickFaceBanner">Click directly on the model’s face to place your 3D Face</span>
+        <button id="btn-cancel-pick-face" class="btn-cancel-pick" type="button">✕</button>
+      </div>
 
       <div class="viewport-hud-top">
         <div class="hud-pill">
@@ -269,6 +288,189 @@
 
       <!-- TAB 1: FACE SCULPT, 3D EXPRESSIONS & OVAL CONTROLS -->
       <div id="pane-face" class="tab-pane active">
+        <!-- CUSTOM IMPORTED 3D MODEL FACE-REPLACE STUDIO (Auto-visible ONLY when a custom .GLB/.STL/.OBJ is loaded!) -->
+        <div id="custom-model-panel" class="panel-card custom-model-card" style="display:none;">
+          <div class="card-header">
+            <div class="card-title">
+              <i data-lucide="box"></i>
+              <span id="custom-model-title" data-i18n="lblCustomModelTitle">Imported 3D Model</span>
+            </div>
+            <span id="custom-model-ext" class="mini-tag">GLB</span>
+          </div>
+
+          <!-- QUICK MODEL ORIENTATION & OPTIONAL PEDESTAL -->
+          <div class="control-group">
+            <span class="control-label" data-i18n="lblModelOrient">Model Orientation (Face Front)</span>
+            <div class="orient-row">
+              <button id="btn-mod-rot-l" class="btn-sub" type="button" title="Rotate -90°">⟲ -90°</button>
+              <button id="btn-mod-rot-r" class="btn-sub" type="button" title="Rotate +90°">⟳ +90°</button>
+              <button id="btn-mod-rot-180" class="btn-sub" type="button" title="Flip 180°">⇄ 180°</button>
+              <button id="btn-mod-stand" class="btn-sub" type="button" title="Toggle Z-Up / Y-Up">↕ Z↔Y</button>
+            </div>
+            <label class="inline-check">
+              <input id="chk-custom-pedestal" type="checkbox" />
+              <span data-i18n="lblCustomPedestal">Add 3D Diorama Pedestal & Nameplate</span>
+            </label>
+          </div>
+
+          <!-- MASTER ON/OFF SWITCH: APPLY PHOTO FACE ONTO MODEL -->
+          <div class="toggle-row custom-face-toggle-row">
+            <div class="toggle-text">
+              <span class="toggle-title">🎭 <span data-i18n="lblApplyFaceTitle">Apply My 3D Face to Model</span></span>
+              <span class="toggle-desc" data-i18n="lblApplyFaceDesc">Auto-detects the head and replaces ONLY the face — toggle ON/OFF anytime!</span>
+            </div>
+            <label class="switch">
+              <input id="chk-custom-face" type="checkbox" />
+              <span class="slider-round"></span>
+            </label>
+          </div>
+
+          <!-- FULL FACE-REPLACE PRECISION CONTROLS (Visible when toggle is ON) -->
+          <div id="custom-face-controls" class="custom-face-controls" style="display:none;">
+            <div class="demo-row">
+              <button id="btn-auto-detect-face" class="btn-sub" type="button">
+                <span>🤖</span>
+                <span data-i18n="btnAutoDetectFace">Auto-Detect</span>
+              </button>
+              <button id="btn-pick-face" class="btn-sub btn-pick-face" type="button">
+                <span>🎯</span>
+                <span data-i18n="btnPickFace">Click Model</span>
+              </button>
+              <button id="btn-compare-orig" class="btn-sub btn-compare-orig" type="button">
+                <span>👁️</span>
+                <span data-i18n="btnCompareOrig">Original</span>
+              </button>
+            </div>
+
+            <!-- 3D GIZMO CONTROLS -->
+            <div class="control-group">
+              <div class="control-row">
+                <span class="control-label" data-i18n="lblGizmoMode">3D Viewport Gizmo</span>
+                <button id="btn-reset-custom-face" class="btn-mini-reset" type="button" data-i18n="btnResetGroom">Reset</button>
+              </div>
+              <div class="gizmo-row">
+                <button class="side-btn active" data-gizmo="off" type="button" data-i18n="gizmoOff">Off</button>
+                <button class="side-btn" data-gizmo="translate" type="button" data-i18n="gizmoMove">✥ Move</button>
+                <button class="side-btn" data-gizmo="rotate" type="button" data-i18n="gizmoRotate">↻ Rotate</button>
+                <button class="side-btn" data-gizmo="scale" type="button" data-i18n="gizmoScale">⤢ Scale</button>
+              </div>
+            </div>
+
+            <!-- FACE STYLE & VISOR FRAME -->
+            <div class="control-group">
+              <span class="control-label" data-i18n="lblFaceStyleMode">Face Blend Style</span>
+              <div class="photo-btn-row">
+                <button id="btn-cf-style-photo" class="side-btn active" data-cf-style="photo" type="button" data-i18n="cfStylePhoto">📸 Photo Color</button>
+                <button id="btn-cf-style-match" class="side-btn" data-cf-style="match" type="button" data-i18n="cfStyleMatch">🤖 Model Material</button>
+              </div>
+              <label class="inline-check">
+                <input id="chk-cf-visor" type="checkbox" />
+                <span data-i18n="lblCfVisorFrame">Add 3D Visor Bezel Frame (Robot / Helmet)</span>
+              </label>
+            </div>
+
+            <!-- POSITION SLIDERS (X / Y / Z) -->
+            <div class="cf-slider-section">
+              <div class="control-group">
+                <div class="control-row">
+                  <span class="control-label" data-i18n="lblCfPosX">Left ↔ Right (X)</span>
+                  <span id="val-cf-x" class="control-val">0</span>
+                </div>
+                <input id="sl-cf-x" type="range" min="-0.80" max="0.80" step="0.004" value="0" />
+              </div>
+
+              <div class="control-group">
+                <div class="control-row">
+                  <span class="control-label" data-i18n="lblCfPosY">Up ↔ Down (Y)</span>
+                  <span id="val-cf-y" class="control-val">140</span>
+                </div>
+                <input id="sl-cf-y" type="range" min="0.05" max="1.90" step="0.004" value="1.40" />
+              </div>
+
+              <div class="control-group">
+                <div class="control-row">
+                  <span class="control-label" data-i18n="lblCfPosZ">Depth / Embed (Z)</span>
+                  <span id="val-cf-z" class="control-val">12</span>
+                </div>
+                <input id="sl-cf-z" type="range" min="-0.80" max="0.80" step="0.004" value="0.12" />
+              </div>
+            </div>
+
+            <!-- SCALE & PROPORTIONS -->
+            <div class="cf-slider-section">
+              <div class="control-group">
+                <div class="control-row">
+                  <span class="control-label" data-i18n="lblCfScale">Face Size (Overall)</span>
+                  <span id="val-cf-scale" class="control-val">100%</span>
+                </div>
+                <input id="sl-cf-scale" type="range" min="0.25" max="2.60" step="0.02" value="1.0" />
+              </div>
+
+              <div class="control-group">
+                <div class="control-row">
+                  <span class="control-label" data-i18n="lblCfScaleX">Face Width (X)</span>
+                  <span id="val-cf-sx" class="control-val">100%</span>
+                </div>
+                <input id="sl-cf-sx" type="range" min="0.60" max="1.60" step="0.02" value="1.0" />
+              </div>
+
+              <div class="control-group">
+                <div class="control-row">
+                  <span class="control-label" data-i18n="lblCfScaleY">Face Height (Y)</span>
+                  <span id="val-cf-sy" class="control-val">100%</span>
+                </div>
+                <input id="sl-cf-sy" type="range" min="0.60" max="1.60" step="0.02" value="1.0" />
+              </div>
+            </div>
+
+            <!-- 3-AXIS ROTATION -->
+            <div class="cf-slider-section">
+              <div class="control-group">
+                <div class="control-row">
+                  <span class="control-label" data-i18n="lblCfYaw">Turn Left ↔ Right (Yaw)</span>
+                  <span id="val-cf-yaw" class="control-val">0°</span>
+                </div>
+                <input id="sl-cf-yaw" type="range" min="-180" max="180" step="1" value="0" />
+              </div>
+
+              <div class="control-group">
+                <div class="control-row">
+                  <span class="control-label" data-i18n="lblCfPitch">Tilt Up ↔ Down (Pitch)</span>
+                  <span id="val-cf-pitch" class="control-val">0°</span>
+                </div>
+                <input id="sl-cf-pitch" type="range" min="-55" max="55" step="1" value="0" />
+              </div>
+
+              <div class="control-group">
+                <div class="control-row">
+                  <span class="control-label" data-i18n="lblCfRoll">Roll Angle (Tilt Side)</span>
+                  <span id="val-cf-roll" class="control-val">0°</span>
+                </div>
+                <input id="sl-cf-roll" type="range" min="-45" max="45" step="1" value="0" />
+              </div>
+            </div>
+
+            <!-- SURFACE CONFORM & NON-DESTRUCTIVE ORIGINAL FACE RECESS -->
+            <div class="cf-slider-section">
+              <div class="control-group">
+                <div class="control-row">
+                  <span class="control-label" data-i18n="lblCfCurvature">Face Curvature (Flat ↔ Wrap)</span>
+                  <span id="val-cf-curv" class="control-val">78%</span>
+                </div>
+                <input id="sl-cf-curv" type="range" min="0.0" max="1.45" step="0.03" value="0.78" />
+              </div>
+
+              <div class="control-group">
+                <div class="control-row">
+                  <span class="control-label" data-i18n="lblCfRecess">Hide Original Face Relief (Recess)</span>
+                  <span id="val-cf-recess" class="control-val">65%</span>
+                </div>
+                <input id="sl-cf-recess" type="range" min="0.0" max="1.0" step="0.02" value="0.65" />
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div class="panel-card">
           <div class="card-title"><i data-lucide="smile-plus"></i> <span data-i18n="lblExpression">3D Facial Expression (Live)</span></div>
           <div id="expression-chips" class="chip-grid"></div>
@@ -291,7 +493,7 @@
             <input id="sl-smooth" type="range" min="0.45" max="1.35" step="0.05" value="0.95" />
           </div>
 
-          <div class="control-group">
+          <div id="std-head-scale-group" class="control-group">
             <div class="control-row">
               <span class="control-label" data-i18n="lblHeadScale">Head Scale (Real ↔ Chibi)</span>
               <span id="val-head-scale" class="control-val">100%</span>
@@ -299,7 +501,7 @@
             <input id="sl-head-scale" type="range" min="0.78" max="1.45" step="0.02" value="1.0" />
           </div>
 
-          <div class="control-group">
+          <div id="std-head-tilt-group" class="control-group">
             <div class="control-row">
               <span class="control-label" data-i18n="lblHeadTilt">Head Tilt</span>
               <span id="val-head-tilt" class="control-val">0°</span>

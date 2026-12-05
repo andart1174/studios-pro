@@ -290,6 +290,74 @@ window.AvatarFaceEngine = (function () {
     };
     let baseUnitDirs = null;
 
+    let lastEffectiveMorph = { ...currentMorph, userNoseScale: 1.0, expression: 'neutral' };
+    let lastMorphStrength = 1.0;
+    let lastFaceCurvature = 0.78;
+
+    function evalFacePatchShell(nx, ny, nz, morph, strength, curvature = 0.78) {
+      const [fx, fy, fz] = evalAnatomicalHead(nx, ny, nz, morph, strength);
+      // Compress back hemisphere smoothly & monotonically into a sleek watertight back cap (0 open edges!)
+      const zCapFront = 0.048;
+      const zCapBack = 0.022;
+      let x = fx;
+      let y = fy;
+      let z = fz;
+
+      if (nz < 0.22) {
+        const tBack = smoothstep(0.22, -0.45, nz);
+        const shrink = 1.0 - 0.11 * tBack;
+        x *= shrink;
+        y *= shrink;
+      }
+      if (z < zCapFront) {
+        const delta = z - zCapFront; // <= 0
+        z = zCapBack + (zCapFront - zCapBack) * Math.exp(delta * 10.5);
+      }
+
+      // Uniform radial bend on both front & back preserves strictly positive shell thickness everywhere!
+      const r2 = Math.min(1.45, Math.pow(x / 0.132, 2) + Math.pow(y / 0.168, 2));
+      const curv = Math.max(0.0, Math.min(1.5, curvature));
+      z += (0.85 - curv) * 0.042 * r2;
+      return [x, y, z];
+    }
+
+    function updateFacePatchGeometry(headBundle, curvature = lastFaceCurvature) {
+      if (!headBundle || !headBundle.facePatchMesh || !baseUnitDirs) return;
+      lastFaceCurvature = Math.max(0.0, Math.min(1.5, curvature));
+      const pGeo = headBundle.facePatchMesh.geometry;
+      const pos = pGeo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const [x, y, z] = evalFacePatchShell(
+          baseUnitDirs[i * 3], baseUnitDirs[i * 3 + 1], baseUnitDirs[i * 3 + 2],
+          lastEffectiveMorph, lastMorphStrength, lastFaceCurvature
+        );
+        pos.setXYZ(i, x, y, z);
+      }
+      pos.needsUpdate = true;
+      pGeo.computeVertexNormals();
+
+      // Keep optional Visor Frame hugging the face oval perimeter cleanly!
+      if (headBundle.visorFrameMesh) {
+        const pts = [];
+        const segs = 48;
+        const faceW = 1.0 + ((lastEffectiveMorph.faceWidth || 1.0) - 1.0) * lastMorphStrength;
+        const rx = 0.128 * faceW;
+        const ry = 0.162;
+        for (let k = 0; k < segs; k++) {
+          const ang = (k / segs) * Math.PI * 2;
+          const vx = Math.cos(ang) * rx;
+          const vy = Math.sin(ang) * ry - 0.004;
+          const r2 = Math.min(1.45, Math.pow(vx / 0.132, 2) + Math.pow(vy / 0.168, 2));
+          const vz = 0.056 + (0.85 - lastFaceCurvature) * 0.042 * r2;
+          pts.push(new THREE.Vector3(vx, vy, vz));
+        }
+        const curve = new THREE.CatmullRomCurve3(pts, true);
+        const newGeo = new THREE.TubeGeometry(curve, 56, 0.0095, 10, true);
+        if (headBundle.visorFrameMesh.geometry) headBundle.visorFrameMesh.geometry.dispose();
+        headBundle.visorFrameMesh.geometry = newGeo;
+      }
+    }
+
     function createHeadGroup() {
       const group = new THREE.Group();
       group.name = 'avatar_head_group';
@@ -314,6 +382,28 @@ window.AvatarFaceEngine = (function () {
       headMesh.name = 'zone_head_face'; headMesh.castShadow = true; headMesh.receiveShadow = true;
       group.add(headMesh);
 
+      // Dedicated Watertight 3D Face-Only Shell (for Face-Replace on Custom Models — NO back skull, ears, or neck plug!)
+      const facePatchGroup = new THREE.Group();
+      facePatchGroup.name = 'avatar_face_patch_group';
+      facePatchGroup.position.set(0, 0, -0.088); // Pivot sits right on the face contact plane!
+      facePatchGroup.visible = false;
+
+      const patchGeo = new THREE.SphereGeometry(1, U_SEGS, V_SEGS);
+      const facePatchMesh = new THREE.Mesh(patchGeo, headMat);
+      facePatchMesh.name = 'zone_head_face';
+      facePatchMesh.castShadow = true;
+      facePatchMesh.receiveShadow = true;
+      facePatchGroup.add(facePatchMesh);
+
+      const visorMat = new THREE.MeshStandardMaterial({ color: new THREE.Color('#38bdf8'), roughness: 0.28, metalness: 0.72 });
+      const visorFrameMesh = new THREE.Mesh(new THREE.BufferGeometry(), visorMat);
+      visorFrameMesh.name = 'zone_accent';
+      visorFrameMesh.castShadow = true;
+      visorFrameMesh.receiveShadow = true;
+      visorFrameMesh.visible = false;
+      facePatchGroup.add(visorFrameMesh);
+      group.add(facePatchGroup);
+
       const earGeo = new THREE.SphereGeometry(0.026, 18, 14);
       earGeo.scale(0.32, 1.05, 0.62);
       const earMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(extractedColors.skin), roughness: 0.54, metalness: 0.02 });
@@ -325,7 +415,12 @@ window.AvatarFaceEngine = (function () {
       plug.position.set(0, -0.155, -0.018); plug.name = 'zone_skin_plug';
       group.add(plug);
 
-      return { group, headMesh, headMat, earMat, plug, faceTexture: null, amsTexture: null };
+      const bundle = {
+        group, headMesh, facePatchGroup, facePatchMesh, visorFrameMesh, visorMat,
+        headMat, earMat, earL, earR, plug, faceTexture: null, amsTexture: null
+      };
+      updateFacePatchGeometry(bundle, lastFaceCurvature);
+      return bundle;
     }
 
     function computeFitRect(iw, ih) {
@@ -577,6 +672,16 @@ window.AvatarFaceEngine = (function () {
       headBundle.headMesh.userData.morphStrength = morphStrength;
       headBundle.headMesh.userData.faceColors = { ...extractedColors };
 
+      // Keep dedicated 3D Face-Only Shell synced with exact morph, expression & AMS facial colors!
+      lastEffectiveMorph = effectiveMorph;
+      lastMorphStrength = morphStrength;
+      if (headBundle.facePatchMesh) {
+        updateFacePatchGeometry(headBundle, typeof options.faceCurvature === 'number' ? options.faceCurvature : lastFaceCurvature);
+        headBundle.facePatchMesh.userData.faceMorph = effectiveMorph;
+        headBundle.facePatchMesh.userData.morphStrength = morphStrength;
+        headBundle.facePatchMesh.userData.faceColors = { ...extractedColors };
+      }
+
       // 4. Also bake crisp 5-color Bambu AMS Filament Preview Texture (512x256) synced 1:1 with .3MF export!
       const amsCanvas = document.createElement('canvas');
       const AW = 512, AH = 256;
@@ -647,6 +752,7 @@ window.AvatarFaceEngine = (function () {
 
     return {
       createHeadGroup, processPhoto, applySculptAndTexture, drawOverlay, getHandles,
+      updateFacePatchGeometry,
       autoFitOval: (previewCanvas, headBundle, opts) => { autoFitOval(); return applySculptAndTexture(headBundle, { ...opts, previewCanvas }); },
       setOvalRotation: (rad, previewCanvas, headBundle, opts) => { oval.rot = rad; return applySculptAndTexture(headBundle, { ...opts, previewCanvas }); },
       exportPhotoState,
