@@ -3,6 +3,151 @@ const path = require('path');
 
 const tutorials = [
   {
+    id: 'avatar-3d-studio',
+    titleEn: 'Avatar 3D Studio — Photo to 3D Figurine, Cake Topper & Medallion | Studios-Pro',
+    titleFr: 'Avatar 3D Studio — Photo vers Figurine 3D, Cake Topper & Médaillon | Studios-Pro',
+    descEn: 'Turn any portrait photo into a watertight 3D printable figurine, couple or family diorama, cake topper, or flat-back medallion coin with Bambu AMS 3MF, STL, GLB, HTML & AR.',
+    descFr: 'Transformez une photo en figurine 3D étanche, diorama couple ou famille, cake topper ou médaillon à dos plat avec export 3MF Bambu AMS, STL, GLB, HTML & AR.',
+    h1En: 'Avatar 3D Studio: Photo to Custom 3D Printable Figurine & Medallion',
+    h1Fr: 'Avatar 3D Studio : Photo vers Figurine 3D & Médaillon Personnalisé',
+    tag: 'Avatar 3D',
+    cardH2En: 'Photo to 3D Figurine, Cake Topper & Medallion',
+    cardH2Fr: 'Photo vers Figurine 3D, Cake Topper & Médaillon',
+    cardPEn: 'Sculpt real faces onto 12 collector bodies with customizable hair, beards, 8 accessories, and 1-click Peinture 3MF & AR preview.',
+    cardPFr: 'Sculptez de vrais visages sur 12 corps collector avec coiffures, barbes, 8 accessoires réglables et transfert 1-clic Peinture 3MF & AR.',
+    ref: 'avatar',
+    sections: [
+      {
+        h2En: '100% Local 3D Face Sculpting, 12 Bodies & Custom Hair/Beard/Accessories',
+        h2Fr: 'Sculpture Faciale 3D 100 % Locale, 12 Corps & Coiffures/Barbes/Accessoires',
+        pEn: 'Upload a front-facing photo (processed 100% locally in your browser — never uploaded to any cloud) and fine-tune the interactive green face oval. Choose from 12 watertight collector bodies, 9 hairstyles, 6 anatomical beards, and 8 multi-material accessories (Wayfarer glasses, Aviator shades, tactical visor, crown, pro headset, cap, fedora, laurel wreath) with dedicated Color, Size, Up/Down, Forward/Back, and Tilt sliders.',
+        pFr: 'Importez une photo de face (traitée à 100 % localement dans votre navigateur — zéro cloud) et ajustez l\'ovale vert interactif. Choisissez parmi 12 corps étanches, 9 coiffures, 6 barbes anatomiques et 8 accessoires détaillés (lunettes, aviateur, visière, couronne, casque gaming, casquette, fedora, lauriers) avec réglages indépendants de couleur, taille, hauteur, profondeur et inclinaison.'
+      },
+      {
+        h2En: 'Couple/Family Dioramas, Cake Toppers, Flat-Back Medallions & 1-Click 3MF/AR',
+        h2Fr: 'Dioramas Couple/Famille, Cake Toppers, Médaillons & Transfert 3MF/AR',
+        pEn: 'Build Solo, Couple, or Family dioramas on 9 pedestals, switch to Wedding/Birthday Cake Topper Mode with twin tapered stakes, or craft 7-shape flat-back Medallion Coins (with Split-Heart couple puzzles, neodymium fridge magnet sockets, and local 3D Voiceprint soundwaves). Export watertight 0-open-edge Bambu AMS 3MF, STL, GLB, standalone offline 3D HTML, or send directly into Multi-Color 3MF Painter and real-scale WebAR.',
+        pFr: 'Composez des dioramas Solo, Couple ou Famille sur 9 socles, activez le mode Cake Topper Mariage/Anniversaire avec 2 pics ou créez des Médaillons 7 formes à dos 100 % plat (Cœur Puzzle duo, logement aimant frigo et onde vocale 3D locale). Exportez en 3MF Bambu AMS étanche (0 arête ouverte), STL, GLB, HTML 3D hors-ligne ou transférez en 1 clic vers Peinture 3MF et WebAR.'
+      }
+    ]
+  },
+  {
+    id: 'how-to-turn-photo-into-3d-printed-figurine',
+    titleEn: 'How to Turn a Photo into a 3D Printed Figurine (Bambu AMS Guide) | Studios-Pro',
+    titleFr: 'Comment Transformer une Photo en Figurine Imprimée en 3D (Guide Bambu AMS) | Studios-Pro',
+    descEn: 'Step-by-step workflow to turn a smartphone selfie into a multi-color 3D printed figurine or gift statue for Bambu Lab A1, P1S, X1C, and Prusa printers.',
+    descFr: 'Guide pas à pas pour transformer un selfie smartphone en figurine imprimée en 3D multicouleur pour Bambu Lab A1, P1S, X1C et Prusa.',
+    h1En: 'How to Turn Any Photo into a 3D Printed Figurine',
+    h1Fr: 'Comment Transformer une Photo en Figurine Imprimée en 3D',
+    tag: '3D Print Guide',
+    cardH2En: 'Turn a Selfie into a 3D Printed Figurine',
+    cardH2Fr: 'Transformer un Selfie en Figurine 3D Imprimée',
+    cardPEn: 'Complete beginner-to-pro guide covering photo framing, 3MF color sync, Bambu Studio layer height, and tree supports.',
+    cardPFr: 'Guide complet du cadrage photo à la synchronisation couleur 3MF, hauteur de couche Bambu Studio et supports arbre.',
+    ref: 'avatar',
+    sections: [
+      {
+        h2En: 'Step 1: Shoot a Clean Front Portrait & Match Real Skin Tone',
+        h2Fr: 'Étape 1 : Prendre un Portrait Net & Ajuster la Couleur de Peau',
+        pEn: 'Use even front lighting with a neutral expression or subtle smile. Upload the photo into Avatar 3D Studio, align the green oval to your jaw and eyebrows, pick a collector body, and customize hair, beard, and accessories. Quick filament presets automatically keep your natural skin tone while tinting the outfit 1:1 into .3MF.',
+        pFr: 'Privilégiez un éclairage frontal doux. Importez la photo dans Avatar 3D Studio, ajustez l\'ovale vert sur la mâchoire et les sourcils, sélectionnez un corps et personnalisez coiffure, barbe et accessoires. Les thèmes rapides préservent la teinte naturelle du visage tout en exportant la couleur exacte de la tenue en .3MF.'
+      },
+      {
+        h2En: 'Step 2: Slice with Adaptive Layers & Tree Supports on Bambu Studio',
+        h2Fr: 'Étape 2 : Trancher avec Couches Adaptatives & Supports Arbre',
+        pEn: 'Check the built-in Bambu Bed Fit Checker (180mm A1 Mini / 256mm A1-P1S-X1C), export watertight Multi-Color .3MF (0 open edges), and slice at 0.16mm Optimal (0.12mm adaptive on the face) with Tree Supports (Build Plate Only) for crisp facial detail.',
+        pFr: 'Vérifiez le gabarit plateau intégré (180 mm A1 Mini / 256 mm A1-P1S-X1C), exportez en .3MF multicouleur étanche (0 arête ouverte) et tranchez en 0,16 mm Optimal (0,12 mm adaptatif sur le visage) avec Supports Arbre sur plateau uniquement.'
+      }
+    ]
+  },
+  {
+    id: 'how-to-design-3d-house-floor-plan-online-free',
+    titleEn: 'How to Design a 3D House Floor Plan Online Free (No Download) | Studios-Pro',
+    titleFr: 'Comment Dessiner un Plan de Maison 3D Gratuit en Ligne | Studios-Pro',
+    descEn: 'Learn how to draw accurate 2D room floor plans, furnish interiors, and walk through 3D architectural layouts in your browser with Architect Pro 1 & 2.',
+    descFr: 'Apprenez à tracer des plans de maison 2D précis, aménager vos pièces et visiter votre architecture 3D dans le navigateur avec Architect Pro 1 & 2.',
+    h1En: 'How to Design a 2D & 3D House Floor Plan Online for Free',
+    h1Fr: 'Comment Dessiner un Plan de Maison 2D & 3D Gratuit en Ligne',
+    tag: 'Architecture 3D',
+    cardH2En: 'Design 2D & 3D House Floor Plans Online',
+    cardH2Fr: 'Dessiner des Plans de Maison 2D & 3D en Ligne',
+    cardPEn: 'Draft walls, doors, windows, and furniture in Architect Pro 1 & 2 with instant 3D visualization and zero installation.',
+    cardPFr: 'Tracez murs, portes, fenêtres et mobilier dans Architect Pro 1 & 2 avec aperçu 3D instantané et zéro installation.',
+    ref: 'arp1',
+    sections: [
+      {
+        h2En: 'Drafting Clean 2D Rooms, Walls & Openings in Your Browser',
+        h2Fr: 'Tracer des Pièces, Murs & Ouvertures 2D dans le Navigateur',
+        pEn: 'Launch Architect Pro 1 or Architect Pro 2 with zero Java or desktop downloads. Start by plotting exterior wall dimensions, partition rooms for living areas, kitchens, and bedrooms, and snap doors and windows to exact millimeter or meter scale.',
+        pFr: 'Lancez Architect Pro 1 ou Architect Pro 2 sans téléchargement. Tracez d\'abord le périmètre extérieur, cloisonnez salon, cuisine et chambres, puis placez portes et fenêtres à l\'échelle exacte.'
+      },
+      {
+        h2En: 'Instant 3D Interior Walkthrough & Complementary CAD/DXF Tools',
+        h2Fr: 'Visite Intérieure 3D Instantanée & Outils CAO/DXF Complémentaires',
+        pEn: 'Switch to 3D mode to inspect room flow, proportions, and furniture placement with Design Pro Studio. Need precision 2D CAD sheets or laser-cut architectural scale models? Open DFX Studio or Maker Studio 7 in the same workspace.',
+        pFr: 'Basculez en vue 3D pour valider volumes, circulation et mobilier avec Design Pro Studio. Besoin de plans CAO DXF ou d\'une maquette découpée au laser ? Passez directement dans DFX Studio ou Maker Studio 7.'
+      }
+    ]
+  },
+  {
+    id: 'how-to-create-custom-3d-wedding-cake-topper-medallion',
+    titleEn: 'How to Make a 3D Wedding Cake Topper & Split-Heart Medallion | Studios-Pro',
+    titleFr: 'Créer un Cake Topper Mariage 3D & Médaillon Cœur Puzzle | Studios-Pro',
+    descEn: 'Create custom 3D printed wedding cake toppers from couple photos and zero-support split-heart portrait medallions or fridge magnets in minutes.',
+    descFr: 'Créez des cake toppers de mariage 3D personnalisés depuis vos photos de couple ainsi que des médaillons cœur puzzle et aimants sans support en quelques minutes.',
+    h1En: 'Create Custom 3D Wedding Cake Toppers & Portrait Medallions',
+    h1Fr: 'Créer un Cake Topper Mariage 3D & Médaillon Portrait',
+    tag: '3D Gifts',
+    cardH2En: '3D Wedding Cake Toppers & Split-Heart Coins',
+    cardH2Fr: 'Cake Toppers Mariage 3D & Médaillons Cœur',
+    cardPEn: 'Use 1-click Wedding presets, twin cake stakes, 7 flat-back medallion shapes, neodymium magnet pockets, and 3D voiceprints.',
+    cardPFr: 'Utilisez les thèmes Mariage 1-clic, pics gâteau, 7 formes de médaillons dos plat, aimants néodyme et ondes vocales 3D.',
+    ref: 'avatar',
+    sections: [
+      {
+        h2En: '1-Click Wedding Couple Cake Toppers Ready for Any Cake',
+        h2Fr: 'Cake Toppers Couple Mariage en 1 Clic Prêts pour le Gâteau',
+        pEn: 'Select the Wedding Topper occasion preset inside Avatar 3D Studio to spawn a 2-person couple cast on a sleek wafer deck with twin tapered stakes. Upload both portraits, add your names and wedding date on the front/back plaques, and export watertight STL or Bambu AMS 3MF (wrap stakes in food-safe foil before placing on cake).',
+        pFr: 'Activez le thème Mariage dans Avatar 3D Studio pour placer votre couple sur un socle fin muni de 2 pics coniques. Importez les deux photos, ajoutez prénoms et date sur la plaque avant/arrière, puis exportez en STL ou 3MF Bambu AMS.'
+      },
+      {
+        h2En: 'Zero-Support Flat-Back Medallions, Split-Heart Puzzles & Magnet Pockets',
+        h2Fr: 'Médaillons Dos Plat Sans Support, Cœur Puzzle & Logement Aimant',
+        pEn: 'Toggle Medallion Pro Mode to print luxury 9g PLA keepsakes in ~22 minutes with zero supports. Choose Circle, Heart, Shield, Hex, or Split-Heart 2-piece puzzle, optionally add a 6×2/8×3/10×3 mm back magnet pocket or 3D recorded voiceprint soundwave, and print flat on its guaranteed 100% flat back.',
+        pFr: 'Activez le mode Médaillon Pro pour imprimer des souvenirs (~9 g de PLA en 22 min, zéro support). Choisissez Cercle, Cœur, Blason, Hexagone ou Cœur Puzzle 2 pièces, ajoutez un logement aimant néodyme ou une onde vocale 3D, et imprimez à plat sur le dos.'
+      }
+    ]
+  },
+  {
+    id: 'how-to-make-3d-gears-dxf-svg-online-free',
+    titleEn: 'How to Generate Involute Gears, DXF Blueprints & Laser SVG Free | Studios-Pro',
+    titleFr: 'Générer des Engrenages 3D, Plans DXF & SVG Laser Gratuitement | Studios-Pro',
+    descEn: 'Design precision involute spur gears, planetary gearboxes, and laser-ready DXF/SVG blueprints online with Mech Gen Pro, DFX Studio, and Vector CNC.',
+    descFr: 'Concevez des engrenages à développante précis, réducteurs planétaires et plans DXF/SVG laser en ligne avec Mech Gen Pro, DFX Studio et Vector CNC.',
+    h1En: 'How to Generate Precision Mechanical Gears & Laser DXF/SVG Online',
+    h1Fr: 'Comment Générer des Engrenages Mécaniques & DXF/SVG Laser en Ligne',
+    tag: 'Mechanics & CAD',
+    cardH2En: 'Mechanical Gears, DXF Blueprints & Laser CNC',
+    cardH2Fr: 'Engrenages Mécaniques, Plans DXF & Laser CNC',
+    cardPEn: 'Configure module, tooth count, and backlash in Mech Gen Pro, inspect DXF layers in DFX Studio, and export G-Code or STL.',
+    cardPFr: 'Réglez module, nombre de dents et jeu dans Mech Gen Pro, inspectez les calques DXF et exportez en G-Code ou STL.',
+    ref: 'mechgen',
+    sections: [
+      {
+        h2En: 'Parametric Involute Gears & Watch Movements to Exact Millimeters',
+        h2Fr: 'Engrenages à Développante & Mécanismes Horlogers au Millimètre',
+        pEn: 'Open Mech Gen Pro to generate meshing spur gears, internal rings, planetary carriers, and chain sprockets with exact pressure angle and clearance for FDM 3D printing or CO2/diode laser cutting. For mechanical tourbillons and escapements, explore PolyMorph 3D Studio.',
+        pFr: 'Ouvrez Mech Gen Pro pour générer engrenages droits, couronnes internes, trains planétaires et pignons avec angle de pression et jeu adaptés à l\'impression 3D ou la découpe laser. Pour l\'horlogerie et les tourbillons, explorez PolyMorph 3D Studio.'
+      },
+      {
+        h2En: 'From Vector Drawing to Clean DXF, SVG & GRBL G-Code',
+        h2Fr: 'Du Dessin Vectoriel au DXF, SVG & G-Code GRBL Propre',
+        pEn: 'Combine Mech Gen Pro with DFX Studio (multi-layer AutoCAD DXF viewer & editor), ArtGen Studio (vector logos & drawings), and Vector CNC Studio to convert PNG/SVG designs into scale-accurate DXF contours and ready-to-run GRBL/Marlin G-Code toolpaths.',
+        pFr: 'Associez Mech Gen Pro à DFX Studio (éditeur DXF multi-calques), ArtGen Studio (logos et dessins vectoriels) et Vector CNC Studio pour convertir vos visuels en contours DXF millimétrés et parcours G-Code GRBL/Marlin.'
+      }
+    ]
+  },
+  {
     id: 'filament-painting-studio',
     titleEn: 'Filament Painting Studio (Free HueForge Alternative) | Studios-Pro',
     titleFr: 'Filament Painting Studio (Alternative HueForge Gratuite) | Studios-Pro',
@@ -1239,8 +1384,8 @@ const blogIndexEn = `<!DOCTYPE html>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Studios-Pro | 3D, Multi-Color 3MF &amp; CNC Tutorials</title>
-    <meta name="description" content="Step-by-step tutorials for Studios-Pro's 24+ studios: Filament Painting, Bambu AMS 3MF Painter, QR Coasters, 3D/4D Relief, WebAR, and CNC CAD.">
+    <title>Studios-Pro | 28+ Studio Tutorials: 3D, Avatars, 3MF, DXF/SVG, Architecture &amp; Music</title>
+    <meta name="description" content="Step-by-step tutorials for Studios-Pro's 28+ browser studios: Avatar 3D, Filament Painting, Bambu AMS 3MF Painter, QR Coasters, DXF/SVG/CNC, Architecture, Gears &amp; Music.">
     <link rel="canonical" href="https://studios-pro.com/blog/">
     <link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/">
     <link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/">
@@ -1248,8 +1393,8 @@ const blogIndexEn = `<!DOCTYPE html>
     <meta property="og:type" content="website">
     <meta property="og:locale" content="en_US">
     <meta property="og:locale:alternate" content="fr_FR">
-    <meta property="og:title" content="Studios-Pro | 3D, Multi-Color 3MF &amp; CNC Tutorials">
-    <meta property="og:description" content="Step-by-step tutorials for Studios-Pro's 24+ studios: Filament Painting, Bambu AMS 3MF Painter, QR Coasters, 3D/4D Relief, WebAR, and CNC CAD.">
+    <meta property="og:title" content="Studios-Pro | 28+ Studio Tutorials: 3D, Avatars, 3MF, DXF/SVG, Architecture &amp; Music">
+    <meta property="og:description" content="Step-by-step tutorials for Studios-Pro's 28+ browser studios: Avatar 3D, Filament Painting, Bambu AMS 3MF Painter, QR Coasters, DXF/SVG/CNC, Architecture, Gears &amp; Music.">
     <meta property="og:image" content="https://studios-pro.com/og_banner.jpg">
     <meta property="og:url" content="https://studios-pro.com/blog/">
     <meta name="twitter:card" content="summary_large_image">
@@ -1277,7 +1422,7 @@ ${blogIndexStyles}
 
     <main class="container">
         <h1>Tutorials &amp; Guides</h1>
-        <p class="subtitle">Master all 24+ browser-based 3D, 4D, Multi-Color 3MF, WebAR, and CNC/Laser CAD studios.</p>
+        <p class="subtitle">Master all 28+ browser studios: 3D &amp; 4D, Photo-to-3D Avatars, Multi-Color 3MF, DXF/SVG/CNC, Architecture, Mechanics, Jewelry, Music &amp; WebAR.</p>
 
         <h2 class="section-heading">Studio Tutorials &amp; Format Guides</h2>
         <div class="grid">
@@ -1314,8 +1459,8 @@ const blogIndexFr = `<!DOCTYPE html>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Studios-Pro | Tutoriels 3D, 3MF Multi-Couleurs &amp; CNC</title>
-    <meta name="description" content="Tutoriels complets et guides pratiques en français : Filament Painting, 3MF Painter Bambu AMS, Sous-verres QR 3D, WebAR et CNC.">
+    <title>Studios-Pro | Tutoriels 28+ Studios : 3D, Avatars, 3MF, DXF/SVG, Architecture &amp; Musique</title>
+    <meta name="description" content="Tutoriels complets en français pour nos 28+ studios : Avatar 3D, Filament Painting, 3MF Bambu AMS, DXF/SVG/CNC, Architecture 3D, Engrenages, Bijoux et Musique 4D.">
     <link rel="canonical" href="https://studios-pro.com/fr/blog/">
     <link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/">
     <link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/">
@@ -1323,8 +1468,8 @@ const blogIndexFr = `<!DOCTYPE html>
     <meta property="og:type" content="website">
     <meta property="og:locale" content="fr_FR">
     <meta property="og:locale:alternate" content="en_US">
-    <meta property="og:title" content="Studios-Pro | Tutoriels 3D, 3MF Multi-Couleurs &amp; CNC">
-    <meta property="og:description" content="Tutoriels complets et guides pratiques en français : Filament Painting, 3MF Painter Bambu AMS, Sous-verres QR 3D, WebAR et CNC.">
+    <meta property="og:title" content="Studios-Pro | Tutoriels 28+ Studios : 3D, Avatars, 3MF, DXF/SVG, Architecture &amp; Musique">
+    <meta property="og:description" content="Tutoriels complets en français pour nos 28+ studios : Avatar 3D, Filament Painting, 3MF Bambu AMS, DXF/SVG/CNC, Architecture 3D, Engrenages, Bijoux et Musique 4D.">
     <meta property="og:image" content="https://studios-pro.com/og_banner.jpg">
     <meta property="og:url" content="https://studios-pro.com/fr/blog/">
     <meta name="twitter:card" content="summary_large_image">
@@ -1352,7 +1497,7 @@ ${blogIndexStyles}
 
     <main class="container">
         <h1>Tutoriels &amp; Guides en Français</h1>
-        <p class="subtitle">Maîtrisez nos 24+ studios 3D, 4D, 3MF Multi-Couleurs, WebAR et CAO CNC/Laser directement dans le navigateur.</p>
+        <p class="subtitle">Maîtrisez nos 28+ studios dans le navigateur : 3D, Avatars 3D, 3MF Multi-Couleurs, DXF/SVG/CNC, Architecture, Mécanique, Bijoux, Musique 4D &amp; WebAR.</p>
 
         <h2 class="section-heading">Tutoriels des Studios &amp; Formats</h2>
         <div class="grid">
@@ -1368,4 +1513,4 @@ ${frGuideCards}
 </html>`;
 
 writeIfChanged(path.join(frBlogDir, 'index.html'), blogIndexFr);
-console.log('Regenerated public/blog/index.html & public/fr/blog/index.html (all 24 tutorials + 7 manual guides linked)');
+console.log(`Regenerated public/blog/index.html & public/fr/blog/index.html (all ${tutorials.length} tutorials + ${manualGuides.length} manual guides linked)`);

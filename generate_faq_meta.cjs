@@ -22,15 +22,15 @@ const faqs = [
   },
   {
     qEn: 'How does the Free vs. Premium system work?',
-    aEn: 'Every visitor can explore and design across all 24+ creative studios for free, and free accounts include 5 complimentary production exports. Upgrading to Studios-Pro Premium unlocks unlimited exports, high-resolution outputs, commercial usage rights, and full access across every studio.',
+    aEn: 'Every visitor can explore and design across all 28+ creative studios for free, and free accounts include 5 complimentary production exports. Upgrading to Studios-Pro Premium unlocks unlimited exports, high-resolution outputs, commercial usage rights, and full access across every studio.',
     qFr: 'Comment fonctionne la différence entre Gratuit et Premium ?',
-    aFr: 'Chaque visiteur peut explorer et concevoir gratuitement dans nos 24+ studios créatifs, et les comptes gratuits incluent 5 exportations offertes. L\'abonnement Studios-Pro Premium débloque les exportations illimitées, les rendus haute résolution, la licence commerciale et l\'accès complet à tous les studios.'
+    aFr: 'Chaque visiteur peut explorer et concevoir gratuitement dans nos 28+ studios créatifs, et les comptes gratuits incluent 5 exportations offertes. L\'abonnement Studios-Pro Premium débloque les exportations illimitées, les rendus haute résolution, la licence commerciale et l\'accès complet à tous les studios.'
   },
   {
     qEn: 'What is the price of Studios-Pro Premium?',
-    aEn: 'Studios-Pro Premium costs $10 USD per month (billed securely via Stripe). There are no hidden fees or per-model credits — one subscription covers unlimited exports across all 24+ studios.',
+    aEn: 'Studios-Pro Premium costs $10 USD per month (billed securely via Stripe). There are no hidden fees or per-model credits — one subscription covers unlimited exports across all 28+ studios.',
     qFr: 'Quel est le prix de Studios-Pro Premium ?',
-    aFr: 'Studios-Pro Premium coûte 10 $ USD par mois (facturation sécurisée par Stripe). Il n\'y a aucun frais caché ni crédit par modèle : un seul abonnement couvre des exportations illimitées dans l\'ensemble de nos 24+ studios.'
+    aFr: 'Studios-Pro Premium coûte 10 $ USD par mois (facturation sécurisée par Stripe). Il n\'y a aucun frais caché ni crédit par modèle : un seul abonnement couvre des exportations illimitées dans l\'ensemble de nos 28+ studios.'
   },
   {
     qEn: 'Can I use Studios-Pro on mobile phones, tablets, and Chromebooks?',
@@ -67,6 +67,18 @@ const faqs = [
     aEn: 'Free tier exports are licensed for personal, educational, and evaluation use. Active Studios-Pro Premium subscribers receive full commercial rights to sell physical 3D prints, laser-cut products, jewelry, coasters, and custom client deliverables generated with our studios. Full terms are published in our Site Rules.',
     qFr: 'Puis-je vendre des impressions 3D, sous-verres ou fichiers créés avec Studios-Pro (Licence Commerciale) ?',
     aFr: 'Les exportations du forfait gratuit sont destinées à un usage personnel, éducatif et d\'évaluation. Les abonnés Studios-Pro Premium disposent d\'une licence commerciale complète pour vendre les impressions 3D physiques, découpes laser, bijoux, sous-verres et projets clients générés dans nos studios. Les conditions détaillées figurent dans les Règles du Site.'
+  },
+  {
+    qEn: 'How does Avatar 3D Studio turn a photo into a 3D printable figurine, cake topper, or medallion?',
+    aEn: 'Upload any front-facing portrait into Avatar 3D Studio (processed 100% locally in your browser with zero cloud uploads), frame the green oval, pick from 12 collector bodies, customize 9 hairstyles, 6 beards, and 8 accessories (with Color, Size, Position, and Tilt controls), and export watertight 0-open-edge Bambu AMS 3MF, STL, GLB, or standalone interactive HTML. You can also send your avatar directly into Multi-Color 3MF Painter or mobile AR Viewer in 1 click.',
+    qFr: 'Comment Avatar 3D Studio transforme-t-il une photo en figurine 3D, cake topper ou médaillon ?',
+    aFr: 'Importez un portrait de face dans Avatar 3D Studio (traité à 100 % localement sans envoi cloud), ajustez l\'ovale vert, choisissez parmi 12 corps collector, personnalisez 9 coiffures, 6 barbes et 8 accessoires (couleur, taille, position, inclinaison), puis exportez un fichier étanche (0 arête ouverte) en 3MF Bambu AMS, STL, GLB ou HTML interactif autonome. Vous pouvez aussi le transférer en 1 clic vers Peinture 3MF ou AR Viewer.'
+  },
+  {
+    qEn: 'Can I also design 3D architecture floor plans, vector drawings (SVG/DXF), mechanical gears, jewelry, and music on Studios-Pro?',
+    aEn: 'Yes! Beyond 3D printing and Bambu AMS tools, Studios-Pro includes 28+ integrated browser studios: Architect Pro 1 & 2 and Design Pro for 2D/3D floor plans and interiors; ArtGen Studio, DFX Studio, and Vector CNC for vector drawing, brand logos, AutoCAD DXF layer editing, and laser G-Code; Mech Gen Pro and Jewelry Maker Pro for involute gears and castable 3D rings; and 4D Music Composer for browser synth & 3D audio visualizers.',
+    qFr: 'Puis-je aussi créer des plans d\'architecture 3D, dessins vectoriels (SVG/DXF), engrenages mécaniques, bijoux et musique sur Studios-Pro ?',
+    aFr: 'Oui ! Au-delà de l\'impression 3D et de Bambu AMS, Studios-Pro rassemble 28+ studios dans le navigateur : Architect Pro 1 & 2 et Design Pro pour les plans de maison 2D/3D ; ArtGen Studio, DFX Studio et Vector CNC pour le dessin vectoriel, les logos, les calques DXF AutoCAD et le G-Code laser ; Mech Gen Pro et Jewelry Maker Pro pour les engrenages et bagues 3D ; ainsi que 4D Music Composer pour la musique et les visualiseurs audio 3D.'
   },
   {
     qEn: 'How do cancellations, billing, and data privacy (GDPR / Quebec Law 25) work?',

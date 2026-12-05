@@ -1,0 +1,50 @@
+# Studios-Pro — Complete Technical Reference for AI Search & Discovery
+
+> Studios-Pro (https://studios-pro.com) is a bilingual (English & French) all-in-one browser creative platform offering 28+ specialized studios across 3D printing, Photo-to-3D Avatars, Multi-Color 3MF, Filament Painting, Vector Drawing (SVG/DXF/CNC), 3D Architecture, Mechanical Engineering, 3D Jewelry, 4D Music, and instant Mobile WebAR. Everything executes 100% locally in WebGL/WebAssembly with zero software installation and zero cloud uploads of user files.
+
+## Domain Map & Creative Categories
+
+### 1. Photo-to-3D Avatars, Figurines, Medallions & Gifts
+- **Avatar 3D Studio** (`https://studios-pro.com/apps/avatar-3d-studio/`):
+  - Turns any front-facing portrait photo into a watertight (0 open edges) 3D sculpted head fitted onto 12 collector statue bodies (Imperial Bust, Valkyrie Queen, Orbital Astronaut, Mecha Guardian, Hero, Knight, Sovereign, Designer Chibi, F1 Driver, Football Star, Phone/Controller Stands, Sci-Fi Aliens).
+  - Supports Solo (1), Couple (2), and Family (3) dioramas, 9 thematic pedestals, Wedding/Birthday Cake Topper Mode (wafer deck + tapered stakes), 7 sidekick companions, Collector Blister Card backplates, and 3D Voiceprint Soundwave engraving (100% local Web Audio mic).
+  - Medallion Pro Studio: 7 medallion shapes with guaranteed 100% flat back, Twin Couple & 2-Piece Split-Heart puzzle modes, optional 6×2 / 8×3 / 10×3 neodymium fridge magnet sockets, 15° desk stand, and back text engraving.
+  - Sculpted Grooming Studio: 9 hairstyles, 6 anatomical beards, and 8 multi-material collector accessories (Wayfarer Glasses, Aviator Shades, Tactical Visor, Royal Crown, Pro Headset, Fitted Cap, Classic Fedora, Imperial Laurel) with independent Color, Size, Up/Down, Forward/Back, and Tilt controls.
+  - Exports: Watertight Bambu AMS Multi-Color `.3MF` (1:1 live tint sync), Binary `.STL`, Full-Color `.GLB`, 100%-offline standalone `.HTML` 3D viewer, Studio PNG, and 360° Turntable Video.
+  - Native 1-click studio-to-studio bridges: **Open in Multi-Color 3MF Painter** and **Preview in AR Viewer** at exact millimeter scale.
+
+### 2. Multi-Color 3D Printing & Bambu Lab AMS / OrcaSlicer / Prusa MMU
+- **Filament Painting & Layer-Swap Studio** (`https://studios-pro.com/apps/filament-painting-studio/`): Free browser alternative to HueForge featuring Linear-RGB Kubelka-Munk optical TD physics, free Smartphone Camera TD Auto-Calibrator (replaces $50 external TD hardware), 266+ verified commercial filament spools (Bambu Lab, Polymaker, Sunlu, eSUN, Prusament, Hatchbox) + `.hfp` import, ΔE2000 color accuracy heatmap, CMYW 4-spool color lithophanes, interlocking dovetail murals, 4K gallery mockups, and native auto-swap `.3MF`.
+- **266 Commercial Filament TD Database** (`https://studios-pro.com/tools/filament-td-database` / FR: `https://studios-pro.com/fr/tools/base-donnees-td-filaments`): Free searchable reference of Transmission Distance (TD mm) and HEX codes.
+- **Multi-Color 3MF Painter** (`https://studios-pro.com/apps/multicolor-3mf-painter/`): Browser-based STL/3MF painting on Windows, macOS, iPad, Chromebook, and mobile with 1-click AI anatomical auto-color, angle-smart fill, height bands, cavity ink brushes, real-time purge waste calculator, and native multi-part `.3MF` export.
+- **3D QR Wi-Fi Coaster & Sign Generator** (`https://studios-pro.com/apps/qr-wifi-coaster-generator/`): 14 QR presets (Wi-Fi, Airbnb 2-in-1, SEPA payment, Menu, Review, vCard), real jsQR optical scan verification, flush face-down PEI / debossed modes, sealed NFC & magnet cavities, CSV batch plate packing, matching caddy racks, and 3MF/STL/DXF/SVG export.
+- **New 3D 4D Relief & GLB Studio** (`https://studios-pro.com/apps/new3d4d/`): Photo-to-3D ultra-smooth bas-reliefs, lithophanes, coins/medals, and animated 60 FPS 4D GLB & video holograms.
+
+### 3. Vector Drawing, Logos, AutoCAD DXF, SVG & Laser/CNC
+- **ArtGen Studio** (`https://studios-pro.com/apps/artgen/`): Vector drawing canvas, 35+ vector tools, 45+ AI art styles, procedural brand logo creator, DXF layer recoloring, and 3D relief STL/OBJ/GLB export.
+- **DFX Studio Pro** (`https://studios-pro.com/apps/dfx/`): Free online AutoCAD DXF viewer, multi-layer inspector, blueprint editor, and SVG/HTML export.
+- **Vector CNC Studio** (`https://studios-pro.com/apps/vector-cnc/`): Bitmap (PNG/JPG) to clean SVG/DXF vector tracer plus GRBL/Marlin CNC router and laser cutter G-Code toolpath generator and simulator.
+- **Maker Studio 7** (`https://studios-pro.com/apps/maker7/`): Parametric laser-cut finger-joint boxes with kerf compensation, custom lithophanes, and PBR texture utilities.
+- **AI Depth Maps** (`https://studios-pro.com/apps/depth-maps/`): Monocular neural depth-map extractor (16-bit heightmaps & watertight CNC carving STL reliefs).
+
+### 4. 3D Architecture & Interior Design
+- **Architect Pro 1 & Architect Pro 2** (`https://studios-pro.com/apps/architect-pro-1/`, `https://studios-pro.com/apps/architect-pro-2/`): Free browser alternative to Planner 5D and Sweet Home 3D for 2D floorplan drafting, walls/doors/windows, structural modeling, and interactive 3D house walkthroughs.
+- **Design Pro Studio** (`https://studios-pro.com/apps/design-pro-studio/`): Interior room layout and 3D furniture arrangement in the browser.
+
+### 5. Mechanical Engineering, Horology, Parametric CAD & 3D Jewelry
+- **Mech Gen Pro** (`https://studios-pro.com/apps/mech-gen-pro/`): Parametric involute spur gears, planetary gear trains, and chain sprockets exported to scale-accurate DXF, SVG, and 3D STL.
+- **PolyMorph 3D Studio** (`https://studios-pro.com/apps/polymorph-3d/`): Universal 3D converter (STL/OBJ/GLB/PLY/3MF/DXF) plus procedural mechanical watch movements & tourbillons, 5-letter Da Vinci Cryptex puzzle boxes, Kokichi Sugihara ambiguous cylinder optical illusions, Pepakura 2D papercraft unfolder, 28mm RPG dungeon tiles, print-in-place flexi models, topographic terrains, and Voronoi lamps.
+- **Jewelry Maker Pro** (`https://studios-pro.com/apps/jewelry-pro/`): Parametric 3D rings, signets, gem prong/bezel settings, and castable STL export for resin/wax 3D printing.
+- **Scripting Studio PRO** (`https://studios-pro.com/apps/scripting-live/`): Live JavaScript parametric 3D CAD IDE with Three.js CSG operations, real-time sliders, collaborative rooms, and STL/OBJ/GLB/AR export.
+
+### 6. 4D Music, Generative Art & Instant WebAR
+- **4D Music Composer** (`https://studios-pro.com/apps/music-composer/`): Polyphonic browser synthesizer, step/loop sequencer, audio-reactive 3D/4D visualizers, and WAV audio / video capture.
+- **4D Figure Builder PRO** (`https://studios-pro.com/apps/figure-builder/`): Higher-dimensional 4D polytopes (Tesseract, 16-Cell, 24-Cell, 120-Cell), W-axis slicing, and Photo-to-4D sculptures.
+- **Zen Sandscape** (`https://studios-pro.com/apps/sandbox/`): Interactive physics sand & color particle art with standalone HTML and 3D AR wall art export.
+- **AR Viewer 3D** (`https://studios-pro.com/apps/ar-viewer/`): Zero-app mobile WebAR viewer (Android Google SceneViewer & iOS Apple QuickLook) with client-side STL/OBJ→GLB conversion and QR code handoff.
+- **Studio 3D Viewer** (`https://studios-pro.com/apps/studio-3d-viewer/`): Inspect, measure in mm, clip/slice, and export STL, OBJ, GLB, GLTF, PLY, and 3MF to standalone HTML.
+
+## Pricing, Licensing & Privacy
+- **Free Tier ($0)**: Instant access to all 28+ studios with 5 free production exports and no credit card required.
+- **Studios-Pro Premium ($10 USD/month via Stripe)**: Unlimited exports across all 28+ studios, HD outputs, watermark-free standalone HTML viewers, and full commercial license to sell physical 3D prints, laser-cut goods, jewelry, coasters, and client deliverables. Cancel anytime in 1 click.
+- **Privacy (GDPR & Quebec Law 25)**: 100% client-side local processing; user files stay strictly on the user's device.

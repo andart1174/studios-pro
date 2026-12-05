@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>How to Turn a Photo into a 3D Printed Figurine (Bambu AMS…</title>
+    <meta name="description" content="Step-by-step workflow to turn a smartphone selfie into a multi-color 3D printed figurine or gift statue for Bambu Lab A1, P1S, X1C, and Prusa printers.">
+    <link rel="alternate" hreflang="en" href="https://studios-pro.com/blog/how-to-turn-photo-into-3d-printed-figurine">
+    <link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/blog/how-to-turn-photo-into-3d-printed-figurine">
+    <link rel="alternate" hreflang="x-default" href="https://studios-pro.com/blog/how-to-turn-photo-into-3d-printed-figurine">
+    <meta property="og:locale" content="en_US">
+    <meta property="og:locale:alternate" content="fr_FR">
+    <link rel="icon" type="image/png" href="/logo_icon_64.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <script defer src="/js/sp-analytics.js"></script>
+    <style>
+        :root { --bg: #05070a; --surface: #0f172a; --accent: #3b82f6; --text: #f8fafc; --muted: #94a3b8; }
+        * { box-sizing: border-box; }
+        body { background: var(--bg); color: var(--text); font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif; margin: 0; padding: 0; line-height: 1.8; }
+        .nav { padding: 16px 32px; display: flex; justify-content: space-between; align-items: center; gap: 14px; border-bottom: 1px solid rgba(255,255,255,0.1); background: rgba(15,23,42,0.85); backdrop-filter: blur(12px); position: sticky; top: 0; z-index: 100; }
+        .logo { font-weight: 800; font-size: 1.4rem; color: white; text-decoration: none; display: flex; align-items: center; gap: 10px; }
+        .btn-back { background: rgba(255,255,255,0.1); padding: 8px 16px; border-radius: 8px; color: white; text-decoration: none; font-weight: 600; transition: 0.2s; font-size: 0.92rem; }
+        .btn-back:hover { background: var(--accent); }
+        .container { max-width: 840px; margin: 40px auto 70px; padding: 0 20px; }
+        h1 { font-size: 2.6rem; margin-bottom: 18px; line-height: 1.2; background: linear-gradient(135deg, #00f3ff, #3b82f6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        h2 { font-size: 1.65rem; margin-top: 38px; color: white; }
+        p { color: #cbd5e1; font-size: 1.08rem; margin-bottom: 18px; }
+        .badge-tag { display: inline-block; padding: 4px 12px; background: rgba(59,130,246,0.2); color: #38bdf8; border-radius: 999px; font-size: 0.82rem; font-weight: 700; margin-bottom: 14px; }
+        .cta-container { text-align: center; margin: 52px 0 36px; padding: 38px 24px; background: rgba(59,130,246,0.1); border-radius: 20px; border: 1px solid rgba(59,130,246,0.3); }
+        .cta-btn { display: inline-block; background: linear-gradient(135deg, #00f3ff, #3b82f6); color: #020617; padding: 15px 40px; border-radius: 50px; font-size: 1.1rem; font-weight: 800; text-decoration: none; text-transform: uppercase; letter-spacing: 1px; transition: 0.3s; box-shadow: 0 10px 30px rgba(59,130,246,0.3); }
+        .cta-btn:hover { transform: translateY(-2px); box-shadow: 0 15px 40px rgba(59,130,246,0.45); }
+        .footer-links { margin-top: 40px; padding-top: 24px; border-top: 1px solid rgba(255,255,255,0.1); display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+        .footer-links a { color: #38bdf8; text-decoration: none; font-size: 0.9rem; padding: 6px 12px; border-radius: 8px; background: rgba(56,189,248,0.08); }
+        [data-fr] { display: none; }
+        body.lang-fr [data-fr] { display: inline; }
+        body.lang-fr div[data-fr] { display: block; }
+        body.lang-fr [data-en] { display: none; }
+        .lang-switch { display: flex; gap: 8px; }
+        .lang-btn { background: none; border: 1px solid rgba(255,255,255,0.25); color: var(--muted); padding: 5px 11px; border-radius: 6px; cursor: pointer; font-weight: 700; transition: 0.2s; text-decoration: none; font-size: 0.85rem; }
+        .lang-btn.active { background: white; color: #020617; border-color: white; }
+        @media (max-width: 640px) { .nav { padding: 14px 16px; } .logo { font-size: 1.15rem; } h1 { font-size: 1.9rem; } }
+    </style>
+    <script type="application/ld+json">
+    [
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "How to Turn Any Photo into a 3D Printed Figurine",
+        "description": "Step-by-step workflow to turn a smartphone selfie into a multi-color 3D printed figurine or gift statue for Bambu Lab A1, P1S, X1C, and Prusa printers.",
+        "image": "https://studios-pro.com/og_banner.jpg",
+        "url": "https://studios-pro.com/blog/how-to-turn-photo-into-3d-printed-figurine",
+        "inLanguage": "en",
+        "author": { "@type": "Organization", "name": "Studios-Pro", "url": "https://studios-pro.com" },
+        "publisher": { "@type": "Organization", "name": "Studios-Pro", "logo": { "@type": "ImageObject", "url": "https://studios-pro.com/logo_studios_pro.png" } }
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://studios-pro.com/" },
+          { "@type": "ListItem", "position": 2, "name": "Tutorials", "item": "https://studios-pro.com/blog/" },
+          { "@type": "ListItem", "position": 3, "name": "3D Print Guide", "item": "https://studios-pro.com/blog/how-to-turn-photo-into-3d-printed-figurine" }
+        ]
+      }
+    ]
+    </script>
+    <link rel="canonical" href="https://studios-pro.com/blog/how-to-turn-photo-into-3d-printed-figurine">
+    <meta property="og:type" content="article">
+    <meta property="og:title" content="How to Turn a Photo into a 3D Printed Figurine (Bambu AMS…">
+    <meta property="og:description" content="Step-by-step workflow to turn a smartphone selfie into a multi-color 3D printed figurine or gift statue for Bambu Lab A1, P1S, X1C, and Prusa printers.">
+    <meta property="og:image" content="https://studios-pro.com/og_banner.jpg">
+    <meta property="og:url" content="https://studios-pro.com/blog/how-to-turn-photo-into-3d-printed-figurine">
+    <meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+    <nav class="nav">
+        <a href="/blog/" class="logo">
+            <img src="/logo_icon_64.png" width="30" height="30" style="border-radius:6px;" alt="Studios-Pro Logo">
+            Studios-Pro
+        </a>
+        <div style="display:flex; gap: 14px; align-items:center;">
+            <div class="lang-switch">
+                <a href="/blog/how-to-turn-photo-into-3d-printed-figurine" hreflang="en" class="lang-btn active">EN</a>
+                <a href="/fr/blog/how-to-turn-photo-into-3d-printed-figurine" hreflang="fr" class="lang-btn">FR</a>
+            </div>
+            <a href="/blog/" class="btn-back">All Tutorials</a>
+        </div>
+    </nav>
+
+    <main class="container">
+        <span class="badge-tag">3D Print Guide</span>
+        <h1>How to Turn Any Photo into a 3D Printed Figurine</h1>
+        <p>Step-by-step workflow to turn a smartphone selfie into a multi-color 3D printed figurine or gift statue for Bambu Lab A1, P1S, X1C, and Prusa printers.</p>
+
+        <h2>Step 1: Shoot a Clean Front Portrait & Match Real Skin Tone</h2>
+        <p>Use even front lighting with a neutral expression or subtle smile. Upload the photo into Avatar 3D Studio, align the green oval to your jaw and eyebrows, pick a collector body, and customize hair, beard, and accessories. Quick filament presets automatically keep your natural skin tone while tinting the outfit 1:1 into .3MF.</p>
+
+        <h2>Step 2: Slice with Adaptive Layers & Tree Supports on Bambu Studio</h2>
+        <p>Check the built-in Bambu Bed Fit Checker (180mm A1 Mini / 256mm A1-P1S-X1C), export watertight Multi-Color .3MF (0 open edges), and slice at 0.16mm Optimal (0.12mm adaptive on the face) with Tree Supports (Build Plate Only) for crisp facial detail.</p>
+
+        <div class="cta-container">
+            <a href="/?ref=avatar" class="cta-btn">Open Application</a>
+        </div>
+
+        <nav class="footer-links" aria-label="Related links">
+            <a href="/">All 24+ Studios</a>
+            <a href="/tools/filament-td-database">266 Filament TD Database</a>
+            <a href="/blog/">All Tutorials</a>
+            <a href="/fr/blog/how-to-turn-photo-into-3d-printed-figurine" hreflang="fr">Version Française</a>
+            <a href="/faq.html">FAQ</a>
+        </nav>
+    </main>
+</body>
+</html>

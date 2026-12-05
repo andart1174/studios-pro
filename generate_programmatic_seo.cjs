@@ -647,6 +647,150 @@ const nicheTools = [
     h1Fr: 'Générateur de Modèles GLB 4D Animés & Vidéo 60 FPS depuis Photo',
     featureEn: 'Real-time 60 FPS WebGL 4D viewport, embedded GLTF 2.0 keyframe animations (Rotation, Pulse, Float, Morph, Wave), PBR materials, and 1-click MP4/WebM video recording.',
     featureFr: 'Aperçu WebGL 4D temps réel à 60 FPS, animations clés GLTF 2.0 intégrées (Rotation, Pulsation, Lévitation, Morph, Onde), matériaux PBR et enregistrement vidéo en 1 clic.'
+  },
+  {
+    id: 'photo-to-3d-avatar-figurine-maker',
+    ref: 'avatar',
+    titleEn: 'Free Photo to 3D Avatar & Printable Figurine Maker (3MF/STL) | Studios-Pro',
+    titleFr: 'Créateur d\'Avatar & Figurine 3D depuis Photo Gratuit (3MF/STL) | Studios-Pro',
+    descEn: 'Turn any face photo into a watertight 3D printable figurine, couple or family diorama with 12 collector bodies, hair, beard, accessories, Bambu AMS 3MF, STL, GLB, HTML & AR.',
+    descFr: 'Transformez une photo de visage en figurine 3D étanche, diorama couple ou famille avec 12 corps, coiffures, barbes, accessoires, export 3MF Bambu AMS, STL, GLB, HTML & AR.',
+    h1En: 'Free Photo to 3D Avatar & Custom Printable Figurine Maker',
+    h1Fr: 'Créateur Gratuit d\'Avatar & Figurine 3D Imprimable depuis Photo',
+    featureEn: '100% local in-browser 3D face sculpting, 12 ultra-real collector bodies, Solo/Couple/Family dioramas, 9 hairstyles, 6 beards & 8 accessories with Color/Size/Move sliders, 1-click Multi-Color 3MF Painter & WebAR handoff, watertight 0-open-edge 3MF/STL/GLB/HTML export.',
+    featureFr: 'Sculpture faciale 3D 100 % locale dans le navigateur, 12 corps ultra-réalistes, dioramas Solo/Couple/Famille, 9 coiffures, 6 barbes et 8 accessoires réglables (couleur/taille/position), transfert 1-clic vers Peinture 3MF & WebAR, export étanche 3MF/STL/GLB/HTML.'
+  },
+  {
+    id: '3d-wedding-cake-topper-maker',
+    ref: 'avatar',
+    titleEn: 'Free Custom 3D Wedding & Birthday Cake Topper Maker from Photo | Studios-Pro',
+    titleFr: 'Générateur de Cake Topper Mariage & Anniversaire 3D depuis Photo | Studios-Pro',
+    descEn: 'Design personalized 3D printable wedding couple or birthday cake toppers from your photos with tapered cake stakes, 3D names, dates, pets, and watertight STL/3MF export.',
+    descFr: 'Créez des cake toppers 3D personnalisés pour mariage ou anniversaire à partir de vos photos avec pics d\'insertion, prénoms 3D, date, animaux et export STL/3MF étanche.',
+    h1En: 'Custom 3D Wedding & Birthday Cake Topper Maker from Photo',
+    h1Fr: 'Créateur de Cake Topper Mariage & Anniversaire 3D depuis Photo',
+    featureEn: '1-Click Wedding & Birthday presets, Couple (2) & Family (3) cast layout, slim wafer deck with twin tapered stakes, custom 3D pedestal text, companion pets, Bambu bed fit checker, and watertight 3MF/STL export.',
+    featureFr: 'Préréglages Mariage et Anniversaire en 1 clic, mode Couple (2) et Famille (3), socle fin à 2 pics coniques, texte 3D personnalisé, compagnons, vérificateur de plateau Bambu et export 3MF/STL étanche.'
+  },
+  {
+    id: '3d-photo-medallion-coin-maker',
+    ref: 'avatar',
+    titleEn: 'Free 3D Photo Medallion Coin, Split-Heart & Magnet Maker | Studios-Pro',
+    titleFr: 'Créateur de Médaillon Photo 3D, Cœur Puzzle & Aimant Gratuit | Studios-Pro',
+    descEn: 'Sculpt 3D portrait medallions, couple split-heart puzzles, pendants, and fridge magnets from photos. 7 shapes, 100% flat back, zero supports, ~9g PLA, 3MF & STL export.',
+    descFr: 'Sculptez des médaillons portrait 3D, cœurs puzzle duo, pendentifs et aimants frigo depuis photo. 7 formes, dos 100 % plat, zéro support, ~9g PLA, export 3MF & STL.',
+    h1En: 'Free 3D Photo Medallion Coin, Split-Heart & Fridge Magnet Maker',
+    h1Fr: 'Créateur de Médaillon Photo 3D, Cœur Puzzle & Aimant Frigo',
+    featureEn: '7 collector coin shapes, guaranteed 100% flat zero-poke-through back, Twin Couple & 2-Piece Split-Heart puzzle modes, 6×2/8×3/10×3 neodymium magnet sockets, optional bail ring, 15° mini desk stand, and back text engraving.',
+    featureFr: '7 formes de médaillons, dos 100 % plat garanti sans dépassement, modes Duo et Cœur Puzzle 2 pièces, logement aimant néodyme 6×2/8×3/10×3, anneau pendentif, mini-chevalet 15° et gravure au dos.'
+  },
+  {
+    id: '3d-voiceprint-soundwave-generator',
+    ref: 'avatar',
+    titleEn: 'Free 3D Printable Voiceprint Soundwave Gift Generator | Studios-Pro',
+    titleFr: 'Générateur d\'Onde Vocale 3D Imprimable (Cadeau Personnalisé) | Studios-Pro',
+    descEn: 'Record a 3-second voice message locally in your browser and sculpt its real 3D soundwave onto a custom figurine pedestal, medallion coin, or gift plaque in STL & 3MF.',
+    descFr: 'Enregistrez un message vocal de 3 secondes localement dans votre navigateur et sculptez son onde sonore 3D sur un socle, un médaillon ou une plaque cadeau en STL & 3MF.',
+    h1En: 'Free 3D Printable Voiceprint Soundwave Generator (100% Local)',
+    h1Fr: 'Générateur Gratuit d\'Onde Sonore Vocale 3D (100 % Local)',
+    featureEn: '100% local Web Audio microphone capture (zero cloud upload), automatic 24-bar 3D relief sculpting on coin backs, pedestals, and collector cards, plus watertight STL & multi-color 3MF export.',
+    featureFr: 'Capture micro Web Audio 100 % locale (zéro cloud), sculpture 3D automatique en 24 barres sur verso de médaillon, socle ou carte collector, et export STL/3MF étanche.'
+  },
+  {
+    id: 'free-online-3d-floor-plan-architect',
+    ref: 'arp1',
+    titleEn: 'Free Online 2D/3D Floor Plan & House Architecture Studio | Studios-Pro',
+    titleFr: 'Logiciel Plan de Maison 2D/3D & Architecture Gratuit en Ligne | Studios-Pro',
+    descEn: 'Draw 2D house floor plans, place walls, doors, windows, and furniture, and preview interactive 3D rooms right in your browser with Architect Pro — free & no install.',
+    descFr: 'Dessinez des plans de maison 2D, placez murs, portes, fenêtres et meubles, et visualisez vos pièces en 3D interactive dans le navigateur avec Architect Pro — gratuit.',
+    h1En: 'Free Online 2D/3D Floor Plan & House Architecture Studio',
+    h1Fr: 'Studio Gratuit de Plan de Maison 2D/3D & Architecture en Ligne',
+    featureEn: 'Interactive 2D drafting & real-time 3D architectural visualization, room measurements, walls/openings placement, interior layout tools, and instant browser access on Windows, Mac, and iPad.',
+    featureFr: 'Dessin 2D interactif et visualisation architecturale 3D en temps réel, mesures de pièces, placement murs/ouvertures, aménagement intérieur et accès instantané sans installation.'
+  },
+  {
+    id: '3d-building-interior-architecture-cad',
+    ref: 'arp2',
+    titleEn: 'Online 3D Building Architecture & Interior Walkthrough CAD | Studios-Pro',
+    titleFr: 'CAO Architecture Bâtiment 3D & Visite Intérieure en Ligne | Studios-Pro',
+    descEn: 'Model structural 3D buildings, multi-room layouts, and interior design concepts directly in WebGL with Architect Pro 2 and Design Pro Studio — 100% private in browser.',
+    descFr: 'Modélisez des bâtiments 3D structurels, plans multi-pièces et concepts d\'intérieur directement en WebGL avec Architect Pro 2 et Design Pro Studio — 100 % privé.',
+    h1En: 'Online 3D Building Architecture & Interior Design CAD Studio',
+    h1Fr: 'Studio CAO d\'Architecture 3D & Design Intérieur en Ligne',
+    featureEn: 'Structural 3D building modeling, multi-angle camera walkthroughs, interior furniture placement, real-time lighting, and seamless integration with WebAR & 3D export tools.',
+    featureFr: 'Modélisation structurelle 3D de bâtiments, visites caméra multi-angles, agencement mobilier, éclairage temps réel et intégration WebAR et exports 3D.'
+  },
+  {
+    id: 'free-online-dxf-editor-viewer',
+    ref: 'dfx',
+    titleEn: 'Free Online AutoCAD DXF Editor, Layer Inspector & SVG Converter | Studios-Pro',
+    titleFr: 'Éditeur & Visualiseur DXF AutoCAD Gratuit en Ligne + SVG | Studios-Pro',
+    descEn: 'Open, inspect, recolor layers, edit vector contours, and convert AutoCAD DXF drawings to SVG, HTML, or laser/CNC G-Code directly in your browser with DFX Studio.',
+    descFr: 'Ouvrez, inspectez, recoloriez les calques, éditez les contours vectoriels et convertissez vos plans DXF AutoCAD en SVG, HTML ou G-Code laser/CNC dans le navigateur.',
+    h1En: 'Free Online AutoCAD DXF Editor, Layer Viewer & SVG Converter',
+    h1Fr: 'Éditeur DXF AutoCAD Gratuit en Ligne, Calques & Conversion SVG',
+    featureEn: 'Precision CAD DXF parsing, multi-layer visibility & color controls, millimeter scaling grid, vector cleanup, and direct export to SVG, DXF, HTML, and CNC G-Code.',
+    featureFr: 'Lecture précise des fichiers CAO DXF, gestion des calques et couleurs, grille millimétrée, nettoyage vectoriel et export direct vers SVG, DXF, HTML et G-Code CNC.'
+  },
+  {
+    id: 'ai-vector-drawing-logo-3d-extruder',
+    ref: 'artgen',
+    titleEn: 'Free Online Vector Drawing, AI Logo Creator & 3D STL Extruder | Studios-Pro',
+    titleFr: 'Studio Dessin Vectoriel, Logo IA & Extrusion 3D STL Gratuit | Studios-Pro',
+    descEn: 'Create vector drawings, brand logos, and 45+ stylized illustrations with 35+ vector tools in ArtGen Studio. Export clean SVG, DXF, or 3D relief STL/OBJ/GLB models.',
+    descFr: 'Créez des dessins vectoriels, logos de marque et illustrations dans 45+ styles avec 35+ outils dans ArtGen Studio. Exportez en SVG, DXF ou bas-relief 3D STL/OBJ/GLB.',
+    h1En: 'Online Vector Drawing Studio, AI Logo Maker & 3D Relief Extruder',
+    h1Fr: 'Studio de Dessin Vectoriel, Créateur de Logos IA & Relief 3D',
+    featureEn: '35+ browser vector drawing tools, 45+ generative art & logo styles, DXF layer recoloring, instant 2D-to-3D relief extrusion to STL/OBJ/GLB, and 100% local privacy.',
+    featureFr: '35+ outils de dessin vectoriel dans le navigateur, 45+ styles artistiques et logos, recoloration DXF, extrusion 2D vers relief 3D STL/OBJ/GLB et confidentialité 100 % locale.'
+  },
+  {
+    id: 'online-3d-music-composer-visualizer',
+    ref: 'musc',
+    titleEn: 'Free Browser 4D Music Composer, Synth & 3D Audio Visualizer | Studios-Pro',
+    titleFr: 'Compositeur Musique 4D, Synthé & Visualiseur Audio 3D Gratuit | Studios-Pro',
+    descEn: 'Compose beats and melodies online with a polyphonic Web Audio synthesizer, loop sequencer, real-time 3D audio-reactive visualizers, and WAV / video export.',
+    descFr: 'Composez musiques et rythmes en ligne avec synthétiseur polyphonique Web Audio, séquenceur de boucles, visualiseurs 3D réactifs au son et export WAV / vidéo.',
+    h1En: 'Free Online 4D Music Composer, Browser Synth & 3D Visualizer',
+    h1Fr: 'Compositeur de Musique 4D, Synthétiseur & Visualiseur 3D Gratuit',
+    featureEn: 'Zero-latency Web Audio polyphonic synth, multi-track beat & loop sequencer, real-time 3D/4D reactive particle & geometry visualizers, plus WAV audio & video capture.',
+    featureFr: 'Synthétiseur polyphonique Web Audio sans latence, séquenceur multi-pistes, visualiseurs 3D/4D réactifs en temps réel et capture audio WAV et vidéo.'
+  },
+  {
+    id: 'mechanical-gearbox-horology-cad-generator',
+    ref: 'mechgen',
+    titleEn: 'Free Parametric Mechanical Gear, Gearbox & Horology CAD (DXF/STL) | Studios-Pro',
+    titleFr: 'Générateur Mécanique d\'Engrenages & Horlogerie CAO (DXF/STL) | Studios-Pro',
+    descEn: 'Engineer involute spur gears, planetary gearboxes, sprockets, and 3D mechanical watch mechanisms in your browser. Export exact millimeter DXF, SVG, and 3D STL.',
+    descFr: 'Concevez engrenages à développante, réducteurs planétaires, pignons et mécanismes horlogers 3D dans le navigateur. Export millimétré DXF, SVG et STL 3D.',
+    h1En: 'Parametric Mechanical Gear, Planetary Gearbox & Horology CAD',
+    h1Fr: 'CAO Mécanique : Engrenages, Planétaires & Horlogerie (DXF/STL)',
+    featureEn: 'Exact involute tooth geometry, configurable module/pitch/pressure angle/backlash, planetary gear sets, laser-ready DXF/SVG profiles, and watertight 3D printable STL meshes.',
+    featureFr: 'Géométrie exacte à développante de cercle, module/pas/jeu réglables, trains planétaires, profils DXF/SVG prêts pour découpe laser et maillages STL étanches.'
+  },
+  {
+    id: '3d-parametric-scripting-cad-ide',
+    ref: 'scripting',
+    titleEn: 'Free Online JavaScript 3D Parametric CAD Scripting IDE | Studios-Pro',
+    titleFr: 'IDE Scripting CAO 3D Paramétrique JavaScript Gratuit | Studios-Pro',
+    descEn: 'Code parametric 3D models live in JavaScript with real-time CSG booleans, interactive parameter sliders, collaborative rooms, and STL, OBJ, GLB & WebAR export.',
+    descFr: 'Programmez des modèles 3D paramétriques en JavaScript avec opérations booléennes CSG temps réel, curseurs dynamiques, salles collaboratives et export STL/OBJ/GLB/AR.',
+    h1En: 'Online JavaScript 3D Parametric CAD Scripting IDE (CSG & STL)',
+    h1Fr: 'IDE Scripting CAO 3D Paramétrique JavaScript (CSG & STL)',
+    featureEn: 'Real-time Three.js parametric code editor, boolean CSG union/subtract/intersect, auto-generated UI sliders, multi-user live rooms, and direct STL/OBJ/GLB/AR output.',
+    featureFr: 'Éditeur de code paramétrique Three.js en direct, opérations booléennes CSG, curseurs générés automatiquement, salles collaboratives et export STL/OBJ/GLB/AR.'
+  },
+  {
+    id: '4d-hypercube-polytope-sculpture-studio',
+    ref: 'figb',
+    titleEn: 'Free 4D Hypercube, Tesseract & Photo-to-4D Sculpture Studio | Studios-Pro',
+    titleFr: 'Studio 4D Hypercube, Tesseract & Sculpture Photo-4D Gratuit | Studios-Pro',
+    descEn: 'Explore real 4D geometry (Tesseract, 16-Cell, 24-Cell, 120-Cell), slice W-hyperplanes, sculpt Photo-to-4D forms, and export 3D printable STL, OBJ, GLB & WebAR.',
+    descFr: 'Explorez la géométrie 4D réelle (Tesseract, 16-Cell, 24-Cell, 120-Cell), coupez les hyperplans W, créez des sculptures Photo-4D et exportez en STL, OBJ, GLB & WebAR.',
+    h1En: 'Free 4D Hypercube, Polytope & Photo-to-4D Sculpture Studio',
+    h1Fr: 'Studio de Sculptures 4D, Hypercube & Polytopes en Ligne',
+    featureEn: 'True 4D rotation matrices (XW/YW/ZW), mathematical regular polytopes, 3D hyperplane slicing, Photo-to-4D artistic extrusion, and watertight STL/OBJ/GLB/Video export.',
+    featureFr: 'Matrices de rotation 4D réelles (XW/YW/ZW), polytopes réguliers mathématiques, coupes d\'hyperplan 3D, extrusion Photo-4D et export STL/OBJ/GLB/Vidéo.'
   }
 ];
 
@@ -852,6 +996,66 @@ const comparisons = [
       { featureEn: 'Animated 4D GLB & 60 FPS Video Export', featureFr: 'Export GLB 4D Animé & Vidéo 60 FPS', us: '5 Live 4D Animations + MP4/WebM Recorder', competitor: 'Static STL Only' },
       { featureEn: 'True RGB Photo Vertex Color Baking', featureFr: 'Couleurs photo RVB réelles par sommet', us: 'Full Color 3D & 4D Mesh', competitor: 'Grayscale Only' },
       { featureEn: '100% Private Local GPU Processing', featureFr: 'Traitement GPU 100% local et privé', us: 'Files Never Leave Your Device', competitor: 'Uploaded to Remote Servers' }
+    ]
+  },
+  {
+    id: 'free-alternative-to-heroforge-meshy-ai',
+    targetSoftware: 'HeroForge & Meshy AI',
+    ref: 'avatar',
+    titleEn: 'Best Free Browser Alternative to HeroForge & Meshy AI for 3D Figurines | Studios-Pro',
+    titleFr: 'Meilleure Alternative Gratuite à HeroForge & Meshy AI pour Figurines 3D | Studios-Pro',
+    descEn: 'Turn your real face photo into a watertight 3D printable figurine, couple diorama, cake topper, or medallion coin in your browser with Bambu AMS 3MF & STL export — zero cloud upload.',
+    descFr: 'Transformez votre vraie photo en figurine 3D étanche, diorama couple, cake topper ou médaillon dans votre navigateur avec export 3MF Bambu AMS & STL — zéro cloud.',
+    h1En: 'Best Free Browser Alternative to HeroForge & Meshy AI',
+    h1Fr: 'Meilleure Alternative Gratuite en Ligne à HeroForge & Meshy AI',
+    leadEn: 'Sculpt real face likenesses from your own photo onto 12 collector bodies, customize hair/beard/accessories, build Couple & Family dioramas, and export watertight 0-open-edge 3MF/STL/GLB/HTML.',
+    leadFr: 'Sculptez un vrai visage à partir de votre photo sur 12 corps collector, personnalisez coiffure/barbe/accessoires, créez des dioramas Couple & Famille et exportez en 3MF/STL/GLB/HTML étanche.',
+    table: [
+      { featureEn: 'Real Face Likeness from Your Own Photo', featureFr: 'Vrai visage sculpté depuis votre photo', us: 'Included (478-Point Local Mesh)', competitor: 'Stylized Presets or Unpredictable AI' },
+      { featureEn: 'Watertight 0-Open-Edge 3D Print Output', featureFr: 'Maillage étanche 0 arête ouverte prêt à imprimer', us: 'Verified Watertight STL & Bambu 3MF', competitor: 'Paid STL ($7.99/model) or Broken AI Mesh' },
+      { featureEn: 'Couple, Family, Cake Topper & Medallion Modes', featureFr: 'Modes Couple, Famille, Cake Topper & Médaillon', us: 'All Included in One Studio', competitor: 'Single Character Only' },
+      { featureEn: '1-Click Multi-Color 3MF Painter & Mobile WebAR', featureFr: 'Transfert 1-clic Peinture 3MF & WebAR mobile', us: 'Built-In Seamless Handoff', competitor: 'Not Available' },
+      { featureEn: '100% Local Privacy (Photos Never Uploaded)', featureFr: 'Confidentialité 100 % locale (zéro cloud)', us: 'Runs Locally in Browser', competitor: 'Cloud Account & Server Processing' }
+    ]
+  },
+  {
+    id: 'free-alternative-to-planner-5d-sweet-home-3d',
+    targetSoftware: 'Planner 5D & Sweet Home 3D',
+    ref: 'arp1',
+    titleEn: 'Free Browser Alternative to Planner 5D & Sweet Home 3D | Studios-Pro',
+    titleFr: 'Alternative Gratuite en Ligne à Planner 5D & Sweet Home 3D | Studios-Pro',
+    descEn: 'Create 2D house floor plans and interactive 3D architectural layouts right in your browser with Architect Pro 1 & 2 — no heavy download or paywalled catalog.',
+    descFr: 'Créez des plans de maison 2D et vues architecturales 3D interactives directement dans le navigateur avec Architect Pro 1 & 2 — sans installation lourde.',
+    h1En: 'Free Browser Alternative to Planner 5D & Sweet Home 3D',
+    h1Fr: 'Alternative Gratuite en Ligne à Planner 5D & Sweet Home 3D',
+    leadEn: 'Draft architectural floor plans, visualize 3D building structures, and pair them with 28+ integrated CAD, DXF, 3D printing, and WebAR studios in one browser tab.',
+    leadFr: 'Dessinez des plans d\'architecture, visualisez vos bâtiments en 3D et combinez-les avec 28+ studios CAO, DXF, impression 3D et WebAR dans un seul onglet.',
+    table: [
+      { featureEn: 'Zero Download or Java Installation', featureFr: 'Zéro téléchargement ni installation Java', us: '100% Instant WebGL Browser', competitor: 'Desktop Install or Heavy App' },
+      { featureEn: '2D Floor Plan + 3D Architectural Preview', featureFr: 'Plan 2D + Aperçu Architectural 3D', us: 'Architect Pro 1 & 2 + Design Pro', competitor: 'Supported' },
+      { featureEn: 'Integrated DXF/SVG, 3D Print & WebAR Suite', featureFr: 'Suite DXF/SVG, Impression 3D & WebAR intégrée', us: '28+ Studios Included', competitor: 'Floorplan Only' },
+      { featureEn: 'Transparent Pricing (Free Tier + $10/mo All-Access)', featureFr: 'Tarif transparent (Gratuit + 10 $/mois tout inclus)', us: 'No Locked Furniture Micro-Paywalls', competitor: '$19.99–$59.99/mo Subscriptions' },
+      { featureEn: 'Local Client-Side Privacy', featureFr: 'Confidentialité locale côté client', us: 'Plans Stay on Your Device', competitor: 'Cloud Storage Required' }
+    ]
+  },
+  {
+    id: 'free-alternative-to-autocad-qcad-dxf-online',
+    targetSoftware: 'AutoCAD & QCAD',
+    ref: 'dfx',
+    titleEn: 'Free Online Alternative to AutoCAD & QCAD for DXF & SVG | Studios-Pro',
+    titleFr: 'Alternative Gratuite en Ligne à AutoCAD & QCAD pour DXF & SVG | Studios-Pro',
+    descEn: 'Open, inspect, edit layers, and convert DXF & SVG blueprints to laser/CNC G-Code or 3D STL directly in your web browser without expensive CAD licenses.',
+    descFr: 'Ouvrez, inspectez, modifiez les calques et convertissez vos plans DXF & SVG en G-Code laser/CNC ou STL 3D dans le navigateur sans licence CAO coûteuse.',
+    h1En: 'Free Online Alternative to AutoCAD & QCAD for DXF/SVG CAD',
+    h1Fr: 'Alternative Gratuite en Ligne à AutoCAD & QCAD pour DXF/SVG',
+    leadEn: 'Inspect multi-layer AutoCAD DXF drawings, recolor vector paths, trace PNG/JPG to SVG/DXF, and generate machine G-Code instantly on Windows, Mac, Linux, or Chromebook.',
+    leadFr: 'Inspectez des plans DXF AutoCAD multi-calques, recoloriez les vecteurs, tracez vos images en SVG/DXF et générez le G-Code machine sur Windows, Mac, Linux ou Chromebook.',
+    table: [
+      { featureEn: 'Annual Software License Cost', featureFr: 'Coût annuel de licence', us: 'Free Tier / $10/mo Optional Pro', competitor: '$2,000+/yr (AutoCAD) or Paid Addons' },
+      { featureEn: 'Instant Browser Access (Zero Install)', featureFr: 'Accès navigateur instantané (0 installation)', us: 'Opens in 1 Second in Any Browser', competitor: 'Multi-GB Desktop Installation' },
+      { featureEn: 'DXF ↔ SVG ↔ G-Code ↔ 3D STL Workflow', featureFr: 'Flux DXF ↔ SVG ↔ G-Code ↔ STL 3D', us: 'Built-In (DFX + Vector CNC + ArtGen)', competitor: 'Requires Multiple Plugins/CAM Tools' },
+      { featureEn: 'Parametric Gears & Laser Box Generators', featureFr: 'Générateurs d\'Engrenages & Boîtes Laser', us: 'Built-In (Mech Gen Pro & Maker 7)', competitor: 'Manual Drafting Required' },
+      { featureEn: '100% Private Local CAD Processing', featureFr: 'Traitement CAO 100 % privé et local', us: 'Blueprints Never Leave Browser', competitor: 'Cloud Telemetry / Account Lock' }
     ]
   }
 ];
@@ -2068,7 +2272,7 @@ const templateFrCompare = (comp) => {
         <section style="margin-top:44px;">
             <h2 style="text-align:center;color:#38bdf8;">Questions Fréquentes</h2>
             <div class="faq-card"><h3>Pourquoi choisir Studios-Pro plutôt que ${comp.targetSoftware} ?</h3><p>Studios-Pro fonctionne à 100 % dans votre navigateur sans téléchargement, avec traitement GPU local privé sur Windows, Mac, iPad et Chromebook et exportations STL, OBJ, 3MF, DXF et G-Code.</p></div>
-            <div class="faq-card"><h3>Studios-Pro est-il gratuit ?</h3><p>Oui, l'accès aux 24+ studios est gratuit avec 5 exportations offertes, et l'abonnement Premium optionnel coûte 10 $ USD/mois pour des exports illimités et une licence commerciale.</p></div>
+            <div class="faq-card"><h3>Studios-Pro est-il gratuit ?</h3><p>Oui, l'accès aux 28+ studios est gratuit avec 5 exportations offertes, et l'abonnement Premium optionnel coûte 10 $ USD/mois pour des exports illimités et une licence commerciale.</p></div>
         </section>
         <div class="cta-box">
             <a href="/?ref=${comp.ref}" class="cta-btn" onclick="try{localStorage.setItem('sp_lang','fr');}catch(_){}">Lancer l'Outil Gratuit</a>
@@ -2092,8 +2296,8 @@ const generateFrenchHomeHtml = () => {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Studios-Pro | Suite 3D, 4D, Colorateur 3MF &amp; CAO Gratuite en Ligne</title>
-    <meta name="description" content="Suite 3D &amp; 4D gratuite dans le navigateur : bas-relief photo 3D, colorateur 3MF Bambu AMS, sous-verres QR 3D, Filament Painting, WebAR et CAO CNC/DXF.">
+    <title>Studios-Pro | 28+ Studios Gratuits : 3D, 3MF, Avatars, DXF/SVG, Architecture &amp; Musique</title>
+    <meta name="description" content="Suite tout-en-un dans le navigateur : Avatars 3D, 3MF Bambu AMS, Filament Art, Dessin, DXF/SVG/CNC, Architecture 3D, Mécanique, Bijoux, Musique 4D &amp; WebAR. 100 % local.">
     <link rel="icon" type="image/png" href="/logo_icon_64.png">
     <link rel="apple-touch-icon" href="/logo_studios_pro.png">
     <link rel="canonical" href="https://studios-pro.com/fr/" />
@@ -2104,8 +2308,8 @@ const generateFrenchHomeHtml = () => {
     <meta property="og:locale" content="fr_FR" />
     <meta property="og:locale:alternate" content="en_US" />
     <meta property="og:url" content="https://studios-pro.com/fr/" />
-    <meta property="og:title" content="Studios-Pro | Suite 3D, 3MF Painter &amp; CAO Gratuite" />
-    <meta property="og:description" content="Suite 3D &amp; 4D gratuite dans le navigateur : bas-relief photo 3D, colorateur 3MF Bambu AMS, sous-verres QR 3D, Filament Painting, WebAR et CAO CNC/DXF." />
+    <meta property="og:title" content="Studios-Pro | 28+ Studios Gratuits : 3D, 3MF, Avatars, DXF/SVG, Architecture &amp; Musique" />
+    <meta property="og:description" content="Suite tout-en-un dans le navigateur : Avatars 3D, 3MF Bambu AMS, Filament Art, Dessin, DXF/SVG/CNC, Architecture 3D, Mécanique, Bijoux, Musique 4D &amp; WebAR. 100 % local." />
     <meta property="og:image" content="https://studios-pro.com/og_banner.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2124,7 +2328,7 @@ const generateFrenchHomeHtml = () => {
         .container { max-width: 1120px; margin: 48px auto 72px; padding: 0 20px; }
         .hero { text-align: center; margin-bottom: 52px; }
         h1 { font-size: 3rem; margin: 0 0 16px; line-height: 1.15; background: linear-gradient(135deg, #00f3ff, #3b82f6, #a855f7); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-        .lead { color: var(--muted); font-size: 1.18rem; max-width: 780px; margin: 0 auto 28px; }
+        .lead { color: var(--muted); font-size: 1.18rem; max-width: 820px; margin: 0 auto 28px; }
         .cta-btn { display: inline-block; background: linear-gradient(135deg, #00f3ff, #3b82f6, #a855f7); color: #020617; padding: 16px 42px; border-radius: 999px; font-weight: 800; font-size: 1.1rem; text-decoration: none; text-transform: uppercase; letter-spacing: 0.8px; box-shadow: 0 12px 35px rgba(56,189,248,0.3); }
         .studios-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; margin-top: 24px; }
         .studio-card { background: var(--surface); border: 1px solid rgba(255,255,255,0.08); border-radius: 18px; padding: 22px; text-decoration: none; color: inherit; transition: 0.2s; display: block; }
@@ -2146,7 +2350,7 @@ const generateFrenchHomeHtml = () => {
       "url": "https://studios-pro.com/fr/",
       "applicationCategory": "DesignApplication",
       "operatingSystem": "Web",
-      "description": "Suite créative 3D, 4D, impression 3D multi-couleurs 3MF (Bambu AMS), Filament Painting (alternative HueForge), WebAR et CAO CNC/Laser 100 % dans le navigateur.",
+      "description": "Suite créative tout-en-un de 28+ studios dans le navigateur : Avatars & Figurines 3D depuis photo, 3MF Multi-Couleurs (Bambu AMS), Filament Painting (alternative HueForge), Dessin & DXF/SVG/CNC, Architecture 3D, Engrenages Mécaniques, Bijoux, Musique 4D et WebAR.",
       "offers": [
         { "@type": "Offer", "name": "Gratuit", "price": "0.00", "priceCurrency": "USD" },
         { "@type": "Offer", "name": "Premium", "price": "10.00", "priceCurrency": "USD" }
@@ -2158,6 +2362,7 @@ const generateFrenchHomeHtml = () => {
     <nav class="nav">
         <a href="/fr/" class="logo"><img src="/logo_icon_64.png" width="32" height="32" style="border-radius:8px;" alt="Logo Studios-Pro">Studios-Pro</a>
         <div class="nav-right">
+            <a href="/fr/tools/" class="lang-btn">Outils</a>
             <a href="/fr/blog/" class="lang-btn">Tutoriels</a>
             <a href="/fr/faq" class="lang-btn">FAQ</a>
             <a href="/" hreflang="en" class="lang-btn">EN</a>
@@ -2166,22 +2371,24 @@ const generateFrenchHomeHtml = () => {
     </nav>
     <main class="container">
         <header class="hero">
-            <h1>Studios-Pro — Suite 3D, 4D, 3MF Multi-Couleurs &amp; CAO Gratuite</h1>
-            <p class="lead">Plus de 24 studios créatifs dans votre navigateur : bas-relief 3D/4D depuis photo, Filament Painting (alternative gratuite à HueForge), Colorateur 3MF Bambu AMS, sous-verres QR 3D, WebAR mobile et vectorisation CNC/DXF. Zéro installation, 100 % privé sur votre appareil.</p>
-            <a href="/" class="cta-btn" onclick="try{localStorage.setItem('sp_lang','fr');}catch(_){}">Lancer l'Application en Français</a>
+            <h1>Studios-Pro — 28+ Studios Pro : 3D, 3MF, Avatars, DXF/SVG, Architecture &amp; Musique</h1>
+            <p class="lead">Un seul navigateur pour tout créer : Avatars &amp; figurines 3D depuis photo, Colorateur 3MF Bambu AMS, Filament Painting (alternative gratuite à HueForge), Dessin vectoriel SVG/DXF/CNC, Architecture 3D, Engrenages mécaniques, Bijoux 3D, Musique 4D et WebAR mobile. Zéro installation, 100 % privé.</p>
+            <a href="/" class="cta-btn" onclick="try{localStorage.setItem('sp_lang','fr');}catch(_){}">Lancer les 28+ Studios en Français</a>
         </header>
 
-        <h2 class="section-title">Studios Phares en Ligne</h2>
+        <h2 class="section-title">Studios Phares Multi-Domaines en Ligne</h2>
         <div class="studios-grid">
-            <a href="/?ref=filament-painting-studio" class="studio-card" onclick="try{localStorage.setItem('sp_lang','fr');}catch(_){}"><h3>Filament Painting Studio (Alternative HueForge)</h3><p>Simulation optique TD Kubelka-Munk, calibration Caméra TD smartphone, 250+ bobines et export 3MF auto-swap Bambu Studio / OrcaSlicer.</p></a>
-            <a href="/?ref=painter" class="studio-card" onclick="try{localStorage.setItem('sp_lang','fr');}catch(_){}"><h3>Colorateur 3MF Multi-Couleurs (Bambu AMS)</h3><p>Peignez vos fichiers STL et 3MF en ligne avec IA Auto-Color, remplissage intelligent, calcul de purge et export 3MF multi-pièces.</p></a>
-            <a href="/?ref=coaster" class="studio-card" onclick="try{localStorage.setItem('sp_lang','fr');}catch(_){}"><h3>Générateur de Sous-Verres QR Wi-Fi 3D</h3><p>Créez des sous-verres, chevalets et magnets QR Wi-Fi, menu ou Airbnb scannables en 3MF multi-couleurs, STL et DXF laser.</p></a>
-            <a href="/?ref=n3d" class="studio-card" onclick="try{localStorage.setItem('sp_lang','fr');}catch(_){}"><h3>New 3D 4D Relief &amp; GLB Studio</h3><p>Transformez vos photos en bas-reliefs 3D ultra-lisses, lithophanies, médailles STL et animations GLB 4D 60 FPS.</p></a>
-            <a href="/?ref=polymorph" class="studio-card" onclick="try{localStorage.setItem('sp_lang','fr');}catch(_){}"><h3>PolyMorph 3D Studio</h3><p>Convertisseur 3D universel (STL, OBJ, GLB, PLY), mouvements de montre 3D, Cryptex, papercraft, tuiles RPG et vases Voronoi.</p></a>
-            <a href="/apps/ar-viewer/?lang=fr" class="studio-card"><h3>AR Viewer 3D — WebAR Instantané</h3><p>Projetez vos modèles STL, OBJ ou GLB à taille réelle dans votre pièce sur iPhone et Android par simple QR code.</p></a>
+            <a href="/?ref=avatar" class="studio-card" onclick="try{localStorage.setItem('sp_lang','fr');}catch(_){}"><h3>🧑‍🚀 Avatar 3D Studio (Photo → Figurine 3D)</h3><p>Transformez votre photo en figurine 3D étanche, diorama Couple/Famille, Cake Topper mariage ou médaillon 3D avec coiffures, barbes, accessoires et export 3MF/STL/GLB/HTML.</p></a>
+            <a href="/?ref=filament-painting-studio" class="studio-card" onclick="try{localStorage.setItem('sp_lang','fr');}catch(_){}"><h3>🎨 Filament Painting Studio (Alternative HueForge)</h3><p>Simulation optique TD Kubelka-Munk, calibration Caméra TD smartphone, 266+ bobines et export 3MF auto-swap Bambu Studio / OrcaSlicer.</p></a>
+            <a href="/?ref=painter" class="studio-card" onclick="try{localStorage.setItem('sp_lang','fr');}catch(_){}"><h3>🖌️ Colorateur 3MF Multi-Couleurs (Bambu AMS)</h3><p>Peignez vos fichiers STL et 3MF en ligne avec IA Auto-Color, remplissage intelligent, calcul de purge et export 3MF multi-pièces.</p></a>
+            <a href="/?ref=arp1" class="studio-card" onclick="try{localStorage.setItem('sp_lang','fr');}catch(_){}"><h3>🏛️ Architect Pro 1 &amp; 2 (Plans &amp; Maison 3D)</h3><p>Dessinez des plans de maison 2D, agencez vos pièces et explorez vos projets d'architecture 3D directement dans le navigateur.</p></a>
+            <a href="/?ref=dfx" class="studio-card" onclick="try{localStorage.setItem('sp_lang','fr');}catch(_){}"><h3>✏️ Dessin, ArtGen IA, DXF, SVG &amp; Laser CNC</h3><p>Créez des logos et dessins vectoriels, éditez des plans AutoCAD DXF par calque et générez du G-Code laser et fraiseuse CNC.</p></a>
+            <a href="/?ref=mechgen" class="studio-card" onclick="try{localStorage.setItem('sp_lang','fr');}catch(_){}"><h3>⚙️ Mécanique, Horlogerie &amp; Bijoux 3D</h3><p>Générez des engrenages à développante, mouvements horlogers, boîtes Cryptex et bagues 3D sur mesure en DXF, SVG et STL.</p></a>
+            <a href="/?ref=musc" class="studio-card" onclick="try{localStorage.setItem('sp_lang','fr');}catch(_){}"><h3>🎵 4D Music Composer &amp; Visualiseur Audio</h3><p>Composez avec un synthétiseur polyphonique et séquenceur de boucles accompagnés de visualiseurs 3D/4D réactifs au son.</p></a>
+            <a href="/?ref=coaster" class="studio-card" onclick="try{localStorage.setItem('sp_lang','fr');}catch(_){}"><h3>📱 Sous-Verres QR Wi-Fi 3D &amp; WebAR</h3><p>Générez des sous-verres QR scannables (3MF/STL/DXF) et projetez n'importe quel modèle 3D à taille réelle sur téléphone en WebAR.</p></a>
         </div>
 
-        <h2 class="section-title">Outils Spécialisés 3D, Impression &amp; CNC</h2>
+        <h2 class="section-title">Outils Spécialisés 3D, Avatars, Architecture, DXF/SVG, Mécanique &amp; Musique</h2>
         <div class="pill-wrap">
             <a href="/fr/tools/base-donnees-td-filaments" class="pill-link" style="border-color:rgba(56,189,248,0.45);color:#38bdf8;font-weight:700;">📊 Base de Données TD 266 Filaments (Gratuit)</a>
             ${topToolsLinks}
@@ -2549,11 +2756,11 @@ function generateHubIndexPage(kind, lang, spoolCount) {
   const pathFr = isTools ? '/fr/tools/' : '/fr/compare/';
   const pageUrl = 'https://studios-pro.com' + (isFr ? pathFr : pathEn);
   const title = isTools
-    ? (isFr ? 'Tous les Outils 3D, 3MF & CNC en Ligne | Studios-Pro' : 'All Online 3D, 3MF & CNC Tools | Studios-Pro')
-    : (isFr ? 'Comparatifs Logiciels 3D & CAO Gratuits | Studios-Pro' : 'Free 3D & CAD Software Alternatives | Studios-Pro');
+    ? (isFr ? 'Tous les Outils 3D, Avatars, DXF/SVG, Architecture & Musique | Studios-Pro' : 'All Online 3D, Avatars, DXF/SVG, Architecture & Music Tools | Studios-Pro')
+    : (isFr ? 'Comparatifs Logiciels 3D, Architecture & CAO Gratuits | Studios-Pro' : 'Free 3D, Architecture & CAD Software Alternatives | Studios-Pro');
   const desc = isTools
-    ? (isFr ? `Explorez tous nos outils 3D gratuits dans le navigateur : Base TD ${spoolCount} filaments, Filament Painting, Colorateur 3MF Bambu AMS, sous-verres QR, reliefs CNC et découpe laser.` : `Browse all browser-based 3D & CNC tools: ${spoolCount} Filament TD Database, HueForge alternative, Bambu AMS 3MF Painter, QR coasters, lithophanes, and laser DXF generators.`)
-    : (isFr ? 'Comparez Studios-Pro face à HueForge, Bambu Studio, SculptOK, Meshmixer, Vectric Aspire, Tinkercad et LightBurn. 100 % web, sans installation.' : 'Compare Studios-Pro against HueForge, Bambu Studio, SculptOK, Meshmixer, Vectric Aspire, Tinkercad, LightBurn, Sketchfab, and Blender.');
+    ? (isFr ? `Explorez tous nos outils gratuits dans le navigateur : Avatars 3D, Base TD ${spoolCount} filaments, Filament Painting, 3MF Bambu AMS, DXF/SVG, Architecture 3D, Engrenages et Musique 4D.` : `Browse all free browser tools: 3D Avatars, ${spoolCount} Filament TD Database, HueForge alternative, Bambu AMS 3MF Painter, DXF/SVG, 3D Architecture, Gears & 4D Music.`)
+    : (isFr ? 'Comparez Studios-Pro face à HeroForge, Meshy AI, HueForge, Planner 5D, Sweet Home 3D, AutoCAD, QCAD, Bambu Studio, SculptOK, Meshmixer, Vectric Aspire et LightBurn.' : 'Compare Studios-Pro against HeroForge, Meshy AI, HueForge, Planner 5D, Sweet Home 3D, AutoCAD, QCAD, Bambu Studio, SculptOK, Meshmixer, Vectric Aspire & LightBurn.');
 
   const featuredTd = isTools ? `
       <a href="${isFr ? '/fr/tools/base-donnees-td-filaments' : '/tools/filament-td-database'}" class="card featured">
@@ -2728,6 +2935,7 @@ entries += makeUrlEntry('https://studios-pro.com/apps/rules/', fileLastMod('publ
 
 // All active Studio Apps
 const activeApps = [
+  ['avatar-3d-studio', 'weekly', '0.95'],
   ['ar-viewer', 'weekly', '0.95'],
   ['filament-painting-studio', 'weekly', '0.95'],
   ['multicolor-3mf-painter', 'weekly', '0.95'],

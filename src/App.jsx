@@ -514,10 +514,22 @@ const SeoFooter = ({ lang, onOpenPricing, onOpenContact, onOpenRules }) => {
             </h4>
             <ul className="seo-footer-links">
               <li><a href={isFr ? '/fr/tools/base-donnees-td-filaments' : '/tools/filament-td-database'}><strong>{isFr ? '📊 Base TD 266 Filaments (Gratuit)' : '📊 266 Filament TD Database (Free)'}</strong></a></li>
-              <li><a href="/tools/filament-painting-studio-online">{isFr ? 'Peinture Filament (Alternative HueForge)' : 'Filament Painting Studio (HueForge Alt)'}</a></li>
-              <li><a href="/tools/multicolor-3mf-painter">{isFr ? 'Peinture 3D 3MF multicouleur (Bambu AMS)' : 'Multi-Color 3MF Painter & AMS'}</a></li>
-              <li><a href="/tools/3d-qr-wifi-coaster-generator">{isFr ? 'Générateur Sous-Verres QR & Wi-Fi' : '3D QR Code & Wi-Fi Coaster'}</a></li>
-              <li><a href="/tools/photo-to-3d-4d-relief-glb-stl">{isFr ? 'Photo vers Relief 3D/4D GLB & STL' : 'Photo to 3D/4D Relief (GLB & STL)'}</a></li>
+              <li><a href={isFr ? '/fr/tools/photo-to-3d-avatar-figurine-maker' : '/tools/photo-to-3d-avatar-figurine-maker'}><strong>{isFr ? '🧑‍🚀 Photo vers Avatar & Figurine 3D' : '🧑‍🚀 Photo to 3D Avatar & Figurine Maker'}</strong></a></li>
+              <li><a href={isFr ? '/fr/tools/3d-wedding-cake-topper-maker' : '/tools/3d-wedding-cake-topper-maker'}>{isFr ? 'Cake Topper Mariage / Anniv. 3D' : '3D Wedding & Birthday Cake Topper'}</a></li>
+              <li><a href={isFr ? '/fr/tools/3d-photo-medallion-coin-maker' : '/tools/3d-photo-medallion-coin-maker'}>{isFr ? 'Médaillon & Pièce Portrait 3D' : '3D Photo Medallion & Split-Heart Coin'}</a></li>
+              <li><a href={isFr ? '/fr/tools/3d-voiceprint-soundwave-generator' : '/tools/3d-voiceprint-soundwave-generator'}>{isFr ? 'Onde Sonore Voix 3D (Cadeau)' : '3D Voiceprint Soundwave Generator'}</a></li>
+              <li><a href={isFr ? '/fr/tools/filament-painting-studio-online' : '/tools/filament-painting-studio-online'}>{isFr ? 'Peinture Filament (Alternative HueForge)' : 'Filament Painting Studio (HueForge Alt)'}</a></li>
+              <li><a href={isFr ? '/fr/tools/multicolor-3mf-painter' : '/tools/multicolor-3mf-painter'}>{isFr ? 'Peinture 3D 3MF multicouleur (Bambu AMS)' : 'Multi-Color 3MF Painter & AMS'}</a></li>
+              <li><a href={isFr ? '/fr/tools/3d-qr-wifi-coaster-generator' : '/tools/3d-qr-wifi-coaster-generator'}>{isFr ? 'Générateur Sous-Verres QR & Wi-Fi' : '3D QR Code & Wi-Fi Coaster'}</a></li>
+              <li><a href={isFr ? '/fr/tools/photo-to-3d-4d-relief-glb-stl' : '/tools/photo-to-3d-4d-relief-glb-stl'}>{isFr ? 'Photo vers Relief 3D/4D GLB & STL' : 'Photo to 3D/4D Relief (GLB & STL)'}</a></li>
+              <li><a href={isFr ? '/fr/tools/free-online-3d-floor-plan-architect' : '/tools/free-online-3d-floor-plan-architect'}>{isFr ? 'Plan Maison & Architecture 3D' : 'Free 3D Architecture & Floor Plans'}</a></li>
+              <li><a href={isFr ? '/fr/tools/3d-building-interior-architecture-cad' : '/tools/3d-building-interior-architecture-cad'}>{isFr ? 'CAO Bâtiment & Intérieur 3D' : '3D Building & Interior CAD'}</a></li>
+              <li><a href={isFr ? '/fr/tools/free-online-dxf-editor-viewer' : '/tools/free-online-dxf-editor-viewer'}>{isFr ? 'Éditeur & Visualiseur DXF en Ligne' : 'Free Online DXF CAD Editor'}</a></li>
+              <li><a href={isFr ? '/fr/tools/ai-vector-drawing-logo-3d-extruder' : '/tools/ai-vector-drawing-logo-3d-extruder'}>{isFr ? 'Dessin Vectoriel IA, Logo & Relief 3D' : 'Vector Drawing, Logo & 3D Extruder'}</a></li>
+              <li><a href={isFr ? '/fr/tools/online-3d-music-composer-visualizer' : '/tools/online-3d-music-composer-visualizer'}>{isFr ? 'Compositeur Musique 4D & Synthé' : '4D Music Composer & Visualizer'}</a></li>
+              <li><a href={isFr ? '/fr/tools/mechanical-gearbox-horology-cad-generator' : '/tools/mechanical-gearbox-horology-cad-generator'}>{isFr ? 'Engrenages & Mécanique CAO (DXF/STL)' : 'Mechanical Gears & Horology CAD'}</a></li>
+              <li><a href={isFr ? '/fr/tools/3d-parametric-scripting-cad-ide' : '/tools/3d-parametric-scripting-cad-ide'}>{isFr ? 'IDE Scripting CAO 3D JavaScript' : 'Parametric 3D Scripting CAD IDE'}</a></li>
+              <li><a href={isFr ? '/fr/tools/4d-hypercube-polytope-sculpture-studio' : '/tools/4d-hypercube-polytope-sculpture-studio'}>{isFr ? 'Sculptures 4D & Hypercube' : '4D Hypercube & Polytope Sculptor'}</a></li>
               <li><a href="/tools/3d-portrait-bas-relief-coin-medal-maker">{isFr ? 'Bas-Relief Portrait, Pièce & Médaille 3D' : '3D Portrait Bas-Relief, Coin & Medal'}</a></li>
               <li><a href="/tools/animated-4d-glb-hologram-creator">{isFr ? 'Créateur Hologramme 4D GLB Animé' : 'Animated 4D GLB Hologram Creator'}</a></li>
               <li><a href="/tools/image-to-cnc-relief">{isFr ? 'Image vers Relief 3D CNC' : 'Image to 3D CNC Relief & STL'}</a></li>
@@ -603,8 +615,11 @@ const SeoFooter = ({ lang, onOpenPricing, onOpenContact, onOpenRules }) => {
               {isFr ? 'Alternatives Logicielles' : 'Free Alternatives'}
             </h4>
             <ul className="seo-footer-links">
-              <li><a href="/compare/free-alternative-to-hueforge">{isFr ? 'Alternative Gratuite à HueForge' : 'Free Alternative to HueForge'}</a></li>
-              <li><a href="/compare/free-alternative-to-bambu-studio-color-painting">{isFr ? 'Alternative Peinture Bambu Studio' : 'Bambu Studio Color Painting Alternative'}</a></li>
+              <li><a href={isFr ? '/fr/compare/free-alternative-to-heroforge-meshy-ai' : '/compare/free-alternative-to-heroforge-meshy-ai'}><strong>{isFr ? 'Alternative HeroForge & Meshy AI' : 'Free HeroForge & Meshy AI Alternative'}</strong></a></li>
+              <li><a href={isFr ? '/fr/compare/free-alternative-to-hueforge' : '/compare/free-alternative-to-hueforge'}>{isFr ? 'Alternative Gratuite à HueForge' : 'Free Alternative to HueForge'}</a></li>
+              <li><a href={isFr ? '/fr/compare/free-alternative-to-bambu-studio-color-painting' : '/compare/free-alternative-to-bambu-studio-color-painting'}>{isFr ? 'Alternative Peinture Bambu Studio' : 'Bambu Studio Color Painting Alternative'}</a></li>
+              <li><a href={isFr ? '/fr/compare/free-alternative-to-planner-5d-sweet-home-3d' : '/compare/free-alternative-to-planner-5d-sweet-home-3d'}>{isFr ? 'Alternative Planner 5D & Sweet Home 3D' : 'Planner 5D & Sweet Home 3D Alternative'}</a></li>
+              <li><a href={isFr ? '/fr/compare/free-alternative-to-autocad-qcad-dxf-online' : '/compare/free-alternative-to-autocad-qcad-dxf-online'}>{isFr ? 'Alternative AutoCAD & QCAD DXF' : 'AutoCAD & QCAD Free DXF Alternative'}</a></li>
               <li><a href="/compare/free-photo-to-3d-relief-sculptok-itslitho-alternative">{isFr ? 'Alternative à SculptOK & ItsLitho' : 'SculptOK & ItsLitho Free Alternative'}</a></li>
               <li><a href="/compare/free-alternative-to-meshmixer">{isFr ? 'Alternative Gratuite à Meshmixer' : 'Free Alternative to Meshmixer'}</a></li>
               <li><a href="/compare/vectric-aspire-free-alternative-browser">{isFr ? 'Alternative Gratuite à Vectric Aspire' : 'Vectric Aspire Free CNC Alternative'}</a></li>
@@ -770,15 +785,20 @@ const StudiosPro = () => {
   const [maintenanceBanner, setMaintenanceBanner] = useState(null);
 
   const studioCategories = [
-    { id: 'all', labelEn: 'All Studios (25)', labelFr: 'Tous les Studios (25)', icon: '✨' },
-    { id: '3d-printing', labelEn: '3D Printing & Bambu', labelFr: 'Impression 3D & Bambu', icon: '🖨️' },
-    { id: 'cnc-laser', labelEn: 'CNC & Laser CAD', labelFr: 'CNC & Découpe Laser', icon: '⚡' },
-    { id: 'cad-arch', labelEn: 'CAD & Architecture', labelFr: 'CAO & Architecture', icon: '📐' },
-    { id: 'ai-creative', labelEn: 'AI Art & Creative', labelFr: 'Art IA & Créatif', icon: '🎨' }
+    { id: 'all', labelEn: 'All Studios (26)', labelFr: 'Tous les Studios (26)', icon: '✨' },
+    { id: '3d-printing', labelEn: '3D Print & 3MF', labelFr: 'Print 3D & 3MF', icon: '🖨️' },
+    { id: 'avatars-relief', labelEn: 'Avatars & Relief', labelFr: 'Avatars & Relief', icon: '🧑‍🚀' },
+    { id: 'drawing-cnc', labelEn: 'Draw, SVG & DXF/CNC', labelFr: 'Dessin, SVG & DXF/CNC', icon: '✏️' },
+    { id: 'architecture', labelEn: 'Architecture 3D', labelFr: 'Architecture 3D', icon: '🏛️' },
+    { id: 'mechanics-jewelry', labelEn: 'Mechanics & Jewelry', labelFr: 'Mécanique & Bijoux', icon: '⚙️' },
+    { id: 'music-art', labelEn: 'Music & 4D Art', labelFr: 'Musique & Art 4D', icon: '🎵' }
   ];
 
-  const isCardVisible = (catId, tags, title) => {
-    if (selectedCategory !== 'all' && selectedCategory !== catId) return false;
+  const isCardVisible = (catIds, tags, title) => {
+    if (selectedCategory !== 'all') {
+      const cats = Array.isArray(catIds) ? catIds : [catIds];
+      if (!cats.includes(selectedCategory)) return false;
+    }
     if (!searchQuery.trim()) return true;
     const q = searchQuery.toLowerCase().trim();
     const haystack = (tags + ' ' + (title || '')).toLowerCase();
@@ -2006,9 +2026,9 @@ const StudiosPro = () => {
     fr: {
       // ... existing translations ...
       welcome: "Bienvenue sur Studios-Pro",
-      heroTagline: "Studio 3D Gratuit en Ligne, 3MF Multicouleur & WebAR",
-      subtitle: "Suite Créative pour Impression 3D, Découpe Laser & Relief CNC",
-      message: "Colorisez vos modèles 3MF pour Bambu AMS, créez des tableaux de filaments style HueForge, générez des sous-verres QR scannables et projetez vos modèles en réalité augmentée. Confidentialité 100 % locale dans votre navigateur.",
+      heroTagline: "Un seul navigateur. 28+ Studios Pro : 3D, 3MF, Avatars, DXF/SVG, Architecture, Mécanique & Musique",
+      subtitle: "Impression 3D • Avatars 3D • Dessin & CAO • Architecture • Mécanique • Musique • WebAR",
+      message: "Créez des avatars 3D depuis photo, peignez en 3MF pour Bambu AMS, réalisez du Filament Art, dessinez en SVG/DXF pour laser & CNC, concevez en architecture 3D, engrenages mécaniques, bijoux, musique 4D et WebAR — 100 % privé dans le navigateur, zéro installation.",
       app3d: "Studio 3D",
       app3dViewer: "Studio 3D Viewer",
       appARViewer: "AR Viewer",
@@ -2062,9 +2082,9 @@ const StudiosPro = () => {
     },
     en: {
       welcome: "Welcome to Studios-Pro",
-      heroTagline: "Free In-Browser 3D, Multi-Color 3MF & WebAR Studio",
-      subtitle: "Professional 3D Printing, Laser CAD & CNC Relief Suite",
-      message: "Colorize 3MF models for Bambu AMS, create HueForge-style filament art, generate scannable 3D QR coasters, and project 3D models in WebAR. 100% client-side privacy, zero installation.",
+      heroTagline: "One Browser. 28+ Pro Studios: 3D, 3MF, Avatars, DXF/SVG, Architecture, Mechanics & Music",
+      subtitle: "3D Printing • Photo-to-3D Avatars • Drawing & CAD • Architecture • Mechanics • Music • WebAR",
+      message: "Create 3D avatars from photos, paint multi-color 3MF for Bambu AMS, build Filament Art, draw SVG/DXF for laser & CNC, plan 3D architecture, engineer mechanical gears & jewelry, compose 4D music, and preview in mobile AR — 100% private in your browser, zero install.",
       app3d: "3D Studio",
       app3dViewer: "Studio 3D Viewer",
       appARViewer: "AR Viewer",
@@ -2076,13 +2096,13 @@ const StudiosPro = () => {
       premiumActive: "Pro Active",
       premiumDesc: "Unlimited access — $10/mo",
       payRequest: "Pro plan required for export",
-      payMessage: "Upgrade to Studios-Pro Unlimited for unrestricted exports across all 24+ studios.",
+      payMessage: "Upgrade to Studios-Pro Unlimited for unrestricted exports across all 28+ studios.",
       payBtn: "Upgrade to Pro",
       cancel: "Cancel",
       contact: "Contact",
       blogBtn: "Tutorials",
       freeLimitTitle: "All 5 free exports used",
-      freeLimitMsg: "You've used your 5 free exports! Upgrade to Pro for unlimited exports across all 24+ studios.",
+      freeLimitMsg: "You've used your 5 free exports! Upgrade to Pro for unlimited exports across all 28+ studios.",
       loginNow: "Login / Register",
       unlimitedTitle: "Unlimited",
       unlimitedPrice: "$10 / month",
@@ -2218,7 +2238,7 @@ const StudiosPro = () => {
               </h2>
               <p className="payment-desc">
                 {paymentReason === 'premium_feature' 
-                  ? (lang === 'fr' ? "Cette fonctionnalité est réservée aux membres Pro. Débloquez l'accès illimité dans tous nos 24+ studios !" : "This feature is reserved for Pro members. Unlock unlimited access across all 24+ studios!") 
+                  ? (lang === 'fr' ? "Cette fonctionnalité est réservée aux membres Pro. Débloquez l'accès illimité dans tous nos 28+ studios !" : "This feature is reserved for Pro members. Unlock unlimited access across all 28+ studios!") 
                   : paymentReason === 'pricing_overview'
                   ? (lang === 'fr' ? "Exports haute résolution illimités, parcours d'outils CNC et licence commerciale directe." : "Unlimited high-resolution exports, CNC toolpaths, and full commercial license.")
                   : currentT.freeLimitMsg}
@@ -2232,7 +2252,7 @@ const StudiosPro = () => {
                   <div className="pricing-desc">{lang === 'fr' ? "5 exports inclus pour démarrer" : "5 free exports included to start"}</div>
                   <ul className="pricing-features-list">
                     <li><Check size={16} /> <span>{lang === 'fr' ? "5 exports complets offerts (STL, OBJ, 3MF, GLB, DXF, G-Code)" : "5 full free exports (STL, OBJ, 3MF, GLB, DXF, G-Code)"}</span></li>
-                    <li><Check size={16} /> <span>{lang === 'fr' ? "Accès direct aux 24+ studios 3D et CAO" : "Direct access to all 24+ 3D and CAD studios"}</span></li>
+                    <li><Check size={16} /> <span>{lang === 'fr' ? "Accès direct aux 28+ studios 3D, CAO, Architecture & Musique" : "Direct access to all 28+ 3D, CAD, Architecture & Music studios"}</span></li>
                     <li><Check size={16} /> <span>{lang === 'fr' ? "Visualisation 3D & projection AR sur mobile" : "3D viewing & mobile AR projection"}</span></li>
                     <li><Check size={16} /> <span>{lang === 'fr' ? "Sans carte bancaire ni engagement" : "No credit card, no commitment"}</span></li>
                   </ul>
@@ -2476,7 +2496,7 @@ const StudiosPro = () => {
           <div className="social-share-buttons">
             <a
               id="share-twitter"
-              href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(lang === 'fr' ? 'Découvrez Studios-Pro — 24+ studios gratuits de 3D, 3MF, WebAR, Laser & CNC dans votre navigateur !' : 'Check out Studios-Pro — 24+ free 3D, 3MF, WebAR, Laser & CNC studios right in your browser!')}&url=${encodeURIComponent(lang === 'fr' ? 'https://studios-pro.com/fr/' : 'https://studios-pro.com')}`}
+              href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(lang === 'fr' ? 'Découvrez Studios-Pro — 28+ studios gratuits : 3D, 3MF, Avatars 3D, DXF/SVG, Architecture, Mécanique, Musique & WebAR dans votre navigateur !' : 'Check out Studios-Pro — 28+ free browser studios: 3D, 3MF, 3D Avatars, DXF/SVG, Architecture, Mechanics, Music & WebAR!')}&url=${encodeURIComponent(lang === 'fr' ? 'https://studios-pro.com/fr/' : 'https://studios-pro.com')}`}
               target="_blank"
               rel="noopener noreferrer"
               className="share-btn share-btn-twitter"
@@ -2571,8 +2591,8 @@ const StudiosPro = () => {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={lang === 'fr' 
-                ? "Rechercher un studio (ex: 3MF, HueForge, lithophanie, DXF)..." 
-                : "Search studios (e.g. 3MF, HueForge, lithophane, DXF)..."}
+                ? "Rechercher un studio (ex: Avatar 3D, 3MF, DXF, SVG, Architecture, Musique, Engrenages)..." 
+                : "Search studios (e.g. Avatar 3D, 3MF, DXF, SVG, Architecture, Music, Gears)..."}
               style={{
                 width: '100%',
                 padding: '11px 40px 11px 44px',
@@ -2610,7 +2630,7 @@ const StudiosPro = () => {
 
       <div className="compartments-grid">
         {/* 0. Avatar 3D Studio • Photo -> Custom 3D Figurine, Couple/Family Diorama & Medallion */}
-        {isCardVisible('3d-printing', 'avatar 3d studio photo face figurine statue diorama couple family medallion coin cake topper bambu ams 3mf stl alien portrait visage', currentT.avatar3dStudio) && (
+        {isCardVisible(['3d-printing', 'avatars-relief'], 'avatar 3d studio photo face figurine statue diorama couple family medallion coin cake topper bambu ams 3mf stl alien portrait visage', currentT.avatar3dStudio) && (
         <motion.div
           className="compartment-card"
           whileHover={{ y: -15, scale: 1.02 }}
@@ -2644,7 +2664,7 @@ const StudiosPro = () => {
         )}
 
         {/* 1. Filament Painting Studio • HueForge Alternative */}
-        {isCardVisible('3d-printing', 'hueforge filament painting layer swap 3mf bambu ams color optical td peinture couche couleur impression imprimante', currentT.filamentPaintingStudio) && (
+        {isCardVisible(['3d-printing', 'avatars-relief'], 'hueforge filament painting layer swap 3mf bambu ams color optical td peinture couche couleur impression imprimante', currentT.filamentPaintingStudio) && (
         <motion.div
           className="compartment-card"
           whileHover={{ y: -15, scale: 1.02 }}
@@ -2714,7 +2734,7 @@ const StudiosPro = () => {
 
         
         {/* 3. 3D QR WiFi Coaster & Sign Generator */}
-        {isCardVisible('3d-printing', 'qr code wifi coaster table stand 3mf stl scannable laser dxf sous-verre sous verre pancarte plaque', currentT.qrWifiCoaster) && (
+        {isCardVisible(['3d-printing', 'drawing-cnc'], 'qr code wifi coaster table stand 3mf stl scannable laser dxf svg sous-verre sous verre pancarte plaque', currentT.qrWifiCoaster) && (
         <motion.div
           className="compartment-card"
           whileHover={{ y: -15, scale: 1.02 }}
@@ -2749,7 +2769,7 @@ const StudiosPro = () => {
 
         
         {/* 4. New 3D 4D Bas-Relief & Lithophane Studio */}
-        {isCardVisible('3d-printing', 'photo to 3d lithophane lithophanie bas relief bas-relief coin medal piece medaille stl obj glb 4d sculpture', currentT.new3d4d) && (
+        {isCardVisible(['3d-printing', 'avatars-relief', 'music-art'], 'photo to 3d lithophane lithophanie bas relief bas-relief coin medal piece medaille stl obj glb 4d sculpture', currentT.new3d4d) && (
         <motion.div
           className="compartment-card"
           whileHover={{ y: -15, scale: 1.02 }}
@@ -2800,7 +2820,7 @@ const StudiosPro = () => {
 
         
         {/* 6. PolyMorph 3D Studio */}
-        {isCardVisible('3d-printing', 'polymorph 3d converter voronoi cryptex watch movement flexi stl obj glb', currentT.polymorph3d) && (
+        {isCardVisible(['3d-printing', 'mechanics-jewelry', 'avatars-relief'], 'polymorph 3d converter voronoi cryptex watch movement horology flexi stl obj glb', currentT.polymorph3d) && (
         <motion.div
           className="compartment-card"
           whileHover={{ y: -15, scale: 1.02 }}
@@ -2816,7 +2836,7 @@ const StudiosPro = () => {
 
         
         {/* 7. AI Depth Maps */}
-        {isCardVisible('cnc-laser', 'depth map heightmap ai 2d to 3d relief grayscale cnc laser', currentT.depthMaps) && (
+        {isCardVisible(['drawing-cnc', 'avatars-relief'], 'depth map heightmap ai 2d to 3d relief grayscale cnc laser', currentT.depthMaps) && (
         <motion.div
           className="compartment-card"
           whileHover={{ y: -15, scale: 1.02 }}
@@ -2832,7 +2852,7 @@ const StudiosPro = () => {
 
         
         {/* 8. Vector CNC Studio */}
-        {isCardVisible('cnc-laser', 'vector cnc gcode dxf svg toolpath laser router simulator', currentT.vectorCnc) && (
+        {isCardVisible('drawing-cnc', 'vector drawing dessin cnc gcode dxf svg toolpath laser router simulator', currentT.vectorCnc) && (
         <motion.div
           className="compartment-card"
           whileHover={{ y: -15, scale: 1.02 }}
@@ -2864,7 +2884,7 @@ const StudiosPro = () => {
 
         
         {/* 10. Studio 3D */}
-        {isCardVisible('cad-arch', 'studio 3d lithophane lithophanie lampe lamp coeur heart lune moon procedural modeling mesh editor cad cao', currentT.app3d) && (
+        {isCardVisible(['architecture', 'mechanics-jewelry', '3d-printing'], 'studio 3d lithophane lithophanie lampe lamp coeur heart lune moon procedural modeling mesh editor cad cao', currentT.app3d) && (
         <motion.div
           className="compartment-card"
           whileHover={{ y: -15, scale: 1.02 }}
@@ -2880,7 +2900,7 @@ const StudiosPro = () => {
 
         
         {/* 11. Jewelry Maker Pro */}
-        {isCardVisible('cad-arch', 'jewelry maker ring bague bijoux joaillerie diamant designer gem setting cad cao 3d print', currentT.jewelry) && (
+        {isCardVisible(['mechanics-jewelry', '3d-printing'], 'jewelry maker ring bague bijoux joaillerie diamant designer gem setting cad cao 3d print', currentT.jewelry) && (
         <motion.div
           className="compartment-card"
           whileHover={{ y: -15, scale: 1.02 }}
@@ -2896,7 +2916,7 @@ const StudiosPro = () => {
 
         
         {/* 12. Maker Studio 7 */}
-        {isCardVisible('3d-printing', 'maker studio 7 parametric box boite boites lithophane lithophanie pbr texture stl laser', currentT.maker7) && (
+        {isCardVisible(['3d-printing', 'drawing-cnc'], 'maker studio 7 parametric box boite boites lithophane lithophanie pbr texture stl laser dxf svg', currentT.maker7) && (
         <motion.div
           className="compartment-card"
           whileHover={{ y: -15, scale: 1.02 }}
@@ -2912,7 +2932,7 @@ const StudiosPro = () => {
 
         
         {/* 13. Mech Gen Pro */}
-        {isCardVisible('cnc-laser', 'mech gen gear engrenage engrenages pignon mecanique generator sprocket procedural dxf svg laser cnc', currentT.mechGenPro) && (
+        {isCardVisible(['mechanics-jewelry', 'drawing-cnc'], 'mech gen gear engrenage engrenages pignon mecanique mechanics generator sprocket procedural dxf svg laser cnc', currentT.mechGenPro) && (
         <motion.div
           className="compartment-card"
           whileHover={{ y: -15, scale: 1.02 }}
@@ -2928,7 +2948,7 @@ const StudiosPro = () => {
 
         
         {/* 14. ArtGen AI Vector Studio */}
-        {isCardVisible('ai-creative', 'artgen ai vector logo generator 3d relief stl obj glb styles', currentT.artGenStudio) && (
+        {isCardVisible(['drawing-cnc', 'music-art'], 'artgen ai drawing dessin vector svg dxf logo generator 3d relief stl obj glb styles', currentT.artGenStudio) && (
         <motion.div
           className="compartment-card"
           whileHover={{ y: -15, scale: 1.02 }}
@@ -2944,7 +2964,7 @@ const StudiosPro = () => {
 
         
         {/* 15. Studio Pro 4D */}
-        {isCardVisible('cad-arch', 'studio pro 4d procedural cad generative', currentT.studioPro) && (
+        {isCardVisible(['architecture', 'drawing-cnc'], 'studio pro 4d procedural cad generative svg dxf', currentT.studioPro) && (
         <motion.div
           className="compartment-card"
           whileHover={{ y: -15, scale: 1.02 }}
@@ -2960,7 +2980,7 @@ const StudiosPro = () => {
 
         
         {/* 16. Studio Pro 2 */}
-        {isCardVisible('cad-arch', 'studio pro 2 advanced cad generative modeling', currentT.studioPro2) && (
+        {isCardVisible(['architecture', 'mechanics-jewelry'], 'studio pro 2 advanced cad generative modeling', currentT.studioPro2) && (
         <motion.div
           className="compartment-card"
           whileHover={{ y: -15, scale: 1.02 }}
@@ -2976,7 +2996,7 @@ const StudiosPro = () => {
 
         
         {/* 17. Studio DFX */}
-        {isCardVisible('cnc-laser', 'dfx dxf 2d cad vector drawings laser cnc drafting', currentT.appdfx) && (
+        {isCardVisible('drawing-cnc', 'dfx dxf 2d cad vector drawings dessin svg laser cnc drafting', currentT.appdfx) && (
         <motion.div
           className="compartment-card"
           whileHover={{ y: -15, scale: 1.02 }}
@@ -2992,7 +3012,7 @@ const StudiosPro = () => {
 
         
         {/* 18. Architect Pro 1 */}
-        {isCardVisible('cad-arch', 'architect pro 1 floor plan maison piece interieur 2d drafting 3d interior room layout architecture', currentT.archPro1) && (
+        {isCardVisible('architecture', 'architect pro 1 floor plan maison piece interieur 2d drafting 3d interior room layout architecture', currentT.archPro1) && (
         <motion.div
           className="compartment-card"
           whileHover={{ y: -15, scale: 1.02 }}
@@ -3008,7 +3028,7 @@ const StudiosPro = () => {
 
         
         {/* 19. Architect Pro 2 */}
-        {isCardVisible('cad-arch', 'architect pro 2 structural cad 3d architectural building', currentT.archPro2) && (
+        {isCardVisible('architecture', 'architect pro 2 structural cad 3d architectural building maison plan architecture', currentT.archPro2) && (
         <motion.div
           className="compartment-card"
           whileHover={{ y: -15, scale: 1.02 }}
@@ -3024,7 +3044,7 @@ const StudiosPro = () => {
 
         
         {/* 20. 4D Figure Builder */}
-        {isCardVisible('cad-arch', 'figure builder photo 4d sculpture tesseract hypercube character posing mannequin 3d anatomy', currentT.figureBuilder) && (
+        {isCardVisible(['avatars-relief', 'music-art'], 'figure builder photo 4d sculpture tesseract hypercube character posing mannequin 3d anatomy', currentT.figureBuilder) && (
         <motion.div
           className="compartment-card"
           whileHover={{ y: -15, scale: 1.02 }}
@@ -3040,7 +3060,7 @@ const StudiosPro = () => {
 
         
         {/* 21. 4D Music Composer */}
-        {isCardVisible('ai-creative', 'music musique audio daw chanson composer synthesizer visualizer beats 4d', currentT.musicComposer) && (
+        {isCardVisible('music-art', 'music musique audio daw chanson composer synthesizer visualizer beats 4d', currentT.musicComposer) && (
         <motion.div
           className="compartment-card"
           whileHover={{ y: -15, scale: 1.02 }}
@@ -3056,7 +3076,7 @@ const StudiosPro = () => {
 
         
         {/* 22. Design Pro Studio */}
-        {isCardVisible('ai-creative', 'design pro interior interieur maison meuble architecture 3d cad cao layout', currentT.designPro) && (
+        {isCardVisible(['architecture', 'music-art'], 'design pro interior interieur maison meuble architecture 3d cad cao layout', currentT.designPro) && (
         <motion.div
           className="compartment-card"
           whileHover={{ y: -15, scale: 1.02 }}
@@ -3072,7 +3092,7 @@ const StudiosPro = () => {
 
         
         {/* 23. Scripting Studio */}
-        {isCardVisible('ai-creative', 'scripting code javascript cad cao ai editor live webgl 3d generator', currentT.scriptingStudio) && (
+        {isCardVisible(['mechanics-jewelry', 'music-art'], 'scripting code javascript cad cao ai editor live webgl 3d generator', currentT.scriptingStudio) && (
         <motion.div
           className="compartment-card"
           whileHover={{ y: -15, scale: 1.02 }}
@@ -3088,7 +3108,7 @@ const StudiosPro = () => {
 
         
         {/* 24. Zen Sandscape */}
-        {isCardVisible('ai-creative', 'zen sandscape sable sand photo art generative mandala patterns relaxing simulation', currentT.sandbox) && (
+        {isCardVisible('music-art', 'zen sandscape sable sand photo art generative mandala patterns relaxing simulation', currentT.sandbox) && (
         <motion.div
           className="compartment-card"
           whileHover={{ y: -15, scale: 1.02 }}

@@ -1,4 +1,25 @@
 User-agent: *
 Allow: /
 
+# AI Search & Citation Crawlers (explicitly welcome)
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
 Sitemap: https://studios-pro.com/sitemap.xml
+# LLM Discovery Index: https://studios-pro.com/llms.txt
+# Extended LLM Reference: https://studios-pro.com/llms-full.txt
