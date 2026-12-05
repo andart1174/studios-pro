@@ -387,6 +387,13 @@ Permissions-Policy = "camera=*, xr-spatial-tracking=*, microphone=(self), displa
   [headers.values]
     Cache-Control = "public, max-age=2592000"
 
+# Cache Avatar 3D Studio lazy-loaded GLB statues on Netlify Global CDN for 30 days
+[[headers]]
+  for = "/apps/avatar-3d-studio/models/*.glb"
+  [headers.values]
+    Content-Type = "model/gltf-binary"
+    Cache-Control = "public, max-age=2592000"
+
 # Sitemap — fresh every 24h
 [[headers]]
   for = "/sitemap.xml"

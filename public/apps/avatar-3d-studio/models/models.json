@@ -1,0 +1,470 @@
+[
+  {
+    "id": "imperial_bust",
+    "file": "models/01_imperial_bust.glb",
+    "name": {
+      "en": "Imperial Marble Bust",
+      "fr": "Buste Impérial Classique"
+    },
+    "category": "statue",
+    "badge": "ULTRA REAL",
+    "headPos": [
+      0,
+      1.223,
+      0.062
+    ],
+    "headScale": 1.578,
+    "headRotX": 0,
+    "hasHelmet": false,
+    "defaultHair": "wavy_medium",
+    "defaultAccessory": "laurel_wreath",
+    "plaquePos": [
+      0,
+      0.105,
+      0.288
+    ],
+    "plaqueSize": [
+      0.34,
+      0.082
+    ],
+    "defaultColors": {
+      "costume": "#ffffff",
+      "secondary": "#e2ded5",
+      "accent": "#c9a24b",
+      "skin": "#ece8e0",
+      "base": "#1e222b",
+      "plaque": "#d4af37"
+    },
+    "tris": 38226,
+    "hasRealisticTexture": true
+  },
+  {
+    "id": "valkyrie_queen",
+    "file": "models/02_valkyrie_queen.glb",
+    "name": {
+      "en": "Valkyrie Queen (Feminine)",
+      "fr": "Reine Guerrière (Féminin)"
+    },
+    "category": "hero",
+    "badge": "ULTRA REAL",
+    "headPos": [
+      0,
+      1.669,
+      0.058
+    ],
+    "headScale": 0.91,
+    "headRotX": 0,
+    "hasHelmet": false,
+    "defaultHair": "long_straight",
+    "defaultAccessory": "crown_mini",
+    "plaquePos": [
+      0,
+      0.072,
+      0.435
+    ],
+    "plaqueSize": [
+      0.34,
+      0.075
+    ],
+    "defaultColors": {
+      "costume": "#ffffff",
+      "secondary": "#e2e8f0",
+      "accent": "#eab308",
+      "skin": "#f1c29b",
+      "base": "#1e2430",
+      "plaque": "#eab308"
+    },
+    "tris": 38742,
+    "hasRealisticTexture": true
+  },
+  {
+    "id": "orbital_astronaut",
+    "file": "models/03_orbital_astronaut.glb",
+    "name": {
+      "en": "Orbital Explorer (Astronaut)",
+      "fr": "Explorateur Orbital (Astronaute)"
+    },
+    "category": "scifi",
+    "badge": "ULTRA REAL",
+    "headPos": [
+      0,
+      1.684,
+      0.033
+    ],
+    "headScale": 0.94,
+    "headRotX": 0,
+    "hasHelmet": false,
+    "defaultHair": "short_fade",
+    "defaultAccessory": "none",
+    "plaquePos": [
+      0,
+      0.072,
+      0.405
+    ],
+    "plaqueSize": [
+      0.34,
+      0.075
+    ],
+    "defaultColors": {
+      "costume": "#ffffff",
+      "secondary": "#334155",
+      "accent": "#ea580c",
+      "skin": "#f1c29b",
+      "base": "#1e293b",
+      "plaque": "#f97316"
+    },
+    "tris": 10030,
+    "hasRealisticTexture": true
+  },
+  {
+    "id": "mecha_guardian",
+    "file": "models/04_mecha_guardian.glb",
+    "name": {
+      "en": "Mecha Guardian (Cyber Robot)",
+      "fr": "Gardien Mécha (Robot Cyber)"
+    },
+    "category": "scifi",
+    "badge": "ULTRA REAL",
+    "headPos": [
+      0,
+      1.673,
+      -0.007
+    ],
+    "headScale": 0.91,
+    "headRotX": 0,
+    "hasHelmet": false,
+    "defaultHair": "short_fade",
+    "defaultAccessory": "none",
+    "plaquePos": [
+      0,
+      0.072,
+      0.415
+    ],
+    "plaqueSize": [
+      0.34,
+      0.075
+    ],
+    "defaultColors": {
+      "costume": "#ffffff",
+      "secondary": "#cbd5e1",
+      "accent": "#06b6d4",
+      "skin": "#f1c29b",
+      "base": "#0f172a",
+      "plaque": "#06b6d4"
+    },
+    "tris": 38748,
+    "hasRealisticTexture": true
+  },
+  {
+    "id": "protector_hero",
+    "file": "models/05_protector_hero.glb",
+    "name": {
+      "en": "The Protector (Super-Hero)",
+      "fr": "Le Protecteur (Super-Héros)"
+    },
+    "category": "hero",
+    "badge": "ULTRA REAL",
+    "headPos": [
+      0,
+      1.698,
+      0.057
+    ],
+    "headScale": 0.91,
+    "headRotX": 0,
+    "hasHelmet": false,
+    "defaultHair": "spiky_hero",
+    "defaultAccessory": "none",
+    "plaquePos": [
+      0,
+      0.072,
+      0.445
+    ],
+    "plaqueSize": [
+      0.34,
+      0.075
+    ],
+    "defaultColors": {
+      "costume": "#ffffff",
+      "secondary": "#dc2626",
+      "accent": "#facc15",
+      "skin": "#f1c29b",
+      "base": "#1e293b",
+      "plaque": "#facc15"
+    },
+    "tris": 38748,
+    "hasRealisticTexture": true
+  },
+  {
+    "id": "royal_knight",
+    "file": "models/06_royal_knight.glb",
+    "name": {
+      "en": "Royal Centurion Knight",
+      "fr": "Chevalier Centurion Royal"
+    },
+    "category": "hero",
+    "badge": "ULTRA REAL",
+    "headPos": [
+      0,
+      1.693,
+      0.032
+    ],
+    "headScale": 0.91,
+    "headRotX": 0,
+    "hasHelmet": false,
+    "defaultHair": "short_fade",
+    "defaultAccessory": "none",
+    "plaquePos": [
+      0,
+      0.072,
+      0.445
+    ],
+    "plaqueSize": [
+      0.34,
+      0.075
+    ],
+    "defaultColors": {
+      "costume": "#ffffff",
+      "secondary": "#991b1b",
+      "accent": "#d97706",
+      "skin": "#f1c29b",
+      "base": "#292524",
+      "plaque": "#d97706"
+    },
+    "tris": 38746,
+    "hasRealisticTexture": true
+  },
+  {
+    "id": "royal_sovereign",
+    "file": "models/08_royal_sovereign.glb",
+    "name": {
+      "en": "Royal Sovereign (King / Queen)",
+      "fr": "Souverain Royal (Roi / Reine)"
+    },
+    "category": "gift",
+    "badge": "ROYAL",
+    "headPos": [
+      0,
+      1.683,
+      0.088
+    ],
+    "headScale": 0.91,
+    "headRotX": 0,
+    "hasHelmet": false,
+    "defaultHair": "wavy_medium",
+    "defaultAccessory": "crown_mini",
+    "plaquePos": [
+      0,
+      0.072,
+      0.575
+    ],
+    "plaqueSize": [
+      0.38,
+      0.078
+    ],
+    "defaultColors": {
+      "costume": "#ffffff",
+      "secondary": "#f8fafc",
+      "accent": "#eab308",
+      "skin": "#f1c29b",
+      "base": "#1c1917",
+      "plaque": "#eab308"
+    },
+    "tris": 38730,
+    "hasRealisticTexture": true
+  },
+  {
+    "id": "designer_chibi",
+    "file": "models/09_designer_chibi.glb",
+    "name": {
+      "en": "Designer Chibi Toy",
+      "fr": "Figurine Chibi Collector"
+    },
+    "category": "toy",
+    "badge": "ULTRA REAL",
+    "headPos": [
+      0,
+      1.256,
+      0.025
+    ],
+    "headScale": 1.39,
+    "headRotX": 0,
+    "hasHelmet": false,
+    "defaultHair": "short_fade",
+    "defaultAccessory": "none",
+    "plaquePos": [
+      0,
+      0.066,
+      0.385
+    ],
+    "plaqueSize": [
+      0.32,
+      0.072
+    ],
+    "defaultColors": {
+      "costume": "#ffffff",
+      "secondary": "#1e293b",
+      "accent": "#f43f5e",
+      "skin": "#f1c29b",
+      "base": "#0f172a",
+      "plaque": "#38bdf8"
+    },
+    "tris": 38740,
+    "hasRealisticTexture": true
+  },
+  {
+    "id": "football_star",
+    "file": "models/11_football_star.glb",
+    "name": {
+      "en": "Football Star (Striker)",
+      "fr": "Star du Football"
+    },
+    "category": "sport",
+    "badge": "ULTRA REAL",
+    "headPos": [
+      0,
+      1.676,
+      -0.042
+    ],
+    "headScale": 0.91,
+    "headRotX": 0,
+    "hasHelmet": false,
+    "defaultHair": "short_fade",
+    "defaultAccessory": "none",
+    "plaquePos": [
+      0,
+      0.072,
+      0.415
+    ],
+    "plaqueSize": [
+      0.34,
+      0.075
+    ],
+    "defaultColors": {
+      "costume": "#ffffff",
+      "secondary": "#f8fafc",
+      "accent": "#facc15",
+      "skin": "#f1c29b",
+      "base": "#15803d",
+      "plaque": "#facc15"
+    },
+    "tris": 38686,
+    "hasRealisticTexture": true
+  },
+  {
+    "id": "titan_controller_stand",
+    "file": "models/13_titan_controller_stand.glb",
+    "name": {
+      "en": "Titan Gaming Stand (Controller)",
+      "fr": "Support Manette Titan Gaming"
+    },
+    "category": "gadget",
+    "badge": "GAMING PRO",
+    "headPos": [
+      0,
+      1.49,
+      -0.02
+    ],
+    "headScale": 0.927,
+    "headRotX": 0,
+    "hasHelmet": false,
+    "defaultHair": "spiky_hero",
+    "defaultAccessory": "gaming_headset",
+    "plaquePos": [
+      0,
+      0.062,
+      0.389
+    ],
+    "plaqueSize": [
+      0.38,
+      0.076
+    ],
+    "defaultColors": {
+      "costume": "#ffffff",
+      "secondary": "#1e1b4b",
+      "accent": "#22d3ee",
+      "skin": "#f1c29b",
+      "base": "#090d16",
+      "plaque": "#22d3ee"
+    },
+    "tris": 38268,
+    "hasRealisticTexture": true
+  },
+  {
+    "id": "alien_crystal_oracle",
+    "file": "models/15_alien_crystal_oracle.glb",
+    "name": {
+      "en": "Solar Crystal Oracle (Alien)",
+      "fr": "Oracle Galactique Cristal (Alien)"
+    },
+    "category": "scifi",
+    "badge": "ALIEN PRO",
+    "headPos": [
+      0,
+      1.739,
+      -0.067
+    ],
+    "headScale": 0.92,
+    "headRotX": 0,
+    "hasHelmet": false,
+    "defaultHair": "long_straight",
+    "defaultAccessory": "crown_mini",
+    "plaquePos": [
+      0,
+      0.072,
+      0.435
+    ],
+    "plaqueSize": [
+      0.34,
+      0.075
+    ],
+    "defaultColors": {
+      "costume": "#ffffff",
+      "secondary": "#4c1d95",
+      "accent": "#2dd4bf",
+      "skin": "#f1c29b",
+      "base": "#1e1b4b",
+      "plaque": "#2dd4bf"
+    },
+    "tris": 38746,
+    "hasRealisticTexture": true
+  },
+  {
+    "id": "alien_xeno_titan",
+    "file": "models/16_alien_xeno_titan.glb",
+    "name": {
+      "en": "Xeno-Relic Titan (Alien)",
+      "fr": "Titan Xéno-Relique (Alien)"
+    },
+    "category": "scifi",
+    "badge": "ALIEN PRO",
+    "headPos": [
+      0,
+      1.73,
+      0.045
+    ],
+    "headScale": 0.92,
+    "headRotX": 0,
+    "hasHelmet": false,
+    "defaultHair": "short_fade",
+    "defaultAccessory": "none",
+    "plaquePos": [
+      0,
+      0.072,
+      0.475
+    ],
+    "plaqueSize": [
+      0.36,
+      0.078
+    ],
+    "defaultColors": {
+      "costume": "#ffffff",
+      "secondary": "#27272a",
+      "accent": "#10b981",
+      "skin": "#f1c29b",
+      "base": "#090d16",
+      "plaque": "#10b981"
+    },
+    "tris": 38748,
+    "hasRealisticTexture": true
+  }
+]

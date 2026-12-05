@@ -623,6 +623,7 @@ const SeoFooter = ({ lang, onOpenPricing, onOpenContact, onOpenRules }) => {
               {isFr ? 'Studios & Écosystème' : 'Studios & Ecosystem'}
             </h4>
             <ul className="seo-footer-links">
+              <li><a href="/apps/avatar-3d-studio/">{isFr ? 'Avatar 3D Studio (Photo → 3D)' : 'Avatar 3D Studio (Photo → 3D)'}</a></li>
               <li><a href="/apps/filament-painting-studio/">{isFr ? 'Studio Peinture Filament' : 'Filament Painting Studio'}</a></li>
               <li><a href="/apps/multicolor-3mf-painter/">{isFr ? 'Peinture 3MF Multicouleur' : 'MultiColor 3MF Painter'}</a></li>
               <li><a href="/apps/qr-wifi-coaster-generator/">{isFr ? 'Sous-Verres QR & Wi-Fi 3D' : '3D QR Wi-Fi Coaster Studio'}</a></li>
@@ -760,6 +761,7 @@ const StudiosPro = () => {
   const [isPainterOpen, setIsPainterOpen] = useState(false);
   const [isCoasterOpen, setIsCoasterOpen] = useState(false);
   const [isFilamentPaintingOpen, setIsFilamentPaintingOpen] = useState(false);
+  const [isAvatarStudioOpen, setIsAvatarStudioOpen] = useState(false);
 
   // Category filter, mobile nav & maintenance state
   const [selectedCategory, setSelectedCategory] = useState('all');
@@ -768,7 +770,7 @@ const StudiosPro = () => {
   const [maintenanceBanner, setMaintenanceBanner] = useState(null);
 
   const studioCategories = [
-    { id: 'all', labelEn: 'All Studios (24)', labelFr: 'Tous les Studios (24)', icon: '✨' },
+    { id: 'all', labelEn: 'All Studios (25)', labelFr: 'Tous les Studios (25)', icon: '✨' },
     { id: '3d-printing', labelEn: '3D Printing & Bambu', labelFr: 'Impression 3D & Bambu', icon: '🖨️' },
     { id: 'cnc-laser', labelEn: 'CNC & Laser CAD', labelFr: 'CNC & Découpe Laser', icon: '⚡' },
     { id: 'cad-arch', labelEn: 'CAD & Architecture', labelFr: 'CAO & Architecture', icon: '📐' },
@@ -789,7 +791,7 @@ const StudiosPro = () => {
     isJewelryOpen || isArchPro1Open || isArchPro2Open || isFigureBuilderOpen || 
     isMusicComposerOpen || isDesignProOpen || isStudioPro2Open || isMechGenProOpen || 
     isScriptingOpen || isSandboxOpen || isArtGenOpen || isPolyMorphOpen || 
-    isPainterOpen || isCoasterOpen || isFilamentPaintingOpen
+    isPainterOpen || isCoasterOpen || isFilamentPaintingOpen || isAvatarStudioOpen
   );
 
   const closeAllStudios = () => {
@@ -821,6 +823,7 @@ const StudiosPro = () => {
     setIsPainterOpen(false);
     setIsCoasterOpen(false);
     setIsFilamentPaintingOpen(false);
+    setIsAvatarStudioOpen(false);
     setCollabRoomId(null);
     setIsIframeReady(false);
     isIframeReadyRef.current = false;
@@ -972,6 +975,11 @@ const StudiosPro = () => {
       setIsFilamentPaintingOpen(true);
       return true;
     }
+    // 25b. Avatar 3D Studio (Photo -> Custom 3D Printable Figurine & Diorama)
+    if (['avatar', 'avatar3d', 'avatar-3d', 'avatar-3d-studio', 'photo-to-3d-avatar'].includes(r)) {
+      setIsAvatarStudioOpen(true);
+      return true;
+    }
     // 26. Standalone AuraGen IDE
     if (['aurg', 'aura-gen', 'aura-ai', 'auragen'].includes(r)) {
       window.location.href = '/apps/aura-gen/index.html';
@@ -992,6 +1000,8 @@ const StudiosPro = () => {
   const scriptingIframeRef = useRef(null);
   const painterIframeRef = useRef(null);
   const painterSrcRef = useRef(null);
+  const pendingPainterFileRef = useRef(null);
+  const avatarIframeRef = useRef(null);
   if (isPainterOpen && !painterSrcRef.current) {
     const sp = new URLSearchParams(window.location.search);
     const out = new URLSearchParams();
@@ -1008,7 +1018,12 @@ const StudiosPro = () => {
         painterIframeRef.current.contentWindow.postMessage({ type: 'SET_LANGUAGE', lang }, window.location.origin);
       } catch (_) {}
     }
-  }, [lang, isPainterOpen]);
+    if (isAvatarStudioOpen && avatarIframeRef.current && avatarIframeRef.current.contentWindow) {
+      try {
+        avatarIframeRef.current.contentWindow.postMessage({ type: 'SET_LANGUAGE', payload: { lang } }, window.location.origin);
+      } catch (_) {}
+    }
+  }, [lang, isPainterOpen, isAvatarStudioOpen]);
   const isIframeReadyRef = useRef(false);
   const collabMessagesRef = useRef([]);
   const arViewerIframeRef = useRef(null);
@@ -1032,6 +1047,7 @@ const StudiosPro = () => {
   const getEmbedSnippet = () => {
     let url = 'https://studios-pro.com/?embed=true';
     if (embedTool === 's3dviewer') url = 'https://studios-pro.com/?embed=true&ref=s3dviewer';
+    else if (embedTool === 'avatar') url = 'https://studios-pro.com/apps/avatar-3d-studio/?embed=true';
     else if (embedTool === 'filament') url = 'https://studios-pro.com/apps/filament-painting-studio/?embed=true';
     else if (embedTool === 'painter') url = 'https://studios-pro.com/apps/multicolor-3mf-painter/?embed=true';
     else if (embedTool === 'coaster') url = 'https://studios-pro.com/apps/qr-wifi-coaster-generator/?embed=true';
@@ -1268,6 +1284,7 @@ const StudiosPro = () => {
   const isPainterOpenRef = useRef(isPainterOpen);
   const isCoasterOpenRef = useRef(isCoasterOpen);
   const isFilamentPaintingOpenRef = useRef(isFilamentPaintingOpen);
+  const isAvatarStudioOpenRef = useRef(isAvatarStudioOpen);
   const userRef = useRef(user);
 
   useEffect(() => {
@@ -1284,7 +1301,8 @@ const StudiosPro = () => {
     isPainterOpenRef.current = isPainterOpen;
     isCoasterOpenRef.current = isCoasterOpen;
     isFilamentPaintingOpenRef.current = isFilamentPaintingOpen;
-  }, [user, isPremium, isAdmin, hasExportCredit, freeExportsUsed, lang, collabRoomId, isIframeReady, isARViewerOpen, isPolyMorphOpen, isPainterOpen, isCoasterOpen, isFilamentPaintingOpen]);
+    isAvatarStudioOpenRef.current = isAvatarStudioOpen;
+  }, [user, isPremium, isAdmin, hasExportCredit, freeExportsUsed, lang, collabRoomId, isIframeReady, isARViewerOpen, isPolyMorphOpen, isPainterOpen, isCoasterOpen, isFilamentPaintingOpen, isAvatarStudioOpen]);
 
   useEffect(() => {
     if (!auth) {
@@ -1762,8 +1780,14 @@ const StudiosPro = () => {
           window.lastArModelMeta = null;
           return;
         }
+        if (isPainterOpenRef.current && isAvatarStudioOpenRef.current) {
+          setIsPainterOpen(false);
+          pendingPainterFileRef.current = null;
+          return;
+        }
         window.lastArModelData = null;
         window.lastArModelMeta = null;
+        pendingPainterFileRef.current = null;
         setIs3DOpen(false);
         setIs3DViewerOpen(false);
         setIsARViewerOpen(false);
@@ -1791,12 +1815,29 @@ const StudiosPro = () => {
         setIsPainterOpen(false);
         setIsCoasterOpen(false);
         setIsFilamentPaintingOpen(false);
+        setIsAvatarStudioOpen(false);
         setCollabRoomId(null);
         setIsIframeReady(false);
         isIframeReadyRef.current = false;
         collabMessagesRef.current = [];
         // Reset URL parameters when closing
         window.history.replaceState({}, document.title, window.location.pathname);
+      } else if (type === 'OPEN_PAINTER_WITH_FILE') {
+        if (payload && (payload.buffer || payload.file || payload.base64)) {
+          pendingPainterFileRef.current = payload;
+          setIsPainterOpen(true);
+          if (painterIframeRef.current && painterIframeRef.current.contentWindow) {
+            const p = pendingPainterFileRef.current;
+            pendingPainterFileRef.current = null;
+            setTimeout(() => {
+              try {
+                painterIframeRef.current.contentWindow.postMessage({ type: 'LOAD_EXTERNAL_FILE', payload: p }, window.location.origin);
+              } catch (_) {}
+            }, 300);
+          }
+        } else {
+          setIsPainterOpen(true);
+        }
       } else if (type === 'CREATE_COLLAB_ROOM') {
         const roomId = payload && typeof payload.roomId === 'string' && SAFE_ROOM_RE.test(payload.roomId) ? payload.roomId : '';
         if (roomId) {
@@ -2015,6 +2056,7 @@ const StudiosPro = () => {
       multicolor3mfPainter: "Peinture 3MF Multicouleur",
       qrWifiCoaster: "Sous-Verres QR & Wi-Fi 3D",
       filamentPaintingStudio: "Peinture Filament & Layer-Swap",
+      avatar3dStudio: "Avatar 3D Studio (Photo → 3D)",
       faqBtn: "FAQ",
       communityBtn: "Communauté"
     },
@@ -2070,6 +2112,7 @@ const StudiosPro = () => {
       multicolor3mfPainter: "Studio MultiColor 3MF Painter",
       qrWifiCoaster: "3D QR & Wi-Fi Coaster Studio",
       filamentPaintingStudio: "Filament Painting & Layer-Swap Studio",
+      avatar3dStudio: "Avatar 3D Studio (Photo → 3D)",
       faqBtn: "FAQ",
       communityBtn: "Community"
     }
@@ -2078,7 +2121,7 @@ const StudiosPro = () => {
   const currentT = t[lang];
 
   return (
-    <div className={`main-container ${(is3DOpen || is3DViewerOpen || isARViewerOpen || isDFXOpen || isRulesOpen || isDepthOpen || isNew3DOpen || isVectorOpen || isStudioProOpen || isMaker7Open || isJewelryOpen || isArchPro1Open || isArchPro2Open || isFigureBuilderOpen || isMusicComposerOpen || isDesignProOpen || isStudioPro2Open || isMechGenProOpen || isScriptingOpen || isSandboxOpen || isArtGenOpen || isPolyMorphOpen || isPainterOpen || isCoasterOpen || isFilamentPaintingOpen) ? 'studio-active' : ''} ${isAnnouncementVisible ? 'has-announcement' : ''}`}>
+    <div className={`main-container ${(is3DOpen || is3DViewerOpen || isARViewerOpen || isDFXOpen || isRulesOpen || isDepthOpen || isNew3DOpen || isVectorOpen || isStudioProOpen || isMaker7Open || isJewelryOpen || isArchPro1Open || isArchPro2Open || isFigureBuilderOpen || isMusicComposerOpen || isDesignProOpen || isStudioPro2Open || isMechGenProOpen || isScriptingOpen || isSandboxOpen || isArtGenOpen || isPolyMorphOpen || isPainterOpen || isCoasterOpen || isFilamentPaintingOpen || isAvatarStudioOpen) ? 'studio-active' : ''} ${isAnnouncementVisible ? 'has-announcement' : ''}`}>
       {!isEmbed && maintenanceBanner && maintenanceBanner.enabled && !isAdmin && (
         <div className="maintenance-banner" role="alert">
           <span>🚧 {lang === 'fr' ? maintenanceBanner.messageFr : maintenanceBanner.messageEn}</span>
@@ -2566,6 +2609,40 @@ const StudiosPro = () => {
         </div>
 
       <div className="compartments-grid">
+        {/* 0. Avatar 3D Studio • Photo -> Custom 3D Figurine, Couple/Family Diorama & Medallion */}
+        {isCardVisible('3d-printing', 'avatar 3d studio photo face figurine statue diorama couple family medallion coin cake topper bambu ams 3mf stl alien portrait visage', currentT.avatar3dStudio) && (
+        <motion.div
+          className="compartment-card"
+          whileHover={{ y: -15, scale: 1.02 }}
+          onClick={() => setIsAvatarStudioOpen(true)}
+          style={{ position: 'relative' }}
+        >
+          <div style={{
+            position: 'absolute',
+            top: '20px',
+            right: '20px',
+            background: 'linear-gradient(135deg, #f59e0b, #ec4899)',
+            color: '#ffffff',
+            fontSize: '10px',
+            fontWeight: '800',
+            letterSpacing: '0.8px',
+            padding: '4px 10px',
+            borderRadius: '20px',
+            textTransform: 'uppercase',
+            boxShadow: '0 4px 15px rgba(245, 158, 11, 0.45)',
+            zIndex: 10,
+            pointerEvents: 'none'
+          }}>
+            {lang === 'fr' ? 'NOUVEAU • PHOTO → AVATAR 3D' : 'NEW • PHOTO → 3D AVATAR'}
+          </div>
+          <div className="shape-wrapper">
+            <div className="shape-1" style={{ background: 'linear-gradient(135deg, #0ea5e9, #6366f1, #ec4899)' }} />
+            <User size={50} color="white" style={{ position: 'absolute', zIndex: 2 }} aria-label="Avatar 3D Studio Icon" />
+          </div>
+          <div className="card-label">{currentT.avatar3dStudio}</div>
+        </motion.div>
+        )}
+
         {/* 1. Filament Painting Studio • HueForge Alternative */}
         {isCardVisible('3d-printing', 'hueforge filament painting layer swap 3mf bambu ams color optical td peinture couche couleur impression imprimante', currentT.filamentPaintingStudio) && (
         <motion.div
@@ -3343,6 +3420,9 @@ const StudiosPro = () => {
                     <option value="s3dviewer">
                       {lang === 'fr' ? 'Visualiseur 3D & WebAR (STL, OBJ, GLB)' : '3D & WebAR Model Viewer (STL, OBJ, GLB)'}
                     </option>
+                    <option value="avatar">
+                      {lang === 'fr' ? 'Avatar 3D Studio (Photo → Figurine & Médaillon 3D)' : 'Avatar 3D Studio (Photo → 3D Figurine & Medallion)'}
+                    </option>
                     <option value="filament">
                       {lang === 'fr' ? 'Studio Peinture Filament (Alternative HueForge)' : 'Filament Painting Studio (HueForge Alternative)'}
                     </option>
@@ -3524,6 +3604,17 @@ const StudiosPro = () => {
             <iframe src="/apps/polymorph-3d/index.html" className="studio-iframe" title="PolyMorph 3D Studio" />
           </motion.div>
         )}
+        {isAvatarStudioOpen && (
+          <motion.div className="studio-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <iframe
+              ref={avatarIframeRef}
+              src={`/apps/avatar-3d-studio/index.html?lang=${lang}`}
+              allow="camera; microphone; clipboard-write; fullscreen; xr-spatial-tracking"
+              className="studio-iframe"
+              title="Avatar 3D Studio"
+            />
+          </motion.div>
+        )}
         {isPainterOpen && (
           <motion.div className="studio-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <iframe
@@ -3532,6 +3623,17 @@ const StudiosPro = () => {
               allow="clipboard-write; fullscreen; web-share"
               className="studio-iframe"
               title="Studio MultiColor 3MF Painter"
+              onLoad={() => {
+                if (pendingPainterFileRef.current && painterIframeRef.current && painterIframeRef.current.contentWindow) {
+                  const p = pendingPainterFileRef.current;
+                  pendingPainterFileRef.current = null;
+                  setTimeout(() => {
+                    try {
+                      painterIframeRef.current.contentWindow.postMessage({ type: 'LOAD_EXTERNAL_FILE', payload: p }, window.location.origin);
+                    } catch (_) {}
+                  }, 550);
+                }
+              }}
             />
           </motion.div>
         )}

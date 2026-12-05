@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Avatar 3D Studio — Photo to 3D Figurine & Bambu AMS | Studios-Pro</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/studio.css" />
+
+  <!-- Three.js r128 + OrbitControls + GLTFLoader + GLTFExporter + JSZip + Lucide -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+</head>
+<body>
+
+  <!-- ================= TOP STUDIO BAR (EN / FR ONLY) ================= -->
+  <header class="studio-header">
+    <div class="brand-wrap">
+      <button id="back-btn" class="btn-back-site" type="button" title="Back to Studios-Pro">
+        <i data-lucide="arrow-left" style="width:14px;height:14px;"></i>
+        <span data-i18n="btnBack">Studios-Pro</span>
+      </button>
+      <div class="brand-icon">
+        <i data-lucide="user-round-check" style="width:20px;height:20px;"></i>
+      </div>
+      <div>
+        <div class="brand-title">
+          <span>Avatar 3D Studio</span>
+          <span class="brand-badge">PHOTO → 3D • BAMBU AMS</span>
+        </div>
+        <div class="brand-sub" data-i18n="subtitle">Photo → Custom 3D Printable Figurine</div>
+      </div>
+    </div>
+
+    <div class="header-center">
+      <button class="mode-pill active" data-mode="color">
+        <i data-lucide="palette" style="width:14px;height:14px;"></i>
+        <span data-i18n="modeColor">AMS Color</span>
+      </button>
+      <button class="mode-pill" data-mode="sculpt">
+        <i data-lucide="sparkles" style="width:14px;height:14px;"></i>
+        <span data-i18n="modeSculpt">3D Sculpt</span>
+      </button>
+      <button class="mode-pill" data-mode="wire">
+        <i data-lucide="grid-3x3" style="width:14px;height:14px;"></i>
+        <span data-i18n="modeWire">Mesh Check</span>
+      </button>
+    </div>
+
+    <div class="header-actions">
+      <div class="proj-toolbar" title="100% Local PC • Zero Cloud">
+        <button id="btn-undo" class="btn-icon-tool" title="Undo (Ctrl+Z)" disabled>↩️</button>
+        <button id="btn-redo" class="btn-icon-tool" title="Redo (Ctrl+Y)" disabled>↪️</button>
+        <div class="proj-divider"></div>
+        <button id="btn-save-proj" class="btn-icon-tool" title="Save .avatar3d Project to PC (100% Local)">💾</button>
+        <button id="btn-load-proj" class="btn-icon-tool" title="Open .avatar3d Project from PC (100% Local)">📂</button>
+        <input id="proj-file-input" type="file" accept=".avatar3d,.json" hidden />
+      </div>
+      <button id="btn-surprise" class="btn-surprise" title="Randomize Avatar + Diorama!">
+        <span>🎲</span>
+        <span data-i18n="btnSurprise">Surprise Me!</span>
+      </button>
+      <div class="lang-switch">
+        <button class="lang-btn active" data-lang="en">EN</button>
+        <button class="lang-btn" data-lang="fr">FR</button>
+      </div>
+      <button id="btn-export-top" class="btn-primary-export">
+        <i data-lucide="download" style="width:15px;height:15px;"></i>
+        <span data-i18n="btnExportTop">Export 3MF / STL</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ================= 3-COLUMN WORKSPACE ================= -->
+  <main class="studio-main">
+
+    <!-- LEFT PANEL: INTERACTIVE PHOTO OVAL EDITOR + 13 MODELS -->
+    <aside class="side-panel">
+      <!-- COUPLE / FAMILY AVATAR SLOT SWITCHER (Auto-visible in Couple/Family Mode!) -->
+      <div id="duo-switcher" class="duo-switcher">
+        <button id="btn-slot-0" class="duo-btn active">👤 Avatar 1</button>
+        <button id="btn-slot-1" class="duo-btn">👤 Avatar 2</button>
+        <button id="btn-slot-2" class="duo-btn" style="display:none;">👤 Avatar 3</button>
+      </div>
+
+      <section class="panel-card">
+        <div class="card-header">
+          <div class="card-title">
+            <i data-lucide="camera"></i>
+            <span data-i18n="cardPhoto">1. Your Photo → 3D Face</span>
+          </div>
+          <span class="mini-tag">0$ LOCAL</span>
+        </div>
+
+        <input id="photo-input" type="file" accept="image/*" hidden />
+        <div id="photo-dropzone" class="photo-dropzone">
+          <div id="photo-placeholder" class="photo-placeholder">
+            <div class="upload-circle">
+              <i data-lucide="upload" style="width:20px;height:20px;"></i>
+            </div>
+            <div class="upload-title" data-i18n="uploadTitle">Upload a front-facing photo</div>
+            <div class="upload-hint" data-i18n="uploadHint">Drag & resize the green oval to frame your exact face shape</div>
+          </div>
+          <div id="photo-preview-wrap" class="photo-preview-wrap">
+            <canvas id="face-preview-canvas" width="280" height="280"></canvas>
+          </div>
+        </div>
+
+        <div id="oval-help-tip" class="oval-help-tip" style="display:none;" data-i18n="ovalHint">
+          Drag oval to move • Drag green dots to reshape width/height/angle
+        </div>
+
+        <div class="demo-row">
+          <button id="btn-upload-photo" class="btn-sub">
+            <i data-lucide="image-plus" style="width:13px;height:13px;"></i>
+            <span data-i18n="btnUpload">Choose Photo</span>
+          </button>
+          <button id="btn-webcam" class="btn-sub">
+            <i data-lucide="video" style="width:13px;height:13px;"></i>
+            <span data-i18n="btnWebcam">Live Camera</span>
+          </button>
+          <button id="btn-autofit" class="btn-sub">
+            <i data-lucide="scan-face" style="width:13px;height:13px;"></i>
+            <span data-i18n="btnAutoFit">Auto-Fit Oval</span>
+          </button>
+        </div>
+
+        <div style="font-size:0.69rem;color:#94a3b8;font-weight:600;" data-i18n="demoLabel">Quick Test (Demo):</div>
+        <div class="demo-row">
+          <button id="demo-male" class="btn-sub">👨 <span data-i18n="demoMale">Male</span></button>
+          <button id="demo-female" class="btn-sub">👩 <span data-i18n="demoFemale">Female</span></button>
+          <button id="demo-stylized" class="btn-sub">⚡ <span data-i18n="demoHero">Stylized</span></button>
+        </div>
+
+        <div id="face-status" class="face-status-bar" data-i18n="statusReady">
+          Upload a photo — move & reshape the green oval anytime
+        </div>
+      </section>
+
+      <section class="panel-card" style="flex:1;">
+        <div class="card-header">
+          <div class="card-title">
+            <i data-lucide="boxes"></i>
+            <span data-i18n="cardLibrary">2. Library of 12 Ultra-Real Models</span>
+          </div>
+          <span class="mini-tag">ULTRA REAL</span>
+        </div>
+
+        <div class="cat-tabs">
+          <button class="cat-tab active" data-cat="all" data-i18n="catAll">All (12)</button>
+          <button class="cat-tab" data-cat="hero" data-i18n="catHero">Heroes</button>
+          <button class="cat-tab" data-cat="scifi" data-i18n="catScifi">Sci-Fi</button>
+          <button class="cat-tab" data-cat="sport" data-i18n="catSport">Sport</button>
+          <button class="cat-tab" data-cat="gift" data-i18n="catGift">Gift / Bust</button>
+          <button class="cat-tab" data-cat="gadget" data-i18n="catGadget">Desk Stands</button>
+        </div>
+
+        <div id="model-grid" class="model-grid"></div>
+
+        <input id="glb-input" type="file" accept=".glb,.gltf" hidden />
+        <button id="btn-import-glb" class="btn-sub" style="width:100%;border-style:dashed;" data-i18n="btnImportGlb">
+          + Load custom .GLB body
+        </button>
+      </section>
+    </aside>
+
+    <!-- CENTER PANEL: 3D STUDIO VIEWPORT -->
+    <section id="viewport-stage" class="viewport-stage theme-cyan">
+      <canvas id="three-canvas"></canvas>
+
+      <div class="viewport-hud-top">
+        <div class="hud-pill">
+          <div class="hud-stat">
+            <span class="hud-stat-label" data-i18n="hudDims">Dimensions</span>
+            <span id="hud-dims" class="hud-stat-val">75 × 65 × 150 mm</span>
+          </div>
+          <div class="hud-divider"></div>
+          <div class="hud-stat">
+            <span class="hud-stat-label" data-i18n="hudWeight">Est. Filament</span>
+            <span id="hud-weight" class="hud-stat-val">~58 g PLA</span>
+          </div>
+          <div class="hud-divider"></div>
+          <div class="hud-stat">
+            <span class="hud-stat-label" data-i18n="hudTris">Triangles</span>
+            <span id="hud-tris" class="hud-stat-val">32,400</span>
+          </div>
+        </div>
+
+        <div class="viewport-hud-right">
+          <div id="studio-theme-bar" class="studio-theme-bar" title="Studio Photo Atmosphere">
+            <button class="studio-theme-dot active" data-theme="cyan" title="Dark Cyan Studio" style="background:linear-gradient(135deg,#0ea5e9,#090e1a);"></button>
+            <button class="studio-theme-dot" data-theme="sunset" title="Golden Sunset" style="background:linear-gradient(135deg,#f59e0b,#47251e);"></button>
+            <button class="studio-theme-dot" data-theme="neon" title="Cyber Neon" style="background:linear-gradient(135deg,#ec4899,#4f46e5);"></button>
+            <button class="studio-theme-dot" data-theme="white" title="Pure White Photo Studio" style="background:linear-gradient(135deg,#ffffff,#cbd5e1);"></button>
+            <button class="studio-theme-dot" data-theme="cosmic" title="Cosmic Emerald" style="background:linear-gradient(135deg,#10b981,#071923);"></button>
+          </div>
+          <div class="hud-pill" style="font-size:0.71rem;color:#94a3b8;">
+            <span>🖱️ Rotate • Scroll Zoom • Click Avatar</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- FLOATING VIEWPORT SQUAD SELECTOR BAR (Instant Click-to-Edit Avatar 1 / 2 / 3 + Swap!) -->
+      <div id="viewport-squad-bar" class="viewport-squad-bar">
+        <button id="vp-slot-0" class="vp-slot-pill active">👤 1</button>
+        <button id="vp-slot-1" class="vp-slot-pill">👤 2</button>
+        <button id="vp-slot-2" class="vp-slot-pill" style="display:none;">👤 3</button>
+        <button id="vp-swap-btn" class="vp-swap-btn" title="Swap Left & Right">⇄</button>
+      </div>
+
+      <div class="viewport-hud-bottom">
+        <button id="btn-cam-face" class="hud-btn">
+          <i data-lucide="scan-face" style="width:14px;height:14px;"></i>
+          <span data-i18n="btnZoomFace">Zoom Face</span>
+        </button>
+        <button id="btn-cam-profile" class="hud-btn">
+          <i data-lucide="user-round" style="width:14px;height:14px;"></i>
+          <span data-i18n="btnProfile">Profile</span>
+        </button>
+        <button id="btn-reset-cam" class="hud-btn">
+          <i data-lucide="focus" style="width:14px;height:14px;"></i>
+          <span data-i18n="btnResetCam">Center</span>
+        </button>
+        <button id="btn-turntable" class="hud-btn">
+          <i data-lucide="rotate-cw" style="width:14px;height:14px;"></i>
+          <span data-i18n="btnTurntable">Spin</span>
+        </button>
+        <button id="btn-plate" class="hud-btn active">
+          <i data-lucide="layout-grid" style="width:14px;height:14px;"></i>
+          <span data-i18n="btnPlate">Bambu Bed</span>
+        </button>
+        <button id="btn-snapshot" class="hud-btn">
+          <i data-lucide="camera" style="width:14px;height:14px;"></i>
+          <span data-i18n="btnSnapshot">Photo PNG</span>
+        </button>
+        <button id="btn-record-360" class="hud-btn">
+          <i data-lucide="video" style="width:14px;height:14px;"></i>
+          <span data-i18n="btnRecord360">Video 360°</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- RIGHT PANEL: SCULPT, HAIR, COLORS & PRINT EXPORT -->
+    <aside class="side-panel right-panel">
+      <div class="tabs-nav">
+        <button class="tab-btn active" data-tab="face">
+          <i data-lucide="sliders-horizontal" style="width:15px;height:15px;"></i>
+          <span data-i18n="tabFace">Face</span>
+        </button>
+        <button class="tab-btn" data-tab="hair">
+          <i data-lucide="crown" style="width:15px;height:15px;"></i>
+          <span data-i18n="tabHair">Hair</span>
+        </button>
+        <button class="tab-btn" data-tab="color">
+          <i data-lucide="paintbrush" style="width:15px;height:15px;"></i>
+          <span data-i18n="tabColor">Colors</span>
+        </button>
+        <button class="tab-btn" data-tab="print">
+          <i data-lucide="printer" style="width:15px;height:15px;"></i>
+          <span data-i18n="tabPrint">3D Print</span>
+        </button>
+      </div>
+
+      <!-- TAB 1: FACE SCULPT, 3D EXPRESSIONS & OVAL CONTROLS -->
+      <div id="pane-face" class="tab-pane active">
+        <div class="panel-card">
+          <div class="card-title"><i data-lucide="smile-plus"></i> <span data-i18n="lblExpression">3D Facial Expression (Live)</span></div>
+          <div id="expression-chips" class="chip-grid"></div>
+        </div>
+
+        <div class="panel-card">
+          <div class="control-group">
+            <div class="control-row">
+              <span class="control-label" data-i18n="lblRelief">3D Face Sculpt (Landmarks)</span>
+              <span id="val-relief" class="control-val">100%</span>
+            </div>
+            <input id="sl-relief" type="range" min="0.2" max="1.6" step="0.04" value="1.0" />
+          </div>
+
+          <div class="control-group">
+            <div class="control-row">
+              <span class="control-label" data-i18n="lblSmooth">Nose Depth</span>
+              <span id="val-smooth" class="control-val">95%</span>
+            </div>
+            <input id="sl-smooth" type="range" min="0.45" max="1.35" step="0.05" value="0.95" />
+          </div>
+
+          <div class="control-group">
+            <div class="control-row">
+              <span class="control-label" data-i18n="lblHeadScale">Head Scale (Real ↔ Chibi)</span>
+              <span id="val-head-scale" class="control-val">100%</span>
+            </div>
+            <input id="sl-head-scale" type="range" min="0.78" max="1.45" step="0.02" value="1.0" />
+          </div>
+
+          <div class="control-group">
+            <div class="control-row">
+              <span class="control-label" data-i18n="lblHeadTilt">Head Tilt</span>
+              <span id="val-head-tilt" class="control-val">0°</span>
+            </div>
+            <input id="sl-head-tilt" type="range" min="-18" max="18" step="1" value="0" />
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="control-group">
+            <div class="control-row">
+              <span class="control-label" data-i18n="lblOvalFeather">Edge Skin Blend</span>
+              <span id="val-feather" class="control-val">14%</span>
+            </div>
+            <input id="sl-feather" type="range" min="0.04" max="0.35" step="0.01" value="0.14" />
+          </div>
+
+          <div class="control-group">
+            <div class="control-row">
+              <span class="control-label" data-i18n="lblOvalRot">Face Oval Angle</span>
+              <span id="val-oval-rot" class="control-val">0°</span>
+            </div>
+            <input id="sl-oval-rot" type="range" min="-30" max="30" step="1" value="0" />
+          </div>
+
+          <div class="control-group">
+            <div class="control-row">
+              <span class="control-label" data-i18n="lblFaceBright">Face Tone / Brightness</span>
+              <span id="val-face-bright" class="control-val">96%</span>
+            </div>
+            <input id="sl-face-bright" type="range" min="0.72" max="1.20" step="0.02" value="0.96" />
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: HAIR, BEARD & ACCESSORIES -->
+      <div id="pane-hair" class="tab-pane">
+        <div class="panel-card">
+          <div class="card-title"><i data-lucide="scissors"></i> <span data-i18n="lblHairStyle">3D Printable Hairstyle</span></div>
+          <div id="hair-chips" class="chip-grid"></div>
+          <div class="control-group" style="margin-top:4px;">
+            <div class="control-row">
+              <span class="control-label" data-i18n="lblHairScale">Hair Volume</span>
+              <span id="val-hair-scale" class="control-val">100%</span>
+            </div>
+            <input id="sl-hair-scale" type="range" min="0.90" max="1.16" step="0.01" value="1.0" />
+          </div>
+          <div class="control-group">
+            <div class="control-row">
+              <span class="control-label" data-i18n="lblHairY">Hairline Height</span>
+              <span id="val-hair-y" class="control-val">+0</span>
+            </div>
+            <input id="sl-hair-y" type="range" min="-0.022" max="0.022" step="0.002" value="0" />
+          </div>
+          <input id="hair-glb-input" type="file" accept=".glb,.gltf" hidden />
+          <button id="btn-import-hair-glb" class="btn-sub" style="width:100%;border-style:dashed;margin-top:4px;" data-i18n="btnImportHairGlb">
+            + Load Custom Hair .GLB
+          </button>
+        </div>
+        <div class="panel-card">
+          <div class="card-title"><i data-lucide="smile"></i> <span data-i18n="lblBeard">3D Beard / Goatee</span></div>
+          <div id="beard-chips" class="chip-grid"></div>
+        </div>
+        <div class="panel-card">
+          <div class="card-title"><i data-lucide="glasses"></i> <span data-i18n="lblAccessories">Head Accessories</span></div>
+          <div id="acc-chips" class="chip-grid"></div>
+        </div>
+      </div>
+
+      <!-- TAB 3: COLORS & 1-CLICK MUSEUM FINISH -->
+      <div id="pane-color" class="tab-pane">
+        <div class="panel-card">
+          <div class="card-title"><i data-lucide="gem"></i> <span data-i18n="lblMuseumFinish">1-Click Museum Finish & AMS Preview</span></div>
+          <div id="finish-chips" class="chip-grid"></div>
+          <div id="ams-swatch-bar" class="ams-swatch-bar">
+            <span>AMS Filaments:</span>
+            <div id="ams-swatch-dots" class="ams-swatch-pill"></div>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="card-title"><i data-lucide="palette"></i> <span data-i18n="lblZoneColors">Multi-Zone Colors (Bambu AMS)</span></div>
+          <div class="color-zone-grid">
+            <label class="color-zone-item"><span data-i18n="zCostume">Suit / Body</span><input id="col-costume" type="color" value="#1e293b" /></label>
+            <label class="color-zone-item"><span data-i18n="zSecondary">Armor / Cape</span><input id="col-secondary" type="color" value="#cbd5e1" /></label>
+            <label class="color-zone-item"><span data-i18n="zAccent">Accents</span><input id="col-accent" type="color" value="#06b6d4" /></label>
+            <label class="color-zone-item"><span data-i18n="zSkin">Skin / Face</span><input id="col-skin" type="color" value="#f1c29b" /></label>
+            <label class="color-zone-item"><span data-i18n="zHair">Hair / Beard</span><input id="col-hair" type="color" value="#2c1e16" /></label>
+            <label class="color-zone-item"><span data-i18n="zBase">Pedestal</span><input id="col-base" type="color" value="#0f172a" /></label>
+            <label class="color-zone-item"><span data-i18n="zPlaque">Plaque</span><input id="col-plaque" type="color" value="#06b6d4" /></label>
+          </div>
+        </div>
+        <div class="panel-card">
+          <div class="card-title"><i data-lucide="wand-2"></i> <span data-i18n="lblPresets">Quick Filament Presets</span></div>
+          <div id="palette-presets" class="palette-presets"></div>
+        </div>
+      </div>
+
+      <!-- TAB 4: OCCASIONS, DIORAMA, SIDEKICKS, 9 PEDESTALS, CAKE TOPPER & 3D PRINT -->
+      <div id="pane-print" class="tab-pane">
+        <!-- CARD 0: 1-CLICK MAGIC OCCASIONS -->
+        <div class="panel-card occasion-card">
+          <div class="card-title"><i data-lucide="sparkles"></i> <span data-i18n="lblOccasions">1-Click Magic Occasions</span></div>
+          <div id="occasion-presets" class="occasion-grid"></div>
+        </div>
+
+        <!-- CARD 1: SOLO / COUPLE / FAMILY DIORAMA CAST -->
+        <div class="panel-card">
+          <div class="card-title"><i data-lucide="users"></i> <span data-i18n="lblSquadTitle">Diorama Cast (Click figurine in 3D to edit!)</span></div>
+          <div class="squad-mode-row">
+            <button id="btn-mode-1" class="squad-mode-btn active" data-i18n="modeSolo">👤 Solo (1)</button>
+            <button id="btn-mode-2" class="squad-mode-btn" data-i18n="modeCouple">💑 Couple (2)</button>
+            <button id="btn-mode-3" class="squad-mode-btn" data-i18n="modeFamily">👨‍👩‍👧 Family (3)</button>
+          </div>
+
+          <div id="squad-pose-controls" style="display:none;flex-direction:column;gap:8px;margin-top:4px;">
+            <div class="control-group">
+              <div class="control-row">
+                <span class="control-label" data-i18n="lblSlotHeight">Selected Avatar Height (Family Scale)</span>
+                <span id="val-slot-height" class="control-val">100%</span>
+              </div>
+              <input id="sl-slot-height" type="range" min="0.65" max="1.10" step="0.02" value="1.0" />
+            </div>
+
+            <div class="control-group">
+              <div class="control-row">
+                <span class="control-label" data-i18n="lblSlotYaw">Selected Avatar Turn / Pose Angle</span>
+                <span id="val-slot-yaw" class="control-val">0°</span>
+              </div>
+              <input id="sl-slot-yaw" type="range" min="-45" max="45" step="2" value="0" />
+            </div>
+
+            <div class="control-group">
+              <div class="control-row">
+                <span class="control-label" data-i18n="lblSquadSpacing">Figurine Spacing</span>
+                <span id="val-squad-spacing" class="control-val">100%</span>
+              </div>
+              <input id="sl-squad-spacing" type="range" min="0.28" max="0.52" step="0.01" value="0.37" />
+            </div>
+
+            <button id="btn-swap-sides" class="btn-sub" style="width:100%;" data-i18n="btnSwapSides">⇄ Swap Left / Right</button>
+          </div>
+        </div>
+
+        <!-- CARD 2: 7 3D SIDEKICK COMPANIONS & PROPS BESIDE AVATAR -->
+        <div class="panel-card">
+          <div class="card-title"><i data-lucide="paw-print"></i> <span data-i18n="lblSidekickProp">3D Sidekick Companion / Prop (Beside Avatar)</span></div>
+          <div id="sidekick-chips" class="chip-grid"></div>
+
+          <div id="sidekick-options-wrap" style="display:none;flex-direction:column;gap:8px;margin-top:4px;">
+            <div class="side-row">
+              <button id="btn-side-left" class="side-btn" data-side="left" data-i18n="sideLeft">Left</button>
+              <button id="btn-side-right" class="side-btn active" data-side="right" data-i18n="sideRight">Right</button>
+              <button id="btn-side-both" class="side-btn" data-side="both" data-i18n="sideBoth">Both Sides</button>
+            </div>
+
+            <div id="prop-num-wrap" class="control-group" style="display:none;">
+              <span class="control-label" data-i18n="lblPropNumber">Giant 3D Number / Text (e.g. #1, 30, 50, VIP)</span>
+              <input id="inp-prop-number" class="text-input" type="text" maxlength="4" value="#1" placeholder="#1, 18, 30, 50..." />
+            </div>
+          </div>
+        </div>
+
+        <!-- CARD 3: 9 THEMATIC & FUNCTIONAL PEDESTALS, CAKE TOPPER, HALO, MEDALLION & BLISTER CARD -->
+        <div class="panel-card">
+          <div class="control-group">
+            <span class="control-label" data-i18n="lblPedestalTheme">3D Diorama Pedestal Style</span>
+            <div id="pedestal-chips" class="chip-grid"></div>
+          </div>
+
+          <div class="control-group" style="margin-top:4px;">
+            <span class="control-label" data-i18n="lblHaloArch">3D Halo Arch / Backlight Frame</span>
+            <div id="halo-chips" class="chip-grid"></div>
+          </div>
+
+          <div class="toggle-row" style="margin-top:4px;">
+            <div class="toggle-text">
+              <span class="toggle-title">🎂 <span data-i18n="lblCakeTopperTitle">Wedding / Birthday Cake Topper Mode</span></span>
+              <span class="toggle-desc" data-i18n="lblCakeTopperDesc">Thin elegant wafer deck + 2 tapered cake stakes — ready to top any cake!</span>
+            </div>
+            <label class="switch">
+              <input id="chk-cake-topper" type="checkbox" />
+              <span class="slider-round"></span>
+            </label>
+          </div>
+
+          <div class="toggle-row">
+            <div class="toggle-text">
+              <span class="toggle-title">🪙 <span data-i18n="lblMedallionTitle">Collector 3D Medallion Coin</span></span>
+              <span class="toggle-desc" data-i18n="lblMedallionDesc">Luxury full-color or metallic relief coin with laurel wreath (~9g PLA, 22 min, 0 supports!)</span>
+            </div>
+            <label class="switch">
+              <input id="chk-medallion" type="checkbox" />
+              <span class="slider-round"></span>
+            </label>
+          </div>
+
+          <div id="medallion-pro-panel" class="medallion-pro-panel">
+            <div class="control-group">
+              <span class="control-label" data-i18n="lblMedShape">Medallion Shape (7 Styles • 100% Flat Back)</span>
+              <div id="medallion-shape-chips" class="chip-grid"></div>
+            </div>
+
+            <div class="control-group">
+              <span class="control-label" data-i18n="lblMedCouple">Portrait Layout (Single / Couple / Puzzle)</span>
+              <div class="side-row">
+                <button id="btn-med-single" class="side-btn active" data-med-couple="single" data-i18n="medSingle">👤 Single</button>
+                <button id="btn-med-twin" class="side-btn" data-med-couple="twin" data-i18n="medTwin">💑 Twin (2)</button>
+                <button id="btn-med-split" class="side-btn" data-med-couple="split_heart" data-i18n="medSplit">🧩 Split Heart</button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <div class="control-row">
+                <span class="control-label" data-i18n="lblMedScale">Portrait Size (Scale)</span>
+                <span id="val-med-scale" class="control-val">100%</span>
+              </div>
+              <input id="sl-med-scale" type="range" min="0.55" max="1.20" step="0.02" value="1.0" />
+            </div>
+
+            <div class="control-group">
+              <div class="control-row">
+                <span class="control-label" data-i18n="lblMedY">Portrait Height (Up ↔ Down)</span>
+                <span id="val-med-y" class="control-val">0</span>
+              </div>
+              <input id="sl-med-y" type="range" min="-0.065" max="0.065" step="0.004" value="0" />
+            </div>
+
+            <div class="control-group">
+              <div class="control-row">
+                <span class="control-label" data-i18n="lblMedRelief">3D Portrait Relief Depth</span>
+                <span id="val-med-relief" class="control-val">36%</span>
+              </div>
+              <input id="sl-med-relief" type="range" min="0.16" max="0.65" step="0.02" value="0.36" />
+            </div>
+
+            <div class="control-group">
+              <div class="control-row">
+                <span class="control-label" data-i18n="lblMedThick">Medallion Thickness</span>
+                <span id="val-med-thick" class="control-val">5.6 mm</span>
+              </div>
+              <input id="sl-med-thick" type="range" min="3.0" max="10.0" step="0.5" value="5.6" />
+            </div>
+
+            <div class="control-group">
+              <span class="control-label" data-i18n="lblMedMagnet">Back Neodymium Magnet Pocket (Fridge Magnet)</span>
+              <div id="magnet-chips" class="chip-grid"></div>
+            </div>
+
+            <div class="control-group">
+              <span class="control-label" data-i18n="lblMedBackText">Back of Coin 3D Engraved Message</span>
+              <input id="inp-med-back-text" class="text-input" type="text" maxlength="16" value="" placeholder="e.g. LOVE 2026, DAD #1..." />
+            </div>
+
+            <label class="inline-check">
+              <input id="chk-medallion-ring" type="checkbox" />
+              <span data-i18n="lblMedallionRing">Add optional top pendant / hanging ring</span>
+            </label>
+
+            <div id="med-ring-size-wrap" class="control-group" style="display:none;">
+              <div class="control-row">
+                <span class="control-label" data-i18n="lblMedRingSize">Top Pendant Ring Size</span>
+                <span id="val-med-ring-size" class="control-val">100%</span>
+              </div>
+              <input id="sl-med-ring-size" type="range" min="0.7" max="1.45" step="0.05" value="1.0" />
+            </div>
+
+            <label class="inline-check">
+              <input id="chk-med-plaque" type="checkbox" checked />
+              <span data-i18n="lblMedPlaque">Show front nameplate ribbon</span>
+            </label>
+
+            <label class="inline-check">
+              <input id="chk-med-stand" type="checkbox" />
+              <span data-i18n="lblMedStand">Add Matching 15° Mini Desk Stand (beside coin)</span>
+            </label>
+          </div>
+
+          <div class="toggle-row">
+            <div class="toggle-text">
+              <span class="toggle-title">📦 <span data-i18n="lblBlisterTitle">Collector Blister Card</span></span>
+              <span class="toggle-desc" data-i18n="lblBlisterDesc">Sleek action-figure collector display backplate with giant 3D title above avatar!</span>
+            </div>
+            <label class="switch">
+              <input id="chk-blister" type="checkbox" />
+              <span class="slider-round"></span>
+            </label>
+          </div>
+
+          <div id="blister-sub-wrap" class="control-group" style="display:none;">
+            <span class="control-label" data-i18n="lblBlisterSub">Collector Card Subtitle</span>
+            <input id="inp-blister-sub" class="text-input" type="text" maxlength="20" value="LIMITED EDITION" />
+          </div>
+        </div>
+
+        <!-- CARD 3: SIZE, 3D PLAQUES & JERSEY NUMBER -->
+        <div class="panel-card">
+          <div class="control-group">
+            <div class="control-row">
+              <span class="control-label" data-i18n="lblSizeCm">Real Print Height / Diameter</span>
+              <span id="val-height" class="control-val">150 mm (15.0 cm)</span>
+            </div>
+            <input id="sl-height" type="range" min="45" max="240" step="5" value="150" />
+          </div>
+
+          <div class="control-group">
+            <span class="control-label" data-i18n="lblPlaqueText">3D Pedestal / Coin / Card Title</span>
+            <input id="inp-plaque-text" class="text-input" type="text" maxlength="18" value="AVATAR 3D" placeholder="Name / Label..." />
+          </div>
+
+          <div class="control-group">
+            <span class="control-label" data-i18n="lblPlaqueIcon">3D Relief Symbol (Flanks Title)</span>
+            <div id="plaque-icon-chips" class="icon-chip-row"></div>
+          </div>
+
+          <div class="control-group">
+            <span class="control-label" data-i18n="lblBackPlaqueText">Back of Pedestal Date / Gift Note</span>
+            <input id="inp-back-text" class="text-input" type="text" maxlength="18" value="" placeholder="e.g. 2026, HAPPY BDAY..." />
+          </div>
+
+          <div class="control-group">
+            <span class="control-label" data-i18n="lblChestBadge">3D Jersey Number / Chest Initials</span>
+            <input id="inp-chest-badge" class="text-input" type="text" maxlength="3" value="" placeholder="e.g. 10, 7, 44, A..." />
+            <label class="inline-check">
+              <input id="chk-badge-back" type="checkbox" checked />
+              <span data-i18n="lblBadgeBack">Also add large number on back</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- CARD 3B: 3D VOICEPRINT SOUNDWAVE ENGRAVING (100% LOCAL WEB AUDIO) -->
+        <div class="panel-card voice-card">
+          <div class="card-title"><i data-lucide="audio-waveform"></i> <span data-i18n="lblVoiceTitle">3D Voiceprint Soundwave (100% Local Mic)</span></div>
+          <div style="font-size:0.68rem;color:#cbd5e1;line-height:1.35;" data-i18n="lblVoiceHint">
+            Sculpts your real 3s voice waveform onto pedestal / coin back — zero cloud!
+          </div>
+          <div class="demo-row">
+            <button id="btn-voice-rec" class="btn-sub btn-voice-rec" data-i18n="btnVoiceRec">🎙️ Record 3s</button>
+            <button id="btn-voice-demo" class="btn-sub" data-i18n="btnVoiceDemo">🌊 Demo Wave</button>
+            <button id="btn-voice-clear" class="btn-sub" data-i18n="btnVoiceClear">Clear</button>
+          </div>
+          <div id="voice-wave-preview" class="voice-wave-preview" style="display:none;"></div>
+        </div>
+
+        <div class="panel-card print-assist-card">
+          <div class="card-title"><i data-lucide="gauge"></i> <span data-i18n="lblPrintAssist">Smart Bambu Print Assistant</span></div>
+          <div class="assist-metrics">
+            <div class="assist-box">
+              <span data-i18n="lblEstTime">Est. Time (A1/P1S)</span>
+              <strong id="hud-print-time">~3h 40m</strong>
+            </div>
+            <div class="assist-box">
+              <span data-i18n="lblEstCost">Est. PLA Cost</span>
+              <strong id="hud-print-cost">~1.35 €</strong>
+            </div>
+          </div>
+          <div id="bed-fit-bar" class="bed-fit-bar">
+            <span id="bed-fit-text" data-i18n="bedFitsMini">✅ Fits A1 Mini (180mm) & A1/P1S/X1C (256mm)</span>
+            <button id="btn-autofit-bed" class="btn-autofit-bed" data-i18n="btnAutoFitBed">⚡ Auto-Fit 245mm</button>
+          </div>
+          <div class="assist-badge-ok">
+            <span>✅</span>
+            <span data-i18n="lblWatertightOk">Watertight • 0 Open Edges</span>
+          </div>
+          <div id="print-slicer-tip" class="assist-tip" data-i18n="tipFull">
+            Tip: 0.16mm Optimal (0.12mm adaptive on face) + Tree Supports (Build Plate Only).
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="card-title"><i data-lucide="download"></i> <span data-i18n="lblExportTitle">3D Print & Studios-Pro Exports</span></div>
+          <div class="export-stack">
+            <button id="btn-exp-3mf" class="btn-export export-3mf">
+              <div>
+                <div data-i18n="exp3mfTitle">Download Multi-Color .3MF</div>
+                <small data-i18n="exp3mfSub">Bambu Studio AMS & OrcaSlicer (multi-part colors)</small>
+              </div>
+              <i data-lucide="layers" style="width:18px;height:18px;"></i>
+            </button>
+
+            <button id="btn-exp-stl" class="btn-export export-stl">
+              <div>
+                <div data-i18n="expStlTitle">Download Print-Ready .STL</div>
+                <small data-i18n="expStlSub">Exact millimeter scale • Z-Up oriented</small>
+              </div>
+              <i data-lucide="box" style="width:18px;height:18px;"></i>
+            </button>
+
+            <button id="btn-exp-glb" class="btn-export export-glb">
+              <div>
+                <div data-i18n="expGlbTitle">Download Full-Color .GLB</div>
+                <small data-i18n="expGlbSub">Ready for Peinture 3MF & AR Viewer</small>
+              </div>
+              <i data-lucide="sparkles" style="width:18px;height:18px;"></i>
+            </button>
+
+            <button id="btn-exp-html" class="btn-export export-html">
+              <div>
+                <div data-i18n="expHtmlTitle">Download Interactive 3D .HTML</div>
+                <small data-i18n="expHtmlSub">100% offline shareable 360° WebGL viewer</small>
+              </div>
+              <i data-lucide="globe" style="width:18px;height:18px;"></i>
+            </button>
+
+            <button id="btn-send-peinture" class="btn-export export-peinture">
+              <div>
+                <div data-i18n="btnOpenPeinture">Open in Peinture 3MF</div>
+                <small data-i18n="btnOpenPeintureSub">Hand-paint extra AMS details in Studios-Pro</small>
+              </div>
+              <i data-lucide="paintbrush" style="width:18px;height:18px;"></i>
+            </button>
+
+            <button id="btn-open-ar" class="btn-export export-ar">
+              <div>
+                <div data-i18n="btnOpenAR">Preview in AR (Desk / Phone)</div>
+                <small data-i18n="btnOpenARSub">See real 15cm scale on your desk before printing</small>
+              </div>
+              <i data-lucide="smartphone" style="width:18px;height:18px;"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- WEBCAM CAPTURE MODAL -->
+  <div id="webcam-modal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="card-title"><i data-lucide="camera"></i> <span data-i18n="webcamTitle">Take a Front Selfie</span></div>
+      <div class="webcam-stage">
+        <video id="webcam-video" autoplay playsinline></video>
+        <div class="webcam-oval"></div>
+      </div>
+      <div class="photo-btn-row">
+        <button id="btn-webcam-capture" class="btn-primary-export" style="justify-content:center;" data-i18n="webcamCapture">Capture 3D Face</button>
+        <button id="btn-webcam-cancel" class="btn-sub" data-i18n="webcamCancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOCAL STANDALONE FALLBACK PAYMENT MODAL (when opened outside Studios-Pro iframe) -->
+  <div id="local-payment-modal" class="local-pay-modal">
+    <div class="local-pay-box">
+      <div class="local-pay-head">
+        <span>✨ <span data-i18n="payModalTitle">Studios-Pro Premium Required</span></span>
+        <button id="close-local-pricing-modal" class="local-pay-close" type="button">✕</button>
+      </div>
+      <div class="local-pay-desc" data-i18n="payModalDesc">
+        You used your 5 free exports. Upgrade to Studios-Pro Premium for unlimited 3MF, STL, GLB, HTML & 360° Video exports across all 26+ studios!
+      </div>
+      <div class="photo-btn-row">
+        <button id="btn-local-upgrade-pro" class="btn-primary-export" style="justify-content:center;" data-i18n="payModalUpgrade">Go Premium Pro</button>
+        <button id="btn-local-cancel-pay" class="btn-sub" data-i18n="payModalCancel">Back to Studio</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="../ar-viewer/ar-bridge.js"></script>
+  <script src="js/bridge.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/hair-library.js"></script>
+  <script src="js/face-engine.js"></script>
+  <script src="js/exporters.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
