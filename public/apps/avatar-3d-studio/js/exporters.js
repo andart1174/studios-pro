@@ -1292,13 +1292,27 @@ window.AvatarExporters = (function () {
   // ==========================================================================
   // 1E. LIVE BAMBU AMS 4-FILAMENT BODY PREVIEW GENERATOR (K-Means Quantizer!)
   // ==========================================================================
-  function extractKMeansPaletteFromImage(imgObj, uvAttr, K = 4) {
+  function extractKMeansPaletteFromImage(imgObj, uvAttr, K = 4, tintHex = null) {
     const tw = 256, th = 256;
     const tc = document.createElement('canvas');
     tc.width = tw; tc.height = th;
     const tctx = tc.getContext('2d');
     tctx.drawImage(imgObj, 0, 0, tw, th);
     const tdata = tctx.getImageData(0, 0, tw, th).data;
+
+    // Multiply sampled PBR texture by live Suit/Body tint (#col-costume) so .3MF,
+    // Peinture 3MF, and Bambu AMS Preview match the exact live 3D viewport tint 1:1!
+    if (tintHex && typeof tintHex === 'string') {
+      const [tr, tg, tb] = hexToRgbTriplet(tintHex);
+      if (tr < 254 || tg < 254 || tb < 254) {
+        const rMul = tr / 255, gMul = tg / 255, bMul = tb / 255;
+        for (let i = 0; i < tdata.length; i += 4) {
+          tdata[i] = Math.round(tdata[i] * rMul);
+          tdata[i + 1] = Math.round(tdata[i + 1] * gMul);
+          tdata[i + 2] = Math.round(tdata[i + 2] * bMul);
+        }
+      }
+    }
 
     const samples = [];
     const step = Math.max(1, Math.floor((uvAttr ? uvAttr.count : tw * th) / 1200));
@@ -1353,11 +1367,11 @@ window.AvatarExporters = (function () {
     return { tw, th, tdata, centroids, hexColors: centroids.map(toHex) };
   }
 
-  function buildQuantizedAmsTexture(originalMap, geometry) {
+  function buildQuantizedAmsTexture(originalMap, geometry, tintHex = null) {
     if (!originalMap || !originalMap.image) return null;
     try {
       const uvAttr = geometry && geometry.attributes ? geometry.attributes.uv : null;
-      const { tw, th, tdata, centroids, hexColors } = extractKMeansPaletteFromImage(originalMap.image, uvAttr, 4);
+      const { tw, th, tdata, centroids, hexColors } = extractKMeansPaletteFromImage(originalMap.image, uvAttr, 4, tintHex);
       if (!centroids.length) return null;
       const outC = document.createElement('canvas');
       outC.width = tw; outC.height = th;
@@ -1459,15 +1473,14 @@ window.AvatarExporters = (function () {
       const isHeadFace = name === 'zone_head_face';
 
       const baseHex = (obj.userData.amsColor || (obj.material && obj.material.color ? '#' + obj.material.color.getHexString() : '#CCCCCC')).toUpperCase();
-      const baseSlot = registerColor(baseHex, name.replace('zone_', ''));
 
       // If this realistic GLB body carries an embedded PBR texture + UVs (and NOT overridden by a monochrome Museum Finish),
-      // auto-extract its top 4 dominant real filament colors via fast K-Means!
+      // auto-extract its top 4 dominant real filament colors (multiplied by live Suit Tint!) via fast K-Means!
       let texSampler = null;
       if (!isHeadFace && !obj.userData.finishOverrideHex && obj.userData.originalMap && obj.userData.originalMap.image && geo.attributes.uv) {
         try {
           const uvAttr = geo.attributes.uv;
-          const { tw, th, tdata, centroids, hexColors } = extractKMeansPaletteFromImage(obj.userData.originalMap.image, uvAttr, 4);
+          const { tw, th, tdata, centroids, hexColors } = extractKMeansPaletteFromImage(obj.userData.originalMap.image, uvAttr, 4, baseHex);
           const suitSlots = centroids.map((rgb, idx) => ({
             rgb,
             slot: registerColor(hexColors[idx], `Body_AMS_${idx + 1}`)
@@ -1475,6 +1488,8 @@ window.AvatarExporters = (function () {
           if (suitSlots.length > 0) texSampler = { tw, th, tdata, uvAttr, suitSlots };
         } catch (_) {}
       }
+
+      const baseSlot = texSampler ? texSampler.suitSlots[0].slot : registerColor(baseHex, name.replace('zone_', ''));
 
       // Pre-register facial AMS colors if this is a sculpted head mesh (skip if monochrome Museum Finish active!)
       let faceSlots = null;

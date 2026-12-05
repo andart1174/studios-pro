@@ -1,13 +1,15 @@
 /**
- * Avatar 3D Studio — v3 ZBrush-Style Hairline-Aligned Sculpted 3D Hair, Beard & Accessories Engine
- * -----------------------------------------------------------------------------------------------
- * COMPLETE REWRITE fixing every jagged hairline & cartoon sausage issue:
- *  - Grid rings flow directly from the crown swirl down to an EXACT smooth anatomical hairline curve
- *    (zero diagonal triangle intersections -> 100% smooth curved forehead/temple/sideburn hairline!)
- *  - Multi-octave directional combed hair strand grooves + realistic side-part sculpting!
- *  - Flat crescent ribbon locks (never round bananas/sausages!) with closed tapered tips!
- *  - Procedural anisotropic strand micro-texture & realistic sheen!
- *  - 100% closed watertight solids (0 open edges in Bambu Studio / OrcaSlicer!)
+ * Avatar 3D Studio — v4.0 Ultra-Real Sculpted 3D Hair, Beard & Accessories Engine
+ * -------------------------------------------------------------------------------
+ *  - 9 Hairline-Aligned Collector Hairstyles (512px anisotropic silk strand micro-texture,
+ *    zero forehead sawtooth, zero back seam, zero crown crease, 0 open edges!)
+ *  - 6 Anatomical Contoured 3D Beards (Stubble, Van Dyke Goatee, Classic Mustache,
+ *    Barber Sculpted Beard, Viking Royal Beard — flush cheek/jawline taper!)
+ *  - 8 Ultra-Real Collector Head Accessories (Designer Wayfarer Glasses w/ tinted lenses,
+ *    Aviator Sunglasses, Sculpted Tactical Cyber Visor, Royal Jeweled Crown,
+ *    Pro Esports Padded Headset w/ boom mic, 6-Panel Curved-Brim Cap,
+ *    Double-Layer Imperial Laurel Wreath, Pinched-Crown Classic Fedora!)
+ *  - 100% closed watertight manifold solids (0 open edges in Bambu Studio / OrcaSlicer!)
  */
 window.AvatarHairLibrary = (function () {
   const HAIR_STYLES = [
@@ -15,6 +17,7 @@ window.AvatarHairLibrary = (function () {
     { id: 'short_fade', label: { en: 'Modern Taper', fr: 'Dégradé Moderne' } },
     { id: 'spiky_hero', label: { en: 'Textured Quiff', fr: 'Quiff Structuré' } },
     { id: 'wavy_medium', label: { en: 'Classic Side-Part', fr: 'Raie Classique' } },
+    { id: 'slick_back', label: { en: 'Slick Back Boss', fr: 'Plaqué Arrière' } },
     { id: 'long_straight', label: { en: 'Long Flowing', fr: 'Long Fluide' } },
     { id: 'ponytail', label: { en: 'High Ponytail', fr: 'Queue Haute' } },
     { id: 'curly_afro', label: { en: 'Natural Curls', fr: 'Boucles Naturelles' } },
@@ -23,44 +26,50 @@ window.AvatarHairLibrary = (function () {
 
   const BEARD_STYLES = [
     { id: 'none', label: { en: 'Clean Shaven', fr: 'Sans Barbe' } },
-    { id: 'goatee', label: { en: 'Trimmed Goatee', fr: 'Bouc Taillé' } },
-    { id: 'full_beard', label: { en: 'Sculpted Beard', fr: 'Barbe Sculptée' } },
-    { id: 'royal_beard', label: { en: 'Full Viking / Royal', fr: 'Barbe Royale' } }
+    { id: 'stubble', label: { en: 'Short Boxed', fr: 'Barbe Courte' } },
+    { id: 'goatee', label: { en: 'Van Dyke Goatee', fr: 'Bouc Sculpté' } },
+    { id: 'mustache', label: { en: 'Classic Mustache', fr: 'Moustache' } },
+    { id: 'full_beard', label: { en: 'Barber Beard', fr: 'Barbe Complète' } },
+    { id: 'royal_beard', label: { en: 'Viking / Royal', fr: 'Barbe Royale' } }
   ];
 
   const ACCESSORIES = [
-    { id: 'glasses_classic', label: { en: 'Glasses', fr: 'Lunettes' } },
-    { id: 'glasses_visor', label: { en: 'Cyber Visor', fr: 'Visière Cyber' } },
-    { id: 'crown_mini', label: { en: 'Crown / Tiara', fr: 'Diadème / Couronne' } },
-    { id: 'gaming_headset', label: { en: 'Gaming Headset', fr: 'Casque Gaming' } },
-    { id: 'baseball_cap', label: { en: 'Sport Cap', fr: 'Casquette' } },
-    { id: 'laurel_wreath', label: { en: 'Laurel Wreath', fr: 'Couronne Laurier' } }
+    { id: 'glasses_classic', label: { en: '👓 Wayfarer Glasses', fr: '👓 Lunettes Design' } },
+    { id: 'sunglasses_aviator', label: { en: '🕶️ Aviator Shades', fr: '🕶️ Aviateur' } },
+    { id: 'glasses_visor', label: { en: '🥽 Tactical Visor', fr: '🥽 Visière Cyber' } },
+    { id: 'crown_mini', label: { en: '👑 Royal Crown', fr: '👑 Couronne Royale' } },
+    { id: 'gaming_headset', label: { en: '🎧 Pro Headset', fr: '🎧 Casque Pro' } },
+    { id: 'baseball_cap', label: { en: '🧢 Fitted Cap', fr: '🧢 Casquette Pro' } },
+    { id: 'classic_fedora', label: { en: '🎩 Classic Fedora', fr: '🎩 Chapeau Fedora' } },
+    { id: 'laurel_wreath', label: { en: '🌿 Imperial Laurel', fr: '🌿 Lauriers Impériaux' } }
   ];
 
-  // Procedural brushed hair-strand texture (gives realistic directional sheen & fiber depth!)
+  // High-resolution 512px silky anisotropic brushed hair-strand texture
   let cachedStrandTex = null;
   function getHairStrandTexture() {
     if (cachedStrandTex) return cachedStrandTex;
     if (typeof document === 'undefined') return null;
     const c = document.createElement('canvas');
-    c.width = 256; c.height = 256;
+    c.width = 512; c.height = 512;
     const ctx = c.getContext('2d');
     ctx.fillStyle = '#dcdcdc';
-    ctx.fillRect(0, 0, 256, 256);
-    for (let x = 0; x < 256; x++) {
-      const n1 = Math.sin(x * 0.45) * 18 + Math.sin(x * 1.35 + 1.2) * 14 + Math.cos(x * 3.1) * 8;
-      const v = Math.max(150, Math.min(252, Math.round(218 + n1)));
+    ctx.fillRect(0, 0, 512, 512);
+    for (let x = 0; x < 512; x++) {
+      const f1 = Math.sin(x * 0.28) * 14 + Math.sin(x * 0.92 + 0.8) * 12;
+      const f2 = Math.cos(x * 2.15 + 1.9) * 9 + Math.sin(x * 4.7) * 6;
+      const v = Math.max(162, Math.min(250, Math.round(218 + f1 + f2)));
       ctx.fillStyle = `rgb(${v},${v},${v})`;
-      ctx.fillRect(x, 0, 1, 256);
+      ctx.fillRect(x, 0, 1, 512);
     }
-    // Gentle root-to-tip depth gradient
-    const g = ctx.createLinearGradient(0, 0, 0, 256);
-    g.addColorStop(0, 'rgba(0,0,0,0.16)');
-    g.addColorStop(0.35, 'rgba(255,255,255,0.08)');
-    g.addColorStop(0.75, 'rgba(255,255,255,0.02)');
-    g.addColorStop(1, 'rgba(0,0,0,0.18)');
+    // Natural studio hair-sheen highlight band + subtle root & tip depth
+    const g = ctx.createLinearGradient(0, 0, 0, 512);
+    g.addColorStop(0.0, 'rgba(0,0,0,0.22)');
+    g.addColorStop(0.28, 'rgba(255,255,255,0.14)');
+    g.addColorStop(0.45, 'rgba(255,255,255,0.03)');
+    g.addColorStop(0.76, 'rgba(255,255,255,0.06)');
+    g.addColorStop(1.0, 'rgba(0,0,0,0.20)');
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillRect(0, 0, 512, 512);
 
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
@@ -76,8 +85,8 @@ window.AvatarHairLibrary = (function () {
     if (tex && mat && !mat.userData.strandReady) {
       mat.map = tex;
       mat.bumpMap = tex;
-      mat.bumpScale = 0.0022;
-      mat.roughness = 0.42;
+      mat.bumpScale = 0.0028;
+      mat.roughness = 0.40;
       mat.metalness = 0.05;
       mat.userData.strandReady = true;
       mat.needsUpdate = true;
@@ -85,24 +94,23 @@ window.AvatarHairLibrary = (function () {
   }
 
   /**
-   * CORE HAIRLINE-ALIGNED CLOSED SCULPTED HAIR SHELL BUILDER (v3.1)
-   * - Natural root-tapered hairline (tapers smoothly into scalp at forehead/temples — ZERO bowl-cut overhang!)
-   * - Double-walled closed drape option for Long & Bob hair (ZERO floor disc under chin, 0 open edges!)
+   * CORE HAIRLINE-ALIGNED CLOSED SCULPTED HAIR SHELL BUILDER (v4.0)
+   * Strictly periodic integer harmonics + silky forehead fade + 0 open edges!
    */
   function buildSculptedHairShell(opts, material) {
     const {
-      uSegs = 88,
-      vSegs = 34,
+      uSegs = 92,
+      vSegs = 36,
       crownPos = [0.0, 0.174, -0.028],
       partAngle = -0.55,
       hairlinePhiFn,
       volumeFn,
       lengthDropFn = null,
-      doubleWalled = false, // true for Long & Bob so bottom tips hang open & realistic!
-      strandFreq = 26,
-      strandAmp = 0.0034,
-      clumpFreq = 11,
-      clumpAmp = 0.0042,
+      doubleWalled = false,
+      strandFreq = 28,
+      strandAmp = 0.0032,
+      clumpFreq = 12,
+      clumpAmp = 0.0038,
       sweepTwist = 0.25
     } = opts;
 
@@ -122,7 +130,6 @@ window.AvatarHairLibrary = (function () {
         px *= (1.0 - 0.26 * smoothJaw);
         if (nz < 0) pz *= (1.0 - 0.20 * smoothJaw);
       } else {
-        // Match fuller classical upper cranium + occipital bulge so skull NEVER pokes through hair!
         const domeFull = Math.sin(Math.min(1, ny) * Math.PI);
         px *= (1.0 + 0.072 * domeFull);
         if (nz < -0.05) {
@@ -137,27 +144,25 @@ window.AvatarHairLibrary = (function () {
         let da = az - partAngle;
         while (da > Math.PI) da -= Math.PI * 2;
         while (da < -Math.PI) da += Math.PI * 2;
-        vol -= Math.exp(-Math.pow(da / 0.15, 2)) * Math.sin(t * Math.PI) * 0.007;
+        vol -= Math.exp(-Math.pow(da / 0.15, 2)) * Math.sin(t * Math.PI) * 0.0065;
       }
 
-      // Strictly periodic integer harmonics + fade strand grooves cleanly to 0 at forehead hairline (ZERO jagged edge!)
       const cFreq = Math.max(1, Math.round(clumpFreq));
       const sFreq = Math.max(1, Math.round(strandFreq));
       const phase = az + sweepTwist * t * Math.sin(az);
       const edgeSmooth = !doubleWalled ? Math.max(0, Math.min(1, (1.0 - t) / 0.22)) : 1.0;
       const grooveFade = edgeSmooth * edgeSmooth * (3 - 2 * edgeSmooth);
-      const clump = clumpAmp * Math.sin(phase * cFreq + t * 2.2) * Math.sin(t * Math.PI) * grooveFade;
-      const strand = strandAmp * Math.sin(phase * sFreq + Math.sin(phase * 5) * 0.6) * Math.pow(t, 0.45) * grooveFade;
+      const clump = clumpAmp * Math.sin(phase * cFreq + t * 2.0) * Math.sin(t * Math.PI) * grooveFade;
+      const strand = strandAmp * Math.sin(phase * sFreq + Math.sin(phase * 5) * 0.5) * Math.pow(t, 0.45) * grooveFade;
       vol += (clump + strand) * (isInner ? 0.2 : 1.0);
 
-      // Smooth root taper right into the scalp along the hairline edge (zero step on forehead, zero poke-through on back!)
       if (!doubleWalled && t > 0.78) {
         const edgeT = (t - 0.78) / 0.22;
-        const frontWeight = 0.32 + 0.62 * Math.max(0, Math.cos(az));
-        vol *= (1.0 - edgeT * edgeT * 0.86 * frontWeight);
+        const frontWeight = 0.34 + 0.62 * Math.max(0, Math.cos(az));
+        vol *= (1.0 - edgeT * edgeT * 0.85 * frontWeight);
       }
-      if (!isInner) vol = Math.max(0.0032, vol);
-      if (isInner) vol -= 0.015; // clean 15mm inner shell wall thickness
+      if (!isInner) vol = Math.max(0.0034, vol);
+      if (isInner) vol -= 0.015;
 
       px += nx * vol;
       py += ny * vol * 0.92;
@@ -174,7 +179,6 @@ window.AvatarHairLibrary = (function () {
     }
 
     if (doubleWalled) {
-      // Build watertight double-walled hair drape (outer + inner shell stitched cleanly at hair tips!)
       const outApex = 0;
       const topVol = volumeFn ? volumeFn(0, 0) : 0.016;
       positions.push(crownPos[0], crownPos[1] + topVol, crownPos[2]); uvs.push(0.5, 0);
@@ -197,19 +201,16 @@ window.AvatarHairLibrary = (function () {
         }
       }
 
-      // Outer shell
       for (let i = 0; i < uSegs; i++) indices.push(outApex, 1 + i, 1 + (i + 1) % uSegs);
       for (let j = 0; j < vSegs - 1; j++) {
         const r0 = 1 + j * uSegs, r1 = 1 + (j + 1) * uSegs;
         for (let i = 0; i < uSegs; i++) { const inx = (i + 1) % uSegs; indices.push(r0 + i, r1 + i, r0 + inx, r0 + inx, r1 + i, r1 + inx); }
       }
-      // Inner shell (reversed winding)
       for (let i = 0; i < uSegs; i++) indices.push(inApex, inStart + 1 + (i + 1) % uSegs, inStart + 1 + i);
       for (let j = 0; j < vSegs - 1; j++) {
         const r0 = inStart + 1 + j * uSegs, r1 = inStart + 1 + (j + 1) * uSegs;
         for (let i = 0; i < uSegs; i++) { const inx = (i + 1) % uSegs; indices.push(r0 + i, r0 + inx, r1 + i, r0 + inx, r1 + inx, r1 + i); }
       }
-      // Stitch bottom hair tips smoothly between outer last ring and inner last ring -> 0 open edges & open natural drape!
       const outBot = 1 + (vSegs - 1) * uSegs;
       const inBot = inStart + 1 + (vSegs - 1) * uSegs;
       for (let i = 0; i < uSegs; i++) {
@@ -217,7 +218,6 @@ window.AvatarHairLibrary = (function () {
         indices.push(outBot + i, inBot + i, outBot + inx, outBot + inx, inBot + i, inBot + inx);
       }
     } else {
-      // Single-shell skull-hugging sculpted hair closed inside the cranium -> 0 open edges!
       positions.push(crownPos[0], crownPos[1] + (volumeFn ? volumeFn(0, 0) : 0.016), crownPos[2]);
       uvs.push(0.5, 0.0);
 
@@ -231,7 +231,6 @@ window.AvatarHairLibrary = (function () {
           const u = i / uSegs, az = u * Math.PI * 2;
           let [px, py, pz] = evalPoint(az, t, false);
           if (isBevel) {
-            // Pull gently straight into skull interior (zero lip!)
             const pull = 1.0 - bevelT * 0.14;
             px *= pull; pz *= pull;
           }
@@ -263,12 +262,10 @@ window.AvatarHairLibrary = (function () {
   }
 
   /**
-   * Closed Flat-Ribbon Sculpted Hair Strand (crescent/ribbon cross-section, NOT round sausage!)
-   * Guaranteed 0 open edges (capped both ends!)
+   * Closed Flat-Ribbon Sculpted Lock / Band (guaranteed 0 open edges!)
    */
-  function addRibbonLock(group, mat, pts, widthStart, widthEnd, thickRatio = 0.42, zoneName = 'zone_hair') {
+  function addRibbonLock(group, mat, pts, widthStart, widthEnd, thickRatio = 0.42, zoneName = 'zone_hair', segs = 18, radSegs = 12) {
     const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0], p[1], p[2])));
-    const segs = 18, radSegs = 12;
     const frames = curve.computeFrenetFrames(segs, false);
     const positions = [], uvs = [], indices = [];
 
@@ -278,12 +275,10 @@ window.AvatarHairLibrary = (function () {
     for (let i = 0; i <= segs; i++) {
       const t = i / segs;
       const c = curve.getPointAt(t);
-      // Taper cleanly to a realistic sharp sculptural hair tip at t=1!
       const env = Math.sin(Math.pow(t, 0.72) * Math.PI * 0.92 + 0.14);
       const w = (widthStart + (widthEnd - widthStart) * t) * Math.max(0.18, env);
       const h = w * thickRatio;
 
-      // Orient ribbon flat against skull radial vector so locks HUG the head naturally!
       const rad = c.clone().normalize();
       const tang = frames.tangents[i];
       const side = new THREE.Vector3().crossVectors(tang, rad).normalize();
@@ -292,7 +287,7 @@ window.AvatarHairLibrary = (function () {
 
       for (let j = 0; j < radSegs; j++) {
         const a = (j / radSegs) * Math.PI * 2;
-        const ridge = 1.0 + 0.10 * Math.cos(a * 3); // subtle sculpted strand crest!
+        const ridge = 1.0 + 0.08 * Math.cos(a * 3);
         const ca = Math.cos(a) * w * ridge;
         const sa = Math.sin(a) * h;
         positions.push(c.x + side.x * ca + outN.x * sa, c.y + side.y * ca + outN.y * sa, c.z + side.z * ca + outN.z * sa);
@@ -322,22 +317,19 @@ window.AvatarHairLibrary = (function () {
     const m = new THREE.Mesh(geo, mat);
     m.name = zoneName; m.castShadow = true; m.receiveShadow = true;
     group.add(m);
+    return m;
   }
 
-  // Smooth anatomical hairline curve helper (front forehead -> temple -> ear cutout -> tapered back nape!)
   function makeAnatomicalHairline(frontPhi, sidePhi, earLift, backPhi) {
     return (az) => {
-      const ca = Math.cos(az); // +1 front, -1 back
-      const sa = Math.abs(Math.sin(az)); // 1 at ears
-      // Smooth forehead -> back transition
-      const tBack = (1 - ca) * 0.5; // 0 front, 1 back
+      const ca = Math.cos(az);
+      const tBack = (1 - ca) * 0.5;
       let phi = frontPhi + (backPhi - frontPhi) * Math.pow(tBack, 1.12);
-      // Natural slight M-recession at temples (|az| ~ 0.65)
-      const temple = Math.exp(-Math.pow((Math.abs(Math.atan2(Math.sin(az), Math.cos(az))) - 0.62) / 0.25, 2));
-      phi -= temple * 0.07;
-      // Subtle arch over ears + clean sideburn dip just in front of ear!
-      const earArch = Math.exp(-Math.pow((Math.abs(Math.atan2(Math.sin(az), Math.cos(az))) - 1.58) / 0.24, 2));
-      const sideburn = Math.exp(-Math.pow((Math.abs(Math.atan2(Math.sin(az), Math.cos(az))) - 1.18) / 0.16, 2));
+      const absAz = Math.abs(Math.atan2(Math.sin(az), Math.cos(az)));
+      const temple = Math.exp(-Math.pow((absAz - 0.62) / 0.25, 2));
+      phi -= temple * 0.065;
+      const earArch = Math.exp(-Math.pow((absAz - 1.58) / 0.24, 2));
+      const sideburn = Math.exp(-Math.pow((absAz - 1.18) / 0.16, 2));
       phi = phi - earArch * earLift + sideburn * (sidePhi * 0.18);
       return Math.max(0.55, Math.min(2.35, phi));
     };
@@ -350,41 +342,38 @@ window.AvatarHairLibrary = (function () {
     applyHairMaterialEnhancement(material);
 
     if (styleId === 'short_fade') {
-      // MODERN TAPER FADE: Natural higher hairline, full clean occipital back taper, brushed-up textured crown!
+      // MODERN BARBER TAPER FADE: Ultra-clean crown blend (zero detached top ridge!), silky textured front lift!
       group.add(buildSculptedHairShell({
-        partAngle: -0.58,
+        partAngle: -0.56,
         hairlinePhiFn: makeAnatomicalHairline(0.90, 0.58, 0.20, 2.16),
         volumeFn: (az, t) => {
-          const isTop = Math.exp(-Math.pow(t / 0.56, 2));
+          const isTop = Math.exp(-Math.pow(t / 0.58, 2));
           const isSide = Math.abs(Math.sin(az));
           const isBack = Math.max(0, -Math.cos(az));
-          const frontLift = Math.pow(Math.max(0, Math.cos(az - 0.18)), 1.4) * Math.exp(-Math.pow((t - 0.38) / 0.34, 2));
-          return 0.011 + 0.023 * isTop + 0.018 * frontLift + 0.005 * isBack * (1.0 - t * 0.6) - 0.003 * isSide * t;
+          const frontLift = Math.pow(Math.max(0, Math.cos(az - 0.16)), 1.35) * Math.exp(-Math.pow((t - 0.42) / 0.34, 2));
+          return 0.011 + 0.025 * isTop + 0.020 * frontLift + 0.005 * isBack * (1.0 - t * 0.6) - 0.003 * isSide * t;
         },
-        strandFreq: 34, strandAmp: 0.0024, clumpFreq: 12, clumpAmp: 0.0032, sweepTwist: 0.36
+        strandFreq: 36, strandAmp: 0.0024, clumpFreq: 13, clumpAmp: 0.0034, sweepTwist: 0.34
       }, material));
-      addRibbonLock(group, material, [[-0.062, 0.155, 0.072], [-0.008, 0.182, 0.104], [0.064, 0.165, 0.085]], 0.032, 0.014, 0.45);
-      addRibbonLock(group, material, [[-0.045, 0.172, 0.048], [0.018, 0.194, 0.082], [0.078, 0.162, 0.055]], 0.034, 0.015, 0.45);
 
     } else if (styleId === 'spiky_hero') {
-      // TEXTURED QUIFF: Confident swept-up modern hero volume, full clean back taper!
+      // TEXTURED MODERN QUIFF: Sweeping layered volume locks blended smoothly into crown
       group.add(buildSculptedHairShell({
-        partAngle: -0.65,
+        partAngle: -0.62,
         hairlinePhiFn: makeAnatomicalHairline(0.88, 0.58, 0.20, 2.16),
         volumeFn: (az, t) => {
           const topLift = Math.exp(-Math.pow(t / 0.56, 2));
           const isBack = Math.max(0, -Math.cos(az));
-          const quiff = Math.pow(Math.max(0, Math.cos(az - 0.20)), 1.3) * Math.exp(-Math.pow((t - 0.35) / 0.38, 2));
+          const quiff = Math.pow(Math.max(0, Math.cos(az - 0.18)), 1.3) * Math.exp(-Math.pow((t - 0.38) / 0.36, 2));
           return 0.011 + 0.025 * topLift + 0.036 * quiff + 0.005 * isBack * (1.0 - t * 0.6);
         },
-        strandFreq: 28, strandAmp: 0.0032, clumpFreq: 11, clumpAmp: 0.0052, sweepTwist: 0.44
+        strandFreq: 30, strandAmp: 0.0030, clumpFreq: 12, clumpAmp: 0.0048, sweepTwist: 0.42
       }, material));
-      addRibbonLock(group, material, [[-0.055, 0.155, 0.082], [-0.015, 0.204, 0.102], [0.048, 0.208, 0.045]], 0.040, 0.016, 0.48);
-      addRibbonLock(group, material, [[-0.005, 0.158, 0.095], [0.032, 0.204, 0.095], [0.076, 0.182, 0.035]], 0.036, 0.014, 0.48);
-      addRibbonLock(group, material, [[-0.080, 0.140, 0.062], [-0.052, 0.186, 0.075], [-0.005, 0.202, 0.018]], 0.032, 0.014, 0.45);
+      addRibbonLock(group, material, [[-0.055, 0.156, 0.080], [-0.012, 0.202, 0.098], [0.048, 0.204, 0.045]], 0.036, 0.015, 0.44);
+      addRibbonLock(group, material, [[-0.005, 0.158, 0.092], [0.034, 0.200, 0.090], [0.076, 0.180, 0.035]], 0.032, 0.014, 0.44);
 
     } else if (styleId === 'wavy_medium') {
-      // CLASSIC SIDE-PART GENTLEMAN / HERO WAVE: High natural side-swept part, zero bowl lip!
+      // CLASSIC GENTLEMAN SIDE-PART: Deep side part + sweeping sculpted temple wave
       group.add(buildSculptedHairShell({
         partAngle: -0.64,
         hairlinePhiFn: makeAnatomicalHairline(0.90, 0.70, 0.12, 2.12),
@@ -392,15 +381,27 @@ window.AvatarHairLibrary = (function () {
           const crown = Math.exp(-Math.pow(t / 0.65, 2));
           const sweepRight = Math.max(0, Math.sin(az + 0.6)) * Math.exp(-Math.pow((t - 0.42) / 0.38, 2));
           const sideFull = (1.0 - Math.max(0, Math.cos(az)) * 0.60) * Math.sin(t * Math.PI);
-          return 0.011 + 0.022 * crown + 0.020 * sweepRight + 0.016 * sideFull;
+          return 0.011 + 0.023 * crown + 0.021 * sweepRight + 0.016 * sideFull;
         },
-        strandFreq: 30, strandAmp: 0.0032, clumpFreq: 10, clumpAmp: 0.0046, sweepTwist: 0.40
+        strandFreq: 32, strandAmp: 0.0030, clumpFreq: 11, clumpAmp: 0.0044, sweepTwist: 0.38
       }, material));
-      addRibbonLock(group, material, [[-0.062, 0.155, 0.078], [0.015, 0.178, 0.106], [0.088, 0.145, 0.078], [0.118, 0.095, 0.035]], 0.038, 0.015, 0.42);
-      addRibbonLock(group, material, [[-0.078, 0.132, 0.068], [-0.108, 0.095, 0.055], [-0.122, 0.045, 0.025]], 0.028, 0.012, 0.42);
+      addRibbonLock(group, material, [[-0.060, 0.156, 0.078], [0.015, 0.178, 0.104], [0.088, 0.145, 0.076], [0.118, 0.095, 0.035]], 0.036, 0.014, 0.40);
+
+    } else if (styleId === 'slick_back') {
+      // NEW: SLICKED-BACK EXECUTIVE / BOSS — swept back combed ridges from forehead to nape!
+      group.add(buildSculptedHairShell({
+        partAngle: null,
+        hairlinePhiFn: makeAnatomicalHairline(0.87, 0.62, 0.16, 2.18),
+        volumeFn: (az, t) => {
+          const frontWave = Math.pow(Math.max(0, Math.cos(az)), 1.2) * Math.exp(-Math.pow((t - 0.46) / 0.32, 2));
+          const crownSweep = Math.exp(-Math.pow(t / 0.68, 2));
+          const backTuck = Math.max(0, -Math.cos(az)) * Math.sin(t * Math.PI);
+          return 0.010 + 0.026 * crownSweep + 0.024 * frontWave + 0.012 * backTuck;
+        },
+        strandFreq: 40, strandAmp: 0.0034, clumpFreq: 14, clumpAmp: 0.0042, sweepTwist: 0.0
+      }, material));
 
     } else if (styleId === 'long_straight') {
-      // LONG FLOWING HAIR (Double-Walled Open Drape — ZERO floor disc under chin, 0 open edges!)
       group.add(buildSculptedHairShell({
         uSegs: 96, vSegs: 42,
         doubleWalled: true,
@@ -425,7 +426,6 @@ window.AvatarHairLibrary = (function () {
       addRibbonLock(group, material, [[0.032, 0.155, 0.095], [0.112, 0.082, 0.096], [0.136, -0.045, 0.082], [0.148, -0.185, 0.058]], 0.030, 0.013, 0.36);
 
     } else if (styleId === 'ponytail') {
-      // HIGH WARRIOR PONYTAIL: Sleek pulled-back natural hairline + lush flowing sculpted tail!
       group.add(buildSculptedHairShell({
         partAngle: null,
         hairlinePhiFn: makeAnatomicalHairline(0.90, 0.40, 0.18, 2.00),
@@ -433,16 +433,13 @@ window.AvatarHairLibrary = (function () {
         strandFreq: 42, strandAmp: 0.0022, clumpFreq: 16, clumpAmp: 0.0018, sweepTwist: 0.0
       }, material));
       const band = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.012, 14, 28), material);
-      band.position.set(0, 0.112, -0.152);
-      band.rotation.x = 0.62;
-      band.name = 'zone_accent';
+      band.position.set(0, 0.112, -0.152); band.rotation.x = 0.62; band.name = 'zone_hair';
       group.add(band);
       addRibbonLock(group, material, [[0, 0.112, -0.152], [0, 0.148, -0.228], [0, 0.035, -0.268], [0, -0.115, -0.245], [0, -0.245, -0.205]], 0.062, 0.022, 0.72);
       addRibbonLock(group, material, [[-0.020, 0.108, -0.156], [-0.046, 0.082, -0.225], [-0.055, -0.055, -0.238], [-0.042, -0.190, -0.210]], 0.040, 0.016, 0.65);
       addRibbonLock(group, material, [[0.020, 0.108, -0.156], [0.046, 0.082, -0.225], [0.055, -0.055, -0.238], [0.042, -0.190, -0.210]], 0.040, 0.016, 0.65);
 
     } else if (styleId === 'curly_afro') {
-      // NATURAL SCULPTED CURLS (Already looked AWESOME in preview!)
       group.add(buildSculptedHairShell({
         uSegs: 96, vSegs: 40,
         partAngle: null,
@@ -457,7 +454,6 @@ window.AvatarHairLibrary = (function () {
       }, material));
 
     } else if (styleId === 'bob_chic') {
-      // LAYERED CHIC BOB (Double-Walled Open Drape — ZERO floor disc under chin, 0 open edges!)
       group.add(buildSculptedHairShell({
         uSegs: 92, vSegs: 38,
         doubleWalled: true,
@@ -484,80 +480,269 @@ window.AvatarHairLibrary = (function () {
     return group;
   }
 
-  /**
-   * Contoured Sculpted 3D Beards (hugs jawline smoothly with sculpted whisker grain — ZERO floating egg!)
-   */
+  // ==========================================================================
+  // ULTRA-REAL ANATOMICAL 3D BEARD SHELL BUILDER (hugs exact jawline & chin, 0 open edges!)
+  // ==========================================================================
+  function buildBeardShell(opts, material) {
+    const {
+      arcSpan = Math.PI * 1.16,
+      uSegs = 48,
+      vSegs = 18,
+      yTopCenter = -0.066,
+      cheekLift = 0.048,
+      yBotCenter = -0.168,
+      yBotSideLift = 0.056,
+      thickBase = 0.009,
+      thickMid = 0.015,
+      grooveFreq = 26,
+      grooveAmp = 0.0024,
+      mouthClear = true
+    } = opts;
+
+    const pos = [], uvs = [], idx = [];
+    // Bottom inner closing center tucked cleanly inside chin
+    pos.push(0, (yBotCenter + yTopCenter) * 0.55, 0.062); uvs.push(0.5, 1.0);
+
+    for (let j = 0; j <= vSegs; j++) {
+      const tv = j / vSegs;
+      for (let i = 0; i < uSegs; i++) {
+        const tu = i / (uSegs - 1);
+        const a = (tu - 0.5) * arcSpan;
+        const ca = Math.cos(a), sa = Math.sin(a);
+        const absSa = Math.abs(sa);
+        const yTop = yTopCenter + absSa * cheekLift;
+        const yBot = yBotCenter + absSa * yBotSideLift;
+        const y = yTop + (yBot - yTop) * tv;
+
+        // Soft feathered edge taper along cheeks & chin tip so beard melts seamlessly into face!
+        const edgeFadeU = Math.sin(tu * Math.PI);
+        const edgeFadeV = Math.sin(tv * Math.PI);
+        const thick = (thickBase + thickMid * edgeFadeV * (0.55 + 0.45 * ca)) * (0.35 + 0.65 * Math.pow(edgeFadeU, 0.55));
+        const groove = grooveAmp * Math.sin(a * grooveFreq + tv * 1.5) * edgeFadeV * edgeFadeU;
+
+        // Match anatomical jaw curve cleanly (widest at cheeks, tapering smoothly toward chin!)
+        const jawY = Math.max(0, Math.min(1, (-y - 0.02) / 0.16));
+        const smoothJaw = 0.5 - 0.5 * Math.cos(jawY * Math.PI * 0.88);
+        const baseRx = 0.135 * (1.0 - 0.26 * smoothJaw);
+        const baseRz = 0.146 * (1.0 - 0.12 * smoothJaw);
+
+        const rx = baseRx + thick + groove;
+        const rz = baseRz + thick + groove;
+        const mouthPush = (mouthClear && Math.abs(a) < 0.34 && tv < 0.38)
+          ? -0.017 * (1 - Math.abs(a) / 0.34) * (1 - tv / 0.38)
+          : 0;
+
+        pos.push(sa * rx, y, ca * (rz + mouthPush));
+        uvs.push(tu, tv);
+      }
+    }
+
+    const capTop = pos.length / 3;
+    pos.push(0, yTopCenter - 0.02, 0.035); uvs.push(0.5, 0);
+
+    for (let j = 0; j < vSegs; j++) {
+      const r0 = 1 + j * uSegs, r1 = 1 + (j + 1) * uSegs;
+      for (let i = 0; i < uSegs - 1; i++) {
+        idx.push(r0 + i, r1 + i, r0 + i + 1, r0 + i + 1, r1 + i, r1 + i + 1);
+      }
+    }
+    for (let i = 0; i < uSegs - 1; i++) {
+      idx.push(capTop, 1 + i, 1 + i + 1);
+      const br = 1 + vSegs * uSegs;
+      idx.push(0, br + i + 1, br + i);
+    }
+    for (let j = 0; j < vSegs; j++) {
+      const l0 = 1 + j * uSegs, l1 = 1 + (j + 1) * uSegs;
+      idx.push(capTop, l1, l0);
+      const rr0 = l0 + uSegs - 1, rr1 = l1 + uSegs - 1;
+      idx.push(capTop, rr0, rr1);
+    }
+    idx.push(capTop, 0, 1 + vSegs * uSegs);
+    idx.push(capTop, 1 + vSegs * uSegs + uSegs - 1, 0);
+
+    const bGeo = new THREE.BufferGeometry();
+    bGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    bGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    bGeo.setIndex(idx);
+    bGeo.computeVertexNormals();
+    const bMesh = new THREE.Mesh(bGeo, material);
+    bMesh.name = 'zone_beard'; bMesh.castShadow = true; bMesh.receiveShadow = true;
+    return bMesh;
+  }
+
+  function addSculptedMustache(group, material, widthScale = 1.0, droop = 0.016, full = 0.014) {
+    // Twin symmetrical tapered mustache wings curving cleanly over upper lip!
+    for (const s of [-1, 1]) {
+      addRibbonLock(group, material, [
+        [0, -0.056, 0.146],
+        [s * 0.018 * widthScale, -0.058, 0.143],
+        [s * 0.036 * widthScale, -0.064 - droop * 0.45, 0.132],
+        [s * 0.050 * widthScale, -0.072 - droop, 0.118]
+      ], full, full * 0.48, 0.52, 'zone_beard', 14, 10);
+    }
+  }
+
   function buildBeard(styleId, material) {
     const group = new THREE.Group();
     group.name = 'beard_group';
     if (!styleId || styleId === 'none') return group;
     applyHairMaterialEnhancement(material);
 
-    if (styleId === 'goatee') {
-      addRibbonLock(group, material, [[-0.042, -0.070, 0.122], [0, -0.058, 0.146], [0.042, -0.070, 0.122]], 0.014, 0.013, 0.55);
-      addRibbonLock(group, material, [[-0.036, -0.084, 0.118], [-0.022, -0.132, 0.112], [0, -0.148, 0.112], [0.022, -0.132, 0.112], [0.036, -0.084, 0.118]], 0.018, 0.018, 0.60);
-    } else if (styleId === 'full_beard' || styleId === 'royal_beard') {
-      const len = styleId === 'royal_beard' ? 1.55 : 1.0;
-      // Contoured horseshoe jaw-hugging beard shell with sculpted vertical beard grooves!
-      const uSegs = 44, vSegs = 16;
-      const pos = [], uvs = [], idx = [];
-      pos.push(0, -0.125 - (len - 1) * 0.04, 0.075); uvs.push(0.5, 1.0);
-      for (let j = 0; j <= vSegs; j++) {
-        const tv = j / vSegs; // 0 = top cheek line, 1 = bottom chin tip
-        for (let i = 0; i < uSegs; i++) {
-          const tu = i / (uSegs - 1);
-          const a = (tu - 0.5) * Math.PI * 1.18; // wraps left jaw -> chin -> right jaw
-          const ca = Math.cos(a), sa = Math.sin(a);
-          const cheekDrop = Math.abs(sa) * 0.048;
-          const yTop = -0.058 + cheekDrop;
-          const yBot = (-0.165 - (len - 1) * 0.055) + Math.abs(sa) * 0.055;
-          const y = yTop + (yBot - yTop) * tv;
-          const thick = (0.010 + 0.014 * Math.sin(tv * Math.PI) * (0.6 + 0.4 * ca)) * (styleId === 'royal_beard' ? 1.25 : 1.0);
-          const groove = 0.0028 * Math.sin(a * 24) * Math.sin(tv * Math.PI);
-          const rx = (0.116 - 0.024 * tv) + thick + groove;
-          const rz = (0.132 - 0.016 * tv) + thick + groove;
-          // Leave clean opening around mouth center (|a| < 0.34, tv < 0.38)
-          const mouthPush = (Math.abs(a) < 0.34 && tv < 0.36) ? -0.016 * (1 - Math.abs(a) / 0.34) * (1 - tv / 0.36) : 0;
-          pos.push(sa * rx, y, ca * (rz + mouthPush));
-          uvs.push(tu, tv);
-        }
-      }
-      const capTop = pos.length / 3;
-      pos.push(0, -0.09, 0.04); uvs.push(0.5, 0);
-      for (let j = 0; j < vSegs; j++) {
-        const r0 = 1 + j * uSegs, r1 = 1 + (j + 1) * uSegs;
-        for (let i = 0; i < uSegs - 1; i++) {
-          idx.push(r0 + i, r1 + i, r0 + i + 1, r0 + i + 1, r1 + i, r1 + i + 1);
-        }
-      }
-      // Close perimeter cleanly inside jaw -> 0 open edges!
-      for (let i = 0; i < uSegs - 1; i++) {
-        idx.push(capTop, 1 + i, 1 + i + 1);
-        const br = 1 + vSegs * uSegs;
-        idx.push(0, br + i + 1, br + i);
-      }
-      for (let j = 0; j < vSegs; j++) {
-        const l0 = 1 + j * uSegs, l1 = 1 + (j + 1) * uSegs;
-        idx.push(capTop, l1, l0);
-        const rr0 = l0 + uSegs - 1, rr1 = l1 + uSegs - 1;
-        idx.push(capTop, rr0, rr1);
-      }
-      idx.push(capTop, 0, 1 + vSegs * uSegs);
-      idx.push(capTop, 1 + vSegs * uSegs + uSegs - 1, 0);
+    if (styleId === 'stubble') {
+      // Short Tailored Barber Stubble / 5-Day Boxed Beard hugging jaw closely!
+      group.add(buildBeardShell({
+        arcSpan: Math.PI * 1.12, yTopCenter: -0.068, cheekLift: 0.044,
+        yBotCenter: -0.158, yBotSideLift: 0.052, thickBase: 0.005, thickMid: 0.007,
+        grooveFreq: 34, grooveAmp: 0.0014
+      }, material));
+      addSculptedMustache(group, material, 0.92, 0.012, 0.011);
 
-      const bGeo = new THREE.BufferGeometry();
-      bGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      bGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-      bGeo.setIndex(idx);
-      bGeo.computeVertexNormals();
-      const bMesh = new THREE.Mesh(bGeo, material);
-      bMesh.name = 'zone_hair'; bMesh.castShadow = true; bMesh.receiveShadow = true;
-      group.add(bMesh);
+    } else if (styleId === 'goatee') {
+      // Realistic Van Dyke / Tailored Chin Goatee (flush contoured chin patch + soul patch + mustache!)
+      group.add(buildBeardShell({
+        arcSpan: Math.PI * 0.52, uSegs: 30, vSegs: 14,
+        yTopCenter: -0.088, cheekLift: 0.012, yBotCenter: -0.172, yBotSideLift: 0.022,
+        thickBase: 0.007, thickMid: 0.014, grooveFreq: 32, grooveAmp: 0.0020, mouthClear: false
+      }, material));
+      // Subtle soul patch right under lower lip
+      addRibbonLock(group, material, [[0, -0.086, 0.136], [0, -0.104, 0.134]], 0.011, 0.008, 0.48, 'zone_beard', 8, 8);
+      addSculptedMustache(group, material, 0.96, 0.018, 0.013);
 
-      // Sculpted mustache curving naturally over upper lip
-      addRibbonLock(group, material, [[-0.052, -0.075, 0.118], [-0.018, -0.058, 0.145], [0, -0.056, 0.148], [0.018, -0.058, 0.145], [0.052, -0.075, 0.118]], 0.017, 0.017, 0.55);
+    } else if (styleId === 'mustache') {
+      // Refined Gentleman / Chevron Handlebar Mustache
+      addSculptedMustache(group, material, 1.14, 0.018, 0.017);
+
+    } else if (styleId === 'full_beard') {
+      // Modern Barber Sculpted Full Beard
+      group.add(buildBeardShell({
+        arcSpan: Math.PI * 1.18, yTopCenter: -0.062, cheekLift: 0.050,
+        yBotCenter: -0.180, yBotSideLift: 0.064, thickBase: 0.009, thickMid: 0.018,
+        grooveFreq: 26, grooveAmp: 0.0026
+      }, material));
+      addSculptedMustache(group, material, 1.05, 0.018, 0.016);
+
+    } else if (styleId === 'royal_beard') {
+      // Epic Viking / Royal Full Sculpted Beard with cascading chin locks!
+      group.add(buildBeardShell({
+        arcSpan: Math.PI * 1.22, uSegs: 52, vSegs: 22,
+        yTopCenter: -0.058, cheekLift: 0.054, yBotCenter: -0.238, yBotSideLift: 0.095,
+        thickBase: 0.011, thickMid: 0.025, grooveFreq: 24, grooveAmp: 0.0034
+      }, material));
+      addSculptedMustache(group, material, 1.16, 0.026, 0.019);
+      addRibbonLock(group, material, [[-0.032, -0.155, 0.128], [-0.026, -0.215, 0.120], [-0.012, -0.258, 0.102]], 0.024, 0.010, 0.55, 'zone_beard');
+      addRibbonLock(group, material, [[0.032, -0.155, 0.128], [0.026, -0.215, 0.120], [0.012, -0.258, 0.102]], 0.024, 0.010, 0.55, 'zone_beard');
+      addRibbonLock(group, material, [[0, -0.158, 0.134], [0, -0.225, 0.125], [0, -0.272, 0.106]], 0.028, 0.012, 0.55, 'zone_beard');
     }
+
     return group;
+  }
+
+  // ==========================================================================
+  // ULTRA-REAL COLLECTOR HEAD ACCESSORIES (8 STYLES — ALL 0 OPEN EDGES!)
+  // ==========================================================================
+  function makeRoundedFrameShape(w, h, rTop, rBot) {
+    // Classic Wayfarer / Designer eyeglass outer contour (CCW)
+    const hw = w / 2, hh = h / 2;
+    const pts = [
+      [-hw + rTop, hh], [hw - rTop, hh],
+      [hw, hh - rTop], [hw * 0.92, -hh + rBot],
+      [hw * 0.92 - rBot, -hh], [-hw * 0.92 + rBot, -hh],
+      [-hw * 0.92, -hh + rBot], [-hw, hh - rTop]
+    ];
+    const sh = new THREE.Shape();
+    sh.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) sh.lineTo(pts[i][0], pts[i][1]);
+    sh.closePath();
+    return sh;
+  }
+
+  function makeTeardropLensShape(side, scale = 1.0) {
+    // Authentic Aviator teardrop silhouette (strictly CCW)
+    const pts = [];
+    const steps = 28;
+    for (let i = 0; i < steps; i++) {
+      const a = (i / steps) * Math.PI * 2;
+      let x = Math.cos(a) * 0.036 * scale;
+      let y = Math.sin(a) * 0.027 * scale;
+      // Classic aviator outer-bottom teardrop flare!
+      if (y < 0) {
+        const drop = (-y / (0.027 * scale));
+        y -= drop * 0.008 * scale * (0.5 + 0.5 * side * Math.cos(a));
+        x += side * drop * 0.005 * scale;
+      } else {
+        y *= 0.82; // flatter top brow line
+      }
+      pts.push([x, y]);
+    }
+    const sh = new THREE.Shape();
+    pts.forEach((p, i) => { if (i === 0) sh.moveTo(p[0], p[1]); else sh.lineTo(p[0], p[1]); });
+    sh.closePath();
+    return { sh, pts };
+  }
+
+  function buildCurvedVisorShell(rX, rZ, arcHalf, yTop, yBot, thick, mat, zoneName) {
+    // Closed curved wrap-around tactical shield shell (0 open edges!)
+    const uSegs = 28, vSegs = 8;
+    const pos = [], idx = [];
+    const pushGrid = (isInner) => {
+      const base = pos.length / 3;
+      for (let j = 0; j <= vSegs; j++) {
+        const tv = j / vSegs;
+        for (let i = 0; i <= uSegs; i++) {
+          const tu = i / uSegs;
+          const a = (tu - 0.5) * 2 * arcHalf;
+          // Sleek V-tapered tactical visor silhouette (dips over nose bridge, sweeps sharp at temples!)
+          const noseDip = Math.exp(-Math.pow(a / 0.25, 2)) * 0.008;
+          const sideTaper = Math.pow(Math.abs(a) / arcHalf, 2) * 0.012;
+          const y0 = yTop - sideTaper * 0.4;
+          const y1 = yBot + noseDip + sideTaper;
+          const y = y0 + (y1 - y0) * tv;
+          const radOff = isInner ? -thick : 0;
+          const rx = rX + radOff;
+          const rz = rZ + radOff + 0.006 * Math.sin(tv * Math.PI);
+          pos.push(Math.sin(a) * rx, y, Math.cos(a) * rz);
+        }
+      }
+      return base;
+    };
+    const outB = pushGrid(false);
+    const inB = pushGrid(true);
+    const cols = uSegs + 1;
+    // Outer face
+    for (let j = 0; j < vSegs; j++) {
+      for (let i = 0; i < uSegs; i++) {
+        const a = outB + j * cols + i, b = a + 1, c = a + cols, d = c + 1;
+        idx.push(a, c, b, b, c, d);
+      }
+    }
+    // Inner face (reversed winding)
+    for (let j = 0; j < vSegs; j++) {
+      for (let i = 0; i < uSegs; i++) {
+        const a = inB + j * cols + i, b = a + 1, c = a + cols, d = c + 1;
+        idx.push(a, b, c, b, d, c);
+      }
+    }
+    // Top & bottom rim walls
+    for (let i = 0; i < uSegs; i++) {
+      const ot0 = outB + i, ot1 = ot0 + 1, it0 = inB + i, it1 = it0 + 1;
+      idx.push(ot0, ot1, it0, ot1, it1, it0);
+      const ob0 = outB + vSegs * cols + i, ob1 = ob0 + 1, ib0 = inB + vSegs * cols + i, ib1 = ib0 + 1;
+      idx.push(ob0, ib0, ob1, ob1, ib0, ib1);
+    }
+    // Left & right temple end caps
+    for (let j = 0; j < vSegs; j++) {
+      const ol0 = outB + j * cols, ol1 = ol0 + cols, il0 = inB + j * cols, il1 = il0 + cols;
+      idx.push(ol0, il0, ol1, ol1, il0, il1);
+      const or0 = outB + j * cols + uSegs, or1 = or0 + cols, ir0 = inB + j * cols + uSegs, ir1 = ir0 + cols;
+      idx.push(or0, or1, ir0, or1, ir1, ir0);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, mat);
+    m.name = zoneName; m.castShadow = true; m.receiveShadow = true;
+    return m;
   }
 
   function buildAccessories(activeSet, accentMat, secondaryMat) {
@@ -565,68 +750,267 @@ window.AvatarHairLibrary = (function () {
     group.name = 'accessories_group';
     if (!activeSet || activeSet.size === 0) return group;
 
+    const addM = (parent, geo, mat, name, pos, rot, sc) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.name = name; m.castShadow = true; m.receiveShadow = true;
+      if (pos) m.position.set(...pos);
+      if (rot) m.rotation.set(...rot);
+      if (sc) m.scale.set(...sc);
+      parent.add(m);
+      return m;
+    };
+
+    // 1. ULTRA-REAL DESIGNER WAYFARER GLASSES (sculpted trapezoidal frames + keyhole bridge + curved ear temples!)
     if (activeSet.has('glasses_classic')) {
       const g = new THREE.Group();
-      const rimGeo = new THREE.TorusGeometry(0.032, 0.0055, 12, 26);
-      const left = new THREE.Mesh(rimGeo, secondaryMat); left.position.set(-0.045, 0.019, 0.146);
-      const right = new THREE.Mesh(rimGeo, secondaryMat); right.position.set(0.045, 0.019, 0.146);
-      const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.007, 0.007), secondaryMat); bridge.position.set(0, 0.023, 0.149);
-      const armL = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.008, 0.152), secondaryMat); armL.position.set(-0.124, 0.021, 0.068); armL.rotation.y = 0.28;
-      const armR = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.008, 0.152), secondaryMat); armR.position.set(0.124, 0.021, 0.068); armR.rotation.y = -0.28;
-      [left, right, bridge, armL, armR].forEach((m) => { m.name = 'zone_accent'; g.add(m); });
+      for (const s of [-1, 1]) {
+        const frameSh = makeRoundedFrameShape(0.072, 0.052, 0.010, 0.016);
+        const holeSh = makeRoundedFrameShape(0.056, 0.036, 0.008, 0.012);
+        const hPts = holeSh.getPoints(16).reverse();
+        const holePath = new THREE.Path();
+        hPts.forEach((p, idx) => { if (idx === 0) holePath.moveTo(p.x, p.y); else holePath.lineTo(p.x, p.y); });
+        holePath.closePath();
+        frameSh.holes.push(holePath);
+
+        const fGeo = new THREE.ExtrudeGeometry(frameSh, { depth: 0.009, bevelEnabled: true, bevelThickness: 0.0018, bevelSize: 0.0015, bevelSegments: 2 });
+        fGeo.translate(0, 0, -0.0045);
+        addM(g, fGeo, secondaryMat, 'zone_acc_main', [s * 0.049, 0.020, 0.146], [0, -s * 0.14, 0]);
+
+        // Metallic temple hinge accent stud
+        addM(g, new THREE.BoxGeometry(0.010, 0.007, 0.011), accentMat, 'zone_acc_accent', [s * 0.084, 0.036, 0.139], [0, -s * 0.14, 0]);
+
+        // Anatomically curved temple arm wrapping cleanly behind ear!
+        addRibbonLock(g, secondaryMat, [
+          [s * 0.084, 0.036, 0.138],
+          [s * 0.128, 0.034, 0.078],
+          [s * 0.139, 0.030, 0.008],
+          [s * 0.136, 0.010, -0.034]
+        ], 0.0065, 0.0055, 0.65, 'zone_acc_main', 14, 8);
+      }
+      // Sculpted arched keyhole bridge
+      addRibbonLock(g, secondaryMat, [[-0.015, 0.028, 0.150], [0, 0.033, 0.154], [0.015, 0.028, 0.150]], 0.0065, 0.0065, 0.72, 'zone_acc_main', 10, 8);
       group.add(g);
     }
 
+    // 2. NEW: ICONIC AVIATOR SUNGLASSES (teardrop shaded lenses + sleek double-bridge metallic frame!)
+    if (activeSet.has('sunglasses_aviator')) {
+      const g = new THREE.Group();
+      for (const s of [-1, 1]) {
+        const { sh, pts } = makeTeardropLensShape(s, 1.06);
+        // Solid shaded lens disc
+        const lGeo = new THREE.ExtrudeGeometry(sh, { depth: 0.005, bevelEnabled: false });
+        lGeo.translate(0, 0, -0.0025);
+        addM(g, lGeo, secondaryMat, 'zone_acc_main', [s * 0.048, 0.017, 0.147], [0.04, -s * 0.16, 0]);
+
+        // Metallic aviator wire rim around teardrop lens!
+        const rimSh = makeTeardropLensShape(s, 1.15).sh;
+        const innerHole = new THREE.Path();
+        [...pts].reverse().forEach((p, idx) => { if (idx === 0) innerHole.moveTo(p[0], p[1]); else innerHole.lineTo(p[0], p[1]); });
+        innerHole.closePath();
+        rimSh.holes.push(innerHole);
+        const rGeo = new THREE.ExtrudeGeometry(rimSh, { depth: 0.008, bevelEnabled: false });
+        rGeo.translate(0, 0, -0.004);
+        addM(g, rGeo, accentMat, 'zone_acc_accent', [s * 0.048, 0.017, 0.147], [0.04, -s * 0.16, 0]);
+
+        // Sleek metal aviator temple arm
+        addRibbonLock(g, accentMat, [
+          [s * 0.088, 0.028, 0.136],
+          [s * 0.130, 0.028, 0.072],
+          [s * 0.139, 0.024, 0.005],
+          [s * 0.135, 0.004, -0.036]
+        ], 0.0045, 0.0042, 0.85, 'zone_acc_accent', 14, 8);
+      }
+      // Iconic double brow bar + nose bridge
+      addRibbonLock(g, accentMat, [[-0.042, 0.039, 0.148], [0, 0.043, 0.155], [0.042, 0.039, 0.148]], 0.0042, 0.0042, 0.90, 'zone_acc_accent', 10, 8);
+      addRibbonLock(g, accentMat, [[-0.015, 0.024, 0.151], [0, 0.028, 0.156], [0.015, 0.024, 0.151]], 0.0040, 0.0040, 0.90, 'zone_acc_accent', 10, 8);
+      group.add(g);
+    }
+
+    // 3. ULTRA-REAL TACTICAL CYBER VISOR (sculpted wrap-around armored shield + glowing optic bar + temple housings!)
     if (activeSet.has('glasses_visor')) {
-      const visor = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.022, 14, 32), accentMat);
-      visor.scale.set(1.04, 1.0, 0.45); visor.rotation.x = Math.PI / 2; visor.position.set(0, 0.022, 0.042);
-      visor.name = 'zone_accent'; group.add(visor);
+      const g = new THREE.Group();
+      // Main curved dark-visor shield hugging brow & eyes cleanly (zero donut!)
+      g.add(buildCurvedVisorShell(0.148, 0.164, 1.18, 0.052, -0.006, 0.011, secondaryMat, 'zone_acc_main'));
+      // Glowing upper & lower armored scan rails in accent filament
+      g.add(buildCurvedVisorShell(0.152, 0.168, 1.12, 0.056, 0.044, 0.007, accentMat, 'zone_acc_accent'));
+      g.add(buildCurvedVisorShell(0.151, 0.167, 0.92, 0.024, 0.016, 0.006, accentMat, 'zone_acc_accent'));
+      // Twin tech temple sensor pods + rear band
+      for (const s of [-1, 1]) {
+        addM(g, new THREE.BoxGeometry(0.026, 0.040, 0.058), secondaryMat, 'zone_acc_main', [s * 0.144, 0.026, 0.036]);
+        addM(g, new THREE.CylinderGeometry(0.012, 0.012, 0.030, 14), accentMat, 'zone_acc_accent', [s * 0.148, 0.026, 0.044], [0, 0, Math.PI / 2]);
+      }
+      group.add(g);
     }
 
+    // 4. ULTRA-REAL ROYAL JEWELED CROWN (beaded double circlet + 8 sculpted Gothic spires + faceted crown jewels!)
     if (activeSet.has('crown_mini')) {
-      const band = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.015, 12, 32), accentMat);
-      band.rotation.x = Math.PI / 2; band.position.set(0, 0.160, -0.005); band.name = 'zone_accent'; group.add(band);
-      for (let i = 0; i < 7; i++) {
-        const a = (i / 7) * Math.PI * 2 + Math.PI / 2;
-        const h = Math.sin(a) > 0.7 ? 0.095 : 0.07;
-        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.022, h, 8), accentMat);
-        cone.position.set(Math.cos(a) * 0.124, 0.160 + h * 0.48, Math.sin(a) * 0.124 - 0.005);
-        cone.name = 'zone_accent'; group.add(cone);
+      const g = new THREE.Group();
+      const baseY = 0.148;
+      // Solid sculpted circlet wall (double-beaded top & bottom rims!)
+      addM(g, new THREE.TorusGeometry(0.128, 0.011, 14, 40), accentMat, 'zone_acc_accent', [0, baseY, -0.008], [Math.PI / 2, 0, 0]);
+      addM(g, new THREE.TorusGeometry(0.132, 0.008, 12, 40), accentMat, 'zone_acc_accent', [0, baseY + 0.028, -0.008], [Math.PI / 2, 0, 0]);
+      // Closed circlet collar band via annular ring (0 open edges!)
+      const cSh = new THREE.Shape(); cSh.absarc(0, 0, 0.132, 0, Math.PI * 2, false);
+      const cHole = new THREE.Path(); cHole.absarc(0, 0, 0.118, 0, Math.PI * 2, true);
+      cSh.holes.push(cHole);
+      const cGeo = new THREE.ExtrudeGeometry(cSh, { depth: 0.034, bevelEnabled: false, curveSegments: 36 });
+      cGeo.rotateX(Math.PI / 2);
+      addM(g, cGeo, accentMat, 'zone_acc_accent', [0, baseY + 0.030, -0.008]);
+
+      // 8 sculpted royal arches/spires with crowning pearls + alternating inlaid faceted jewels!
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + Math.PI / 2;
+        const isFront = Math.sin(a) > 0.85;
+        const spireH = isFront ? 0.088 : (i % 2 === 0 ? 0.068 : 0.052);
+        const cx = Math.cos(a) * 0.126, cz = Math.sin(a) * 0.126 - 0.008;
+        addM(g, new THREE.ConeGeometry(isFront ? 0.022 : 0.017, spireH, 6), accentMat, 'zone_acc_accent', [cx, baseY + 0.028 + spireH * 0.46, cz]);
+        // Royal pearl finial perched on spire tip
+        addM(g, new THREE.SphereGeometry(isFront ? 0.012 : 0.0085, 12, 10), secondaryMat, 'zone_acc_main', [cx, baseY + 0.030 + spireH * 0.94, cz]);
+        // Embedded faceted octagon gemstone on circlet!
+        const gemX = Math.cos(a) * 0.136, gemZ = Math.sin(a) * 0.136 - 0.008;
+        addM(g, new THREE.OctahedronGeometry(isFront ? 0.014 : 0.010, 0), secondaryMat, 'zone_acc_main', [gemX, baseY + 0.014, gemZ], [0, -a, 0], [0.65, 1.15, 0.65]);
       }
+      group.add(g);
     }
 
+    // 5. ULTRA-REAL PRO ESPORTS HEADSET (padded headband + metal yokes + oval memory-foam earcups + boom mic w/ foam!)
     if (activeSet.has('gaming_headset')) {
-      addRibbonLock(group, secondaryMat, [
-        [-0.162, 0.015, -0.01], [-0.152, 0.125, -0.01], [-0.085, 0.195, -0.01],
-        [0, 0.212, -0.01], [0.085, 0.195, -0.01], [0.152, 0.125, -0.01], [0.162, 0.015, -0.01]
-      ], 0.024, 0.024, 0.55, 'zone_secondary');
+      const g = new THREE.Group();
+      // Outer sleek headband arch
+      addRibbonLock(g, secondaryMat, [
+        [-0.158, 0.025, -0.010], [-0.154, 0.125, -0.010], [-0.095, 0.196, -0.010],
+        [0, 0.214, -0.010], [0.095, 0.196, -0.010], [0.154, 0.125, -0.010], [0.158, 0.025, -0.010]
+      ], 0.024, 0.024, 0.46, 'zone_acc_main', 26, 12);
+      // Inner soft headband cushion pad
+      addRibbonLock(g, accentMat, [
+        [-0.088, 0.184, -0.010], [0, 0.200, -0.010], [0.088, 0.184, -0.010]
+      ], 0.020, 0.020, 0.55, 'zone_acc_accent', 14, 10);
+
       for (const sx of [-1, 1]) {
-        const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.050, 0.054, 0.042, 24), secondaryMat);
-        cup.rotation.z = Math.PI / 2; cup.position.set(sx * 0.154, 0.0, -0.01); cup.name = 'zone_secondary'; group.add(cup);
-        const led = new THREE.Mesh(new THREE.TorusGeometry(0.040, 0.007, 10, 24), accentMat);
-        led.rotation.y = Math.PI / 2; led.position.set(sx * 0.176, 0.0, -0.01); led.name = 'zone_accent'; group.add(led);
+        // Metallic yoke slider + oval memory-foam ear cushion + sculpted outer earcup + glowing LED ring!
+        addM(g, new THREE.BoxGeometry(0.014, 0.044, 0.022), accentMat, 'zone_acc_accent', [sx * 0.156, 0.045, -0.010]);
+        addM(g, new THREE.TorusGeometry(0.044, 0.016, 14, 28), secondaryMat, 'zone_acc_main', [sx * 0.142, -0.004, -0.010], [0, Math.PI / 2, 0], [1.18, 0.92, 1.0]);
+        addM(g, new THREE.SphereGeometry(0.052, 22, 16), secondaryMat, 'zone_acc_main', [sx * 0.160, -0.004, -0.010], null, [0.46, 1.15, 0.92]);
+        addM(g, new THREE.TorusGeometry(0.036, 0.006, 12, 28), accentMat, 'zone_acc_accent', [sx * 0.182, -0.004, -0.010], [0, Math.PI / 2, 0], [1.12, 0.88, 1.0]);
       }
-      addRibbonLock(group, secondaryMat, [[-0.158, -0.02, 0.0], [-0.138, -0.07, 0.09], [-0.06, -0.085, 0.15]], 0.009, 0.011, 0.85, 'zone_secondary');
+      // Flexible gooseneck boom mic + textured oval foam pop filter
+      addRibbonLock(g, secondaryMat, [
+        [-0.162, -0.026, 0.004], [-0.145, -0.068, 0.075], [-0.086, -0.082, 0.142], [-0.048, -0.078, 0.162]
+      ], 0.007, 0.006, 0.95, 'zone_acc_main', 16, 10);
+      addM(g, new THREE.SphereGeometry(0.014, 14, 12), accentMat, 'zone_acc_accent', [-0.044, -0.077, 0.166], [0, 0.4, 0], [1.45, 0.85, 0.85]);
+      group.add(g);
     }
 
+    // 6. ULTRA-REAL 6-PANEL FITTED SPORT CAP (stitched crown dome + top button + REAL CURVED baseball visor bill!)
     if (activeSet.has('baseball_cap')) {
-      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.156, 28, 18), secondaryMat);
-      dome.scale.set(1.03, 0.72, 1.08); dome.position.set(0, 0.090, -0.012); dome.name = 'zone_secondary'; group.add(dome);
-      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.145, 0.014, 28), accentMat);
-      brim.scale.set(0.95, 1.0, 1.15); brim.position.set(0, 0.072, 0.072); brim.rotation.x = 0.08; brim.name = 'zone_accent'; group.add(brim);
+      const g = new THREE.Group();
+      // Sculpted 6-panel crown shell hugging upper cranium cleanly
+      const domeGeo = new THREE.SphereGeometry(0.156, 36, 22);
+      const dp = domeGeo.attributes.position;
+      for (let i = 0; i < dp.count; i++) {
+        let vx = dp.getX(i), vy = dp.getY(i), vz = dp.getZ(i);
+        if (vy < 0) vy *= 0.22; // flat clean cap sweatband hem!
+        const ang = Math.atan2(vz, vx);
+        // Subtle 6-panel structured stitching ribs!
+        const panelSeam = 1.0 + 0.012 * Math.pow(Math.abs(Math.cos(ang * 3)), 6) * Math.max(0, vy / 0.156);
+        dp.setXYZ(i, vx * 1.02 * panelSeam, vy * 0.82, vz * 1.08 * panelSeam);
+      }
+      domeGeo.computeVertexNormals();
+      addM(g, domeGeo, secondaryMat, 'zone_acc_main', [0, 0.074, -0.012]);
+      // Classic cap top squatchee button + sweatband contrast rim
+      addM(g, new THREE.SphereGeometry(0.014, 14, 10), accentMat, 'zone_acc_accent', [0, 0.204, -0.012], null, [1.0, 0.45, 1.0]);
+      addM(g, new THREE.TorusGeometry(0.154, 0.008, 10, 40), accentMat, 'zone_acc_accent', [0, 0.072, -0.012], [Math.PI / 2, 0, 0], [1.02, 1.08, 1.0]);
+
+      // GENUINE CURVED-ARCH BASEBALL CAP VISOR BILL (curves downward at sides like a real fitted cap! 0 open edges!)
+      const billGeo = new THREE.CylinderGeometry(0.132, 0.138, 0.013, 32, 4);
+      const bp = billGeo.attributes.position;
+      for (let i = 0; i < bp.count; i++) {
+        let bx = bp.getX(i), by = bp.getY(i), bz = bp.getZ(i);
+        // Stretch forward & arch gently down at left/right edges!
+        bz *= 1.18;
+        const archDrop = -Math.pow(bx / 0.135, 2) * 0.026;
+        const tipSlope = -Math.max(0, bz / 0.16) * 0.012;
+        bp.setXYZ(i, bx * 0.96, by + archDrop + tipSlope, bz);
+      }
+      billGeo.computeVertexNormals();
+      addM(g, billGeo, accentMat, 'zone_acc_accent', [0, 0.076, 0.095], [0.06, 0, 0]);
+      group.add(g);
     }
 
+    // 7. NEW: CLASSIC PINCHED-CROWN FEDORA HAT (creased crown + swept brim + contrast hatband!)
+    if (activeSet.has('classic_fedora')) {
+      const g = new THREE.Group();
+      // Pinched-crown fedora body (subtle center dent + front side pinches!)
+      const crownGeo = new THREE.CylinderGeometry(0.122, 0.152, 0.128, 36, 6);
+      const cp = crownGeo.attributes.position;
+      for (let i = 0; i < cp.count; i++) {
+        let x = cp.getX(i), y = cp.getY(i), z = cp.getZ(i);
+        const topFrac = Math.max(0, (y + 0.064) / 0.128);
+        // Authentic center crown crease + twin front pinches!
+        if (topFrac > 0.72) {
+          const crease = Math.exp(-Math.pow(x / 0.042, 2)) * 0.024 * ((topFrac - 0.72) / 0.28);
+          y -= crease;
+        }
+        if (z > 0.03 && topFrac > 0.35 && Math.abs(x) > 0.005) {
+          const pinch = Math.exp(-Math.pow((Math.abs(x) - 0.075) / 0.036, 2)) * Math.sin(topFrac * Math.PI) * 0.018;
+          x -= (x > 0 ? 1 : -1) * pinch;
+        }
+        cp.setXYZ(i, x * 1.0, y, z * 1.12);
+      }
+      crownGeo.computeVertexNormals();
+      addM(g, crownGeo, secondaryMat, 'zone_acc_main', [0, 0.158, -0.010]);
+      // Contrasting satin ribbon hatband
+      addM(g, new THREE.CylinderGeometry(0.148, 0.153, 0.028, 36), accentMat, 'zone_acc_accent', [0, 0.112, -0.010], null, [1.01, 1.0, 1.13]);
+
+      // Swept fedora brim (dipped smoothly in front, elegantly snapped up at back!)
+      const brimGeo = new THREE.CylinderGeometry(0.228, 0.232, 0.011, 44, 4);
+      const brp = brimGeo.attributes.position;
+      for (let i = 0; i < brp.count; i++) {
+        let bx = brp.getX(i), by = brp.getY(i), bz = brp.getZ(i);
+        const rNorm = Math.min(1, Math.hypot(bx, bz) / 0.23);
+        const snapWave = (-bz * 0.14 + Math.pow(bx / 0.23, 2) * 0.012) * rNorm;
+        brp.setXYZ(i, bx * 0.98, by + snapWave, bz * 1.12);
+      }
+      brimGeo.computeVertexNormals();
+      addM(g, brimGeo, secondaryMat, 'zone_acc_main', [0, 0.098, -0.010]);
+      group.add(g);
+    }
+
+    // 8. ULTRA-REAL IMPERIAL LAUREL WREATH (twin curved stem branches + 32 overlapping double-row sculpted leaves!)
     if (activeSet.has('laurel_wreath')) {
-      const leafGeo = new THREE.SphereGeometry(0.022, 10, 8); leafGeo.scale(0.55, 1.4, 0.25);
+      const g = new THREE.Group();
+      const leafGeo = new THREE.SphereGeometry(0.020, 12, 10);
+      leafGeo.scale(0.46, 1.55, 0.22);
+
       for (const side of [-1, 1]) {
-        for (let i = 0; i < 9; i++) {
-          const t = i / 8, a = side * (0.28 + t * 2.55);
-          const leaf = new THREE.Mesh(leafGeo, accentMat);
-          leaf.position.set(Math.sin(a) * 0.152, 0.084 + (1 - t) * 0.045, Math.cos(a) * 0.156 - 0.008);
-          leaf.rotation.set(0.3, a, side * 0.45); leaf.name = 'zone_accent'; group.add(leaf);
+        // Curved stem branch hugging temple from forehead to back!
+        const stemPts = [];
+        for (let k = 0; k <= 8; k++) {
+          const t = k / 8;
+          const a = side * (0.22 + t * 2.55);
+          stemPts.push([Math.sin(a) * 0.150, 0.088 + (1 - t) * 0.042, Math.cos(a) * 0.156 - 0.010]);
+        }
+        addRibbonLock(g, accentMat, stemPts, 0.006, 0.0045, 0.85, 'zone_acc_accent', 16, 8);
+
+        // Double-row overlapping classical Roman leaves (16 leaves per side!)
+        for (let i = 0; i < 8; i++) {
+          const t = i / 7;
+          const a = side * (0.26 + t * 2.45);
+          const bx = Math.sin(a) * 0.154, by = 0.090 + (1 - t) * 0.042, bz = Math.cos(a) * 0.160 - 0.010;
+          for (const row of [-1, 1]) {
+            const leaf = new THREE.Mesh(leafGeo, accentMat);
+            leaf.position.set(bx, by + row * 0.013, bz);
+            leaf.rotation.set(0.28 + row * 0.18, a, side * (0.42 + row * 0.34));
+            leaf.name = 'zone_acc_accent'; leaf.castShadow = true;
+            g.add(leaf);
+          }
         }
       }
+      // Imperial front apex medallion clasp joining both branches!
+      addM(g, new THREE.OctahedronGeometry(0.018, 0), secondaryMat, 'zone_acc_main', [0, 0.130, 0.150], null, [1.1, 1.1, 0.55]);
+      group.add(g);
     }
+
     return group;
   }
 

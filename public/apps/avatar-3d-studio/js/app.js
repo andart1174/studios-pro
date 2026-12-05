@@ -272,6 +272,9 @@
       accGroup: null,
       customHairGLB: null,
       hairMat: new THREE.MeshStandardMaterial({ color: '#2c1e16', roughness: 0.44, metalness: 0.05 }),
+      beardMat: new THREE.MeshStandardMaterial({ color: '#2c1e16', roughness: 0.50, metalness: 0.04 }),
+      accMainMat: new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.34, metalness: 0.36 }),
+      accTrimMat: new THREE.MeshStandardMaterial({ color: '#eab308', roughness: 0.22, metalness: 0.78 }),
       accAccentMat: new THREE.MeshStandardMaterial({ color: '#ea580c', roughness: 0.24, metalness: 0.72 }),
       accSecondaryMat: new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.36, metalness: 0.32 }),
       badgeMat: new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.25, metalness: 0.65 }),
@@ -287,11 +290,21 @@
       featherEdge: 0.14,
       ovalRotDeg: 0,
       faceBrightness: 0.94,
+      basePhotoSkinHex: null,
+      skinTintActive: false,
       hairStyle: defaultHairs[index] || 'short_fade',
       hairScale: 1.0,
       hairY: 0.0,
+      hairZ: 0.0,
       beardStyle: 'none',
+      beardScale: 1.0,
+      beardY: 0.0,
+      beardZ: 0.0,
       accessories: new Set(),
+      accScale: 1.0,
+      accY: 0.0,
+      accZ: 0.0,
+      accTilt: 0,
       chestBadge: '',
       badgeBack: true,
       statusText: '',
@@ -302,6 +315,9 @@
         accent: '#ea580c',
         skin: '#e8b490',
         hair: '#2c1e16',
+        beard: '#2c1e16',
+        accMain: '#1e293b',
+        accAccent: '#eab308',
         base: '#1e293b',
         plaque: '#f97316'
       }
@@ -609,10 +625,13 @@
     slot.bodyGroup.add(root);
 
     const keepSkin = slot.faceSession.hasPhoto() && spec.id !== 'imperial_bust';
+    const preservedSkin = slot.skinTintActive
+      ? slot.colors.skin
+      : (slot.basePhotoSkinHex || slot.faceSession.getExtractedColors().skin);
     slot.colors = {
       ...slot.colors,
       ...spec.defaultColors,
-      skin: keepSkin ? slot.faceSession.getExtractedColors().skin : spec.defaultColors.skin
+      skin: keepSkin ? preservedSkin : spec.defaultColors.skin
     };
 
     if (!slot.customHairGLB || slot.hairStyle !== slot.customHairGLB.id) {
@@ -739,6 +758,29 @@
     return clone;
   }
 
+  function applyGroomTransformsForSlot(slot, refreshMedallion = true) {
+    if (!slot) return;
+    if (refreshMedallion && state.medallionMode && lastMedallionMetrics) {
+      restoreMedallionHeadVerticesForSlot(slot);
+    }
+    if (slot.hairGroup) {
+      slot.hairGroup.scale.setScalar(slot.hairScale || 1.0);
+      slot.hairGroup.position.set(0, slot.hairY || 0, slot.hairZ || 0);
+    }
+    if (slot.beardGroup) {
+      slot.beardGroup.scale.setScalar(slot.beardScale || 1.0);
+      slot.beardGroup.position.set(0, slot.beardY || 0, slot.beardZ || 0);
+    }
+    if (slot.accGroup) {
+      slot.accGroup.scale.setScalar(slot.accScale || 1.0);
+      slot.accGroup.position.set(0, slot.accY || 0, slot.accZ || 0);
+      slot.accGroup.rotation.set(((slot.accTilt || 0) * Math.PI) / 180, 0, 0);
+    }
+    if (refreshMedallion && state.medallionMode && lastMedallionMetrics) {
+      applyMedallionHeadClamp(slot, lastMedallionMetrics);
+    }
+  }
+
   async function rebuildHairAndAccessoriesForSlot(slot) {
     if (!slot || !slot.headBundle) return;
     restoreMedallionHeadVerticesForSlot(slot);
@@ -756,11 +798,10 @@
       slot.hairGroup = window.AvatarHairLibrary.buildHair(slot.hairStyle, slot.hairMat);
     }
 
-    slot.hairGroup.scale.setScalar(slot.hairScale);
-    slot.hairGroup.position.y = slot.hairY;
-    slot.beardGroup = window.AvatarHairLibrary.buildBeard(slot.beardStyle, slot.hairMat);
-    slot.accGroup = window.AvatarHairLibrary.buildAccessories(slot.accessories, slot.accAccentMat, slot.accSecondaryMat);
+    slot.beardGroup = window.AvatarHairLibrary.buildBeard(slot.beardStyle, slot.beardMat);
+    slot.accGroup = window.AvatarHairLibrary.buildAccessories(slot.accessories, slot.accTrimMat, slot.accMainMat);
     slot.headBundle.group.add(slot.hairGroup, slot.beardGroup, slot.accGroup);
+    applyGroomTransformsForSlot(slot, false);
     if (state.medallionMode && lastMedallionMetrics) {
       applyMedallionHeadClamp(slot, lastMedallionMetrics);
     }
@@ -1166,6 +1207,15 @@
   // ==========================================================================
   // COLORS, 1-CLICK MUSEUM FINISHES & LIVE BAMBU AMS PREVIEW
   // ==========================================================================
+  function computeSkinTintColor(baseHex, targetHex) {
+    const b = new THREE.Color(baseHex || '#e8b490');
+    const t = new THREE.Color(targetHex || '#e8b490');
+    const r = Math.min(1.42, Math.max(0.08, t.r / Math.max(0.18, b.r)));
+    const g = Math.min(1.42, Math.max(0.08, t.g / Math.max(0.18, b.g)));
+    const bl = Math.min(1.42, Math.max(0.08, t.b / Math.max(0.18, b.b)));
+    return new THREE.Color().setRGB(r, g, bl);
+  }
+
   function applyColorsAndViewMode() {
     const isWire = state.viewMode === 'wire';
     const isSculpt = state.viewMode === 'sculpt';
@@ -1212,6 +1262,30 @@
       }
       slot.hairMat.wireframe = isWire;
 
+      // Dedicated Beard Material (independent color!)
+      const effBeardHex = isSculpt ? sculptColor : (isMonoFinish ? finishSpec.hex : (slot.colors.beard || slot.colors.hair));
+      slot.beardMat.color.set(effBeardHex);
+      slot.beardMat.roughness = isMonoFinish ? finishSpec.roughness : 0.50;
+      slot.beardMat.metalness = isMonoFinish ? finishSpec.metalness : 0.04;
+      if (slot.beardMat.userData.strandReady) {
+        if (!slot.beardMat.userData.savedMap && slot.beardMat.map) slot.beardMat.userData.savedMap = slot.beardMat.map;
+        slot.beardMat.map = (isSculpt || isMonoFinish || isAmsPreview) ? null : (slot.beardMat.userData.savedMap || null);
+        slot.beardMat.needsUpdate = true;
+      }
+      slot.beardMat.wireframe = isWire;
+
+      // Dedicated Accessory Main & Trim Materials (independent colors!)
+      const effAccMainHex = isSculpt ? sculptColor : (isMonoFinish ? finishSpec.hex : (slot.colors.accMain || slot.colors.secondary));
+      const effAccTrimHex = isSculpt ? sculptColor : (isMonoFinish ? finishSpec.hex : (slot.colors.accAccent || slot.colors.accent));
+      slot.accMainMat.color.set(effAccMainHex);
+      slot.accMainMat.roughness = isMonoFinish ? finishSpec.roughness : 0.34;
+      slot.accMainMat.metalness = isMonoFinish ? finishSpec.metalness : 0.36;
+      slot.accMainMat.wireframe = isWire;
+      slot.accTrimMat.color.set(effAccTrimHex);
+      slot.accTrimMat.roughness = isMonoFinish ? finishSpec.roughness : 0.22;
+      slot.accTrimMat.metalness = isMonoFinish ? finishSpec.metalness : 0.78;
+      slot.accTrimMat.wireframe = isWire;
+
       slot.accAccentMat.color.set(isSculpt ? sculptColor : (isMonoFinish ? finishSpec.hex : slot.colors.accent));
       slot.accAccentMat.roughness = isMonoFinish ? finishSpec.roughness : 0.24;
       slot.accAccentMat.metalness = isMonoFinish ? finishSpec.metalness : 0.72;
@@ -1229,7 +1303,16 @@
         }
         const effSkin = isSculpt ? sculptColor : (isMonoFinish ? finishSpec.hex : slot.colors.skin);
         slot.headBundle.headMat.map = headMap;
-        slot.headBundle.headMat.color.set(headMap ? '#ffffff' : effSkin);
+        if (headMap) {
+          // Fix #3: Manually editing Skin/Face (#col-skin) visibly tints the 3D photo face LIVE & matches .3MF 1:1!
+          if (slot.skinTintActive && slot.basePhotoSkinHex) {
+            slot.headBundle.headMat.color.copy(computeSkinTintColor(slot.basePhotoSkinHex, effSkin));
+          } else {
+            slot.headBundle.headMat.color.set('#ffffff');
+          }
+        } else {
+          slot.headBundle.headMat.color.set(effSkin);
+        }
         slot.headBundle.headMat.roughness = isSculpt ? 0.45 : (isMonoFinish ? finishSpec.roughness : 0.54);
         slot.headBundle.headMat.metalness = isSculpt ? 0.06 : (isMonoFinish ? finishSpec.metalness : 0.02);
         slot.headBundle.headMat.wireframe = isWire;
@@ -1245,14 +1328,18 @@
           obj.castShadow = true; obj.receiveShadow = true;
           obj.userData.finishOverrideHex = isMonoFinish ? finishSpec.hex : null;
           const n = (obj.name || '').toLowerCase();
-          if (n.includes('hair')) {
+          if (n.includes('beard')) {
+            obj.userData.amsColor = effBeardHex;
+          } else if (n.includes('hair')) {
             obj.userData.amsColor = effHairHex;
             if (obj.userData.originalMap && obj.material) {
               obj.material.map = (isSculpt || isMonoFinish) ? null : obj.userData.originalMap;
               obj.material.color.set(isSculpt ? sculptColor : (isMonoFinish ? finishSpec.hex : '#ffffff'));
               obj.material.wireframe = isWire; obj.material.needsUpdate = true;
             }
-          } else if (n.includes('accent')) obj.userData.amsColor = isMonoFinish ? finishSpec.hex : slot.colors.accent;
+          } else if (n.includes('acc_accent')) obj.userData.amsColor = effAccTrimHex;
+          else if (n.includes('acc_main')) obj.userData.amsColor = effAccMainHex;
+          else if (n.includes('accent')) obj.userData.amsColor = isMonoFinish ? finishSpec.hex : slot.colors.accent;
           else if (n.includes('secondary')) obj.userData.amsColor = isMonoFinish ? finishSpec.hex : slot.colors.secondary;
           else if (n.includes('skin') || n.includes('head')) obj.userData.amsColor = effSkin;
         });
@@ -1284,14 +1371,26 @@
 
         obj.userData.amsColor = hex;
         if (obj.material) {
+          let bakedTintInMap = false;
           if (obj.userData.originalMap) {
             if (isSculpt || isMonoFinish) {
               obj.material.map = null;
             } else if (isAmsPreview) {
-              if (!obj.userData.amsQuantized) {
-                obj.userData.amsQuantized = window.AvatarExporters.buildQuantizedAmsTexture(obj.userData.originalMap, obj.geometry);
+              // Fix #1: Re-quantize Bambu AMS preview WITH current suit tint so preview matches .3MF & Peinture 3MF 1:1!
+              const tintKey = (hex || '#FFFFFF').toUpperCase();
+              if (!obj.userData.amsQuantized || obj.userData.amsQuantizedTint !== tintKey) {
+                if (obj.userData.amsQuantized && obj.userData.amsQuantized.texture) {
+                  obj.userData.amsQuantized.texture.dispose();
+                }
+                obj.userData.amsQuantized = window.AvatarExporters.buildQuantizedAmsTexture(obj.userData.originalMap, obj.geometry, tintKey);
+                obj.userData.amsQuantizedTint = tintKey;
               }
-              obj.material.map = obj.userData.amsQuantized ? obj.userData.amsQuantized.texture : obj.userData.originalMap;
+              if (obj.userData.amsQuantized && obj.userData.amsQuantized.texture) {
+                obj.material.map = obj.userData.amsQuantized.texture;
+                bakedTintInMap = true;
+              } else {
+                obj.material.map = obj.userData.originalMap;
+              }
               if (slot.index === state.activeSlot && obj.userData.amsQuantized && obj.userData.amsQuantized.hexColors) {
                 obj.userData.amsQuantized.hexColors.forEach((hc) => { if (!activeAmsHexes.includes(hc)) activeAmsHexes.push(hc); });
               }
@@ -1299,7 +1398,7 @@
               obj.material.map = obj.userData.originalMap;
             }
           }
-          obj.material.color.set(isSculpt ? sculptColor : hex);
+          obj.material.color.set(isSculpt ? sculptColor : (bakedTintInMap ? '#ffffff' : hex));
           if (isMonoFinish && !isBaseOrPlaque) {
             obj.material.roughness = finishSpec.roughness;
             obj.material.metalness = finishSpec.metalness;
@@ -1420,6 +1519,8 @@
     });
 
     if (res.oval) slot.ovalRotDeg = Math.round((res.oval.rot * 180) / Math.PI);
+    slot.basePhotoSkinHex = res.colors.skin;
+    slot.skinTintActive = false;
     if (slot.modelId !== 'imperial_bust') slot.colors.skin = res.colors.skin;
     if (autoHairHint && slot.spec) {
       slot.hairStyle = autoHairHint;
@@ -1448,9 +1549,12 @@
         previewCanvas: document.getElementById('face-preview-canvas')
       });
       if (state.medallionMode && lastMedallionMetrics) applyMedallionHeadClamp(slot, lastMedallionMetrics);
-      if (res && res.colors && slot.modelId !== 'imperial_bust') {
-        slot.colors.skin = res.colors.skin;
-        syncColorInputs();
+      if (res && res.colors) {
+        slot.basePhotoSkinHex = res.colors.skin;
+        if (!slot.skinTintActive && slot.modelId !== 'imperial_bust') {
+          slot.colors.skin = res.colors.skin;
+          syncColorInputs();
+        }
       }
       applyColorsAndViewMode();
     });
@@ -1623,6 +1727,14 @@
     setSl('sl-face-bright', 'val-face-bright', slot.faceBrightness, `${Math.round(slot.faceBrightness * 100)}%`);
     setSl('sl-hair-scale', 'val-hair-scale', slot.hairScale, `${Math.round(slot.hairScale * 100)}%`);
     setSl('sl-hair-y', 'val-hair-y', slot.hairY, `${slot.hairY >= 0 ? '+' : ''}${Math.round(slot.hairY * 1000)}`);
+    setSl('sl-hair-z', 'val-hair-z', slot.hairZ || 0, `${(slot.hairZ || 0) >= 0 ? '+' : ''}${Math.round((slot.hairZ || 0) * 1000)}`);
+    setSl('sl-beard-scale', 'val-beard-scale', slot.beardScale || 1.0, `${Math.round((slot.beardScale || 1.0) * 100)}%`);
+    setSl('sl-beard-y', 'val-beard-y', slot.beardY || 0, `${(slot.beardY || 0) >= 0 ? '+' : ''}${Math.round((slot.beardY || 0) * 1000)}`);
+    setSl('sl-beard-z', 'val-beard-z', slot.beardZ || 0, `${(slot.beardZ || 0) >= 0 ? '+' : ''}${Math.round((slot.beardZ || 0) * 1000)}`);
+    setSl('sl-acc-scale', 'val-acc-scale', slot.accScale || 1.0, `${Math.round((slot.accScale || 1.0) * 100)}%`);
+    setSl('sl-acc-y', 'val-acc-y', slot.accY || 0, `${(slot.accY || 0) >= 0 ? '+' : ''}${Math.round((slot.accY || 0) * 1000)}`);
+    setSl('sl-acc-z', 'val-acc-z', slot.accZ || 0, `${(slot.accZ || 0) >= 0 ? '+' : ''}${Math.round((slot.accZ || 0) * 1000)}`);
+    setSl('sl-acc-tilt', 'val-acc-tilt', slot.accTilt || 0, `${slot.accTilt || 0}°`);
     setSl('sl-slot-height', 'val-slot-height', slot.heightScale, `${Math.round(slot.heightScale * 100)}%`);
     setSl('sl-slot-yaw', 'val-slot-yaw', slot.poseYawDeg, `${slot.poseYawDeg}°`);
 
@@ -1907,13 +2019,15 @@
       reliefDepth: s.reliefDepth, noseScale: s.noseScale, expression: s.expression,
       headScaleMult: s.headScaleMult, headTilt: s.headTilt, featherEdge: s.featherEdge,
       ovalRotDeg: s.ovalRotDeg, faceBrightness: s.faceBrightness,
-      hairStyle: s.hairStyle, hairScale: s.hairScale, hairY: s.hairY,
-      beardStyle: s.beardStyle, accessories: [...s.accessories],
+      hairStyle: s.hairStyle, hairScale: s.hairScale, hairY: s.hairY, hairZ: s.hairZ || 0,
+      beardStyle: s.beardStyle, beardScale: s.beardScale || 1.0, beardY: s.beardY || 0, beardZ: s.beardZ || 0,
+      accessories: [...s.accessories], accScale: s.accScale || 1.0, accY: s.accY || 0, accZ: s.accZ || 0, accTilt: s.accTilt || 0,
+      skinTintActive: !!s.skinTintActive,
       chestBadge: s.chestBadge, badgeBack: s.badgeBack,
       colors: { ...s.colors },
       photo: includePhotos && s.faceSession ? s.faceSession.exportPhotoState() : null
     }));
-    return { v: 8, state: gObj, slots: sArr };
+    return { v: 9, state: gObj, slots: sArr };
   }
 
   function updateUndoRedoButtons() {
@@ -1963,8 +2077,17 @@
         s.hairStyle = d.hairStyle || 'short_fade';
         s.hairScale = d.hairScale ?? 1.0;
         s.hairY = d.hairY ?? 0;
+        s.hairZ = d.hairZ ?? 0;
         s.beardStyle = d.beardStyle || 'none';
+        s.beardScale = d.beardScale ?? 1.0;
+        s.beardY = d.beardY ?? 0;
+        s.beardZ = d.beardZ ?? 0;
         s.accessories = new Set(d.accessories || []);
+        s.accScale = d.accScale ?? 1.0;
+        s.accY = d.accY ?? 0;
+        s.accZ = d.accZ ?? 0;
+        s.accTilt = d.accTilt ?? 0;
+        s.skinTintActive = !!d.skinTintActive;
         s.chestBadge = d.chestBadge || '';
         s.badgeBack = d.badgeBack !== undefined ? !!d.badgeBack : true;
         if (d.colors) s.colors = { ...s.colors, ...d.colors };
@@ -2376,6 +2499,13 @@
       };
       accWrap.appendChild(b);
     }
+
+    const hairCtrlWrap = document.getElementById('hair-controls-wrap');
+    const beardCtrlWrap = document.getElementById('beard-controls-wrap');
+    const accCtrlWrap = document.getElementById('acc-controls-wrap');
+    if (hairCtrlWrap) hairCtrlWrap.style.display = slot.hairStyle !== 'none' ? 'flex' : 'none';
+    if (beardCtrlWrap) beardCtrlWrap.style.display = slot.beardStyle !== 'none' ? 'flex' : 'none';
+    if (accCtrlWrap) accCtrlWrap.style.display = slot.accessories.size > 0 ? 'flex' : 'none';
   }
 
   function renderPalettePresets() {
@@ -2388,12 +2518,25 @@
       b.innerHTML = `<span>${p.label}</span><span class="swatch-dots">${dots}</span>`;
       b.onclick = () => {
         const slot = getActiveSlot();
-        slot.colors = { ...slot.colors, ...p.colors };
+        // Fix #2: Quick Filament Presets preserve the user's REAL photo skin tone (never turn the face yellow/grey in 3MF!).
+        // Use 1-Click Museum Finish (Carrara Marble, Silk Gold, Antique Bronze) for monochrome statues!
+        const preservePhotoSkin = slot.faceSession.hasPhoto() && slot.modelId !== 'imperial_bust';
+        const realSkin = slot.basePhotoSkinHex || (slot.faceSession.hasPhoto() ? slot.faceSession.getExtractedColors().skin : p.colors.skin);
+        slot.skinTintActive = false;
+        slot.colors = {
+          ...slot.colors,
+          ...p.colors,
+          skin: preservePhotoSkin ? realSkin : p.colors.skin,
+          beard: p.colors.hair || slot.colors.beard,
+          accMain: p.colors.secondary || slot.colors.accMain,
+          accAccent: p.colors.accent || slot.colors.accAccent
+        };
         slots[0].colors.base = p.colors.base;
         slots[0].colors.plaque = p.colors.plaque;
         slots[0].colors.accent = p.colors.accent;
         syncColorInputs();
         applyColorsAndViewMode();
+        scheduleUndoPush();
         showToast(`Preset: ${p.label}`);
       };
       wrap.appendChild(b);
@@ -2407,6 +2550,14 @@
       const inp = document.getElementById(`col-${key}`);
       if (inp && slot.colors[key]) inp.value = slot.colors[key];
     }
+    const hairInline = document.getElementById('col-hair-inline');
+    if (hairInline && slot.colors.hair) hairInline.value = slot.colors.hair;
+    const beardInp = document.getElementById('col-beard');
+    if (beardInp && (slot.colors.beard || slot.colors.hair)) beardInp.value = slot.colors.beard || slot.colors.hair;
+    const accMainInp = document.getElementById('col-acc-main');
+    if (accMainInp && (slot.colors.accMain || slot.colors.secondary)) accMainInp.value = slot.colors.accMain || slot.colors.secondary;
+    const accAccentInp = document.getElementById('col-acc-accent');
+    if (accAccentInp && (slot.colors.accAccent || slot.colors.accent)) accAccentInp.value = slot.colors.accAccent || slot.colors.accent;
   }
 
   function showToast(msg) {
@@ -2557,8 +2708,30 @@
       applyColorsAndViewMode();
     });
     bindSlider('sl-face-bright', 'val-face-bright', (v) => `${Math.round(v * 100)}%`, (v) => { getActiveSlot().faceBrightness = v; resculptActiveSlotLive(); });
-    bindSlider('sl-hair-scale', 'val-hair-scale', (v) => `${Math.round(v * 100)}%`, (v) => { const s = getActiveSlot(); s.hairScale = v; if (s.hairGroup) s.hairGroup.scale.setScalar(v); });
-    bindSlider('sl-hair-y', 'val-hair-y', (v) => `${v >= 0 ? '+' : ''}${Math.round(v * 1000)}`, (v) => { const s = getActiveSlot(); s.hairY = v; if (s.hairGroup) s.hairGroup.position.y = v; });
+    bindSlider('sl-hair-scale', 'val-hair-scale', (v) => `${Math.round(v * 100)}%`, (v) => { const s = getActiveSlot(); s.hairScale = v; applyGroomTransformsForSlot(s); scheduleUndoPush(); });
+    bindSlider('sl-hair-y', 'val-hair-y', (v) => `${v >= 0 ? '+' : ''}${Math.round(v * 1000)}`, (v) => { const s = getActiveSlot(); s.hairY = v; applyGroomTransformsForSlot(s); scheduleUndoPush(); });
+    bindSlider('sl-hair-z', 'val-hair-z', (v) => `${v >= 0 ? '+' : ''}${Math.round(v * 1000)}`, (v) => { const s = getActiveSlot(); s.hairZ = v; applyGroomTransformsForSlot(s); scheduleUndoPush(); });
+    bindSlider('sl-beard-scale', 'val-beard-scale', (v) => `${Math.round(v * 100)}%`, (v) => { const s = getActiveSlot(); s.beardScale = v; applyGroomTransformsForSlot(s); scheduleUndoPush(); });
+    bindSlider('sl-beard-y', 'val-beard-y', (v) => `${v >= 0 ? '+' : ''}${Math.round(v * 1000)}`, (v) => { const s = getActiveSlot(); s.beardY = v; applyGroomTransformsForSlot(s); scheduleUndoPush(); });
+    bindSlider('sl-beard-z', 'val-beard-z', (v) => `${v >= 0 ? '+' : ''}${Math.round(v * 1000)}`, (v) => { const s = getActiveSlot(); s.beardZ = v; applyGroomTransformsForSlot(s); scheduleUndoPush(); });
+    bindSlider('sl-acc-scale', 'val-acc-scale', (v) => `${Math.round(v * 100)}%`, (v) => { const s = getActiveSlot(); s.accScale = v; applyGroomTransformsForSlot(s); scheduleUndoPush(); });
+    bindSlider('sl-acc-y', 'val-acc-y', (v) => `${v >= 0 ? '+' : ''}${Math.round(v * 1000)}`, (v) => { const s = getActiveSlot(); s.accY = v; applyGroomTransformsForSlot(s); scheduleUndoPush(); });
+    bindSlider('sl-acc-z', 'val-acc-z', (v) => `${v >= 0 ? '+' : ''}${Math.round(v * 1000)}`, (v) => { const s = getActiveSlot(); s.accZ = v; applyGroomTransformsForSlot(s); scheduleUndoPush(); });
+    bindSlider('sl-acc-tilt', 'val-acc-tilt', (v) => `${v}°`, (v) => { const s = getActiveSlot(); s.accTilt = v; applyGroomTransformsForSlot(s); scheduleUndoPush(); });
+
+    document.getElementById('btn-reset-hair').onclick = () => {
+      const s = getActiveSlot(); s.hairScale = 1.0; s.hairY = 0; s.hairZ = 0;
+      applyGroomTransformsForSlot(s); syncUIForActiveSlot(); scheduleUndoPush();
+    };
+    document.getElementById('btn-reset-beard').onclick = () => {
+      const s = getActiveSlot(); s.beardScale = 1.0; s.beardY = 0; s.beardZ = 0;
+      applyGroomTransformsForSlot(s); syncUIForActiveSlot(); scheduleUndoPush();
+    };
+    document.getElementById('btn-reset-acc').onclick = () => {
+      const s = getActiveSlot(); s.accScale = 1.0; s.accY = 0; s.accZ = 0; s.accTilt = 0;
+      applyGroomTransformsForSlot(s); syncUIForActiveSlot(); scheduleUndoPush();
+    };
+
     bindSlider('sl-slot-height', 'val-slot-height', (v) => `${Math.round(v * 100)}%`, (v) => { getActiveSlot().heightScale = v; updateSceneLayout(); });
     bindSlider('sl-slot-yaw', 'val-slot-yaw', (v) => `${v}°`, (v) => { getActiveSlot().poseYawDeg = v; updateSceneLayout(); });
     bindSlider('sl-squad-spacing', 'val-squad-spacing', (v) => `${Math.round((v / 0.37) * 100)}%`, (v) => { state.squadSpacing = v; updateSceneLayout(); });
@@ -2572,12 +2745,42 @@
       document.getElementById(`col-${key}`).oninput = (e) => {
         const slot = getActiveSlot();
         slot.colors[key] = e.target.value;
+        if (key === 'skin') slot.skinTintActive = true;
+        if (key === 'hair') {
+          const hi = document.getElementById('col-hair-inline');
+          if (hi) hi.value = e.target.value;
+        }
         if (key === 'base' || key === 'plaque') {
           slots.forEach((s) => { s.colors[key] = e.target.value; });
         }
         applyColorsAndViewMode();
+        scheduleUndoPush();
       };
     }
+
+    document.getElementById('col-hair-inline').oninput = (e) => {
+      const slot = getActiveSlot();
+      slot.colors.hair = e.target.value;
+      const hTab = document.getElementById('col-hair');
+      if (hTab) hTab.value = e.target.value;
+      applyColorsAndViewMode();
+      scheduleUndoPush();
+    };
+    document.getElementById('col-beard').oninput = (e) => {
+      getActiveSlot().colors.beard = e.target.value;
+      applyColorsAndViewMode();
+      scheduleUndoPush();
+    };
+    document.getElementById('col-acc-main').oninput = (e) => {
+      getActiveSlot().colors.accMain = e.target.value;
+      applyColorsAndViewMode();
+      scheduleUndoPush();
+    };
+    document.getElementById('col-acc-accent').oninput = (e) => {
+      getActiveSlot().colors.accAccent = e.target.value;
+      applyColorsAndViewMode();
+      scheduleUndoPush();
+    };
 
     document.getElementById('inp-plaque-text').oninput = (e) => { state.plaqueText = e.target.value; updateSceneLayout(); };
     document.getElementById('inp-back-text').oninput = (e) => { state.backPlaqueText = e.target.value; updateSceneLayout(); };

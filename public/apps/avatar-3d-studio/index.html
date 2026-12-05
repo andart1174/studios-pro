@@ -340,32 +340,121 @@
         <div class="panel-card">
           <div class="card-title"><i data-lucide="scissors"></i> <span data-i18n="lblHairStyle">3D Printable Hairstyle</span></div>
           <div id="hair-chips" class="chip-grid"></div>
-          <div class="control-group" style="margin-top:4px;">
-            <div class="control-row">
-              <span class="control-label" data-i18n="lblHairScale">Hair Volume</span>
-              <span id="val-hair-scale" class="control-val">100%</span>
+          <div id="hair-controls-wrap" class="groom-controls-box">
+            <div class="inline-color-bar">
+              <label class="inline-color-pill">
+                <span data-i18n="lblHairColor">Hair Color</span>
+                <input id="col-hair-inline" type="color" value="#2c1e16" />
+              </label>
+              <button id="btn-reset-hair" class="btn-mini-reset" data-i18n="btnResetGroom">Reset</button>
             </div>
-            <input id="sl-hair-scale" type="range" min="0.90" max="1.16" step="0.01" value="1.0" />
-          </div>
-          <div class="control-group">
-            <div class="control-row">
-              <span class="control-label" data-i18n="lblHairY">Hairline Height</span>
-              <span id="val-hair-y" class="control-val">+0</span>
+            <div class="control-group">
+              <div class="control-row">
+                <span class="control-label" data-i18n="lblHairScale">Hair Size / Volume</span>
+                <span id="val-hair-scale" class="control-val">100%</span>
+              </div>
+              <input id="sl-hair-scale" type="range" min="0.84" max="1.24" step="0.01" value="1.0" />
             </div>
-            <input id="sl-hair-y" type="range" min="-0.022" max="0.022" step="0.002" value="0" />
+            <div class="control-group">
+              <div class="control-row">
+                <span class="control-label" data-i18n="lblHairY">Hair Height (Up ↔ Down)</span>
+                <span id="val-hair-y" class="control-val">+0</span>
+              </div>
+              <input id="sl-hair-y" type="range" min="-0.032" max="0.032" step="0.002" value="0" />
+            </div>
+            <div class="control-group">
+              <div class="control-row">
+                <span class="control-label" data-i18n="lblHairZ">Hair Forward ↔ Back</span>
+                <span id="val-hair-z" class="control-val">+0</span>
+              </div>
+              <input id="sl-hair-z" type="range" min="-0.035" max="0.035" step="0.002" value="0" />
+            </div>
           </div>
           <input id="hair-glb-input" type="file" accept=".glb,.gltf" hidden />
-          <button id="btn-import-hair-glb" class="btn-sub" style="width:100%;border-style:dashed;margin-top:4px;" data-i18n="btnImportHairGlb">
+          <button id="btn-import-hair-glb" class="btn-sub" style="width:100%;border-style:dashed;margin-top:6px;" data-i18n="btnImportHairGlb">
             + Load Custom Hair .GLB
           </button>
         </div>
+
         <div class="panel-card">
           <div class="card-title"><i data-lucide="smile"></i> <span data-i18n="lblBeard">3D Beard / Goatee</span></div>
           <div id="beard-chips" class="chip-grid"></div>
+          <div id="beard-controls-wrap" class="groom-controls-box" style="display:none;">
+            <div class="inline-color-bar">
+              <label class="inline-color-pill">
+                <span data-i18n="lblBeardColor">Beard Color</span>
+                <input id="col-beard" type="color" value="#2c1e16" />
+              </label>
+              <button id="btn-reset-beard" class="btn-mini-reset" data-i18n="btnResetGroom">Reset</button>
+            </div>
+            <div class="control-group">
+              <div class="control-row">
+                <span class="control-label" data-i18n="lblBeardScale">Beard Size</span>
+                <span id="val-beard-scale" class="control-val">100%</span>
+              </div>
+              <input id="sl-beard-scale" type="range" min="0.78" max="1.28" step="0.01" value="1.0" />
+            </div>
+            <div class="control-group">
+              <div class="control-row">
+                <span class="control-label" data-i18n="lblBeardY">Beard Height (Up ↔ Down)</span>
+                <span id="val-beard-y" class="control-val">+0</span>
+              </div>
+              <input id="sl-beard-y" type="range" min="-0.035" max="0.035" step="0.002" value="0" />
+            </div>
+            <div class="control-group">
+              <div class="control-row">
+                <span class="control-label" data-i18n="lblBeardZ">Beard Forward ↔ Back</span>
+                <span id="val-beard-z" class="control-val">+0</span>
+              </div>
+              <input id="sl-beard-z" type="range" min="-0.025" max="0.035" step="0.002" value="0" />
+            </div>
+          </div>
         </div>
+
         <div class="panel-card">
           <div class="card-title"><i data-lucide="glasses"></i> <span data-i18n="lblAccessories">Head Accessories</span></div>
           <div id="acc-chips" class="chip-grid"></div>
+          <div id="acc-controls-wrap" class="groom-controls-box" style="display:none;">
+            <div class="inline-color-bar">
+              <label class="inline-color-pill">
+                <span data-i18n="lblAccColorMain">Main Color</span>
+                <input id="col-acc-main" type="color" value="#1e293b" />
+              </label>
+              <label class="inline-color-pill">
+                <span data-i18n="lblAccColorTrim">Trim / Gold</span>
+                <input id="col-acc-accent" type="color" value="#eab308" />
+              </label>
+              <button id="btn-reset-acc" class="btn-mini-reset" data-i18n="btnResetGroom">Reset</button>
+            </div>
+            <div class="control-group">
+              <div class="control-row">
+                <span class="control-label" data-i18n="lblAccScale">Accessory Size</span>
+                <span id="val-acc-scale" class="control-val">100%</span>
+              </div>
+              <input id="sl-acc-scale" type="range" min="0.75" max="1.30" step="0.01" value="1.0" />
+            </div>
+            <div class="control-group">
+              <div class="control-row">
+                <span class="control-label" data-i18n="lblAccY">Move Up ↔ Down</span>
+                <span id="val-acc-y" class="control-val">+0</span>
+              </div>
+              <input id="sl-acc-y" type="range" min="-0.055" max="0.055" step="0.002" value="0" />
+            </div>
+            <div class="control-group">
+              <div class="control-row">
+                <span class="control-label" data-i18n="lblAccZ">Move Forward ↔ Back</span>
+                <span id="val-acc-z" class="control-val">+0</span>
+              </div>
+              <input id="sl-acc-z" type="range" min="-0.045" max="0.045" step="0.002" value="0" />
+            </div>
+            <div class="control-group">
+              <div class="control-row">
+                <span class="control-label" data-i18n="lblAccTilt">Tilt Angle</span>
+                <span id="val-acc-tilt" class="control-val">0°</span>
+              </div>
+              <input id="sl-acc-tilt" type="range" min="-25" max="25" step="1" value="0" />
+            </div>
+          </div>
         </div>
       </div>
 

@@ -1729,3 +1729,66 @@ input[type="range"]::-webkit-slider-thumb {
   color: #cbd5e1;
   line-height: 1.5;
 }
+
+/* ================= INLINE GROOMING CONTROLS (HAIR / BEARD / ACCESSORIES) ================= */
+.groom-controls-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.inline-color-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.inline-color-pill {
+  flex: 1;
+  min-width: 105px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 5px 8px;
+  font-size: 0.69rem;
+  font-weight: 600;
+  color: var(--text-main);
+  cursor: pointer;
+}
+
+.inline-color-pill input[type="color"] {
+  width: 24px;
+  height: 20px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+  border-radius: 5px;
+}
+
+.btn-mini-reset {
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.72);
+  color: var(--text-dim);
+  padding: 5px 9px;
+  border-radius: 8px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.14s ease;
+  white-space: nowrap;
+}
+
+.btn-mini-reset:hover {
+  border-color: var(--cyan-bright);
+  color: #fff;
+  background: rgba(14, 165, 233, 0.18);
+}
