@@ -57,15 +57,15 @@
     </div>
 
     <div class="header-actions">
-      <div class="proj-toolbar" title="100% Local PC • Zero Cloud">
-        <button id="btn-undo" class="btn-icon-tool" title="Undo (Ctrl+Z)" disabled>↩️</button>
-        <button id="btn-redo" class="btn-icon-tool" title="Redo (Ctrl+Y)" disabled>↪️</button>
+      <div class="proj-toolbar" title="100% Local PC • Zero Cloud" data-i18n-title="tipLocalProj">
+        <button id="btn-undo" class="btn-icon-tool" title="Undo (Ctrl+Z)" data-i18n-title="tipUndo" disabled>↩️</button>
+        <button id="btn-redo" class="btn-icon-tool" title="Redo (Ctrl+Y)" data-i18n-title="tipRedo" disabled>↪️</button>
         <div class="proj-divider"></div>
-        <button id="btn-save-proj" class="btn-icon-tool" title="Save .avatar3d Project to PC (100% Local)">💾</button>
-        <button id="btn-load-proj" class="btn-icon-tool" title="Open .avatar3d Project from PC (100% Local)">📂</button>
+        <button id="btn-save-proj" class="btn-icon-tool" title="Save .avatar3d Project to PC (100% Local)" data-i18n-title="tipSaveProj">💾</button>
+        <button id="btn-load-proj" class="btn-icon-tool" title="Open .avatar3d Project from PC (100% Local)" data-i18n-title="tipLoadProj">📂</button>
         <input id="proj-file-input" type="file" accept=".avatar3d,.json" hidden />
       </div>
-      <button id="btn-surprise" class="btn-surprise" title="Randomize Avatar + Diorama!">
+      <button id="btn-surprise" class="btn-surprise" title="Randomize Avatar + Diorama!" data-i18n-title="tipSurprise">
         <span>🎲</span>
         <span data-i18n="btnSurprise">Surprise Me!</span>
       </button>
@@ -150,13 +150,13 @@
         <div class="card-header">
           <div class="card-title">
             <i data-lucide="boxes"></i>
-            <span data-i18n="cardLibrary">2. Library of 12 Ultra-Real Models</span>
+            <span id="lbl-library-title" data-i18n="cardLibrary">2. Library of 12 Ultra-Real Models</span>
           </div>
           <span class="mini-tag">ULTRA REAL</span>
         </div>
 
         <div class="cat-tabs">
-          <button class="cat-tab active" data-cat="all" data-i18n="catAll">All (12)</button>
+          <button id="cat-tab-all" class="cat-tab active" data-cat="all" data-i18n="catAll">All (12)</button>
           <button class="cat-tab" data-cat="hero" data-i18n="catHero">Heroes</button>
           <button class="cat-tab" data-cat="scifi" data-i18n="catScifi">Sci-Fi</button>
           <button class="cat-tab" data-cat="sport" data-i18n="catSport">Sport</button>
@@ -176,6 +176,11 @@
     <!-- CENTER PANEL: 3D STUDIO VIEWPORT -->
     <section id="viewport-stage" class="viewport-stage theme-cyan">
       <canvas id="three-canvas"></canvas>
+
+      <!-- V9.0 PHOTO <-> 3D GHOST MIRROR OVERLAY (Compare real photo over 3D head!) -->
+      <div id="ghost-face-overlay" class="ghost-face-overlay" style="display:none;">
+        <img id="ghost-face-img" alt="" />
+      </div>
 
       <!-- DRAG & DROP 3D MODEL OVERLAY -->
       <div id="viewport-drop-overlay" class="viewport-drop-overlay">
@@ -220,10 +225,16 @@
             <button class="studio-theme-dot" data-theme="cosmic" title="Cosmic Emerald" style="background:linear-gradient(135deg,#10b981,#071923);"></button>
           </div>
           <div class="hud-pill" style="font-size:0.71rem;color:#94a3b8;">
-            <span>🖱️ Rotate • Scroll Zoom • Click Avatar</span>
+            <span data-i18n="hudNavHint">🖱️ Rotate • Scroll Zoom • Click Avatar</span>
           </div>
         </div>
       </div>
+
+      <!-- FLOATING BOBBLEHEAD TAP TEST PILL (Visible ONLY when Bobblehead Mode is ON!) -->
+      <button id="btn-tap-bobblehead" class="btn-tap-bobblehead" type="button" style="display:none;">
+        <span>👋</span>
+        <span data-i18n="btnTapBobblehead">Tap Head (Test Bounce!)</span>
+      </button>
 
       <!-- FLOATING VIEWPORT SQUAD SELECTOR BAR (Instant Click-to-Edit Avatar 1 / 2 / 3 + Swap!) -->
       <div id="viewport-squad-bar" class="viewport-squad-bar">
@@ -237,6 +248,10 @@
         <button id="btn-cam-face" class="hud-btn">
           <i data-lucide="scan-face" style="width:14px;height:14px;"></i>
           <span data-i18n="btnZoomFace">Zoom Face</span>
+        </button>
+        <button id="btn-ghost-mirror" class="hud-btn" title="Overlay Photo over 3D Face to check likeness" data-i18n-title="tipGhostMirror">
+          <i data-lucide="contrast" style="width:14px;height:14px;"></i>
+          <span data-i18n="btnGhostMirror">Photo Mirror</span>
         </button>
         <button id="btn-cam-profile" class="hud-btn">
           <i data-lucide="user-round" style="width:14px;height:14px;"></i>
@@ -476,6 +491,38 @@
           <div id="expression-chips" class="chip-grid"></div>
         </div>
 
+        <!-- V9.0 ART STYLE MORPH ENGINE & STUDIO PHOTO AI (100% Local) -->
+        <div class="panel-card v9-accent-card">
+          <div class="card-title"><i data-lucide="wand-sparkles"></i> <span data-i18n="lblArtStyle">3D Art Style (Live Geometry Morph)</span></div>
+          <div id="art-style-chips" class="chip-grid"></div>
+
+          <div class="toggle-row" style="margin-top:6px;">
+            <div class="toggle-text">
+              <span class="toggle-title">☀️ <span data-i18n="lblPhotoEqualize">Studio Auto-Light Equalizer</span></span>
+              <span class="toggle-desc" data-i18n="lblPhotoEqualizeDesc">Balances half-face shadows & harsh phone flash automatically (100% local)</span>
+            </div>
+            <label class="switch">
+              <input id="chk-photo-equalize" type="checkbox" />
+              <span class="slider-round"></span>
+            </label>
+          </div>
+
+          <div class="demo-row" style="margin-top:4px;">
+            <button id="btn-auto-match-photo" class="btn-sub" type="button">
+              <span>🎨</span>
+              <span data-i18n="btnAutoMatchPhoto">Auto-Match Hair & Eyes</span>
+            </button>
+          </div>
+
+          <div id="ghost-opacity-wrap" class="control-group" style="display:none;margin-top:4px;">
+            <div class="control-row">
+              <span class="control-label" data-i18n="lblGhostOpacity">Photo ↔ 3D Mirror Opacity</span>
+              <span id="val-ghost-opacity" class="control-val">42%</span>
+            </div>
+            <input id="sl-ghost-opacity" type="range" min="0" max="0.75" step="0.03" value="0.42" />
+          </div>
+        </div>
+
         <div class="panel-card">
           <div class="control-group">
             <div class="control-row">
@@ -666,9 +713,21 @@
           <div class="card-title"><i data-lucide="gem"></i> <span data-i18n="lblMuseumFinish">1-Click Museum Finish & AMS Preview</span></div>
           <div id="finish-chips" class="chip-grid"></div>
           <div id="ams-swatch-bar" class="ams-swatch-bar">
-            <span>AMS Filaments:</span>
+            <span data-i18n="lblAmsFilaments">AMS Filaments:</span>
             <div id="ams-swatch-dots" class="ams-swatch-pill"></div>
           </div>
+        </div>
+
+        <!-- V9.0 SMART BAMBU AMS SPOOL BUDGET (CIELAB Quantizer: 1 / 4 / 8 / 16 Spools!) -->
+        <div class="panel-card v9-accent-card">
+          <div class="card-title"><i data-lucide="layers-3"></i> <span data-i18n="lblAmsBudget">Smart Bambu AMS Spool Budget</span></div>
+          <div id="ams-budget-chips" class="ams-budget-row">
+            <button type="button" class="side-btn" data-ams-cap="1">1 (Mono)</button>
+            <button type="button" class="side-btn" data-ams-cap="4">4 (1× AMS)</button>
+            <button type="button" class="side-btn" data-ams-cap="8">8 (2× AMS)</button>
+            <button type="button" class="side-btn active" data-ams-cap="16">16 (Max)</button>
+          </div>
+          <div id="ams-spool-breakdown" class="ams-spool-breakdown"></div>
         </div>
 
         <div class="panel-card">
@@ -767,6 +826,28 @@
           </div>
 
           <div class="toggle-row" style="margin-top:4px;">
+            <div class="toggle-text">
+              <span class="toggle-title">🔄 <span data-i18n="lblBobbleTitle">Bobblehead Mode (Spring-Head!)</span></span>
+              <span class="toggle-desc" data-i18n="lblBobbleDesc">3-part print (Body + Hollow Head + Printable 3D Coil Spring) + live bounce test!</span>
+            </div>
+            <label class="switch">
+              <input id="chk-bobblehead" type="checkbox" />
+              <span class="slider-round"></span>
+            </label>
+          </div>
+
+          <div class="toggle-row">
+            <div class="toggle-text">
+              <span class="toggle-title">🔑 <span data-i18n="lblKeychainTitle">Mini-Me Keychain Mode (55mm)</span></span>
+              <span class="toggle-desc" data-i18n="lblKeychainDesc">Compact 55mm figurine (~11g PLA) with solid Ø5mm keyring loop welded on crown!</span>
+            </div>
+            <label class="switch">
+              <input id="chk-keychain" type="checkbox" />
+              <span class="slider-round"></span>
+            </label>
+          </div>
+
+          <div class="toggle-row">
             <div class="toggle-text">
               <span class="toggle-title">🎂 <span data-i18n="lblCakeTopperTitle">Wedding / Birthday Cake Topper Mode</span></span>
               <span class="toggle-desc" data-i18n="lblCakeTopperDesc">Thin elegant wafer deck + 2 tapered cake stakes — ready to top any cake!</span>
@@ -921,9 +1002,9 @@
           </div>
         </div>
 
-        <!-- CARD 3B: 3D VOICEPRINT SOUNDWAVE ENGRAVING (100% LOCAL WEB AUDIO) -->
+        <!-- CARD 3B: 3D VOICEPRINT SOUNDWAVE + NFC 25mm TAG + 3D SCANNABLE QR CODE -->
         <div class="panel-card voice-card">
-          <div class="card-title"><i data-lucide="audio-waveform"></i> <span data-i18n="lblVoiceTitle">3D Voiceprint Soundwave (100% Local Mic)</span></div>
+          <div class="card-title"><i data-lucide="audio-waveform"></i> <span data-i18n="lblVoiceTitle">3D Voiceprint, NFC & QR Gift (100% Local)</span></div>
           <div style="font-size:0.68rem;color:#cbd5e1;line-height:1.35;" data-i18n="lblVoiceHint">
             Sculpts your real 3s voice waveform onto pedestal / coin back — zero cloud!
           </div>
@@ -933,6 +1014,18 @@
             <button id="btn-voice-clear" class="btn-sub" data-i18n="btnVoiceClear">Clear</button>
           </div>
           <div id="voice-wave-preview" class="voice-wave-preview" style="display:none;"></div>
+
+          <div class="v9-gift-divider"></div>
+
+          <label class="inline-check">
+            <input id="chk-nfc-pocket" type="checkbox" />
+            <span data-i18n="lblNfcPocket">📱 Embed 25mm NFC Tag Pocket under Pedestal (Pause @ 1.6mm)</span>
+          </label>
+
+          <div class="control-group" style="margin-top:4px;">
+            <span class="control-label" data-i18n="lblQrGiftText">📲 3D Scannable QR Code (Back of Pedestal / Coin)</span>
+            <input id="inp-qr-text" class="text-input" type="text" maxlength="72" value="" placeholder="https://youtu.be/... or secret gift message" data-i18n-placeholder="phQrGiftText" />
+          </div>
         </div>
 
         <div class="panel-card print-assist-card">
@@ -966,9 +1059,17 @@
             <button id="btn-exp-3mf" class="btn-export export-3mf">
               <div>
                 <div data-i18n="exp3mfTitle">Download Multi-Color .3MF</div>
-                <small data-i18n="exp3mfSub">Bambu Studio AMS & OrcaSlicer (multi-part colors)</small>
+                <small data-i18n="exp3mfSub">Bambu Studio AMS & OrcaSlicer (with 3D thumbnail)</small>
               </div>
               <i data-lucide="layers" style="width:18px;height:18px;"></i>
+            </button>
+
+            <button id="btn-exp-snapfit" class="btn-export export-snapfit">
+              <div>
+                <div data-i18n="expSnapFitTitle">Zero-Waste Snap-Fit Kit (.3MF)</div>
+                <small data-i18n="expSnapFitSub">Separated Body + Head + Hair w/ pins — 0 AMS poop!</small>
+              </div>
+              <i data-lucide="puzzle" style="width:18px;height:18px;"></i>
             </button>
 
             <button id="btn-exp-stl" class="btn-export export-stl">
@@ -995,6 +1096,14 @@
               <i data-lucide="globe" style="width:18px;height:18px;"></i>
             </button>
 
+            <button id="btn-exp-seller-kit" class="btn-export export-seller">
+              <div>
+                <div data-i18n="expSellerTitle">Etsy / MakerWorld Seller Kit (.ZIP)</div>
+                <small data-i18n="expSellerSub">3 HD studio angles (Front, 3/4, Back) + print spec sheet</small>
+              </div>
+              <i data-lucide="package-check" style="width:18px;height:18px;"></i>
+            </button>
+
             <button id="btn-send-peinture" class="btn-export export-peinture">
               <div>
                 <div data-i18n="btnOpenPeinture">Open in Peinture 3MF</div>
@@ -1015,6 +1124,22 @@
       </div>
     </aside>
   </main>
+
+  <!-- MOBILE PRO NAVIGATION BAR (<= 960px: Photo/Models | 3D Studio | Customize/Print) -->
+  <nav id="mobile-nav-bar" class="mobile-nav-bar" aria-label="Mobile Studio Views">
+    <button type="button" class="mob-nav-btn" data-mob-pane="left">
+      <i data-lucide="camera" style="width:16px;height:16px;"></i>
+      <span data-i18n="mobPhotoModels">Photo & Models</span>
+    </button>
+    <button type="button" class="mob-nav-btn active" data-mob-pane="viewport">
+      <i data-lucide="box" style="width:16px;height:16px;"></i>
+      <span data-i18n="mob3DView">3D Studio</span>
+    </button>
+    <button type="button" class="mob-nav-btn" data-mob-pane="right">
+      <i data-lucide="sliders-horizontal" style="width:16px;height:16px;"></i>
+      <span data-i18n="mobCustomize">Edit & Export</span>
+    </button>
+  </nav>
 
   <!-- WEBCAM CAPTURE MODAL -->
   <div id="webcam-modal" class="modal-backdrop">
@@ -1055,6 +1180,7 @@
   <script src="js/i18n.js"></script>
   <script src="js/hair-library.js"></script>
   <script src="js/face-engine.js"></script>
+  <script src="js/studio-pro-v9.js"></script>
   <script src="js/exporters.js"></script>
   <script src="js/app.js"></script>
 </body>

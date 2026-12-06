@@ -119,7 +119,7 @@
       squadCount: 1, models: ['alien_xeno_titan'],
       pedestalTheme: 'moon', cakeTopper: false, haloArch: 'cyber_ring',
       sidekickProp: 'alien_crystals', sidekickSide: 'both', propNumber: '#1',
-      plaqueText: 'XENO KING', plaqueIcon: 'ufo', backPlaqueText: 'GALAXY', chestBadge: '',
+      plaqueText: 'XENO KING', plaqueIcon: 'alien', backPlaqueText: 'GALAXY', chestBadge: '',
       colors: { base: '#0f172a', plaque: '#10b981', accent: '#34d399', secondary: '#22d3ee' },
       studioTheme: 'cosmic'
     },
@@ -189,7 +189,15 @@
     plaqueIcon: 'none',
     backPlaqueText: '',
     blisterSub: 'LIMITED EDITION',
-    customModelPedestal: false
+    customModelPedestal: false,
+    // V9.0 Pro Studio State
+    amsMaxSpools: 16,
+    bobbleheadMode: false,
+    keychainMode: false,
+    nfcPocket: false,
+    qrCodeText: '',
+    ghostMirror: false,
+    ghostOpacity: 0.42
   };
 
   let scene, camera, renderer, controls, transformControls;
@@ -204,6 +212,11 @@
   let compareOrigActive = false;
   let customRecessQueued = false;
   let isSyncingFromGizmo = false;
+  let lastPedestalLift = 0;
+  let lastEstGrams = 58;
+  let lastAmsBreakdown = null;
+  let amsBreakdownTimer = null;
+  let bobblePhysics = { active: false, startTime: 0, ampX: 0, ampZ: 0 };
 
   // 360° Studio Turntable Video Recorder state
   let recordState = { active: false, recorder: null, chunks: [], startTime: 0, durationMs: 5500, startRotY: 0 };
@@ -291,6 +304,9 @@
       reliefDepth: 1.0,
       noseScale: 0.95,
       expression: 'neutral',
+      artStyle: 'ultra_real',
+      equalizeLighting: false,
+      baseHeadRotX: 0,
       headScaleMult: 1.0,
       headTilt: 0,
       featherEdge: 0.14,
@@ -530,6 +546,19 @@
         return;
       }
 
+      // 1B) Bobblehead Mode: Clicking any visible head bounces the spring live!
+      if (state.bobbleheadMode && !state.medallionMode && !state.keychainMode) {
+        const headRoots = [];
+        for (let i = 0; i < state.squadCount; i++) {
+          if (slots[i] && slots[i].headSocketGroup && slots[i].headSocketGroup.visible && !slots[i].isCustomModel) {
+            headRoots.push(slots[i].headSocketGroup);
+          }
+        }
+        if (headRoots.length && rc.intersectObjects(headRoots, true).length > 0) {
+          triggerBobbleBounce(1.15);
+        }
+      }
+
       // 2) Couple / Family Click-to-Select Avatar
       if (state.squadCount < 2 || state.medallionMode) return;
       const visibleSlotRoots = [];
@@ -544,13 +573,30 @@
       }
     });
 
-    window.addEventListener('resize', () => {
-      camera.aspect = stage.clientWidth / stage.clientHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(stage.clientWidth, stage.clientHeight);
-    });
+    window.addEventListener('resize', resizeViewport);
 
     animate();
+  }
+
+  function resizeViewport() {
+    const stage = document.getElementById('viewport-stage');
+    if (!stage || !camera || !renderer) return;
+    const w = Math.max(1, stage.clientWidth);
+    const h = Math.max(1, stage.clientHeight);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+  }
+
+  function triggerBobbleBounce(strength = 1.0) {
+    if (!state.bobbleheadMode || state.medallionMode || state.keychainMode) return;
+    const sgn = Math.random() < 0.5 ? 1 : -1;
+    bobblePhysics = {
+      active: true,
+      startTime: performance.now(),
+      ampX: 0.24 * strength,
+      ampZ: 0.17 * strength * sgn
+    };
   }
 
   function createBambuBuildPlate() {
@@ -580,6 +626,30 @@
     } else if (state.turntable && avatarRoot) {
       avatarRoot.rotation.y += 0.008;
     }
+    if (bobblePhysics.active) {
+      const t = (performance.now() - bobblePhysics.startTime) / 1000;
+      const decay = Math.exp(-3.1 * t);
+      if (decay < 0.004 || !state.bobbleheadMode || state.medallionMode || state.keychainMode) {
+        bobblePhysics.active = false;
+        for (let i = 0; i < state.squadCount; i++) {
+          const s = slots[i];
+          if (s && s.headSocketGroup && !s.isCustomModel) {
+            s.headSocketGroup.rotation.x = s.baseHeadRotX || 0;
+            s.headSocketGroup.rotation.z = 0;
+          }
+        }
+      } else {
+        const oscX = Math.sin(t * 20.5) * decay * bobblePhysics.ampX;
+        const oscZ = Math.cos(t * 17.0) * decay * bobblePhysics.ampZ;
+        for (let i = 0; i < state.squadCount; i++) {
+          const s = slots[i];
+          if (s && s.headSocketGroup && !s.isCustomModel) {
+            s.headSocketGroup.rotation.x = (s.baseHeadRotX || 0) + oscX;
+            s.headSocketGroup.rotation.z = oscZ;
+          }
+        }
+      }
+    }
     if (selectionRingMesh && selectionRingMesh.visible) {
       const pulse = 1.0 + 0.045 * Math.sin(performance.now() * 0.005);
       selectionRingMesh.scale.set(pulse, pulse, 1);
@@ -589,13 +659,13 @@
   }
 
   // ==========================================================================
-  // 1-CLICK 360° STUDIO TURNTABLE VIDEO RECORDER (WebM @ 60 FPS)
+  // 1-CLICK 360° STUDIO TURNTABLE VIDEO RECORDER (WebM / MP4 Safari-Safe)
   // ==========================================================================
   function start360VideoRecording() {
     if (recordState.active) { stop360VideoRecording(); return; }
     const canvas = document.getElementById('three-canvas');
     if (!canvas.captureStream || typeof MediaRecorder === 'undefined') {
-      showToast('360° Video recording unsupported in this browser.');
+      showToast(state.lang === 'fr' ? 'Enregistrement vidéo 360° non supporté par ce navigateur.' : '360° Video recording unsupported in this browser.');
       return;
     }
     frameCameraForCurrentMode();
@@ -603,17 +673,21 @@
     if (transformControls) { transformControls.visible = false; transformControls.enabled = false; }
 
     const stream = canvas.captureStream(60);
-    const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
-    const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6000000 });
+    const mimeCandidates = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
+    const mime = mimeCandidates.find((m) => typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(m)) || '';
+    const recOpts = mime ? { mimeType: mime, videoBitsPerSecond: 6000000 } : { videoBitsPerSecond: 6000000 };
+    const recorder = new MediaRecorder(stream, recOpts);
+    const ext = mime.includes('mp4') ? 'mp4' : 'webm';
+    const blobType = mime || 'video/webm';
     recordState = { active: true, recorder, chunks: [], startTime: performance.now(), durationMs: 5500, startRotY: 0 };
 
     recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) recordState.chunks.push(e.data); };
     recorder.onstop = () => {
-      const blob = new Blob(recordState.chunks, { type: 'video/webm' });
+      const blob = new Blob(recordState.chunks, { type: blobType });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `avatar-3d-${getExportTag()}-360.webm`;
+      a.download = `avatar-3d-${getExportTag()}-360.${ext}`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1500);
       showToast(state.lang === 'fr' ? '🎬 Vidéo 360° sauvegardée !' : '🎬 360° Studio Video saved!');
@@ -730,11 +804,30 @@
 
     await rebuildHairAndAccessoriesForSlot(slot);
     rebuildChestBadgeForSlot(slot);
+    applyArtStyleToSlotMeshes(slot);
     updateSceneLayout();
     updateSquadBarsUI();
     syncCustomGizmo();
 
     if (slot.index === state.activeSlot) syncUIForActiveSlot();
+  }
+
+  // V9.0 Low-Poly Crystal Faceting Helper (100% Reversible & Watertight!)
+  function applyArtStyleToSlotMeshes(slot) {
+    if (!slot || !window.AvatarProV9) return;
+    const isCrystal = slot.artStyle === 'lowpoly_crystal';
+    const applyGroup = (grp, quantum) => {
+      if (!grp) return;
+      grp.traverse((o) => {
+        if (!o.isMesh || !o.geometry) return;
+        const n = (o.name || '').toLowerCase();
+        if (n.includes('base') || n.includes('plaque')) return;
+        if (isCrystal) window.AvatarProV9.applyCrystalLowPolyToGeometry(o.geometry, quantum);
+        else window.AvatarProV9.restoreCrystalLowPolyFromGeometry(o.geometry);
+      });
+    };
+    if (!slot.isCustomModel) applyGroup(slot.bodyGroup, 0.030);
+    applyGroup(slot.hairGroup, 0.018);
   }
 
   // ==========================================================================
@@ -1568,11 +1661,39 @@
     slot.accGroup = window.AvatarHairLibrary.buildAccessories(slot.accessories, slot.accTrimMat, slot.accMainMat);
     slot.headBundle.group.add(slot.hairGroup, slot.beardGroup, slot.accGroup);
     applyGroomTransformsForSlot(slot, false);
+    applyArtStyleToSlotMeshes(slot);
     if (state.medallionMode && lastMedallionMetrics) {
       applyMedallionHeadClamp(slot, lastMedallionMetrics);
     }
+    if (state.keychainMode && slot.index === 0) {
+      repositionKeychainBail();
+    }
     applyColorsAndViewMode();
     updateHudStats();
+  }
+
+  function repositionKeychainBail() {
+    if (!state.keychainMode || state.medallionMode || !sceneExtrasGroup || !window.AvatarProV9) return;
+    const oldBail = sceneExtrasGroup.getObjectByName('keychain_bail_group');
+    if (oldBail) sceneExtrasGroup.remove(oldBail);
+    const s0 = slots[0];
+    if (!s0) return;
+    avatarRoot.updateMatrixWorld(true);
+    const invRoot = new THREE.Matrix4().copy(avatarRoot.matrixWorld).invert();
+    const targetGrp = (s0.isCustomModel && !s0.customFace.enabled) ? s0.bodyGroup : s0.headSocketGroup;
+    const box = new THREE.Box3();
+    targetGrp.traverse((o) => {
+      if (!o.isMesh || !o.visible || !o.geometry) return;
+      const gBox = new THREE.Box3().setFromObject(o);
+      if (!gBox.isEmpty()) box.union(gBox);
+    });
+    if (box.isEmpty()) box.setFromObject(s0.slotRoot);
+    if (box.isEmpty()) return;
+    const topCenterW = new THREE.Vector3((box.min.x + box.max.x) * 0.5, box.max.y, (box.min.z + box.max.z) * 0.5);
+    const topLocal = topCenterW.applyMatrix4(invRoot);
+    const bail = window.AvatarProV9.buildKeychainCrownBail(sharedAccentMat);
+    bail.position.set(topLocal.x, topLocal.y - 0.036, topLocal.z);
+    sceneExtrasGroup.add(bail);
   }
 
   // ==========================================================================
@@ -1640,9 +1761,9 @@
   // ==========================================================================
   function updateSelectionRing() {
     if (!selectionRingMesh) return;
-    if (state.squadCount >= 2 && !state.medallionMode && !recordState.active) {
+    if (state.squadCount >= 2 && !state.medallionMode && !state.keychainMode && !recordState.active) {
       const active = getActiveSlot();
-      selectionRingMesh.position.set(active.slotRoot.position.x, 0.146, active.slotRoot.position.z);
+      selectionRingMesh.position.set(active.slotRoot.position.x, 0.146 + lastPedestalLift, active.slotRoot.position.z);
       selectionRingMesh.visible = true;
     } else {
       selectionRingMesh.visible = false;
@@ -1671,8 +1792,10 @@
     if (!slot || !slot.headBundle || !metrics || !avatarRoot) return;
     restoreMedallionHeadVerticesForSlot(slot);
 
-    // Ensure safe floor stays STRICTLY inside solid front wall (never pokes out back OR into back magnet socket!)
-    const magnetSpec = (window.AvatarExporters.MAGNET_SOCKETS || []).find((m) => m.id === state.medallionMagnet);
+    // Ensure safe floor stays STRICTLY inside solid front wall (never pokes out back OR into back magnet/NFC socket!)
+    const magnetSpec = typeof window.AvatarExporters.computePhysicalSocketSpec === 'function'
+      ? window.AvatarExporters.computePhysicalSocketSpec(state.medallionMagnet, state.heightMm || 55)
+      : (window.AvatarExporters.MAGNET_SOCKETS || []).find((m) => m.id === state.medallionMagnet);
     const magnetD = magnetSpec && magnetSpec.d > 0 ? Math.min(magnetSpec.d, Math.max(0.014, metrics.T - 0.016)) : 0;
     const safeFloorZ = Math.max(metrics.backZ + magnetD + 0.005, metrics.frontZ - 0.014);
     const blendZone = 0.006;
@@ -1716,23 +1839,28 @@
     if (medPanel) medPanel.classList.toggle('open', !!state.medallionMode);
     const ringSizeWrap = document.getElementById('med-ring-size-wrap');
     if (ringSizeWrap) ringSizeWrap.style.display = state.medallionMode && state.medallionRing ? 'flex' : 'none';
+    const tapBobbleBtn = document.getElementById('btn-tap-bobblehead');
+    if (tapBobbleBtn) tapBobbleBtn.style.display = (state.bobbleheadMode && !state.medallionMode && !state.keychainMode) ? 'inline-flex' : 'none';
+    lastPedestalLift = 0;
     const s0 = slots[0];
 
     // Always restore original round head vertices first!
     for (const s of slots) restoreMedallionHeadVerticesForSlot(s);
 
-    // 1. LUXURY 3D MEDALLION PRO STUDIO (7 Shapes + Magnet Socket + Couple Twin/Puzzle + Desk Stand + 100% Flat Back!)
+    // 1. LUXURY 3D MEDALLION PRO STUDIO (7 Shapes + Magnet/NFC Socket + QR Code + Couple Twin/Puzzle + Desk Stand + 100% Flat Back!)
     if (state.medallionMode) {
       const T = Math.max(0.032, Math.min(0.115, (state.medallionThickMm || 5.6) * 0.0086));
       const medRes = window.AvatarExporters.buildCollectorMedallion({
         shape: state.medallionShape,
         thickness: T,
+        coinDiamMm: state.heightMm || 55,
         withBailRing: state.medallionRing,
         bailScale: state.medallionRingSize,
         showPlaque: state.medallionShowPlaque,
         labelText: state.plaqueText,
         iconId: state.plaqueIcon,
         backText: state.medallionBackText,
+        qrText: state.qrCodeText,
         magnetSocket: state.medallionMagnet,
         withDeskStand: state.medallionDeskStand,
         coupleMode: state.medallionCouple,
@@ -1795,47 +1923,60 @@
       }
     }
 
-    // 2. SOLO (1) / COUPLE (2) / FAMILY (3) DIORAMA CAST LAYOUT
-    const hasSidekick = !!(state.sidekickProp && state.sidekickProp !== 'none');
+    // 2. SOLO (1) / COUPLE (2) / FAMILY (3) DIORAMA CAST LAYOUT (+ KEYCHAIN & BOBBLEHEAD MODES!)
+    const isKeychain = !!state.keychainMode;
+    const isBobblehead = !!state.bobbleheadMode && !isKeychain;
+    const hasSidekick = !isKeychain && !!(state.sidekickProp && state.sidekickProp !== 'none');
     const extraWidthFactor = hasSidekick ? (state.sidekickSide === 'both' ? 0.62 : 0.36) : 0;
     const isSoloCustom = state.squadCount === 1 && !!(s0 && s0.isCustomModel);
-    const useSharedThematicPedestal = state.squadCount >= 2 || state.pedestalTheme !== 'classic' || state.cakeTopper || hasSidekick || (isSoloCustom && state.customModelPedestal);
+    const useSharedThematicPedestal = !isKeychain && (
+      state.squadCount >= 2 || state.pedestalTheme !== 'classic' || state.cakeTopper ||
+      hasSidekick || state.nfcPocket || (isSoloCustom && state.customModelPedestal)
+    );
+    const effSquadCount = isKeychain ? 1 : state.squadCount;
     const sp = state.squadSpacing;
-    const xPositions = state.squadCount === 1 ? [0]
-      : state.squadCount === 2 ? [-sp, sp]
+    const xPositions = effSquadCount === 1 ? [0]
+      : effSquadCount === 2 ? [-sp, sp]
       : [-sp * 1.48, 0, sp * 1.48];
-    const defaultYaws = state.squadCount === 1 ? [0]
-      : state.squadCount === 2 ? [0.14, -0.14]
+    const defaultYaws = effSquadCount === 1 ? [0]
+      : effSquadCount === 2 ? [0.14, -0.14]
       : [0.18, 0, -0.18];
 
     for (let i = 0; i < slots.length; i++) {
       const s = slots[i];
-      const active = i < state.squadCount;
+      const active = i < effSquadCount;
       s.slotRoot.visible = active;
       s.bodyGroup.visible = active;
       s.badgeGroup.visible = active;
       if (!active) continue;
 
-      // Hide per-model built-in pedestal ONLY on built-in library models (NEVER hide custom imported model meshes!)
+      // Hide per-model built-in pedestal when using shared pedestal OR sleek Keychain Mode (NEVER hide custom imported model meshes!)
       if (!s.isCustomModel) {
         s.bodyGroup.traverse((obj) => {
           if (!obj.isMesh) return;
           const n = (obj.name || '').toLowerCase();
-          if (n.includes('base') || n.includes('plaque')) obj.visible = !useSharedThematicPedestal;
+          if (n.includes('base') || n.includes('plaque')) obj.visible = !useSharedThematicPedestal && !isKeychain;
         });
       }
 
-      s.slotRoot.position.set(xPositions[i], 0, i === 1 && state.squadCount === 3 ? -0.04 : 0);
+      s.slotRoot.position.set(xPositions[i], 0, i === 1 && effSquadCount === 3 ? -0.04 : 0);
       s.slotRoot.rotation.set(0, defaultYaws[i] + (s.poseYawDeg * Math.PI) / 180, 0);
 
       // Family Height Scaling anchored right on the pedestal floor (y = 0.136) so boots NEVER float!
-      const hSc = state.squadCount >= 2 ? s.heightScale : 1.0;
+      const hSc = effSquadCount >= 2 ? s.heightScale : 1.0;
       const floorY = 0.136;
       s.scalePivot.scale.setScalar(hSc);
       s.scalePivot.position.set(0, floorY * (1 - hSc), 0);
 
-      // Auto-seat bust / own-plinth / custom models cleanly onto the shared pedestal top!
-      if (useSharedThematicPedestal) {
+      // Auto-seat bust / own-plinth / custom models cleanly onto the shared pedestal top (or y = 0 in Keychain Mode)!
+      if (isKeychain) {
+        s.scalePivot.updateMatrixWorld(true);
+        const bodyBox = new THREE.Box3();
+        s.bodyGroup.traverse((o) => { if (o.isMesh && o.visible) bodyBox.expandByObject(o); });
+        if (!bodyBox.isEmpty()) {
+          s.scalePivot.position.y -= bodyBox.min.y;
+        }
+      } else if (useSharedThematicPedestal) {
         s.scalePivot.updateMatrixWorld(true);
         const bodyBox = new THREE.Box3();
         s.bodyGroup.traverse((o) => { if (o.isMesh && o.visible) bodyBox.expandByObject(o); });
@@ -1864,15 +2005,30 @@
       if (s.isCustomModel) applyCustomFaceRecessForSlot(s);
     }
 
-    // 3. CAKE TOPPER OR 9 THEMATIC/FUNCTIONAL PEDESTALS + CENTERED FRONT/BACK 3D TEXT
-    const hasFrontLabel = state.plaqueText.trim() || (state.plaqueIcon && state.plaqueIcon !== 'none');
-    const backGiftClean = (state.backPlaqueText || '').trim();
+    // 3. CAKE TOPPER OR 9 THEMATIC/FUNCTIONAL PEDESTALS (+ NFC 25mm POCKET!) + CENTERED FRONT/BACK 3D TEXT
+    const hasFrontLabel = !isKeychain && (state.plaqueText.trim() || (state.plaqueIcon && state.plaqueIcon !== 'none'));
+    const backGiftClean = !isKeychain ? (state.backPlaqueText || '').trim() : '';
+    let pedBackZ = -0.39;
+    let pedLift = 0;
 
     if (useSharedThematicPedestal) {
       const ped = state.cakeTopper
-        ? window.AvatarExporters.buildCakeTopperBase(state.squadCount, extraWidthFactor, sharedBaseMat, sharedPlaqueMat, sharedAccentMat)
-        : window.AvatarExporters.buildThematicPedestal(state.pedestalTheme, state.squadCount, sharedBaseMat, sharedPlaqueMat, sharedAccentMat, extraWidthFactor);
+        ? window.AvatarExporters.buildCakeTopperBase(effSquadCount, extraWidthFactor, sharedBaseMat, sharedPlaqueMat, sharedAccentMat)
+        : window.AvatarExporters.buildThematicPedestal(
+            state.pedestalTheme, effSquadCount, sharedBaseMat, sharedPlaqueMat, sharedAccentMat, extraWidthFactor,
+            { nfcPocket: !!state.nfcPocket, heightMm: state.heightMm || 150 }
+          );
       sceneExtrasGroup.add(ped.group);
+      pedBackZ = ped.plaqueBackZ || -0.45;
+      pedLift = ped.nfcLift || 0;
+      lastPedestalLift = pedLift;
+
+      // Lift all active figurines cleanly by nfcLift so boots remain 100% flush on top of the NFC pedestal!
+      if (pedLift > 0) {
+        for (let i = 0; i < effSquadCount; i++) {
+          slots[i].scalePivot.position.y += pedLift;
+        }
+      }
 
       if (hasFrontLabel) {
         const frontTxt = window.AvatarExporters.build3DTextPlate(
@@ -1885,7 +2041,7 @@
           sceneExtrasGroup.add(frontTxt);
         }
       }
-      if (backGiftClean && !state.blisterCard) {
+      if (backGiftClean && !state.blisterCard && !(state.qrCodeText || '').trim()) {
         const backBar = new THREE.Mesh(new THREE.BoxGeometry(ped.plaqueW * 0.90, ped.plaqueH * 0.90, 0.032), sharedPlaqueMat);
         backBar.position.set(0, ped.plaqueY, ped.plaqueBackZ);
         backBar.rotation.x = 0.10; backBar.name = 'zone_plaque';
@@ -1898,9 +2054,10 @@
           sceneExtrasGroup.add(backTxt);
         }
       }
-    } else if (s0.spec && !s0.isCustomModel) {
+    } else if (!isKeychain && s0.spec && !s0.isCustomModel) {
       const [px, py, pz] = s0.spec.plaquePos || [0, 0.080, 0.38];
       const [pw, ph] = s0.spec.plaqueSize || [0.34, 0.078];
+      pedBackZ = -(Math.max(0.28, pz - 0.008));
       if (hasFrontLabel) {
         const textMesh = window.AvatarExporters.build3DTextPlate(state.plaqueText, pw * 0.86, ph * 0.68, 0.015, textPlateMat, state.plaqueIcon);
         if (textMesh) {
@@ -1910,8 +2067,8 @@
           sceneExtrasGroup.add(textMesh);
         }
       }
-      if (backGiftClean && !state.blisterCard) {
-        const backZ = -(Math.max(0.26, pz - 0.008));
+      if (backGiftClean && !state.blisterCard && !(state.qrCodeText || '').trim()) {
+        const backZ = pedBackZ;
         const backBar = new THREE.Mesh(new THREE.BoxGeometry(pw * 1.02, ph * 0.96, 0.030), sharedPlaqueMat);
         backBar.position.set(0, py, backZ); backBar.rotation.x = 0.12; backBar.name = 'zone_plaque';
         sceneExtrasGroup.add(backBar);
@@ -1928,46 +2085,105 @@
     // 3B. 3D SIDEKICK COMPANION / PROP STANDING BESIDE THE AVATAR ON THE PEDESTAL!
     if (hasSidekick) {
       const sidekickGrp = window.AvatarExporters.buildSidekickProps(
-        state.sidekickProp, state.sidekickSide, state.squadCount, state.squadSpacing, state.propNumber,
+        state.sidekickProp, state.sidekickSide, effSquadCount, state.squadSpacing, state.propNumber,
         sharedBaseMat, sharedAccentMat, slots[0].accSecondaryMat, textPlateMat
       );
+      if (pedLift > 0) sidekickGrp.position.y += pedLift;
       sceneExtrasGroup.add(sidekickGrp);
     }
 
     // 4. 3D HALO ARCH BACKLIGHT FRAME (Cyber Portal / Romantic Heart Arch / Royal Arch!)
-    if (state.haloArch && state.haloArch !== 'none') {
+    if (!isKeychain && state.haloArch && state.haloArch !== 'none') {
       const arch = window.AvatarExporters.buildHaloArch(
-        state.haloArch, state.squadCount, sharedBaseMat, sharedAccentMat, extraWidthFactor, state.cakeTopper
+        state.haloArch, effSquadCount, sharedBaseMat, sharedAccentMat, extraWidthFactor, state.cakeTopper
       );
+      if (pedLift > 0) arch.position.y += pedLift;
       sceneExtrasGroup.add(arch);
     }
 
-    // 5. COLLECTOR BLISTER-CARD BACKPLATE (Solo / Couple / Family — auto-hidden in Cake Topper!)
-    if (state.blisterCard && !state.cakeTopper) {
+    // 5. COLLECTOR BLISTER-CARD BACKPLATE (Solo / Couple / Family — auto-hidden in Cake Topper / Keychain!)
+    if (!isKeychain && state.blisterCard && !state.cakeTopper) {
       const card = window.AvatarExporters.buildCollectorBlisterCard(
-        state.squadCount, state.plaqueText, state.blisterSub,
+        effSquadCount, state.plaqueText, state.blisterSub,
         sharedBaseMat, sharedAccentMat, textPlateMat, state.plaqueIcon, extraWidthFactor
       );
       sceneExtrasGroup.add(card);
     }
 
     // 6. 3D VOICEPRINT SOUNDWAVE STRIP ON PEDESTAL BACK OR BLISTER CARD HEADER!
-    if (state.voiceBars && state.voiceBars.length > 0) {
+    const cleanQr = (state.qrCodeText || '').trim();
+    if (!isKeychain && state.voiceBars && state.voiceBars.length > 0) {
       if (state.blisterCard && !state.cakeTopper) {
         const vw = window.AvatarExporters.buildVoiceWaveBars(state.voiceBars, 0.72, 0.095, 0.018, sharedAccentMat);
         vw.position.set(0, 1.88, -0.31);
         sceneExtrasGroup.add(vw);
-      } else {
-        const backZ = useSharedThematicPedestal ? -0.47 : -0.39;
-        const vwW = state.squadCount >= 3 ? 0.84 : (state.squadCount === 2 ? 0.64 : 0.34);
+      } else if (!cleanQr) {
+        const backZ = useSharedThematicPedestal ? (pedBackZ - 0.015) : -0.39;
+        const vwW = effSquadCount >= 3 ? 0.84 : (effSquadCount === 2 ? 0.64 : 0.34);
         const vw = window.AvatarExporters.buildVoiceWaveBars(state.voiceBars, vwW, 0.068, 0.016, sharedAccentMat);
-        vw.position.set(0, backGiftClean ? 0.038 : 0.080, backZ);
+        vw.position.set(0, (backGiftClean ? 0.038 : 0.080) + pedLift, backZ);
         vw.rotation.y = Math.PI;
         sceneExtrasGroup.add(vw);
       }
     }
 
-    for (let i = 0; i < state.squadCount; i++) {
+    // 6B. V9.0 3D SCANNABLE QR CODE (100% Local — mounted solidly on Blister Card Back or Rear Pedestal Plaque!)
+    if (!isKeychain && cleanQr && window.AvatarProV9 && typeof window.AvatarProV9.build3DQRCodePlate === 'function') {
+      if (state.blisterCard && !state.cakeTopper) {
+        const qrPlate = window.AvatarProV9.build3DQRCodePlate(cleanQr, 0.38, 0.014, sharedBaseMat, textPlateMat);
+        if (qrPlate) {
+          qrPlate.position.set(0, 1.22, -0.367);
+          qrPlate.rotation.y = Math.PI;
+          sceneExtrasGroup.add(qrPlate);
+        }
+      } else {
+        const qrSize = 0.28;
+        const qrPlate = window.AvatarProV9.build3DQRCodePlate(cleanQr, qrSize, 0.014, sharedBaseMat, textPlateMat);
+        if (qrPlate) {
+          const qrHolder = new THREE.Group();
+          qrHolder.name = 'qr_pedestal_holder';
+          // Solid support block grounded cleanly at y = 0 & welded into the rear pedestal wall (0 overhangs!)
+          const bridge = new THREE.Mesh(new THREE.BoxGeometry(qrSize * 0.94, qrSize * 0.98, 0.12), sharedBaseMat);
+          bridge.position.set(0, qrSize * 0.49, 0.06);
+          bridge.name = 'zone_base'; bridge.castShadow = true; bridge.receiveShadow = true;
+          qrPlate.position.set(0, qrSize * 0.50, 0);
+          qrPlate.rotation.y = Math.PI;
+          qrHolder.add(bridge, qrPlate);
+          qrHolder.position.set(0, 0, pedBackZ - 0.025);
+          sceneExtrasGroup.add(qrHolder);
+        }
+      }
+    }
+
+    // 6C. V9.0 BOBBLEHEAD PREVIEW COIL SPRING INSIDE NECK GAP (Auto-replaced by 3-Part Plate on 3MF/STL export!)
+    if (isBobblehead && window.AvatarProV9 && typeof window.AvatarProV9.buildBobbleSpringGroup === 'function') {
+      avatarRoot.updateMatrixWorld(true);
+      const invRoot = new THREE.Matrix4().copy(avatarRoot.matrixWorld).invert();
+      for (let i = 0; i < effSquadCount; i++) {
+        const s = slots[i];
+        if (!s || s.isCustomModel || !s.headSocketGroup || !s.headSocketGroup.visible) continue;
+        const wp = new THREE.Vector3();
+        s.headSocketGroup.getWorldPosition(wp);
+        wp.applyMatrix4(invRoot);
+        const spRes = window.AvatarProV9.buildBobbleSpringGroup(sharedAccentMat, sharedBaseMat);
+        spRes.group.scale.setScalar(0.82 * (effSquadCount >= 2 ? s.heightScale : 1.0));
+        spRes.group.position.set(wp.x, wp.y - 0.25, wp.z - 0.005);
+        spRes.group.traverse((o) => {
+          if (o.isMesh) {
+            o.userData.isBobbleSpringPreview = true;
+            o.userData.amsColor = (o.name || '').includes('base') ? s0.colors.base : s0.colors.accent;
+          }
+        });
+        sceneExtrasGroup.add(spRes.group);
+      }
+    }
+
+    // 6D. V9.0 MINI-ME KEYCHAIN WATERTIGHT CROWN BAIL (Welded directly onto crown of head/hair!)
+    if (isKeychain) {
+      repositionKeychainBail();
+    }
+
+    for (let i = 0; i < effSquadCount; i++) {
       if ((slots[i].chestBadge || '').trim()) rebuildChestBadgeForSlot(slots[i]);
     }
 
@@ -1988,6 +2204,7 @@
       slot.headSocketGroup.position.set(anchor.x, anchor.y + (state.medallionY || 0), lastMedallionMetrics.frontZ - 0.004);
       slot.headSocketGroup.scale.set(anchor.scale * ms, anchor.scale * ms, relZ);
       slot.headSocketGroup.rotation.set(slot.headTilt * 0.01745, 0, 0);
+      slot.baseHeadRotX = slot.headSocketGroup.rotation.x;
       applyMedallionHeadClamp(slot, lastMedallionMetrics);
       return;
     }
@@ -2003,6 +2220,7 @@
           ((cf.yaw || 0) * Math.PI) / 180,
           ((cf.roll || 0) * Math.PI) / 180
         );
+        slot.baseHeadRotX = slot.headSocketGroup.rotation.x;
       } finally {
         isSyncingFromGizmo = false;
       }
@@ -2010,10 +2228,14 @@
     }
     slot.headSocketGroup.rotation.order = 'XYZ';
     const [hx, hy, hz] = slot.spec.headPos;
-    const finalScale = (slot.spec.headScale || 1.0) * slot.headScaleMult;
-    slot.headSocketGroup.position.set(hx, hy, hz);
+    const artMult = slot.artStyle === 'chibi_pop' ? 1.14 : (slot.artStyle === 'caricature' ? 1.08 : 1.0);
+    const bobbleLift = (state.bobbleheadMode && !state.keychainMode) ? 0.082 : 0;
+    const finalScale = (slot.spec.headScale || 1.0) * slot.headScaleMult * artMult;
+    slot.headSocketGroup.position.set(hx, hy + bobbleLift, hz);
     slot.headSocketGroup.scale.setScalar(finalScale);
-    slot.headSocketGroup.rotation.set((slot.spec.headRotX || 0) + slot.headTilt * 0.01745, 0, 0);
+    const baseRx = (slot.spec.headRotX || 0) + slot.headTilt * 0.01745;
+    slot.baseHeadRotX = baseRx;
+    slot.headSocketGroup.rotation.set(baseRx, 0, 0);
   }
 
   // ==========================================================================
@@ -2109,12 +2331,13 @@
 
       if (slot.headBundle) {
         const isStatueHead = slot.modelId === 'imperial_bust';
+        const isLithoHead = slot.artStyle === 'lithophane';
         const isMatchModelMat = slot.isCustomModel && !state.medallionMode && slot.customFace.style === 'match';
         let headMap = null;
-        if (!isSculpt && !isMonoFinish && !isStatueHead && !isMatchModelMat) {
+        if (!isSculpt && !isMonoFinish && !isStatueHead && !isMatchModelMat && !isLithoHead) {
           headMap = isAmsPreview ? (slot.headBundle.amsTexture || slot.headBundle.faceTexture) : slot.headBundle.faceTexture;
         }
-        const effSkin = isSculpt ? sculptColor : (isMonoFinish ? finishSpec.hex : (isMatchModelMat ? slot.customModelSampleColor : slot.colors.skin));
+        const effSkin = isSculpt ? sculptColor : (isMonoFinish ? finishSpec.hex : (isLithoHead ? '#f6f1e3' : (isMatchModelMat ? slot.customModelSampleColor : slot.colors.skin)));
         slot.headBundle.headMat.map = headMap;
         if (headMap) {
           // Fix #3: Manually editing Skin/Face (#col-skin) visibly tints the 3D photo face LIVE & matches .3MF 1:1!
@@ -2299,6 +2522,30 @@
         swatchBar.classList.remove('visible');
       }
     }
+    scheduleAmsBreakdownUpdate();
+  }
+
+  function scheduleAmsBreakdownUpdate(immediate = false) {
+    clearTimeout(amsBreakdownTimer);
+    amsBreakdownTimer = setTimeout(renderAmsSpoolBreakdown, immediate ? 20 : 320);
+  }
+
+  function renderAmsSpoolBreakdown() {
+    const wrap = document.getElementById('ams-spool-breakdown');
+    if (!wrap || !avatarRoot || !window.AvatarExporters || typeof window.AvatarExporters.analyzeAmsBreakdown !== 'function') return;
+    try {
+      const info = window.AvatarExporters.analyzeAmsBreakdown(avatarRoot, state.heightMm || 150, state.amsMaxSpools || 16, state.medallionMode);
+      lastAmsBreakdown = info;
+      if (!info || !info.slotStats || !info.slotStats.length) {
+        wrap.innerHTML = '';
+        return;
+      }
+      const grams = Math.max(8, lastEstGrams || 50);
+      wrap.innerHTML = info.slotStats.map((s) => {
+        const g = Math.max(1, Math.round((grams * s.pct) / 100));
+        return `<span class="ams-spool-chip" title="#${s.slot} ${s.name} (${s.color}) — ${s.pct}% (~${g}g)"><span class="ams-spool-dot" style="background:${s.color}"></span>#${s.slot} · ${s.pct}% (~${g}g)</span>`;
+      }).join('');
+    } catch (_) {}
   }
 
   // ==========================================================================
@@ -2334,16 +2581,17 @@
       buildPlateGroup.visible = state.showPlate;
     }
 
-    const densityFactor = state.medallionMode ? 0.42 : (state.blisterCard ? 0.20 : 0.22);
+    const densityFactor = state.medallionMode ? 0.42 : (state.keychainMode ? 0.30 : (state.blisterCard ? 0.20 : 0.22));
     const approxVolCm3 = (wMm * dMm * hMm * densityFactor) / 1000;
-    const estGrams = Math.max(state.medallionMode ? 7 : 14, Math.round(approxVolCm3 * 0.36));
+    const estGrams = Math.max(state.medallionMode ? 7 : (state.keychainMode ? 9 : 14), Math.round(approxVolCm3 * 0.36));
+    lastEstGrams = estGrams;
 
     document.getElementById('hud-dims').textContent = `${wMm} × ${dMm} × ${hMm} mm`;
     document.getElementById('hud-weight').textContent = `~${estGrams} g PLA`;
     document.getElementById('hud-tris').textContent = Math.round(tris).toLocaleString();
 
     const finishSpec = MUSEUM_FINISHES.find((f) => f.id === state.museumFinish);
-    const amsOverhead = (finishSpec && finishSpec.hex) || state.medallionMode ? 1.0 : 1.28;
+    const amsOverhead = (finishSpec && finishSpec.hex) || state.medallionMode || state.amsMaxSpools === 1 ? 1.0 : 1.28;
     const totalMins = Math.max(18, Math.round((estGrams * 2.9 + hMm * 0.22) * amsOverhead));
     const hrs = Math.floor(totalMins / 60), mins = totalMins % 60;
     document.getElementById('hud-print-time').textContent = hrs > 0 ? `~${hrs}h ${String(mins).padStart(2, '0')}m` : `~${mins} min`;
@@ -2352,7 +2600,10 @@
     const dict = window.AVATAR_I18N[state.lang] || window.AVATAR_I18N.en;
     document.getElementById('print-slicer-tip').textContent = state.medallionMode
       ? dict.tipMedallion
-      : (state.cakeTopper ? dict.tipCakeTopper : (state.squadCount >= 2 ? dict.tipSquad : dict.tipFull));
+      : (state.bobbleheadMode ? dict.tipBobblehead
+        : (state.keychainMode ? dict.tipKeychain
+          : (state.cakeTopper ? dict.tipCakeTopper
+            : (state.squadCount >= 2 ? dict.tipSquad : dict.tipFull))));
 
     // BAMBU BUILD PLATE FIT CHECKER (A1 Mini 180mm / A1-P1S-X1C 256mm + 1-Click Auto-Fit!)
     const maxFootprint = Math.max(wMm, dMm);
@@ -2390,6 +2641,7 @@
     const res = await slot.faceSession.processPhoto(imgElement, slot.headBundle, {
       reliefDepth: slot.reliefDepth, noseScale: slot.noseScale, featherEdge: slot.featherEdge,
       faceBrightness: slot.faceBrightness, expression: slot.expression,
+      artStyle: slot.artStyle || 'ultra_real', equalizeLighting: !!slot.equalizeLighting,
       faceCurvature: slot.customFace.curvature, previewCanvas
     });
 
@@ -2408,7 +2660,10 @@
     slot.statusText = res.detected ? dict.statusDetected.replace('{pts}', res.landmarksCount) : dict.statusFallback;
 
     applyColorsAndViewMode();
-    if (slot.index === state.activeSlot) syncUIForActiveSlot();
+    if (slot.index === state.activeSlot) {
+      syncUIForActiveSlot();
+      syncGhostMirrorUI();
+    }
   }
 
   function resculptActiveSlotLive() {
@@ -2421,6 +2676,7 @@
       const res = slot.faceSession.applySculptAndTexture(slot.headBundle, {
         reliefDepth: slot.reliefDepth, noseScale: slot.noseScale, featherEdge: slot.featherEdge,
         faceBrightness: slot.faceBrightness, expression: slot.expression,
+        artStyle: slot.artStyle || 'ultra_real', equalizeLighting: !!slot.equalizeLighting,
         faceCurvature: slot.customFace.curvature,
         previewCanvas: document.getElementById('face-preview-canvas')
       });
@@ -2433,6 +2689,7 @@
         }
       }
       applyColorsAndViewMode();
+      syncGhostMirrorUI();
     });
   }
 
@@ -2444,7 +2701,9 @@
       video.srcObject = webcamStream;
       modal.classList.add('open');
     } catch (_) {
-      showToast('Camera unavailable (launch via START_AVATAR_3D_STUDIO.bat for localhost camera access)');
+      showToast(state.lang === 'fr'
+        ? 'Caméra indisponible — autorisez l’accès caméra dans votre navigateur ou importez une photo !'
+        : 'Camera unavailable — allow camera permission in your browser or upload a photo!');
     }
   }
 
@@ -2473,6 +2732,13 @@
       state.medallionMode = false;
       state.heightMm = state.savedBodyHeightMm || 150;
       document.getElementById('chk-medallion').checked = false;
+      syncHeightSliderUI();
+    }
+    if (count >= 2 && state.keychainMode) {
+      state.keychainMode = false;
+      state.heightMm = state.savedBodyHeightMm || 150;
+      const kc = document.getElementById('chk-keychain');
+      if (kc) kc.checked = false;
       syncHeightSliderUI();
     }
     if (state.activeSlot >= count) state.activeSlot = 0;
@@ -2682,9 +2948,13 @@
 
     document.getElementById('inp-chest-badge').value = slot.chestBadge || '';
     document.getElementById('chk-badge-back').checked = !!slot.badgeBack;
+    const chkEq = document.getElementById('chk-photo-equalize');
+    if (chkEq) chkEq.checked = !!slot.equalizeLighting;
 
     syncColorInputs();
     renderExpressionChips();
+    renderArtStyleChips();
+    syncGhostMirrorUI();
     renderModelGrid();
     renderHairChips();
     renderMuseumFinishes();
@@ -2702,6 +2972,9 @@
       const medWide = state.medallionCouple !== 'single' || state.medallionDeskStand;
       camera.position.set(state.medallionDeskStand ? 0.14 : 0.08, 0.28, medWide ? 1.24 : 0.96);
       controls.target.set(state.medallionDeskStand ? 0.06 : 0, 0.25, 0);
+    } else if (state.keychainMode) {
+      camera.position.set(0.24, 1.15, 2.75);
+      controls.target.set(0, 0.92, 0);
     } else if (state.squadCount === 3) {
       camera.position.set(0.22, 1.58, wideExtra ? 5.55 : 4.95);
       controls.target.set(0, 0.96, 0);
@@ -2740,6 +3013,8 @@
   async function applyOccasionPreset(preset) {
     state.activeOccasion = preset.id;
     state.medallionMode = false;
+    state.keychainMode = false;
+    state.bobbleheadMode = false;
     state.blisterCard = false;
     state.cakeTopper = !!preset.cakeTopper;
     state.pedestalTheme = preset.pedestalTheme || 'classic';
@@ -2754,6 +3029,8 @@
     state.heightMm = state.savedBodyHeightMm || 150;
 
     document.getElementById('chk-medallion').checked = false;
+    const chkKc = document.getElementById('chk-keychain'); if (chkKc) chkKc.checked = false;
+    const chkBb = document.getElementById('chk-bobblehead'); if (chkBb) chkBb.checked = false;
     document.getElementById('chk-blister').checked = false;
     document.getElementById('blister-sub-wrap').style.display = 'none';
     document.getElementById('chk-cake-topper').checked = state.cakeTopper;
@@ -2911,7 +3188,7 @@
     } catch (_) {
       if (stream) stream.getTracks().forEach((t) => t.stop());
       btn.classList.remove('recording');
-      showToast(state.lang === 'fr' ? 'Micro bloqué — lancez via START_AVATAR_3D_STUDIO.bat ou utilisez Onde Démo !' : 'Mic blocked — use localhost or click Demo Wave!');
+      showToast(state.lang === 'fr' ? 'Micro bloqué — autorisez le micro dans votre navigateur ou utilisez Onde Démo !' : 'Mic blocked — allow microphone access in your browser or click Demo Wave!');
     }
   }
 
@@ -2951,7 +3228,8 @@
       'medallionRingSize', 'medallionShowPlaque', 'medallionDeskStand',
       'medallionMagnet', 'medallionBackText', 'blisterCard', 'studioTheme',
       'museumFinish', 'heightMm', 'savedBodyHeightMm', 'plaqueText', 'plaqueIcon',
-      'backPlaqueText', 'blisterSub', 'voiceBars', 'customModelPedestal'
+      'backPlaqueText', 'blisterSub', 'voiceBars', 'customModelPedestal',
+      'amsMaxSpools', 'bobbleheadMode', 'keychainMode', 'nfcPocket', 'qrCodeText'
     ];
     const gObj = {};
     for (const k of gKeys) gObj[k] = state[k] && Array.isArray(state[k]) ? [...state[k]] : state[k];
@@ -2969,6 +3247,7 @@
       },
       heightScale: s.heightScale, poseYawDeg: s.poseYawDeg,
       reliefDepth: s.reliefDepth, noseScale: s.noseScale, expression: s.expression,
+      artStyle: s.artStyle || 'ultra_real', equalizeLighting: !!s.equalizeLighting,
       headScaleMult: s.headScaleMult, headTilt: s.headTilt, featherEdge: s.featherEdge,
       ovalRotDeg: s.ovalRotDeg, faceBrightness: s.faceBrightness,
       hairStyle: s.hairStyle, hairScale: s.hairScale, hairY: s.hairY, hairZ: s.hairZ || 0,
@@ -3031,6 +3310,8 @@
         s.reliefDepth = d.reliefDepth ?? 1.0;
         s.noseScale = d.noseScale ?? 0.95;
         s.expression = d.expression || 'neutral';
+        s.artStyle = d.artStyle || 'ultra_real';
+        s.equalizeLighting = !!d.equalizeLighting;
         s.headScaleMult = d.headScaleMult ?? 1.0;
         s.headTilt = d.headTilt ?? 0;
         s.featherEdge = d.featherEdge ?? 0.14;
@@ -3068,16 +3349,18 @@
               s.faceSession.applySculptAndTexture(s.headBundle, {
                 reliefDepth: s.reliefDepth, noseScale: s.noseScale, featherEdge: s.featherEdge,
                 faceBrightness: s.faceBrightness, expression: s.expression,
+                artStyle: s.artStyle || 'ultra_real', equalizeLighting: !!s.equalizeLighting,
                 previewCanvas: i === state.activeSlot ? document.getElementById('face-preview-canvas') : null
               });
             }
           }
         }
         await rebuildHairAndAccessoriesForSlot(s);
+        applyArtStyleToSlotMeshes(s);
         rebuildChestBadgeForSlot(s);
       }
 
-      // Sync all checkboxes, text inputs & Medallion Pro sliders!
+      // Sync all checkboxes, text inputs & Medallion Pro + v9.0 controls!
       const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
       const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = !!v; };
       setChk('chk-medallion', state.medallionMode);
@@ -3086,6 +3369,9 @@
       setChk('chk-med-stand', state.medallionDeskStand);
       setChk('chk-cake-topper', state.cakeTopper);
       setChk('chk-blister', state.blisterCard);
+      setChk('chk-bobblehead', state.bobbleheadMode);
+      setChk('chk-keychain', state.keychainMode);
+      setChk('chk-nfc-pocket', state.nfcPocket);
       const bsw = document.getElementById('blister-sub-wrap');
       if (bsw) bsw.style.display = state.blisterCard ? 'flex' : 'none';
       setVal('inp-plaque-text', state.plaqueText || '');
@@ -3093,6 +3379,10 @@
       setVal('inp-blister-sub', state.blisterSub || '');
       setVal('inp-prop-number', state.propNumber || '#1');
       setVal('inp-med-back-text', state.medallionBackText || '');
+      setVal('inp-qr-text', state.qrCodeText || '');
+      document.querySelectorAll('#ams-budget-chips [data-ams-cap]').forEach((b) => {
+        b.classList.toggle('active', parseInt(b.dataset.amsCap, 10) === (state.amsMaxSpools || 16));
+      });
       setVal('sl-med-scale', state.medallionScale);
       document.getElementById('val-med-scale').textContent = `${Math.round(state.medallionScale * 100)}%`;
       setVal('sl-med-y', state.medallionY);
@@ -3178,6 +3468,26 @@
       const k = el.getAttribute('data-i18n');
       if (dict[k]) el.textContent = dict[k];
     });
+    document.querySelectorAll('[data-i18n-title]').forEach((el) => {
+      const k = el.getAttribute('data-i18n-title');
+      if (dict[k]) el.title = dict[k];
+    });
+    document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+      const k = el.getAttribute('data-i18n-placeholder');
+      if (dict[k]) el.placeholder = dict[k];
+    });
+    // Dynamically update model library count (auto-adapts when new models are added to models.json!)
+    const libCount = state.manifest.length || 12;
+    const libTitle = document.getElementById('lbl-library-title');
+    if (libTitle) {
+      libTitle.textContent = state.lang === 'fr'
+        ? `2. Bibliothèque ${libCount} Modèles Ultra-Réalistes`
+        : `2. Library of ${libCount} Ultra-Real Models`;
+    }
+    const catAllBtn = document.getElementById('cat-tab-all');
+    if (catAllBtn) {
+      catAllBtn.textContent = state.lang === 'fr' ? `Tous (${libCount})` : `All (${libCount})`;
+    }
     document.querySelectorAll('.lang-btn').forEach((b) => b.classList.toggle('active', b.dataset.lang === state.lang));
     updateSquadBarsUI();
     syncCustomModelPanelUI();
@@ -3186,6 +3496,7 @@
     renderMedallionShapeChips();
     renderMagnetChips();
     renderExpressionChips();
+    renderArtStyleChips();
     renderMuseumFinishes();
     renderPedestalChips();
     renderHaloChips();
@@ -3193,6 +3504,103 @@
     renderModelGrid();
     renderHairChips();
     updateHudStats();
+  }
+
+  function renderArtStyleChips() {
+    const wrap = document.getElementById('art-style-chips');
+    if (!wrap || !window.AvatarFaceEngine || !window.AvatarFaceEngine.ART_STYLES) return;
+    const slot = getActiveSlot();
+    wrap.innerHTML = '';
+    for (const st of window.AvatarFaceEngine.ART_STYLES) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip-btn' + (slot && (slot.artStyle || 'ultra_real') === st.id ? ' active' : '');
+      b.textContent = st.label[state.lang] || st.label.en;
+      b.onclick = () => {
+        const cur = getActiveSlot();
+        if (!cur) return;
+        cur.artStyle = st.id;
+        applyArtStyleToSlotMeshes(cur);
+        updateHeadTransformForSlot(cur);
+        resculptActiveSlotLive();
+        applyColorsAndViewMode();
+        renderArtStyleChips();
+        updateHudStats();
+        scheduleUndoPush();
+        showToast(st.label[state.lang] || st.label.en);
+      };
+      wrap.appendChild(b);
+    }
+  }
+
+  function syncGhostMirrorUI() {
+    const overlay = document.getElementById('ghost-face-overlay');
+    const img = document.getElementById('ghost-face-img');
+    const opWrap = document.getElementById('ghost-opacity-wrap');
+    const btn = document.getElementById('btn-ghost-mirror');
+    const slot = getActiveSlot();
+    const url = slot && slot.faceSession && typeof slot.faceSession.getAlignedFaceDataUrl === 'function'
+      ? slot.faceSession.getAlignedFaceDataUrl()
+      : null;
+    const active = !!(state.ghostMirror && url);
+    if (overlay) overlay.style.display = active ? 'flex' : 'none';
+    if (img && url) {
+      if (img.src !== url) img.src = url;
+      img.style.opacity = String(state.ghostOpacity);
+    }
+    if (opWrap) opWrap.style.display = state.ghostMirror ? 'flex' : 'none';
+    if (btn) btn.classList.toggle('active', !!state.ghostMirror);
+  }
+
+  function setMobilePane(pane) {
+    const valid = ['left', 'viewport', 'right'].includes(pane) ? pane : 'viewport';
+    document.body.classList.remove('mob-pane-left', 'mob-pane-viewport', 'mob-pane-right');
+    document.body.classList.add(`mob-pane-${valid}`);
+    document.querySelectorAll('#mobile-nav-bar [data-mob-pane]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.mobPane === valid);
+    });
+    if (valid === 'viewport') {
+      requestAnimationFrame(resizeViewport);
+    }
+  }
+
+  function captureClean3MFThumbnailBytes() {
+    if (!renderer || !scene || !camera) return null;
+    const wasRing = selectionRingMesh ? selectionRingMesh.visible : false;
+    const wasGizmo = transformControls ? transformControls.visible : false;
+    const wasPlate = buildPlateGroup ? buildPlateGroup.visible : false;
+    try {
+      if (selectionRingMesh) selectionRingMesh.visible = false;
+      if (transformControls) transformControls.visible = false;
+      if (buildPlateGroup) buildPlateGroup.visible = false;
+      renderer.render(scene, camera);
+      const glCanvas = renderer.domElement;
+      const out = document.createElement('canvas');
+      out.width = 512; out.height = 512;
+      const ctx = out.getContext('2d');
+      const grad = ctx.createRadialGradient(256, 210, 0, 256, 256, 360);
+      grad.addColorStop(0, '#17233d');
+      grad.addColorStop(0.7, '#090e1a');
+      grad.addColorStop(1, '#050811');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 512);
+      const srcSide = Math.min(glCanvas.width, glCanvas.height);
+      const sx = Math.max(0, (glCanvas.width - srcSide) * 0.5);
+      const sy = Math.max(0, (glCanvas.height - srcSide) * 0.5);
+      ctx.drawImage(glCanvas, sx, sy, srcSide, srcSide, 0, 0, 512, 512);
+      const b64 = out.toDataURL('image/png').split(',')[1];
+      const bin = atob(b64);
+      const u8 = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      return u8;
+    } catch (_) {
+      return null;
+    } finally {
+      if (selectionRingMesh) selectionRingMesh.visible = wasRing;
+      if (transformControls) transformControls.visible = wasGizmo;
+      if (buildPlateGroup) buildPlateGroup.visible = wasPlate;
+      renderer.render(scene, camera);
+    }
   }
 
   function renderMedallionShapeChips() {
@@ -3532,11 +3940,12 @@
   }
 
   function getExportTag() {
-    const parts = [state.medallionMode ? 'medallion-coin' : (state.squadCount === 3 ? 'family-trio' : state.squadCount === 2 ? 'couple-duo' : slots[0].modelId)];
-    if (state.cakeTopper && !state.medallionMode) parts.push('cake-topper');
-    else if (state.pedestalTheme !== 'classic' && !state.medallionMode) parts.push(state.pedestalTheme);
-    if (state.sidekickProp !== 'none' && !state.medallionMode) parts.push(state.sidekickProp);
-    if (state.blisterCard && !state.cakeTopper) parts.push('blister');
+    const parts = [state.medallionMode ? 'medallion-coin' : (state.keychainMode ? `keychain-${slots[0].modelId}` : (state.squadCount === 3 ? 'family-trio' : state.squadCount === 2 ? 'couple-duo' : slots[0].modelId))];
+    if (state.bobbleheadMode && !state.medallionMode && !state.keychainMode) parts.push('bobblehead');
+    if (state.cakeTopper && !state.medallionMode && !state.keychainMode) parts.push('cake-topper');
+    else if (state.pedestalTheme !== 'classic' && !state.medallionMode && !state.keychainMode) parts.push(state.pedestalTheme);
+    if (state.sidekickProp !== 'none' && !state.medallionMode && !state.keychainMode) parts.push(state.sidekickProp);
+    if (state.blisterCard && !state.cakeTopper && !state.keychainMode) parts.push('blister');
     return parts.join('-');
   }
 
@@ -3557,7 +3966,12 @@
         const tab = b.dataset.tab;
         document.querySelectorAll('.tab-btn').forEach((x) => x.classList.toggle('active', x === b));
         document.querySelectorAll('.tab-pane').forEach((p) => p.classList.toggle('active', p.id === `pane-${tab}`));
+        if (tab === 'color') scheduleAmsBreakdownUpdate(true);
       };
+    });
+    // Mobile Pro Bottom Navigation Bar (<= 960px)
+    document.querySelectorAll('#mobile-nav-bar [data-mob-pane]').forEach((b) => {
+      b.onclick = () => setMobilePane(b.dataset.mobPane);
     });
     document.querySelectorAll('.cat-tab').forEach((b) => {
       b.onclick = () => {
@@ -3595,7 +4009,15 @@
       }
     );
 
-    // Photo Dropzone & Upload
+    // Photo Dropzone & Upload (Revokes ObjectURL cleanly after load!)
+    const loadPortraitFile = (f) => {
+      if (!f) return;
+      const objUrl = URL.createObjectURL(f);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(objUrl); handlePortraitImageForSlot(getActiveSlot(), img); };
+      img.onerror = () => { URL.revokeObjectURL(objUrl); };
+      img.src = objUrl;
+    };
     const photoInput = document.getElementById('photo-input');
     const dropzone = document.getElementById('photo-dropzone');
     dropzone.onclick = () => { if (!getActiveSlot().faceSession.hasPhoto()) photoInput.click(); };
@@ -3603,9 +4025,7 @@
     photoInput.onchange = (e) => {
       const f = e.target.files[0];
       if (!f) return;
-      const img = new Image();
-      img.onload = () => handlePortraitImageForSlot(getActiveSlot(), img);
-      img.src = URL.createObjectURL(f);
+      loadPortraitFile(f);
       photoInput.value = '';
     };
     dropzone.ondragover = (e) => { e.preventDefault(); dropzone.classList.add('dragover'); };
@@ -3614,9 +4034,7 @@
       e.preventDefault(); dropzone.classList.remove('dragover');
       const f = e.dataTransfer.files[0];
       if (!f || !f.type.startsWith('image/')) return;
-      const img = new Image();
-      img.onload = () => handlePortraitImageForSlot(getActiveSlot(), img);
-      img.src = URL.createObjectURL(f);
+      loadPortraitFile(f);
     };
 
     document.getElementById('btn-autofit').onclick = () => {
@@ -3625,6 +4043,7 @@
       const res = slot.faceSession.autoFitOval(previewCanvas, slot.headBundle, {
         reliefDepth: slot.reliefDepth, noseScale: slot.noseScale, featherEdge: slot.featherEdge,
         faceBrightness: slot.faceBrightness, expression: slot.expression,
+        artStyle: slot.artStyle || 'ultra_real', equalizeLighting: !!slot.equalizeLighting,
         faceCurvature: slot.customFace.curvature
       });
       if (res && res.oval) {
@@ -3634,6 +4053,7 @@
         document.getElementById('val-oval-rot').textContent = `${deg}°`;
       }
       applyColorsAndViewMode();
+      syncGhostMirrorUI();
     };
 
     document.getElementById('btn-webcam').onclick = openWebcamModal;
@@ -3675,9 +4095,7 @@
         const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
         if (!f) return;
         if (f.type && f.type.startsWith('image/')) {
-          const img = new Image();
-          img.onload = () => handlePortraitImageForSlot(getActiveSlot(), img);
-          img.src = URL.createObjectURL(f);
+          loadPortraitFile(f);
         } else {
           loadCustom3DModelFile(f);
         }
@@ -3896,9 +4314,11 @@
       slot.faceSession.setOvalRotation((v * Math.PI) / 180, previewCanvas, slot.headBundle, {
         reliefDepth: slot.reliefDepth, noseScale: slot.noseScale, featherEdge: slot.featherEdge,
         faceBrightness: slot.faceBrightness, expression: slot.expression,
+        artStyle: slot.artStyle || 'ultra_real', equalizeLighting: !!slot.equalizeLighting,
         faceCurvature: slot.customFace.curvature
       });
       applyColorsAndViewMode();
+      syncGhostMirrorUI();
     });
     bindSlider('sl-face-bright', 'val-face-bright', (v) => `${Math.round(v * 100)}%`, (v) => { getActiveSlot().faceBrightness = v; resculptActiveSlotLive(); });
     bindSlider('sl-hair-scale', 'val-hair-scale', (v) => `${Math.round(v * 100)}%`, (v) => { const s = getActiveSlot(); s.hairScale = v; applyGroomTransformsForSlot(s); scheduleUndoPush(); });
@@ -3928,11 +4348,191 @@
     bindSlider('sl-slot-height', 'val-slot-height', (v) => `${Math.round(v * 100)}%`, (v) => { getActiveSlot().heightScale = v; updateSceneLayout(); });
     bindSlider('sl-slot-yaw', 'val-slot-yaw', (v) => `${v}°`, (v) => { getActiveSlot().poseYawDeg = v; updateSceneLayout(); });
     bindSlider('sl-squad-spacing', 'val-squad-spacing', (v) => `${Math.round((v / 0.37) * 100)}%`, (v) => { state.squadSpacing = v; updateSceneLayout(); });
+    let heightPocketTimer = null;
     bindSlider('sl-height', 'val-height', (v) => `${v} mm (${(v / 10).toFixed(1)} cm)`, (v) => {
       state.heightMm = v;
-      if (!state.medallionMode) state.savedBodyHeightMm = v;
+      if (!state.medallionMode && !state.keychainMode) state.savedBodyHeightMm = v;
       updateHudStats();
+      if ((state.medallionMode && state.medallionMagnet !== 'none') || state.nfcPocket) {
+        clearTimeout(heightPocketTimer);
+        heightPocketTimer = setTimeout(() => updateSceneLayout(), 120);
+      }
     });
+
+    // V9.0 STUDIO PHOTO AI: Auto-Light Equalizer, Auto-Match Hair & Eyes, Photo <-> 3D Ghost Mirror
+    const chkEqLight = document.getElementById('chk-photo-equalize');
+    if (chkEqLight) {
+      chkEqLight.onchange = (e) => {
+        const slot = getActiveSlot();
+        if (!slot) return;
+        slot.equalizeLighting = e.target.checked;
+        resculptActiveSlotLive();
+        scheduleUndoPush();
+      };
+    }
+
+    const btnAutoMatch = document.getElementById('btn-auto-match-photo');
+    if (btnAutoMatch) {
+      btnAutoMatch.onclick = () => {
+        const slot = getActiveSlot();
+        if (!slot || !slot.faceSession || !slot.faceSession.hasPhoto()) {
+          showToast(state.lang === 'fr' ? 'Importez d’abord une photo !' : 'Upload a photo first!');
+          return;
+        }
+        const ec = slot.faceSession.getExtractedColors();
+        if (ec.hair) {
+          slot.colors.hair = ec.hair;
+          slot.colors.beard = ec.hair;
+        }
+        if (ec.skin && slot.modelId !== 'imperial_bust') {
+          slot.colors.skin = ec.skin;
+          slot.skinTintActive = false;
+        }
+        syncColorInputs();
+        applyColorsAndViewMode();
+        scheduleUndoPush();
+        showToast(state.lang === 'fr'
+          ? `🎨 Couleurs extraites de la photo (Cheveux ${ec.hair}, Yeux ${ec.eye || '#1f1b18'}) !`
+          : `🎨 Matched photo colors (Hair ${ec.hair}, Eyes ${ec.eye || '#1f1b18'})!`);
+      };
+    }
+
+    const btnGhost = document.getElementById('btn-ghost-mirror');
+    if (btnGhost) {
+      btnGhost.onclick = () => {
+        const slot = getActiveSlot();
+        if (!slot || !slot.faceSession || !slot.faceSession.hasPhoto()) {
+          showToast(state.lang === 'fr' ? 'Importez d’abord une photo !' : 'Upload a photo first!');
+          return;
+        }
+        state.ghostMirror = !state.ghostMirror;
+        if (state.ghostMirror) {
+          const wp = new THREE.Vector3();
+          slot.headSocketGroup.getWorldPosition(wp);
+          camera.position.set(wp.x, wp.y + 0.01, wp.z + (state.medallionMode ? 0.62 : 0.86));
+          controls.target.copy(wp);
+          controls.update();
+        }
+        syncGhostMirrorUI();
+      };
+    }
+    bindSlider('sl-ghost-opacity', 'val-ghost-opacity', (v) => `${Math.round(v * 100)}%`, (v) => {
+      state.ghostOpacity = v;
+      syncGhostMirrorUI();
+    });
+
+    // V9.0 SMART BAMBU AMS SPOOL BUDGET (1 / 4 / 8 / 16 Spools)
+    document.querySelectorAll('#ams-budget-chips [data-ams-cap]').forEach((b) => {
+      b.onclick = () => {
+        const cap = parseInt(b.dataset.amsCap, 10) || 16;
+        state.amsMaxSpools = cap;
+        document.querySelectorAll('#ams-budget-chips [data-ams-cap]').forEach((x) => x.classList.toggle('active', x === b));
+        renderAmsSpoolBreakdown();
+        updateHudStats();
+        scheduleUndoPush();
+        showToast(state.lang === 'fr' ? `🎨 Budget Bambu AMS fixé à max ${cap} bobine(s) !` : `🎨 Bambu AMS Spool Budget set to max ${cap} spool(s)!`);
+      };
+    });
+
+    // V9.0 BOBBLEHEAD MODE + TAP-TO-BOUNCE + MINI-ME KEYCHAIN + NFC 25MM + 3D SCANNABLE QR CODE
+    const chkBobble = document.getElementById('chk-bobblehead');
+    if (chkBobble) {
+      chkBobble.onchange = (e) => {
+        state.bobbleheadMode = e.target.checked;
+        if (state.bobbleheadMode) {
+          if (state.medallionMode) {
+            state.medallionMode = false;
+            state.heightMm = state.savedBodyHeightMm || 150;
+            document.getElementById('chk-medallion').checked = false;
+          }
+          if (state.keychainMode) {
+            state.keychainMode = false;
+            state.heightMm = state.savedBodyHeightMm || 150;
+            const kc = document.getElementById('chk-keychain');
+            if (kc) kc.checked = false;
+          }
+          syncHeightSliderUI();
+          showToast(state.lang === 'fr'
+            ? '🔄 Mode Bobblehead activé ! Cliquez sur la tête pour tester le rebond du ressort !'
+            : '🔄 Bobblehead Mode ON! Tap/click the head to test the spring bounce!');
+        }
+        updateSquadBarsUI();
+        updateSceneLayout();
+        if (state.bobbleheadMode) setTimeout(() => triggerBobbleBounce(1.05), 80);
+        scheduleUndoPush();
+      };
+    }
+
+    const btnTapBobble = document.getElementById('btn-tap-bobblehead');
+    if (btnTapBobble) {
+      btnTapBobble.onclick = () => triggerBobbleBounce(1.25);
+    }
+
+    const chkKeychain = document.getElementById('chk-keychain');
+    if (chkKeychain) {
+      chkKeychain.onchange = (e) => {
+        state.keychainMode = e.target.checked;
+        if (state.keychainMode) {
+          if (!state.medallionMode && state.heightMm > 65) state.savedBodyHeightMm = state.heightMm;
+          state.heightMm = 55;
+          state.medallionMode = false;
+          state.bobbleheadMode = false;
+          state.cakeTopper = false;
+          state.blisterCard = false;
+          state.nfcPocket = false;
+          state.squadCount = 1;
+          state.activeSlot = 0;
+          ['chk-medallion', 'chk-bobblehead', 'chk-cake-topper', 'chk-blister', 'chk-nfc-pocket'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.checked = false;
+          });
+          document.getElementById('blister-sub-wrap').style.display = 'none';
+          showToast(state.lang === 'fr'
+            ? '🔑 Mode Porte-Clé Mini-Moi 55mm (~11g PLA) avec anneau Ø5mm intégré !'
+            : '🔑 Mini-Me Keychain Mode 55mm (~11g PLA) with solid Ø5mm keyring loop!');
+        } else {
+          state.heightMm = state.savedBodyHeightMm || 150;
+        }
+        syncHeightSliderUI();
+        updateSquadBarsUI();
+        updateSceneLayout();
+        frameCameraForCurrentMode();
+        scheduleUndoPush();
+      };
+    }
+
+    const chkNfc = document.getElementById('chk-nfc-pocket');
+    if (chkNfc) {
+      chkNfc.onchange = (e) => {
+        state.nfcPocket = e.target.checked;
+        if (state.nfcPocket && state.keychainMode) {
+          state.keychainMode = false;
+          state.heightMm = state.savedBodyHeightMm || 150;
+          if (chkKeychain) chkKeychain.checked = false;
+          syncHeightSliderUI();
+        }
+        updateSceneLayout();
+        scheduleUndoPush();
+        if (state.nfcPocket) {
+          showToast(state.lang === 'fr'
+            ? '📱 Logement puce NFC 25mm ajouté sous le socle (Pause à Z = 1.6mm dans Bambu Studio) !'
+            : '📱 25mm NFC Tag pocket carved under pedestal (Add Pause at Z = 1.6mm in slicer)!');
+        }
+      };
+    }
+
+    const inpQr = document.getElementById('inp-qr-text');
+    let qrDebounce = null;
+    if (inpQr) {
+      inpQr.oninput = (e) => {
+        state.qrCodeText = e.target.value;
+        clearTimeout(qrDebounce);
+        qrDebounce = setTimeout(() => {
+          updateSceneLayout();
+          scheduleUndoPush();
+        }, 180);
+      };
+    }
 
     for (const key of ['costume', 'secondary', 'accent', 'skin', 'hair', 'base', 'plaque']) {
       document.getElementById(`col-${key}`).oninput = (e) => {
@@ -4058,6 +4658,13 @@
           document.getElementById('chk-medallion').checked = false;
           syncHeightSliderUI();
         }
+        if (state.keychainMode) {
+          state.keychainMode = false;
+          state.heightMm = state.savedBodyHeightMm || 150;
+          const kc = document.getElementById('chk-keychain');
+          if (kc) kc.checked = false;
+          syncHeightSliderUI();
+        }
         state.blisterCard = false;
         document.getElementById('chk-blister').checked = false;
         document.getElementById('blister-sub-wrap').style.display = 'none';
@@ -4083,13 +4690,17 @@
     document.getElementById('chk-medallion').onchange = (e) => {
       state.medallionMode = e.target.checked;
       if (state.medallionMode) {
-        if (state.heightMm > 75) state.savedBodyHeightMm = state.heightMm;
+        if (!state.keychainMode && state.heightMm > 75) state.savedBodyHeightMm = state.heightMm;
         state.heightMm = 55;
         state.blisterCard = false;
         state.cakeTopper = false;
+        state.bobbleheadMode = false;
+        state.keychainMode = false;
         if (state.medallionCouple === 'single') state.activeSlot = 0;
         document.getElementById('chk-blister').checked = false;
         document.getElementById('chk-cake-topper').checked = false;
+        const bbM = document.getElementById('chk-bobblehead'); if (bbM) bbM.checked = false;
+        const kcM = document.getElementById('chk-keychain'); if (kcM) kcM.checked = false;
         document.getElementById('blister-sub-wrap').style.display = 'none';
         showToast(state.lang === 'fr' ? '🪙 Médaillon Pro Studio (7 formes, dos 100% plat, 0 support !)' : '🪙 Medallion Pro Studio (7 shapes, 100% flat back, 0 supports!)');
       } else {
@@ -4119,6 +4730,12 @@
           state.medallionMode = false;
           state.heightMm = state.savedBodyHeightMm || 150;
           document.getElementById('chk-medallion').checked = false;
+          syncHeightSliderUI();
+        }
+        if (state.keychainMode) {
+          state.keychainMode = false;
+          state.heightMm = state.savedBodyHeightMm || 150;
+          const kc = document.getElementById('chk-keychain'); if (kc) kc.checked = false;
           syncHeightSliderUI();
         }
       }
@@ -4189,7 +4806,10 @@
       if (recordState.active) { stop360VideoRecording(); return; }
       runWithPaywall(() => { start360VideoRecording(); return true; });
     };
-    document.getElementById('btn-export-top').onclick = () => document.querySelector('.tab-btn[data-tab="print"]').click();
+    document.getElementById('btn-export-top').onclick = () => {
+      document.querySelector('.tab-btn[data-tab="print"]').click();
+      setMobilePane('right');
+    };
 
     // STUDIOS-PRO PAYWALL HELPER (gates production exports: 3MF, STL, GLB, HTML 3D & Video 360°)
     function runWithPaywall(actionFn) {
@@ -4247,25 +4867,90 @@
       return { arRoot, dimsMm };
     }
 
+    const disposeTempExportGroup = (grp) => {
+      if (!grp || grp === avatarRoot) return;
+      grp.traverse((o) => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
+    };
+
+    const resolvePrimaryExportRoot = () => {
+      if (state.bobbleheadMode && !state.medallionMode && !state.keychainMode && window.AvatarProV9 && typeof window.AvatarProV9.buildBobbleheadPlateGroup === 'function') {
+        return {
+          root: window.AvatarProV9.buildBobbleheadPlateGroup(avatarRoot, slots, state.squadCount, sharedBaseMat, sharedAccentMat),
+          isTemp: true
+        };
+      }
+      return { root: avatarRoot, isTemp: false };
+    };
+
     // EXPORTS (PAYWALLED) & STUDIOS-PRO BRIDGES (FREE: PEINTURE 3MF + AR PREVIEW)
     document.getElementById('btn-exp-3mf').onclick = () => runWithPaywall(async () => {
+      let tempRoot = null;
       try {
         showToast(state.lang === 'fr' ? 'Génération du .3MF Bambu AMS étanche...' : 'Building watertight Bambu AMS .3MF...');
-        const res = await window.AvatarExporters.export3MF(avatarRoot, state.heightMm, `avatar-3d-${getExportTag()}-AMS.3mf`);
-        showToast(`Watertight .3MF ready: ${res.colors} AMS colors • ${res.openEdges} open edges!`);
+        const picked = resolvePrimaryExportRoot();
+        if (picked.isTemp) tempRoot = picked.root;
+        const thumbBytes = captureClean3MFThumbnailBytes();
+        const res = await window.AvatarExporters.export3MF(picked.root, state.heightMm, `avatar-3d-${getExportTag()}-AMS.3mf`, {
+          amsMaxSpools: state.amsMaxSpools || 16,
+          layFlatMedallion: !!state.medallionMode,
+          thumbnailPngBytes: thumbBytes
+        });
+        const extra = state.bobbleheadMode && !state.medallionMode && !state.keychainMode ? ' • 3-Part Bobblehead' : (state.medallionMode ? ' • Flat-Back Ready' : '');
+        showToast(`Watertight .3MF ready: ${res.colors} AMS colors • ${res.openEdges} open edges${extra}!`);
         return true;
       } catch (err) { showToast('Export error: ' + err.message); return false; }
+      finally { disposeTempExportGroup(tempRoot); }
     });
+
+    const btnSnapFit = document.getElementById('btn-exp-snapfit');
+    if (btnSnapFit) {
+      btnSnapFit.onclick = () => runWithPaywall(async () => {
+        let plateRoot = null;
+        try {
+          if (state.medallionMode) {
+            showToast(state.lang === 'fr' ? 'Le Médaillon est déjà 1 pièce sans support — export .3MF plat...' : 'Medallion is already 1-piece zero-support — exporting flat .3MF...');
+            const res = await window.AvatarExporters.export3MF(avatarRoot, state.heightMm, `avatar-3d-${getExportTag()}-AMS.3mf`, {
+              amsMaxSpools: state.amsMaxSpools || 16,
+              layFlatMedallion: true,
+              thumbnailPngBytes: captureClean3MFThumbnailBytes()
+            });
+            showToast(`Watertight .3MF ready: ${res.colors} colors • ${res.openEdges} open edges!`);
+            return true;
+          }
+          showToast(state.lang === 'fr' ? '🧩 Découpage Kit Zéro-Déchet Emboîtable (Corps + Tête + Cheveux)...' : '🧩 Building Zero-Waste Snap-Fit Kit (Body + Head + Hair w/ pins)...');
+          plateRoot = window.AvatarProV9.buildSnapFitZeroWastePlateGroup(
+            avatarRoot, slots, state.keychainMode ? 1 : state.squadCount, sharedBaseMat, sharedAccentMat
+          );
+          const res = await window.AvatarExporters.export3MF(plateRoot, state.heightMm, `avatar-3d-${getExportTag()}-SNAPFIT-ZERO-WASTE.3mf`, {
+            amsMaxSpools: state.amsMaxSpools || 16,
+            layFlatMedallion: false,
+            thumbnailPngBytes: captureClean3MFThumbnailBytes()
+          });
+          showToast(state.lang === 'fr'
+            ? `🧩 Kit Zéro-Déchet prêt : ${res.colors} couleurs • ${res.openEdges} open edges (0 purge AMS) !`
+            : `🧩 Zero-Waste Snap-Fit .3MF ready: ${res.colors} colors • ${res.openEdges} open edges (0 AMS poop)!`);
+          return true;
+        } catch (err) { showToast('Snap-Fit export error: ' + err.message); return false; }
+        finally { disposeTempExportGroup(plateRoot); }
+      });
+    }
+
     document.getElementById('btn-exp-stl').onclick = () => runWithPaywall(() => {
+      let tempRoot = null;
       try {
-        const res = window.AvatarExporters.exportSTL(avatarRoot, state.heightMm, `avatar-3d-${getExportTag()}-${state.heightMm}mm.stl`);
+        const picked = resolvePrimaryExportRoot();
+        if (picked.isTemp) tempRoot = picked.root;
+        const res = window.AvatarExporters.exportSTL(picked.root, state.heightMm, `avatar-3d-${getExportTag()}-${state.heightMm}mm.stl`, {
+          layFlatMedallion: !!state.medallionMode
+        });
         showToast(`Watertight .STL ready: ${res.triangles.toLocaleString()} tris • ${res.openEdges} open edges!`);
         return true;
       } catch (err) { showToast('Export error: ' + err.message); return false; }
+      finally { disposeTempExportGroup(tempRoot); }
     });
     document.getElementById('btn-exp-glb').onclick = () => runWithPaywall(async () => {
       try {
-        const res = await window.AvatarExporters.exportGLB(avatarRoot, `avatar-3d-${getExportTag()}.glb`);
+        const res = await window.AvatarExporters.exportGLB(avatarRoot, `avatar-3d-${getExportTag()}.glb`, state.heightMm);
         showToast(`Exported Color .GLB (${(res.bytes / 1024).toFixed(0)} KB)!`);
         return true;
       } catch (err) { showToast('Export error: ' + err.message); return false; }
@@ -4285,12 +4970,56 @@
       } catch (err) { showToast('HTML export error: ' + err.message); return false; }
     });
 
+    const btnSellerKit = document.getElementById('btn-exp-seller-kit');
+    if (btnSellerKit) {
+      btnSellerKit.onclick = () => runWithPaywall(async () => {
+        try {
+          showToast(state.lang === 'fr' ? '📸 Génération du Kit Vendeur HD (3 angles + fiche print)...' : '📸 Rendering Etsy / MakerWorld Seller Kit (3 HD angles + print specs)...');
+          const wasRing = selectionRingMesh ? selectionRingMesh.visible : false;
+          const wasGizmo = transformControls ? transformControls.visible : false;
+          const res = await window.AvatarProV9.exportSellerMarketingKit({
+            renderer, scene, camera, controls, avatarRoot,
+            studioTheme: state.studioTheme,
+            exportTag: getExportTag(),
+            title: (state.plaqueText || 'AVATAR 3D').trim() || 'AVATAR 3D',
+            dimsText: document.getElementById('hud-dims').textContent,
+            weightText: document.getElementById('hud-weight').textContent,
+            timeText: document.getElementById('hud-print-time').textContent,
+            costText: document.getElementById('hud-print-cost').textContent,
+            spoolStats: lastAmsBreakdown && lastAmsBreakdown.slotStats ? lastAmsBreakdown.slotStats : [],
+            lang: state.lang,
+            nfcEnabled: !!state.nfcPocket || state.medallionMagnet === 'nfc25',
+            bobbleheadEnabled: !!state.bobbleheadMode && !state.medallionMode && !state.keychainMode,
+            qrText: (state.qrCodeText || '').trim(),
+            hideHelpersFn: () => {
+              if (selectionRingMesh) selectionRingMesh.visible = false;
+              if (transformControls) transformControls.visible = false;
+            },
+            restoreHelpersFn: () => {
+              if (selectionRingMesh) selectionRingMesh.visible = wasRing;
+              if (transformControls) transformControls.visible = wasGizmo;
+            }
+          });
+          showToast(state.lang === 'fr'
+            ? `📸 Kit Vendeur .ZIP sauvegardé (${(res.bytes / 1024).toFixed(0)} KB) !`
+            : `📸 Seller Marketing Kit .ZIP saved (${(res.bytes / 1024).toFixed(0)} KB)!`);
+          return true;
+        } catch (err) { showToast('Seller Kit error: ' + err.message); return false; }
+      });
+    }
+
     // 1-CLICK HANDOFF TO MULTICOLOR 3MF PAINTER (AUTO-LOADS PAINTED .3MF IN STUDIOS-PRO!)
     document.getElementById('btn-send-peinture').onclick = async () => {
+      let tempRoot = null;
       try {
         showToast(state.lang === 'fr' ? '🎨 Transfert vers Peinture 3MF Multicouleur...' : '🎨 Sending multi-color model to Peinture 3MF...');
         const fname = `avatar-3d-${getExportTag()}-AMS.3mf`;
-        const built = await window.AvatarExporters.build3MFBuffer(avatarRoot, state.heightMm);
+        const picked = resolvePrimaryExportRoot();
+        if (picked.isTemp) tempRoot = picked.root;
+        const built = await window.AvatarExporters.build3MFBuffer(picked.root, state.heightMm, {
+          amsMaxSpools: state.amsMaxSpools || 16,
+          layFlatMedallion: !!state.medallionMode
+        });
         const palettePayload = built.palette.map((p, idx) => ({
           name: p.name || `AMS_${idx + 1}`,
           color: p.color
@@ -4314,6 +5043,7 @@
           ? `🎨 .3MF prêt (${built.colors} couleurs, ${built.openEdges} open edges) — glissez-le dans Peinture 3MF !`
           : `🎨 .3MF ready (${built.colors} colors, ${built.openEdges} open edges) — open in Peinture 3MF!`);
       } catch (err) { showToast('Peinture 3MF error: ' + err.message); }
+      finally { disposeTempExportGroup(tempRoot); }
     };
 
     // 1-CLICK REAL-SCALE AR VIEWER PREVIEW (STRICTLY USES FROZEN ar-bridge.js CONTRACT!)
@@ -4333,7 +5063,7 @@
           });
           return;
         }
-        const res = await window.AvatarExporters.exportGLB(avatarRoot, `avatar-3d-${getExportTag()}-AR.glb`);
+        const res = await window.AvatarExporters.exportGLB(avatarRoot, `avatar-3d-${getExportTag()}-AR.glb`, state.heightMm);
         showToast(state.lang === 'fr'
           ? `📱 .GLB AR prêt (${(res.bytes / 1024).toFixed(0)} KB) — prêt pour AR Viewer !`
           : `📱 AR-ready .GLB saved (${(res.bytes / 1024).toFixed(0)} KB) — ready for AR Viewer!`);
@@ -4351,6 +5081,7 @@
   async function init() {
     const qLang = new URLSearchParams(window.location.search).get('lang');
     if (qLang === 'fr' || qLang === 'en') state.lang = qLang;
+    setMobilePane('viewport');
     initThree();
     await Promise.all([loadManifest(), loadHairManifest()]);
     renderPalettePresets();

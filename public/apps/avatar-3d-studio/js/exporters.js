@@ -203,7 +203,7 @@ window.AvatarExporters = (function () {
   const MEDALLION_SHAPES = [
     { id: 'circle', label: { en: '🪙 Classic Coin', fr: '🪙 Pièce Ronde' } },
     { id: 'heart', label: { en: '❤️ Heart Locket', fr: '❤️ Médaillon Cœur' } },
-    { id: 'shield', label: { en: '🛡️ Hero Shield', fr: '🛡️ Blazon / Scut' } },
+    { id: 'shield', label: { en: '🛡️ Hero Shield', fr: '🛡️ Blason Héros' } },
     { id: 'hexagon', label: { en: '⬡ Cyber Hex', fr: '⬡ Hexagone Cyber' } },
     { id: 'star', label: { en: '⭐ Award Star', fr: '⭐ Étoile VIP' } },
     { id: 'dogtag', label: { en: '🪪 VIP Dog-Tag', fr: '🪪 Plaque Dog-Tag' } },
@@ -211,11 +211,22 @@ window.AvatarExporters = (function () {
   ];
 
   const MAGNET_SOCKETS = [
-    { id: 'none', label: { en: 'None', fr: 'Aucun' }, r: 0, d: 0 },
-    { id: '6x2', label: { en: '🧲 6×2mm', fr: '🧲 6×2mm' }, r: 0.0265, d: 0.018 },
-    { id: '8x3', label: { en: '🧲 8×3mm', fr: '🧲 8×3mm' }, r: 0.0345, d: 0.025 },
-    { id: '10x3', label: { en: '🧲 10×3mm', fr: '🧲 10×3mm' }, r: 0.0428, d: 0.025 }
+    { id: 'none', label: { en: 'None', fr: 'Aucun' }, diamMm: 0, depthMm: 0, r: 0, d: 0 },
+    { id: '6x2', label: { en: '🧲 6×2mm', fr: '🧲 6×2mm' }, diamMm: 6.2, depthMm: 2.15, r: 0.0265, d: 0.018 },
+    { id: '8x3', label: { en: '🧲 8×3mm', fr: '🧲 8×3mm' }, diamMm: 8.2, depthMm: 3.15, r: 0.0345, d: 0.025 },
+    { id: '10x3', label: { en: '🧲 10×3mm', fr: '🧲 10×3mm' }, diamMm: 10.2, depthMm: 3.15, r: 0.0428, d: 0.025 },
+    { id: 'nfc25', label: { en: '📱 NFC 25mm', fr: '📱 NFC 25mm' }, diamMm: 25.4, depthMm: 1.35, r: 0.102, d: 0.012 }
   ];
+
+  // Physical millimeter-locked pocket radius/depth in medallion scene units (coin diameter = 0.444 units)
+  function computePhysicalSocketSpec(socketId, coinDiamMm = 55, maxSafeR = 0.145) {
+    const base = MAGNET_SOCKETS.find((m) => m.id === socketId) || MAGNET_SOCKETS[0];
+    if (!base || !base.diamMm) return { ...base, r: 0, d: 0 };
+    const mmPerUnit = Math.max(25, coinDiamMm || 55) / 0.444;
+    const r = Math.min(maxSafeR, (base.diamMm * 0.5) / mmPerUnit);
+    const d = Math.max(0.010, base.depthMm / mmPerUnit);
+    return { ...base, r, d };
+  }
 
   function getMedallionContourPoints(shapeId, sx = 1.0, sy = 1.0, inset = 0) {
     const pts = [];
@@ -467,6 +478,8 @@ window.AvatarExporters = (function () {
       iconId = 'none',
       backText = '',
       magnetSocket = 'none',
+      coinDiamMm = 55,
+      qrText = '',
       withDeskStand = false,
       coupleMode = 'single',
       voiceBars = null,
@@ -479,7 +492,8 @@ window.AvatarExporters = (function () {
     const T = Math.max(0.032, Math.min(0.12, thickness || 0.056));
     const frontZ = T / 2;
     const backZ = -T / 2;
-    const magnetSpec = MAGNET_SOCKETS.find((m) => m.id === magnetSocket) || MAGNET_SOCKETS[0];
+    const maxSafeSocketR = coupleMode === 'split_heart' ? 0.055 : 0.142;
+    const magnetSpec = computePhysicalSocketSpec(magnetSocket, coinDiamMm, maxSafeSocketR);
 
     // === MODE A: 2-PIECE INTERLOCKING PUZZLE SPLIT-HEART COUPLE KEYCHAIN ===
     if (coupleMode === 'split_heart') {
@@ -620,6 +634,19 @@ window.AvatarExporters = (function () {
       discGrp.add(vw);
     }
 
+    // Back-of-Coin 3D Scannable QR Code (100% Local — sits cleanly on back if no large NFC pocket overlaps!)
+    const cleanQr = (qrText || '').trim();
+    if (cleanQr && window.AvatarProV9 && typeof window.AvatarProV9.build3DQRCodePlate === 'function') {
+      const qrSize = magnetSpec.r > 0.06 ? 0.135 : 0.195;
+      const qrPlate = window.AvatarProV9.build3DQRCodePlate(cleanQr, qrSize, 0.008, baseMat, textMat);
+      if (qrPlate) {
+        const qY = cleanBack ? -0.042 * sy : 0;
+        qrPlate.position.set(0, qY, backZ);
+        qrPlate.rotation.y = Math.PI;
+        discGrp.add(qrPlate);
+      }
+    }
+
     group.add(discGrp);
 
     // Optional Matching 15° Angled Mini Collector Desk Stand printed beside coin (Idea #4!)
@@ -753,7 +780,7 @@ window.AvatarExporters = (function () {
     return mesh;
   }
 
-  function buildThematicPedestal(themeId, squadCount, baseMat, plaqueMat, accentMat, extraWidthFactor = 0) {
+  function buildThematicPedestal(themeId, squadCount, baseMat, plaqueMat, accentMat, extraWidthFactor = 0, opts = null) {
     const group = new THREE.Group();
     group.name = `pedestal_theme_${themeId}`;
 
@@ -945,7 +972,22 @@ window.AvatarExporters = (function () {
     plaque.name = 'zone_plaque'; plaque.castShadow = true; plaque.receiveShadow = true;
     group.add(plaque);
 
-    return { group, plaqueFrontZ: plaqueFrontZ + 0.018, plaqueBackZ, plaqueY, plaqueW, plaqueH, topY: 0.14 };
+    // Optional Watertight 25mm NFC Tag Underside Pocket (Ø 25.4 mm × 1.35 mm physical mm!)
+    if (opts && opts.nfcPocket) {
+      const figH = Math.max(45, opts.heightMm || 150);
+      const mmPerUnit = figH / 1.82; // Standard figurine height ≈ 1.82 scene units
+      const nfcR = Math.min(baseR * 0.72, 12.7 / mmPerUnit);
+      const nfcD = Math.max(0.012, Math.min(0.032, 1.35 / mmPerUnit));
+      // Lift pedestal cleanly by nfcD and seal bottom with a watertight annular ring framing the 25mm NFC recess!
+      group.children.forEach((ch) => { ch.position.y += nfcD; });
+      const skirt = buildAnnularRing((baseR + 0.028) * sx, (baseR + 0.028) * sz, nfcR, nfcR, nfcD + 0.004, baseMat);
+      skirt.position.y = 0;
+      skirt.name = 'zone_base';
+      group.add(skirt);
+      return { group, plaqueFrontZ: plaqueFrontZ + 0.018, plaqueBackZ, plaqueY: plaqueY + nfcD, plaqueW, plaqueH, topY: 0.14 + nfcD, nfcLift: nfcD };
+    }
+
+    return { group, plaqueFrontZ: plaqueFrontZ + 0.018, plaqueBackZ, plaqueY, plaqueW, plaqueH, topY: 0.14, nfcLift: 0 };
   }
 
   // ==========================================================================
@@ -1292,7 +1334,7 @@ window.AvatarExporters = (function () {
   // ==========================================================================
   // 1E. LIVE BAMBU AMS 4-FILAMENT BODY PREVIEW GENERATOR (K-Means Quantizer!)
   // ==========================================================================
-  function extractKMeansPaletteFromImage(imgObj, uvAttr, K = 4, tintHex = null) {
+  function extractKMeansPaletteFromImage(imgObj, uvAttr, K = 4, tintHex = null, flipY = false) {
     const tw = 256, th = 256;
     const tc = document.createElement('canvas');
     tc.width = tw; tc.height = th;
@@ -1318,9 +1360,11 @@ window.AvatarExporters = (function () {
     const step = Math.max(1, Math.floor((uvAttr ? uvAttr.count : tw * th) / 1200));
     if (uvAttr) {
       for (let vi = 0; vi < uvAttr.count; vi += step) {
-        const u = uvAttr.getX(vi), v = uvAttr.getY(vi);
-        const px = Math.max(0, Math.min(tw - 1, Math.round((((u % 1) + 1) % 1) * (tw - 1))));
-        const py = Math.max(0, Math.min(th - 1, Math.round((((v % 1) + 1) % 1) * (th - 1))));
+        const u = ((uvAttr.getX(vi) % 1) + 1) % 1;
+        const vRaw = ((uvAttr.getY(vi) % 1) + 1) % 1;
+        const v = flipY ? (1 - vRaw) : vRaw;
+        const px = Math.max(0, Math.min(tw - 1, Math.round(u * (tw - 1))));
+        const py = Math.max(0, Math.min(th - 1, Math.round(v * (th - 1))));
         const pi = (py * tw + px) * 4;
         samples.push([tdata[pi], tdata[pi + 1], tdata[pi + 2]]);
       }
@@ -1371,7 +1415,7 @@ window.AvatarExporters = (function () {
     if (!originalMap || !originalMap.image) return null;
     try {
       const uvAttr = geometry && geometry.attributes ? geometry.attributes.uv : null;
-      const { tw, th, tdata, centroids, hexColors } = extractKMeansPaletteFromImage(originalMap.image, uvAttr, 4, tintHex);
+      const { tw, th, tdata, centroids, hexColors } = extractKMeansPaletteFromImage(originalMap.image, uvAttr, 4, tintHex, originalMap.flipY !== false);
       if (!centroids.length) return null;
       const outC = document.createElement('canvas');
       outC.width = tw; outC.height = th;
@@ -1412,21 +1456,47 @@ window.AvatarExporters = (function () {
     return true;
   }
 
-  function collectWeldedMeshesAndColors(rootGroup, targetHeightMm) {
+  function collectWeldedMeshesAndColors(rootGroup, targetHeightMm, exportOpts = {}) {
     rootGroup.updateMatrixWorld(true);
     const stopAt = rootGroup.parent;
     const box = new THREE.Box3();
+    const coinBaseBox = new THREE.Box3();
+    const standBox = new THREE.Box3();
+    const isDescendantNamed = (o, targetName) => {
+      let c = o;
+      while (c && c !== stopAt) { if (c.name === targetName) return true; c = c.parent; }
+      return false;
+    };
     rootGroup.traverse((obj) => {
       if (obj.isMesh && obj.geometry && isEffectivelyExportable(obj, stopAt)) {
-        box.expandByObject(obj);
+        const inStand = exportOpts.layFlatMedallion && isDescendantNamed(obj, 'medallion_desk_stand');
+        if (inStand) {
+          standBox.expandByObject(obj);
+        } else {
+          box.expandByObject(obj);
+          if (exportOpts.layFlatMedallion && (obj.name || '').toLowerCase() === 'zone_base') {
+            coinBaseBox.expandByObject(obj);
+          }
+        }
       }
     });
     const size = new THREE.Vector3();
     box.getSize(size);
-    const scaleMm = targetHeightMm / (size.y || 1);
+    // In Medallion Mode, scale strictly by the COIN BODY diameter (ignoring top pendant ring & desk stand!)
+    let refSpan = size.y || 1;
+    if (exportOpts.layFlatMedallion && !coinBaseBox.isEmpty()) {
+      const cSz = new THREE.Vector3();
+      coinBaseBox.getSize(cSz);
+      if (cSz.y > 0.1) refSpan = cSz.y;
+    }
+    const scaleMm = targetHeightMm / refSpan;
     const minY = box.min.y;
+    const minZ = box.min.z;
+    const standMinY = standBox.isEmpty() ? minY : standBox.min.y;
     const centerX = (box.min.x + box.max.x) * 0.5;
+    const centerY = (box.min.y + box.max.y) * 0.5;
     const centerZ = (box.min.z + box.max.z) * 0.5;
+    const layFlat = !!exportOpts.layFlatMedallion;
 
     const palette = [];
     const hexToSlot = new Map();
@@ -1480,12 +1550,13 @@ window.AvatarExporters = (function () {
       if (!isHeadFace && !obj.userData.finishOverrideHex && obj.userData.originalMap && obj.userData.originalMap.image && geo.attributes.uv) {
         try {
           const uvAttr = geo.attributes.uv;
-          const { tw, th, tdata, centroids, hexColors } = extractKMeansPaletteFromImage(obj.userData.originalMap.image, uvAttr, 4, baseHex);
+          const texFlipY = obj.userData.originalMap.flipY !== false;
+          const { tw, th, tdata, centroids, hexColors } = extractKMeansPaletteFromImage(obj.userData.originalMap.image, uvAttr, 4, baseHex, texFlipY);
           const suitSlots = centroids.map((rgb, idx) => ({
             rgb,
             slot: registerColor(hexColors[idx], `Body_AMS_${idx + 1}`)
           }));
-          if (suitSlots.length > 0) texSampler = { tw, th, tdata, uvAttr, suitSlots };
+          if (suitSlots.length > 0) texSampler = { tw, th, tdata, uvAttr, suitSlots, flipY: texFlipY };
         } catch (_) {}
       }
 
@@ -1505,12 +1576,15 @@ window.AvatarExporters = (function () {
       }
 
       // Map all vertices of this mesh to welded global indices
+      // Standard standing print: (x, y, z)_three -> (x, -z, y)_slicer (Z-Up)
+      // Lay-Flat Medallion print: coin lies 100% flat on back (Z=0, face UP), while optional desk stand stays flat on its own base!
+      const useLayFlatForObj = layFlat && !isDescendantNamed(obj, 'medallion_desk_stand');
       const localToGlobal = new Int32Array(posAttr.count);
       for (let i = 0; i < posAttr.count; i++) {
         vTmp.fromBufferAttribute(posAttr, i).applyMatrix4(matW);
         const sx = (vTmp.x - centerX) * scaleMm;
-        const sy = -(vTmp.z - centerZ) * scaleMm;
-        const sz = (vTmp.y - minY) * scaleMm;
+        const sy = useLayFlatForObj ? ((vTmp.y - centerY) * scaleMm) : (-(vTmp.z - centerZ) * scaleMm);
+        const sz = useLayFlatForObj ? ((vTmp.z - minZ) * scaleMm) : ((vTmp.y - (layFlat ? standMinY : minY)) * scaleMm);
         localToGlobal[i] = getWeldedIndex(sx, sy, sz);
       }
 
@@ -1539,16 +1613,16 @@ window.AvatarExporters = (function () {
           );
           slot = faceSlots[zone] !== undefined ? faceSlots[zone] : baseSlot;
         } else if (texSampler) {
-          const u = (texSampler.uvAttr.getX(i0) + texSampler.uvAttr.getX(i1) + texSampler.uvAttr.getX(i2)) / 3;
-          const v = (texSampler.uvAttr.getY(i0) + texSampler.uvAttr.getY(i1) + texSampler.uvAttr.getY(i2)) / 3;
-          const px = Math.max(0, Math.min(texSampler.tw - 1, Math.round((((u % 1) + 1) % 1) * (texSampler.tw - 1))));
-          const py = Math.max(0, Math.min(texSampler.th - 1, Math.round((((v % 1) + 1) % 1) * (texSampler.th - 1))));
+          const u = (((texSampler.uvAttr.getX(i0) + texSampler.uvAttr.getX(i1) + texSampler.uvAttr.getX(i2)) / 3) % 1 + 1) % 1;
+          const vRaw = (((texSampler.uvAttr.getY(i0) + texSampler.uvAttr.getY(i1) + texSampler.uvAttr.getY(i2)) / 3) % 1 + 1) % 1;
+          const v = texSampler.flipY ? (1 - vRaw) : vRaw;
+          const px = Math.max(0, Math.min(texSampler.tw - 1, Math.round(u * (texSampler.tw - 1))));
+          const py = Math.max(0, Math.min(texSampler.th - 1, Math.round(v * (texSampler.th - 1))));
           const pi = (py * texSampler.tw + px) * 4;
           const r = texSampler.tdata[pi], g = texSampler.tdata[pi + 1], b = texSampler.tdata[pi + 2];
           let bestSlot = baseSlot, bestD = Infinity;
           for (const sp of texSampler.suitSlots) {
             const dr = r - sp.rgb[0], dg = g - sp.rgb[1], db = b - sp.rgb[2];
-            // Weight warm orange chroma slightly stronger so harness straps & collar snap cleanly!
             const d2 = dr * dr + dg * dg + db * db;
             if (d2 < bestD) { bestD = d2; bestSlot = sp.slot; }
           }
@@ -1558,6 +1632,16 @@ window.AvatarExporters = (function () {
         triangles.push({ v1, v2, v3, slot });
       }
     });
+
+    // Enforce Bambu AMS Spool Budget (1 / 4 / 8 / 16 spools max!) via perceptual CIELAB merging!
+    const maxSpools = Math.max(1, Math.min(16, parseInt(exportOpts.amsMaxSpools, 10) || 16));
+    let finalPalette = palette;
+    let slotStats = [];
+    if (window.AvatarProV9 && typeof window.AvatarProV9.quantizeToAmsBudget === 'function') {
+      const qRes = window.AvatarProV9.quantizeToAmsBudget(palette, triangles, maxSpools);
+      finalPalette = qRes.palette;
+      slotStats = qRes.slotStats;
+    }
 
     // Count open edges purely for diagnostics/confidence!
     const edgeCount = new Map();
@@ -1571,14 +1655,14 @@ window.AvatarExporters = (function () {
     let openEdges = 0;
     for (const c of edgeCount.values()) if (c === 1) openEdges++;
 
-    return { vertices, triangles, palette, openEdges };
+    return { vertices, triangles, palette: finalPalette, slotStats, openEdges };
   }
 
   // ==========================================================================
-  // 3. BINARY .STL EXPORTER (Welded, Exact Millimeters, Z-Up)
+  // 3. BINARY .STL EXPORTER (Welded, Exact Millimeters, Z-Up / Auto-Flat Medallion)
   // ==========================================================================
-  function exportSTL(rootGroup, targetHeightMm, filename = 'avatar-3d-studio.stl') {
-    const { vertices, triangles, openEdges } = collectWeldedMeshesAndColors(rootGroup, targetHeightMm);
+  function exportSTL(rootGroup, targetHeightMm, filename = 'avatar-3d-studio.stl', exportOpts = {}) {
+    const { vertices, triangles, openEdges } = collectWeldedMeshesAndColors(rootGroup, targetHeightMm, exportOpts);
     const totalTris = triangles.length;
     const buffer = new ArrayBuffer(84 + totalTris * 50);
     const view = new DataView(buffer);
@@ -1619,11 +1703,12 @@ window.AvatarExporters = (function () {
   // ==========================================================================
   // 4. BAMBU STUDIO / ORCASLICER / PEINTURE 3MF NATIVE WATERTIGHT .3MF BUILDER & EXPORTER
   // ==========================================================================
-  async function build3MFBuffer(rootGroup, targetHeightMm) {
+  async function build3MFBuffer(rootGroup, targetHeightMm, exportOpts = {}) {
     if (typeof JSZip === 'undefined') throw new Error('JSZip not loaded');
 
-    const { vertices, triangles, palette, openEdges } = collectWeldedMeshesAndColors(rootGroup, targetHeightMm);
+    const { vertices, triangles, palette, slotStats, openEdges } = collectWeldedMeshesAndColors(rootGroup, targetHeightMm, exportOpts);
     const maxSlot = Math.max(0, palette.length - 1);
+    const hasThumb = !!(exportOpts.thumbnailPngBytes && exportOpts.thumbnailPngBytes.length > 64);
 
     const chunks = [];
     chunks.push(`<?xml version="1.0" encoding="UTF-8"?>\n`);
@@ -1681,11 +1766,13 @@ window.AvatarExporters = (function () {
       `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
       `<Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>` +
       `<Default Extension="config" ContentType="text/plain"/>` +
+      (hasThumb ? `<Default Extension="png" ContentType="image/png"/>` : '') +
       `</Types>`;
 
     const relsXml = `<?xml version="1.0" encoding="UTF-8"?>` +
       `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
       `<Relationship Target="/3D/3dmodel.model" Id="rel-1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>` +
+      (hasThumb ? `<Relationship Target="/Metadata/plate_1.png" Id="rel-2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/thumbnail"/>` : '') +
       `</Relationships>`;
 
     const zip = new JSZip();
@@ -1695,15 +1782,21 @@ window.AvatarExporters = (function () {
     zip.file('Metadata/project_settings.config', projectSettings);
     zip.file('Metadata/model_settings.config', modelSettingsXml);
     zip.file('Metadata/Slic3r_PE_model.config', modelSettingsXml);
+    if (hasThumb) zip.file('Metadata/plate_1.png', exportOpts.thumbnailPngBytes);
 
     const buffer = await zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE', compressionOptions: { level: 6 } });
-    return { buffer, palette, colors: palette.length, triangles: triangles.length, openEdges };
+    return { buffer, palette, slotStats, colors: palette.length, triangles: triangles.length, openEdges };
   }
 
-  async function export3MF(rootGroup, targetHeightMm, filename = 'avatar-3d-studio-AMS.3mf') {
-    const built = await build3MFBuffer(rootGroup, targetHeightMm);
+  async function export3MF(rootGroup, targetHeightMm, filename = 'avatar-3d-studio-AMS.3mf', exportOpts = {}) {
+    const built = await build3MFBuffer(rootGroup, targetHeightMm, exportOpts);
     downloadBlob(new Blob([built.buffer], { type: 'application/vnd.ms-package.3dmanufacturing-3dmodel+xml' }), filename);
-    return { colors: built.colors, triangles: built.triangles, openEdges: built.openEdges };
+    return { colors: built.colors, slotStats: built.slotStats, triangles: built.triangles, openEdges: built.openEdges };
+  }
+
+  function analyzeAmsBreakdown(rootGroup, targetHeightMm, amsMaxSpools = 16, layFlatMedallion = false) {
+    const res = collectWeldedMeshesAndColors(rootGroup, targetHeightMm, { amsMaxSpools, layFlatMedallion });
+    return { colors: res.palette.length, slotStats: res.slotStats, openEdges: res.openEdges, triangles: res.triangles.length };
   }
 
   // ==========================================================================
@@ -1946,22 +2039,41 @@ if(gl){
     return { bytes: blob.size, triangles: tris, wMm, dMm, hMm };
   }
 
-  function exportGLB(rootGroup, filename = 'avatar-3d-studio.glb') {
+  function exportGLB(rootGroup, filename = 'avatar-3d-studio.glb', targetHeightMm = 150) {
     return new Promise((resolve, reject) => {
       if (!THREE.GLTFExporter) { reject(new Error('GLTFExporter missing')); return; }
-      const hiddenIgnored = [];
+      rootGroup.updateMatrixWorld(true);
+      const stopAt = rootGroup.parent;
+      const box = new THREE.Box3();
       rootGroup.traverse((o) => {
-        if (o.userData && o.userData.ignoreExport && o.visible) {
-          o.visible = false;
-          hiddenIgnored.push(o);
-        }
+        if (o.isMesh && o.geometry && isEffectivelyExportable(o, stopAt)) box.expandByObject(o);
       });
-      const restore = () => hiddenIgnored.forEach((o) => { o.visible = true; });
+      const size = new THREE.Vector3(), center = new THREE.Vector3();
+      box.getSize(size); box.getCenter(center);
+      const scaleM = (Math.max(25, targetHeightMm || 150) / 1000) / (size.y || 1);
+
+      // Build exact real-world meter-scale, grounded (Y=0) export clone without mutating live viewport!
+      const glbRoot = new THREE.Group();
+      glbRoot.name = 'Avatar_3D_RealScale';
+      const clonedGeos = [];
+      rootGroup.traverse((o) => {
+        if (!o.isMesh || !o.geometry || !isEffectivelyExportable(o, stopAt)) return;
+        const geo = o.geometry.clone();
+        geo.applyMatrix4(o.matrixWorld);
+        geo.translate(-center.x, -box.min.y, -center.z);
+        geo.scale(scaleM, scaleM, scaleM);
+        clonedGeos.push(geo);
+        const mesh = new THREE.Mesh(geo, o.material);
+        mesh.name = o.name || 'part';
+        glbRoot.add(mesh);
+      });
+      glbRoot.updateMatrixWorld(true);
+
       const exporter = new THREE.GLTFExporter();
       exporter.parse(
-        rootGroup,
+        glbRoot,
         (result) => {
-          restore();
+          clonedGeos.forEach((g) => g.dispose());
           const blob = new Blob([result], { type: 'model/gltf-binary' });
           downloadBlob(blob, filename);
           resolve({ bytes: blob.size });
@@ -1975,6 +2087,7 @@ if(gl){
     PLAQUE_ICONS,
     MEDALLION_SHAPES,
     MAGNET_SOCKETS,
+    computePhysicalSocketSpec,
     PEDESTAL_THEMES,
     HALO_ARCHES,
     SIDEKICK_PROPS,
@@ -1987,6 +2100,7 @@ if(gl){
     buildSidekickProps,
     buildCollectorBlisterCard,
     buildQuantizedAmsTexture,
+    analyzeAmsBreakdown,
     exportSTL,
     build3MFBuffer,
     export3MF,

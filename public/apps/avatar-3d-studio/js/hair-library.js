@@ -21,7 +21,10 @@ window.AvatarHairLibrary = (function () {
     { id: 'long_straight', label: { en: 'Long Flowing', fr: 'Long Fluide' } },
     { id: 'ponytail', label: { en: 'High Ponytail', fr: 'Queue Haute' } },
     { id: 'curly_afro', label: { en: 'Natural Curls', fr: 'Boucles Naturelles' } },
-    { id: 'bob_chic', label: { en: 'Layered Bob', fr: 'Carré Dégradé' } }
+    { id: 'bob_chic', label: { en: 'Layered Bob', fr: 'Carré Dégradé' } },
+    { id: 'wedding_bun', label: { en: '💍 Bridal Chignon', fr: '💍 Chignon Mariée' } },
+    { id: 'twin_braids', label: { en: '🎀 Twin Braids', fr: '🎀 Tresses Doubles' } },
+    { id: 'glam_waves', label: { en: '✨ Gala Waves', fr: '✨ Ondulé Gala' } }
   ];
 
   const BEARD_STYLES = [
@@ -41,7 +44,13 @@ window.AvatarHairLibrary = (function () {
     { id: 'gaming_headset', label: { en: '🎧 Pro Headset', fr: '🎧 Casque Pro' } },
     { id: 'baseball_cap', label: { en: '🧢 Fitted Cap', fr: '🧢 Casquette Pro' } },
     { id: 'classic_fedora', label: { en: '🎩 Classic Fedora', fr: '🎩 Chapeau Fedora' } },
-    { id: 'laurel_wreath', label: { en: '🌿 Imperial Laurel', fr: '🌿 Lauriers Impériaux' } }
+    { id: 'laurel_wreath', label: { en: '🌿 Imperial Laurel', fr: '🌿 Lauriers Impériaux' } },
+    { id: 'bridal_tiara', label: { en: '👰 Bridal Tiara', fr: '👰 Diadème Mariée' } },
+    { id: 'chef_toque', label: { en: '👨‍🍳 Master Chef Hat', fr: '👨‍🍳 Toque de Chef' } },
+    { id: 'cowboy_hat', label: { en: '🤠 Cowboy Hat', fr: '🤠 Chapeau Cowboy' } },
+    { id: 'pirate_tricorn', label: { en: '🏴‍☠️ Pirate Tricorn', fr: '🏴‍☠️ Tricorne Pirate' } },
+    { id: 'heart_glasses', label: { en: '💖 Heart Glasses', fr: '💖 Lunettes Cœur' } },
+    { id: 'round_retro', label: { en: '🤓 Retro Round', fr: '🤓 Lunettes Rondes' } }
   ];
 
   // High-resolution 512px silky anisotropic brushed hair-strand texture
@@ -475,6 +484,82 @@ window.AvatarHairLibrary = (function () {
       }, material));
       addRibbonLock(group, material, [[-0.042, 0.152, 0.095], [-0.115, 0.078, 0.098], [-0.128, -0.028, 0.084], [-0.112, -0.095, 0.062]], 0.030, 0.014, 0.36);
       addRibbonLock(group, material, [[0.042, 0.152, 0.095], [0.115, 0.078, 0.098], [0.128, -0.028, 0.084], [0.112, -0.095, 0.062]], 0.030, 0.014, 0.36);
+
+    } else if (styleId === 'wedding_bun') {
+      // ELEGANT BRIDAL CHIGNON BUN: Smooth swept crown + braided sculpted bun + soft temple curls (0 open edges!)
+      group.add(buildSculptedHairShell({
+        partAngle: 0.0,
+        hairlinePhiFn: makeAnatomicalHairline(0.90, 0.44, 0.14, 2.04),
+        volumeFn: (az, t) => 0.012 + 0.015 * Math.exp(-Math.pow(t / 0.62, 2)),
+        strandFreq: 40, strandAmp: 0.0024, clumpFreq: 14, clumpAmp: 0.0024, sweepTwist: 0.0
+      }, material));
+      const bunCore = new THREE.Mesh(new THREE.SphereGeometry(0.086, 26, 20), material);
+      bunCore.scale.set(1.12, 0.92, 0.88);
+      bunCore.position.set(0, 0.095, -0.176);
+      bunCore.name = 'zone_hair'; bunCore.castShadow = true; bunCore.receiveShadow = true;
+      const bunBraid = new THREE.Mesh(new THREE.TorusGeometry(0.074, 0.022, 14, 32), material);
+      bunBraid.position.set(0, 0.095, -0.158);
+      bunBraid.name = 'zone_hair'; bunBraid.castShadow = true;
+      group.add(bunCore, bunBraid);
+      // Soft symmetrical face-framing romantic wisps
+      for (const s of [-1, 1]) {
+        addRibbonLock(group, material, [[s * 0.022, 0.152, 0.104], [s * 0.098, 0.102, 0.106], [s * 0.132, 0.018, 0.074], [s * 0.118, -0.048, 0.056]], 0.024, 0.011, 0.42);
+      }
+
+    } else if (styleId === 'twin_braids') {
+      // CUTE TWIN BRAIDS: Center-parted shell + twin scalloped braided plaits (100% solid & printable, 0 open edges!)
+      group.add(buildSculptedHairShell({
+        partAngle: 0.0,
+        hairlinePhiFn: makeAnatomicalHairline(0.92, 0.46, 0.10, 2.06),
+        volumeFn: (az, t) => 0.012 + 0.016 * Math.exp(-Math.pow(t / 0.64, 2)),
+        strandFreq: 36, strandAmp: 0.0026, clumpFreq: 14, clumpAmp: 0.0032, sweepTwist: 0.10
+      }, material));
+      for (const s of [-1, 1]) {
+        // Core braid spine
+        addRibbonLock(group, material, [
+          [s * 0.122, 0.020, -0.032],
+          [s * 0.146, -0.068, -0.004],
+          [s * 0.142, -0.168, 0.026],
+          [s * 0.130, -0.258, 0.048]
+        ], 0.034, 0.018, 0.78);
+        // Sculpted interlocking braid chevrons along the plait
+        for (let k = 0; k < 6; k++) {
+          const t = k / 5;
+          const bx = s * (0.136 + Math.sin(t * Math.PI) * 0.014);
+          const by = -0.035 - t * 0.195;
+          const bz = -0.012 + t * 0.055;
+          const bead = new THREE.Mesh(new THREE.SphereGeometry(0.029 * (1 - t * 0.30), 14, 12), material);
+          bead.scale.set(1.0, 0.78, 0.92);
+          bead.position.set(bx, by, bz);
+          bead.name = 'zone_hair'; bead.castShadow = true;
+          group.add(bead);
+        }
+      }
+
+    } else if (styleId === 'glam_waves') {
+      // HOLLYWOOD GALA WAVES: Deep side-parted voluminous cascading S-waves!
+      group.add(buildSculptedHairShell({
+        uSegs: 96, vSegs: 44,
+        doubleWalled: true,
+        partAngle: -0.58,
+        hairlinePhiFn: makeAnatomicalHairline(0.90, 0.42, 0.0, 2.04),
+        volumeFn: (az, t) => {
+          const isBackOrSide = Math.max(0, 1.0 - Math.pow(Math.max(0, Math.cos(az)), 1.5));
+          const waveLift = 0.012 * Math.sin(t * Math.PI * 3.0 + az * 2);
+          return 0.016 + 0.020 * Math.exp(-Math.pow(t / 0.62, 2)) + (0.022 + waveLift) * isBackOrSide * t;
+        },
+        lengthDropFn: (az, t) => {
+          if (t < 0.44) return [0, 0, 0];
+          const dt = (t - 0.44) / 0.56;
+          const openFront = Math.max(0, 1.0 - Math.pow(Math.max(0, Math.cos(az)), 1.25));
+          const flow = Math.pow(dt, 1.25) * openFront;
+          const sWave = 0.016 * Math.sin(dt * Math.PI * 3.0) * openFront;
+          return [Math.sin(az) * (0.036 * flow + sWave), -0.25 * flow, Math.cos(az) * 0.032 * flow - 0.020 * flow];
+        },
+        strandFreq: 36, strandAmp: 0.0034, clumpFreq: 12, clumpAmp: 0.0052, sweepTwist: 0.24
+      }, material));
+      addRibbonLock(group, material, [[-0.056, 0.156, 0.088], [0.026, 0.172, 0.112], [0.116, 0.105, 0.098], [0.146, -0.028, 0.084], [0.152, -0.175, 0.062]], 0.036, 0.015, 0.42);
+      addRibbonLock(group, material, [[-0.064, 0.145, 0.086], [-0.124, 0.062, 0.092], [-0.146, -0.065, 0.078], [-0.148, -0.190, 0.058]], 0.030, 0.014, 0.40);
     }
 
     return group;
@@ -1008,6 +1093,143 @@ window.AvatarHairLibrary = (function () {
       }
       // Imperial front apex medallion clasp joining both branches!
       addM(g, new THREE.OctahedronGeometry(0.018, 0), secondaryMat, 'zone_acc_main', [0, 0.130, 0.150], null, [1.1, 1.1, 0.55]);
+      group.add(g);
+    }
+
+    // 9. BRIDAL PRINCESS TIARA (sweeping front diadem band + 7 jeweled crystal spires — 0 open edges!)
+    if (activeSet.has('bridal_tiara')) {
+      const g = new THREE.Group();
+      const bandPts = [];
+      for (let i = 0; i <= 14; i++) {
+        const a = -1.45 + (i / 14) * 2.90;
+        bandPts.push([Math.sin(a) * 0.146, 0.125 + Math.cos(a * 0.8) * 0.022, Math.cos(a) * 0.154 - 0.008]);
+      }
+      addRibbonLock(g, accentMat, bandPts, 0.010, 0.010, 0.72, 'zone_acc_accent', 22, 10);
+      for (let k = -3; k <= 3; k++) {
+        const a = k * 0.34;
+        const h = 0.078 - Math.abs(k) * 0.015;
+        const x = Math.sin(a) * 0.146, y = 0.134 + Math.cos(a * 0.8) * 0.018, z = Math.cos(a) * 0.154 - 0.008;
+        addM(g, new THREE.ConeGeometry(0.014 - Math.abs(k) * 0.0015, h, 6), accentMat, 'zone_acc_accent', [x, y + h * 0.45, z], [-0.14, 0, -a * 0.25]);
+        addM(g, new THREE.OctahedronGeometry(k === 0 ? 0.016 : 0.009, 0), secondaryMat, 'zone_acc_main', [x, y + h * 0.92, z + 0.004]);
+      }
+      group.add(g);
+    }
+
+    // 10. MASTER CHEF TOQUE HAT (crisp headband + sculpted pleated puffy crown — 0 open edges!)
+    if (activeSet.has('chef_toque')) {
+      const g = new THREE.Group();
+      // Crisp cylindrical chef band
+      addM(g, new THREE.CylinderGeometry(0.148, 0.144, 0.095, 36), secondaryMat, 'zone_acc_main', [0, 0.158, -0.010], null, [1.0, 1.0, 1.08]);
+      addM(g, new THREE.TorusGeometry(0.146, 0.009, 10, 36), accentMat, 'zone_acc_accent', [0, 0.114, -0.010], [Math.PI / 2, 0, 0], [1.0, 1.08, 1.0]);
+      // Sculpted billowing chef pleats (8 overlapping cloud puffs + central dome!)
+      addM(g, new THREE.SphereGeometry(0.152, 28, 20), secondaryMat, 'zone_acc_main', [0, 0.258, -0.010], null, [1.06, 0.78, 1.10]);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        addM(g, new THREE.SphereGeometry(0.088, 18, 14), secondaryMat, 'zone_acc_main',
+          [Math.cos(a) * 0.096, 0.246, Math.sin(a) * 0.102 - 0.010], null, [0.95, 1.05, 0.95]);
+      }
+      group.add(g);
+    }
+
+    // 11. FRONTIER COWBOY HAT (authentic Cattleman creased crown + side-curled wide western brim + hatband — 0 open edges!)
+    if (activeSet.has('cowboy_hat')) {
+      const g = new THREE.Group();
+      const crownGeo = new THREE.CylinderGeometry(0.125, 0.154, 0.145, 36, 6);
+      const cp = crownGeo.attributes.position;
+      for (let i = 0; i < cp.count; i++) {
+        let x = cp.getX(i), y = cp.getY(i), z = cp.getZ(i);
+        const topFrac = Math.max(0, (y + 0.0725) / 0.145);
+        if (topFrac > 0.65) {
+          // Deep Cattleman center crease!
+          y -= Math.exp(-Math.pow(x / 0.048, 2)) * 0.032 * ((topFrac - 0.65) / 0.35);
+        }
+        cp.setXYZ(i, x * 1.0, y, z * 1.14);
+      }
+      crownGeo.computeVertexNormals();
+      addM(g, crownGeo, secondaryMat, 'zone_acc_main', [0, 0.168, -0.010]);
+      // Braided leather hatband + brass side buckle
+      addM(g, new THREE.CylinderGeometry(0.152, 0.156, 0.026, 36), accentMat, 'zone_acc_accent', [0, 0.114, -0.010], null, [1.01, 1.0, 1.15]);
+      // Authentic Cowboy wide brim curling gracefully UP at left/right sides and dipping front/back!
+      const brimGeo = new THREE.CylinderGeometry(0.278, 0.282, 0.013, 48, 6);
+      const bp = brimGeo.attributes.position;
+      for (let i = 0; i < bp.count; i++) {
+        let bx = bp.getX(i), by = bp.getY(i), bz = bp.getZ(i);
+        const sideCurl = Math.pow(bx / 0.278, 2) * 0.078;
+        const frontDip = -Math.pow(bz / 0.278, 2) * 0.024;
+        bp.setXYZ(i, bx * 0.96, by + sideCurl + frontDip, bz * 1.12);
+      }
+      brimGeo.computeVertexNormals();
+      addM(g, brimGeo, secondaryMat, 'zone_acc_main', [0, 0.098, -0.010]);
+      group.add(g);
+    }
+
+    // 12. PIRATE CAPTAIN TRICORN HAT (3-cornered upturned historical brim + bold gold trim — 0 open edges!)
+    if (activeSet.has('pirate_tricorn')) {
+      const g = new THREE.Group();
+      addM(g, new THREE.SphereGeometry(0.150, 32, 20), secondaryMat, 'zone_acc_main', [0, 0.112, -0.010], null, [1.02, 0.85, 1.08]);
+      const triBrim = new THREE.CylinderGeometry(0.265, 0.270, 0.014, 54, 6);
+      const tp = triBrim.attributes.position;
+      for (let i = 0; i < tp.count; i++) {
+        let bx = tp.getX(i), by = tp.getY(i), bz = tp.getZ(i);
+        const r = Math.hypot(bx, bz);
+        const ang = Math.atan2(bz, bx);
+        const rNorm = Math.min(1, r / 0.27);
+        // Classic 3-lobe tricorn modulation (pointed front + 2 rear corners, sides folded sharply upward!)
+        const triScale = 1.0 + 0.12 * Math.sin(ang * 3);
+        const foldUp = Math.pow(rNorm, 1.8) * (0.045 + 0.055 * (0.5 - 0.5 * Math.sin(ang * 3)));
+        tp.setXYZ(i, bx * triScale, by + foldUp, bz * triScale);
+      }
+      triBrim.computeVertexNormals();
+      addM(g, triBrim, secondaryMat, 'zone_acc_main', [0, 0.104, -0.010]);
+      // Gold captain trim band + side cockade rosette
+      addM(g, new THREE.TorusGeometry(0.154, 0.010, 10, 36), accentMat, 'zone_acc_accent', [0, 0.122, -0.010], [Math.PI / 2, 0, 0], [1.02, 1.08, 1.0]);
+      addM(g, new THREE.CylinderGeometry(0.026, 0.026, 0.014, 16), accentMat, 'zone_acc_accent', [0.154, 0.145, 0.045], [0, 0, Math.PI / 2]);
+      group.add(g);
+    }
+
+    // 13. PARTY HEART GLASSES (twin sculpted heart frames + bridge & curved ear temples — 0 open edges!)
+    if (activeSet.has('heart_glasses')) {
+      const g = new THREE.Group();
+      const makeHeartShape = (sc) => {
+        const sh = new THREE.Shape();
+        const steps = 32;
+        for (let i = 0; i <= steps; i++) {
+          const t = (1 - i / steps) * Math.PI * 2;
+          const hx = (16 * Math.pow(Math.sin(t), 3)) / 16 * sc;
+          const hy = ((13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 16) * sc;
+          if (i === 0) sh.moveTo(hx, hy); else sh.lineTo(hx, hy);
+        }
+        sh.closePath();
+        return sh;
+      };
+      for (const s of [-1, 1]) {
+        const outer = makeHeartShape(0.040);
+        const inner = makeHeartShape(0.028);
+        const hole = new THREE.Path();
+        inner.getPoints(28).reverse().forEach((p, idx) => { if (idx === 0) hole.moveTo(p.x, p.y); else hole.lineTo(p.x, p.y); });
+        hole.closePath();
+        outer.holes.push(hole);
+        const hGeo = new THREE.ExtrudeGeometry(outer, { depth: 0.009, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0014, bevelSegments: 2 });
+        hGeo.translate(0, 0, -0.0045);
+        addM(g, hGeo, accentMat, 'zone_acc_accent', [s * 0.049, 0.020, 0.147], [0, -s * 0.14, 0]);
+        addRibbonLock(g, accentMat, [
+          [s * 0.086, 0.032, 0.138], [s * 0.128, 0.032, 0.076], [s * 0.139, 0.028, 0.008], [s * 0.135, 0.008, -0.034]
+        ], 0.0055, 0.0050, 0.72, 'zone_acc_accent', 12, 8);
+      }
+      addRibbonLock(g, accentMat, [[-0.015, 0.028, 0.150], [0, 0.032, 0.155], [0.015, 0.028, 0.150]], 0.0055, 0.0055, 0.78, 'zone_acc_accent', 8, 8);
+      group.add(g);
+    }
+
+    // 14. RETRO ROUND GLASSES (iconic vintage circular rims + bridge & curved ear temples — 0 open edges!)
+    if (activeSet.has('round_retro')) {
+      const g = new THREE.Group();
+      for (const s of [-1, 1]) {
+        addM(g, new THREE.TorusGeometry(0.032, 0.0055, 12, 32), accentMat, 'zone_acc_accent', [s * 0.048, 0.020, 0.147], [0, -s * 0.14, 0]);
+        addRibbonLock(g, accentMat, [
+          [s * 0.080, 0.026, 0.140], [s * 0.128, 0.028, 0.076], [s * 0.139, 0.025, 0.008], [s * 0.135, 0.005, -0.035]
+        ], 0.0046, 0.0044, 0.85, 'zone_acc_accent', 12, 8);
+      }
+      addRibbonLock(g, accentMat, [[-0.016, 0.024, 0.151], [0, 0.029, 0.156], [0.016, 0.024, 0.151]], 0.0046, 0.0046, 0.85, 'zone_acc_accent', 8, 8);
       group.add(g);
     }
 

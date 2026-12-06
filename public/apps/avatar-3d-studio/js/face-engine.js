@@ -22,6 +22,14 @@ window.AvatarFaceEngine = (function () {
     { id: 'wink', label: { en: 'Playful Wink', fr: 'Clin d’œil' } }
   ];
 
+  const ART_STYLES = [
+    { id: 'ultra_real', label: { en: '✨ Ultra-Real', fr: '✨ Ultra-Réel' } },
+    { id: 'chibi_pop', label: { en: '🧸 Chibi Cute', fr: '🧸 Chibi Pop' } },
+    { id: 'caricature', label: { en: '😄 3D Caricature', fr: '😄 Caricature' } },
+    { id: 'lowpoly_crystal', label: { en: '💎 Crystal Poly', fr: '💎 Cristal Poly' } },
+    { id: 'lithophane', label: { en: '🕯️ Lithophane', fr: '🕯️ Lithophanie' } }
+  ];
+
   let mediaPipeLandmarker = null;
   let mediaPipeTried = false;
 
@@ -30,23 +38,27 @@ window.AvatarFaceEngine = (function () {
     return t * t * (3 - 2 * t);
   }
 
-  // Shared anatomical head evaluator with Live 3D Expressions!
+  // Shared anatomical head evaluator with Live 3D Expressions & Art Style Morphs!
   function evalAnatomicalHead(nx, ny, nz, morph = {}, strength = 1.0) {
-    const m = (v, def = 1.0) => def + (v - def) * strength;
+    const artStyle = morph.artStyle || 'ultra_real';
+    const isCaricature = artStyle === 'caricature';
+    const isChibi = artStyle === 'chibi_pop';
+    const exag = isCaricature ? 1.85 : 1.0;
+    const m = (v, def = 1.0) => def + (v - def) * strength * exag;
     const expr = morph.expression || 'neutral';
 
-    const faceW = m(morph.faceWidth || 1.0, 1.0);
-    const jawW = m(morph.jawWidth || 1.0, 1.0) * (expr === 'heroic' ? 1.04 : 1.0);
-    const chinLen = m(morph.chinLength || 1.0, 1.0);
-    const eyeSp = m(morph.eyeSpacing || 1.0, 1.0);
-    const eyeSz = m(morph.eyeSize || 1.0, 1.0);
+    const faceW = m(morph.faceWidth || 1.0, 1.0) * (isChibi ? 1.09 : 1.0);
+    const jawW = m(morph.jawWidth || 1.0, 1.0) * (expr === 'heroic' ? 1.04 : 1.0) * (isChibi ? 1.08 : 1.0);
+    const chinLen = m(morph.chinLength || 1.0, 1.0) * (isChibi ? 0.88 : 1.0);
+    const eyeSp = m(morph.eyeSpacing || 1.0, 1.0) * (isChibi ? 1.05 : 1.0);
+    const eyeSz = m(morph.eyeSize || 1.0, 1.0) * (isChibi ? 1.24 : (isCaricature ? 1.14 : 1.0));
     const browH = m(morph.browHeight || 1.0, 1.0);
-    const noseW = m(morph.noseWidth || 1.0, 1.0);
-    const noseLen = m(morph.noseLength || 1.0, 1.0);
-    const noseProj = m(morph.noseProj || 1.0, 1.0);
-    const mouthW = m(morph.mouthWidth || 1.0, 1.0) * (expr === 'smile' ? 1.08 : 1.0);
-    const lipFull = m(morph.lipFullness || 1.0, 1.0);
-    const baseSmile = (morph.smileLift || 0.0) * strength;
+    const noseW = m(morph.noseWidth || 1.0, 1.0) * (isChibi ? 0.88 : 1.0);
+    const noseLen = m(morph.noseLength || 1.0, 1.0) * (isChibi ? 0.90 : 1.0);
+    const noseProj = m(morph.noseProj || 1.0, 1.0) * (isChibi ? 0.88 : (isCaricature ? 1.18 : 1.0));
+    const mouthW = m(morph.mouthWidth || 1.0, 1.0) * (expr === 'smile' ? 1.08 : 1.0) * (isChibi ? 0.92 : 1.0);
+    const lipFull = m(morph.lipFullness || 1.0, 1.0) * (isCaricature ? 1.15 : 1.0);
+    const baseSmile = (morph.smileLift || 0.0) * strength * (isCaricature ? 1.35 : 1.0);
 
     let rx = 0.132 * faceW;
     let ry = 0.170;
@@ -150,9 +162,17 @@ window.AvatarFaceEngine = (function () {
       z += (upperLip * 0.0125 + lowerLip * 0.0138 - lipSeam * 0.0065) * sculptAmp * frontFade;
 
       // Chin
-      const chinBoost = expr === 'heroic' ? 0.0175 : 0.0145;
+      const chinBoost = (expr === 'heroic' ? 0.0175 : 0.0145) * (isCaricature ? 1.28 : 1.0);
       z += (Math.exp(-Math.pow(ax / (0.030 * jawW), 2) - Math.pow((y + 0.130) / 0.020, 2)) * chinBoost -
             Math.exp(-Math.pow(ax / 0.025, 2) - Math.pow((y + 0.104) / 0.0085, 2)) * 0.0055) * sculptAmp * frontFade;
+    }
+
+    // Optional Crystalline Diamond Low-Poly Faceting (watertight!)
+    if (artStyle === 'lowpoly_crystal') {
+      const q = 0.022;
+      x = x * 0.40 + Math.round(x / q) * q * 0.60;
+      y = y * 0.40 + Math.round(y / q) * q * 0.60;
+      z = z * 0.40 + Math.round(z / q) * q * 0.60;
     }
 
     return [x, y, z];
@@ -290,9 +310,10 @@ window.AvatarFaceEngine = (function () {
     };
     let baseUnitDirs = null;
 
-    let lastEffectiveMorph = { ...currentMorph, userNoseScale: 1.0, expression: 'neutral' };
+    let lastEffectiveMorph = { ...currentMorph, userNoseScale: 1.0, expression: 'neutral', artStyle: 'ultra_real' };
     let lastMorphStrength = 1.0;
     let lastFaceCurvature = 0.78;
+    let lastAlignedFaceDataUrl = null;
 
     function evalFacePatchShell(nx, ny, nz, morph, strength, curvature = 0.78) {
       const [fx, fy, fz] = evalAnatomicalHead(nx, ny, nz, morph, strength);
@@ -544,6 +565,8 @@ window.AvatarFaceEngine = (function () {
         featherEdge = 0.14,
         faceBrightness = 0.94,
         expression = 'neutral',
+        artStyle = 'ultra_real',
+        equalizeLighting = false,
         previewCanvas = null
       } = options;
 
@@ -553,6 +576,18 @@ window.AvatarFaceEngine = (function () {
       const sctx = stage.getContext('2d');
       sctx.fillStyle = '#d8a98a'; sctx.fillRect(0, 0, WORK_SIZE, WORK_SIZE);
       sctx.drawImage(sourceImage, imgRect.x * WORK_SIZE, imgRect.y * WORK_SIZE, imgRect.w * WORK_SIZE, imgRect.h * WORK_SIZE);
+
+      // Sample TRUE natural hair color from the upper crown region just above the face oval!
+      const stageData = sctx.getImageData(0, 0, WORK_SIZE, WORK_SIZE).data;
+      const crownX = Math.max(24, Math.min(WORK_SIZE - 24, Math.round(oval.cx * WORK_SIZE)));
+      const crownY = Math.max(16, Math.min(WORK_SIZE - 24, Math.round((oval.cy - oval.ry * 1.08) * WORK_SIZE)));
+      const hairSample = samplePatch(stageData, crownX, crownY, 18);
+      // Avoid picking pure studio white/grey backdrop if user is bald or photo tightly cropped
+      const hLuma = hairSample[0] * 0.299 + hairSample[1] * 0.587 + hairSample[2] * 0.114;
+      const hSat = Math.max(hairSample[0], hairSample[1], hairSample[2]) - Math.min(hairSample[0], hairSample[1], hairSample[2]);
+      if (hLuma < 205 || hSat > 18) {
+        extractedColors.hair = rgbToHex(hairSample[0] * 0.88, hairSample[1] * 0.88, hairSample[2] * 0.88);
+      }
 
       const work = document.createElement('canvas');
       work.width = WORK_SIZE; work.height = WORK_SIZE;
@@ -564,7 +599,43 @@ window.AvatarFaceEngine = (function () {
       ctx.drawImage(stage, -oval.cx * WORK_SIZE, -oval.cy * WORK_SIZE);
       ctx.restore();
 
-      const rawData = ctx.getImageData(0, 0, WORK_SIZE, WORK_SIZE).data;
+      const imgObj = ctx.getImageData(0, 0, WORK_SIZE, WORK_SIZE);
+      const rawData = imgObj.data;
+
+      // STUDIO PHOTO AI — Auto-Shadow & Anti-Flash Illumination Equalizer (100% Local!)
+      if (equalizeLighting) {
+        const lCheek = samplePatch(rawData, 162, 286, 28);
+        const rCheek = samplePatch(rawData, 350, 286, 28);
+        const fHead = samplePatch(rawData, 256, 148, 24);
+        const chinP = samplePatch(rawData, 256, 405, 22);
+        const lL = Math.max(25, lCheek[0] * 0.299 + lCheek[1] * 0.587 + lCheek[2] * 0.114);
+        const rL = Math.max(25, rCheek[0] * 0.299 + rCheek[1] * 0.587 + rCheek[2] * 0.114);
+        const tL = Math.max(25, fHead[0] * 0.299 + fHead[1] * 0.587 + fHead[2] * 0.114);
+        const bL = Math.max(25, chinP[0] * 0.299 + chinP[1] * 0.587 + chinP[2] * 0.114);
+        const meanL = (lL + rL + tL + bL) * 0.25;
+        const slopeX = Math.max(-0.35, Math.min(0.35, ((rL - lL) / Math.max(40, meanL)) * 0.55));
+        const slopeY = Math.max(-0.25, Math.min(0.25, ((bL - tL) / Math.max(40, meanL)) * 0.42));
+        for (let y = 0; y < WORK_SIZE; y++) {
+          const ny = (y / WORK_SIZE) - 0.5;
+          for (let x = 0; x < WORK_SIZE; x++) {
+            const nx = (x / WORK_SIZE) - 0.5;
+            const i = (y * WORK_SIZE + x) * 4;
+            const luma = rawData[i] * 0.299 + rawData[i + 1] * 0.587 + rawData[i + 2] * 0.114;
+            // Level left/right & top/bottom shadows + gently tame blown flash highlights
+            let gain = 1.0 - slopeX * nx * 1.4 - slopeY * ny * 1.2;
+            if (luma > 228) gain *= (228 + (luma - 228) * 0.35) / Math.max(1, luma);
+            gain = Math.max(0.76, Math.min(1.28, gain));
+            rawData[i] = Math.min(255, Math.round(rawData[i] * gain));
+            rawData[i + 1] = Math.min(255, Math.round(rawData[i + 1] * gain));
+            rawData[i + 2] = Math.min(255, Math.round(rawData[i + 2] * gain));
+          }
+        }
+        ctx.putImageData(imgObj, 0, 0);
+      }
+
+      // Save aligned portrait snapshot for Photo <-> 3D Ghost Mirror Overlay!
+      try { lastAlignedFaceDataUrl = work.toDataURL('image/jpeg', 0.82); } catch (_) {}
+
       const c1 = samplePatch(rawData, 168, 286, 22), c2 = samplePatch(rawData, 344, 286, 22), c3 = samplePatch(rawData, 256, 150, 20);
       const bMult = Math.max(0.7, Math.min(1.25, faceBrightness));
       // Natural skin-to-statue tone balance (gentle anti-glare so face blends organically with studio lighting!)
@@ -576,6 +647,10 @@ window.AvatarFaceEngine = (function () {
       extractedColors.lip = rgbToHex(lipRGB[0] * 0.92 * bMult, lipRGB[1] * 0.78 * bMult, lipRGB[2] * 0.78 * bMult);
       const browRGB = samplePatch(rawData, 185, 192, 10);
       extractedColors.eyebrow = rgbToHex(browRGB[0] * 0.65, browRGB[1] * 0.65, browRGB[2] * 0.65);
+      // Sample iris/eye color from left & right eye centers
+      const eyeL = samplePatch(rawData, 186, 232, 6);
+      const eyeR = samplePatch(rawData, 326, 232, 6);
+      extractedColors.eye = rgbToHex(((eyeL[0] + eyeR[0]) * 0.5) * 0.72, ((eyeL[1] + eyeR[1]) * 0.5) * 0.72, ((eyeL[2] + eyeR[2]) * 0.5) * 0.72);
 
       // 2. Bake 360° Front-Hemisphere Spherical Atlas (1024x512):
       //    Back of skull (nz <= 0.05) = 100% PURE UNIFORM SKIN (ZERO eyes/lips on back of head EVER!)
@@ -649,20 +724,37 @@ window.AvatarFaceEngine = (function () {
       tctx.putImageData(atlasImg, 0, 0);
       if (previewCanvas) drawOverlay(previewCanvas);
 
-      // 3. Apply 3D Anatomical Morph + Live 3D Expression to head geometry!
+      // 3. Apply 3D Anatomical Morph + Live 3D Expression + Art Style (incl. Photo Lithophane!)
       const ovalRatio = (oval.rx / (oval.ry || 0.36)) / 0.78;
       const effectiveMorph = {
         ...currentMorph,
         userNoseScale: noseScale,
         expression,
+        artStyle,
         faceWidth: landmarks ? (currentMorph.faceWidth * 0.65 + Math.max(0.85, Math.min(1.18, ovalRatio)) * 0.35) : Math.max(0.85, Math.min(1.18, ovalRatio))
       };
 
       const geo = headBundle.headMesh.geometry;
       const pos = geo.attributes.position;
       const morphStrength = Math.max(0.2, Math.min(1.6, reliefDepth));
+      const isLitho = artStyle === 'lithophane';
       for (let i = 0; i < pos.count; i++) {
-        const [x, y, z] = evalAnatomicalHead(baseUnitDirs[i * 3], baseUnitDirs[i * 3 + 1], baseUnitDirs[i * 3 + 2], effectiveMorph, morphStrength);
+        const bnx = baseUnitDirs[i * 3], bny = baseUnitDirs[i * 3 + 1], bnz = baseUnitDirs[i * 3 + 2];
+        let [x, y, z] = evalAnatomicalHead(bnx, bny, bnz, effectiveMorph, morphStrength);
+        // True Photo-Luminance 3D Lithophane Relief (darker photo zones = thicker wall -> glows photo-real when backlit!)
+        if (isLitho && bnz > 0.08) {
+          const uFace = 0.5 + (bnx * 0.135) / 0.240;
+          const vFace = 0.5 - (bny * 0.172 + 0.006) / 0.305;
+          if (uFace > 0.03 && uFace < 0.97 && vFace > 0.03 && vFace < 0.97) {
+            const sx = Math.max(0, Math.min(WORK_SIZE - 1, Math.round(uFace * (WORK_SIZE - 1))));
+            const sy = Math.max(0, Math.min(WORK_SIZE - 1, Math.round(vFace * (WORK_SIZE - 1))));
+            const si = (sy * WORK_SIZE + sx) * 4;
+            const luma = (rawData[si] * 0.299 + rawData[si + 1] * 0.587 + rawData[si + 2] * 0.114) / 255;
+            const fade = smoothstep(0.08, 0.36, bnz) * (1.0 - smoothstep(0.75, 1.0, Math.hypot((uFace - 0.5) / 0.45, (vFace - 0.5) / 0.46)));
+            // Modulate relief depth cleanly (+0.022 for dark hair/eyes/lips, -0.006 for bright highlights)
+            z += ((1.0 - luma) * 0.026 - 0.005) * morphStrength * fade;
+          }
+        }
         pos.setXYZ(i, x, y, z);
       }
       pos.needsUpdate = true;
@@ -759,43 +851,53 @@ window.AvatarFaceEngine = (function () {
       setOvalDirect,
       getOval: () => oval,
       getExtractedColors: () => ({ ...extractedColors }),
+      getAlignedFaceDataUrl: () => lastAlignedFaceDataUrl,
       hasPhoto: () => !!sourceImage
     };
   }
 
   function attachInteractiveOvalController(previewCanvas, getActiveSession, onOvalChanged) {
     let activeDrag = null, dragStart = null;
+    previewCanvas.style.touchAction = 'none';
     const getXY = (e) => {
       const r = previewCanvas.getBoundingClientRect();
-      const cx = e.touches ? e.touches[0].clientX : e.clientX;
-      const cy = e.touches ? e.touches[0].clientY : e.clientY;
-      return { x: ((cx - r.left) / r.width) * previewCanvas.width, y: ((cy - r.top) / r.height) * previewCanvas.height };
+      const src = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]) || e;
+      return {
+        x: ((src.clientX - r.left) / Math.max(1, r.width)) * previewCanvas.width,
+        y: ((src.clientY - r.top) / Math.max(1, r.height)) * previewCanvas.height
+      };
     };
 
-    previewCanvas.addEventListener('mousedown', (e) => {
+    const onStart = (e, isTouch = false) => {
       const sess = getActiveSession();
       if (!sess || !sess.hasPhoto()) return;
-      e.preventDefault(); e.stopPropagation();
+      if (e.cancelable) e.preventDefault();
+      e.stopPropagation();
       const pt = getXY(e), oval = sess.getOval();
       const handles = sess.getHandles(previewCanvas.width, previewCanvas.height);
+      const hitRad = isTouch ? 24 : 14;
       activeDrag = 'move';
-      for (const [k, h] of Object.entries(handles)) if (Math.hypot(pt.x - h.x, pt.y - h.y) <= 13) activeDrag = k;
+      for (const [k, h] of Object.entries(handles)) {
+        if (Math.hypot(pt.x - h.x, pt.y - h.y) <= hitRad) activeDrag = k;
+      }
       dragStart = { x: pt.x, y: pt.y, cx: oval.cx, cy: oval.cy, rx: oval.rx, ry: oval.ry, rot: oval.rot };
-    });
+    };
 
-    window.addEventListener('mousemove', (e) => {
+    const onMove = (e) => {
       const sess = getActiveSession();
       if (!sess || !sess.hasPhoto()) return;
       const pt = getXY(e), oval = sess.getOval(), cw = previewCanvas.width, ch = previewCanvas.height;
       if (!activeDrag) {
-        const handles = sess.getHandles(cw, ch);
-        let hit = 'move';
-        for (const [k, h] of Object.entries(handles)) if (Math.hypot(pt.x - h.x, pt.y - h.y) <= 13) hit = k;
-        previewCanvas.style.cursor = (hit === 'left' || hit === 'right') ? 'ew-resize'
-          : (hit === 'top' || hit === 'bottom') ? 'ns-resize' : hit === 'rotate' ? 'grab' : 'move';
+        if (!e.touches) {
+          const handles = sess.getHandles(cw, ch);
+          let hit = 'move';
+          for (const [k, h] of Object.entries(handles)) if (Math.hypot(pt.x - h.x, pt.y - h.y) <= 14) hit = k;
+          previewCanvas.style.cursor = (hit === 'left' || hit === 'right') ? 'ew-resize'
+            : (hit === 'top' || hit === 'bottom') ? 'ns-resize' : hit === 'rotate' ? 'grab' : 'move';
+        }
         return;
       }
-      e.preventDefault();
+      if (e.cancelable) e.preventDefault();
       if (activeDrag === 'move') {
         oval.cx = Math.max(0.08, Math.min(0.92, dragStart.cx + (pt.x - dragStart.x) / cw));
         oval.cy = Math.max(0.08, Math.min(0.92, dragStart.cy + (pt.y - dragStart.y) / ch));
@@ -809,9 +911,17 @@ window.AvatarFaceEngine = (function () {
       }
       sess.drawOverlay(previewCanvas);
       if (onOvalChanged) onOvalChanged({ ...oval });
-    });
+    };
 
-    window.addEventListener('mouseup', () => { activeDrag = null; });
+    const onEnd = () => { activeDrag = null; };
+
+    previewCanvas.addEventListener('mousedown', (e) => onStart(e, false));
+    previewCanvas.addEventListener('touchstart', (e) => onStart(e, true), { passive: false });
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('touchmove', (e) => { if (activeDrag) onMove(e); }, { passive: false });
+    window.addEventListener('mouseup', onEnd);
+    window.addEventListener('touchend', onEnd);
+    window.addEventListener('touchcancel', onEnd);
     previewCanvas.addEventListener('wheel', (e) => {
       const sess = getActiveSession();
       if (!sess || !sess.hasPhoto()) return;
@@ -824,5 +934,5 @@ window.AvatarFaceEngine = (function () {
     }, { passive: false });
   }
 
-  return { EXPRESSIONS, createSession, generateDemoPortrait, classifyHeadTriangleAMS, attachInteractiveOvalController };
+  return { EXPRESSIONS, ART_STYLES, createSession, generateDemoPortrait, classifyHeadTriangleAMS, attachInteractiveOvalController };
 })();
