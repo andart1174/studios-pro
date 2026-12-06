@@ -540,6 +540,9 @@ function updateStats() {
     if (isLayerScrubberActive) {
         updateLayerScrubberBounds();
     }
+    if (typeof refreshScaleProUI === 'function') {
+        refreshScaleProUI(false);
+    }
 }
 
 function adaptBrushToModel(modelSizeVec) {
@@ -561,14 +564,16 @@ function adaptBrushToModel(modelSizeVec) {
     }
 }
 
-function scaleModel(factor) {
-    if (!currentMesh || !currentMesh.geometry || !factor || factor <= 0) return;
+function scaleModelAxes(fx, fy, fz, silent = false) {
+    if (!currentMesh || !currentMesh.geometry) return;
+    if (!Number.isFinite(fx) || !Number.isFinite(fy) || !Number.isFinite(fz) || fx <= 0 || fy <= 0 || fz <= 0) return;
     const geom = currentMesh.geometry;
-    geom.scale(factor, factor, factor);
+    if (geom.disposeBoundsTree) geom.disposeBoundsTree();
+    geom.setIndex(null);
+    geom.scale(fx, fy, fz);
     if (typeof alignGeometryToBed === 'function') alignGeometryToBed(geom);
     else geom.computeBoundingBox();
     geom.computeVertexNormals();
-    if (geom.disposeBoundsTree) geom.disposeBoundsTree();
     if (typeof geom.computeBoundsTree === 'function') geom.computeBoundsTree();
     if (typeof buildMeshTopology === 'function') meshTopology = buildMeshTopology(geom);
     if (typeof SpatialGrid === 'function') spatialGrid = new SpatialGrid(geom, 32);
@@ -581,7 +586,6 @@ function scaleModel(factor) {
     if (typeof markShadowMapDirty === 'function') markShadowMapDirty();
     if (typeof updateVirtualPrintBedVisual === 'function') updateVirtualPrintBedVisual();
     if (typeof rebuildMultiCopyClones === 'function') rebuildMultiCopyClones();
-    if (typeof updateMirrorPlaneHelper === 'function') updateMirrorPlaneHelper();
     if (typeof updateLayerScrubberBounds === 'function') updateLayerScrubberBounds();
     if (typeof capturedBatchHit !== 'undefined') {
         capturedBatchHit = null;
@@ -591,11 +595,23 @@ function scaleModel(factor) {
 
     const size = new THREE.Vector3();
     geom.boundingBox.getSize(size);
+    const maxDim = Math.max(size.x, size.y, size.z, 1);
+    if (typeof controls !== 'undefined' && controls) {
+        controls.minDistance = Math.max(0.5, maxDim * 0.08);
+        controls.maxDistance = Math.max(600, maxDim * 12);
+    }
     adaptBrushToModel(size);
     updateStats();
+    if (typeof refreshScaleProUI === 'function') refreshScaleProUI(true);
     if (typeof commitHistory === 'function') commitHistory(true);
     if (typeof resetCamera === 'function') resetCamera();
-    showToast(`${t('modelScaled', 'Model scaled!')} (${size.x.toFixed(1)}×${size.y.toFixed(1)}×${size.z.toFixed(1)} mm)`);
+    if (!silent) {
+        showToast(`${t('modelScaled', 'Model scaled!')} (${size.x.toFixed(1)}×${size.y.toFixed(1)}×${size.z.toFixed(1)} mm)`);
+    }
+}
+
+function scaleModel(factor) {
+    scaleModelAxes(factor, factor, factor, false);
 }
 
 function colorAll(slotIndex) {

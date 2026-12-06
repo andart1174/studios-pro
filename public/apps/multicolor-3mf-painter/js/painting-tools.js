@@ -645,6 +645,13 @@ function onPointerDown(e) {
         currentPenPressure = 1.0;
     }
 
+    if ((typeof isV6MeasureMode !== 'undefined' && isV6MeasureMode) ||
+        (typeof isV6KeychainPlaceMode !== 'undefined' && isV6KeychainPlaceMode)) {
+        const hit = getRaycastIntersection();
+        if (typeof handleV6ViewportClick === 'function') handleV6ViewportClick(hit);
+        return;
+    }
+
     const isAnyStampMode = (typeof isTextStampingMode !== 'undefined' && isTextStampingMode)
         || (typeof isStencilStampingMode !== 'undefined' && isStencilStampingMode)
         || (typeof isQRStampingMode !== 'undefined' && isQRStampingMode)
@@ -849,9 +856,12 @@ function updateBrushHelperWithHit(hit) {
             ? Math.max(radius, (brushTextureScale || 14) * 0.5)
             : radius;
 
+        const isSubNozzle = (activeTool === 'brush' && effectiveRadius * 2 < 0.42);
         const ringColor = activeTool === 'eraser'
             ? 0xef4444
-            : ((filamentSlots[activeSlotIndex] && filamentSlots[activeSlotIndex].color) || '#38bdf8');
+            : (isSubNozzle ? 0xf59e0b : ((filamentSlots[activeSlotIndex] && filamentSlots[activeSlotIndex].color) || '#38bdf8'));
+        const nozzlePill = document.getElementById('v6-nozzle-warn-pill');
+        if (nozzlePill) nozzlePill.style.display = isSubNozzle ? 'inline-flex' : 'none';
         brushHelperRing.scale.set(effectiveRadius, effectiveRadius, 1);
         brushHelperRing.position.copy(hit.point).addScaledVector(hit.face.normal, 0.08);
         brushHelperRing.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), hit.face.normal);

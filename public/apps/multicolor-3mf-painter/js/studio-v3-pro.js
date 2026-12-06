@@ -1127,6 +1127,7 @@ function updateVirtualPrintBedVisual() {
             ? `⚠ Hors plateau (${bed.w}×${bed.d}mm) — cliquez "Ajuster Plateau"`
             : `⚠ Exceeds ${bed.w}×${bed.d}mm bed — click "Fit Bed"`;
     }
+    if (typeof refreshScaleProUI === 'function') refreshScaleProUI(true);
 }
 
 function fitModelToPrintBed() {
@@ -1141,8 +1142,8 @@ function fitModelToPrintBed() {
     const rows = Math.ceil(n / cols);
     const maxWPerCopy = (bed.w * 0.90 - (cols - 1) * 8) / cols;
     const maxDPerCopy = (bed.d * 0.90 - (rows - 1) * 8) / rows;
-    const scale = Math.min(maxWPerCopy / Math.max(1, sz.x), maxDPerCopy / Math.max(1, sz.z), (bed.h * 0.92) / Math.max(1, sz.y));
-    if (scale > 0.05 && Math.abs(scale - 1.0) > 0.01 && typeof scaleModel === 'function') {
+    const scale = Math.min(maxWPerCopy / Math.max(0.001, sz.x), maxDPerCopy / Math.max(0.001, sz.z), (bed.h * 0.92) / Math.max(0.001, sz.y));
+    if (Number.isFinite(scale) && scale > 0.0001 && Math.abs(scale - 1.0) > 0.005 && typeof scaleModel === 'function') {
         scaleModel(scale);
         updateVirtualPrintBedVisual();
         rebuildMultiCopyClones();
@@ -2214,6 +2215,7 @@ function recordAMSLayerBuildTimelapse(aspect = '9:16') {
     if (typeof mirrorPlaneHelper !== 'undefined') hideHelper(mirrorPlaneHelper);
     if (typeof tapePreviewGroup !== 'undefined') hideHelper(tapePreviewGroup);
     if (typeof linePreviewLine !== 'undefined') hideHelper(linePreviewLine);
+    if (typeof setV6HelpersVisible === 'function') setV6HelpersVisible(false);
 
     if (prevHeatmap || prevPreflight !== 'none' || prevSolo >= 0) {
         if (typeof isShowingPurgeHeatmap !== 'undefined') isShowingPurgeHeatmap = false;
@@ -2290,6 +2292,7 @@ function recordAMSLayerBuildTimelapse(aspect = '9:16') {
         controls.enabled = prevControlsEnabled;
         controls.update();
         hiddenHelpers.forEach(o => { o.visible = true; });
+        if (typeof setV6HelpersVisible === 'function') setV6HelpersVisible(true);
         if (typeof soloSlotIndex !== 'undefined') soloSlotIndex = prevSolo;
         if (prevHeatmap && typeof togglePurgeHeatmap === 'function') {
             isShowingPurgeHeatmap = false; togglePurgeHeatmap(true);
@@ -2882,6 +2885,7 @@ function render4KStudioMockup(sceneType = 'gallery') {
         if (typeof mirrorPlaneHelper !== 'undefined') hideHelper(mirrorPlaneHelper);
         if (typeof tapePreviewGroup !== 'undefined') hideHelper(tapePreviewGroup);
         if (typeof linePreviewLine !== 'undefined') hideHelper(linePreviewLine);
+        if (typeof setV6HelpersVisible === 'function') setV6HelpersVisible(false);
 
         if (prevHeatmap || prevPreflight !== 'none' || prevSolo >= 0) {
             if (typeof isShowingPurgeHeatmap !== 'undefined') isShowingPurgeHeatmap = false;
@@ -3041,6 +3045,7 @@ function render4KStudioMockup(sceneType = 'gallery') {
             updateMeshVisualColors();
         }
         hiddenHelpers.forEach(o => { o.visible = true; });
+        if (typeof setV6HelpersVisible === 'function') setV6HelpersVisible(true);
         renderer.render(scene, camera);
     }
 }

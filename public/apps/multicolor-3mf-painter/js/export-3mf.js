@@ -152,6 +152,7 @@ async function renderCleanModelThumbnailBlob(size = 512) {
         hide(typeof tapePreviewGroup !== 'undefined' ? tapePreviewGroup : null);
         hide(typeof linePreviewLine !== 'undefined' ? linePreviewLine : null);
         hide(typeof explodedPreviewGroup !== 'undefined' ? explodedPreviewGroup : null);
+        if (typeof setV6HelpersVisible === 'function') setV6HelpersVisible(false);
 
         const prevHeatmap = typeof isShowingPurgeHeatmap !== 'undefined' && isShowingPurgeHeatmap;
         const prevPreflight = typeof activePreflightMode !== 'undefined' ? activePreflightMode : 'none';
@@ -191,6 +192,7 @@ async function renderCleanModelThumbnailBlob(size = 512) {
             camera.aspect = prevAspect;
             camera.updateProjectionMatrix();
             hidden.forEach(o => { o.visible = true; });
+            if (typeof setV6HelpersVisible === 'function') setV6HelpersVisible(true);
             if (currentMesh.material && prevClip) {
                 currentMesh.material.clippingPlanes = prevClip;
                 currentMesh.material.needsUpdate = true;

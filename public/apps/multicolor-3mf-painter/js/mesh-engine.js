@@ -2380,6 +2380,7 @@ function setLoadedGeometry(geometry, existingColors, optInfo, suppressToast = fa
         controls.maxDistance = Math.max(600, maxDim * 12);
     }
     if (typeof adaptBrushToModel === 'function') adaptBrushToModel(size);
+    if (typeof onV6ModelLoaded === 'function') onV6ModelLoaded(size);
     commitHistory(true, true); // Initial load state (does NOT mark session dirty!)
 
     if (!suppressToast) {
@@ -3699,21 +3700,42 @@ function loadGLBData(arrayBuffer) {
 
                 const rawGeom = new THREE.BufferGeometry();
                 rawGeom.setAttribute('position', new THREE.Float32BufferAttribute(combinedPositions, 3));
-                // Auto-normalize glTF 2.0 meter-scale models (< 2.2 units, e.g. 0.08m Blender/Meshy/Tripo) -> millimeters!
+                // Smart unit normalization for glTF/GLB:
+                // - Real meter-scale prints (e.g. 0.08m–0.25m from Blender / Avatar 3D Studio) -> exact ×1000 mm!
+                // - AI normalized 2-unit GLBs (Meshy / Tripo / TRELLIS where maxDim ≈ 1.0–2.0 -> ×1000 would be 2000mm!)
+                //   -> auto-scale cleanly to printable ~140mm (fits active print bed) instead of a 2-meter giant!
                 rawGeom.computeBoundingBox();
                 const bbSize = rawGeom.boundingBox ? rawGeom.boundingBox.getSize(new THREE.Vector3()) : null;
-                let autoScaledMeters = false;
+                let autoScaledMode = ''; // '' | 'meters' | 'autofit'
+                let autoFitTargetMm = 0;
                 if (bbSize) {
                     const maxDim = Math.max(bbSize.x, bbSize.y, bbSize.z);
+                    const bed = (typeof getActivePrintBedDims === 'function')
+                        ? getActivePrintBedDims()
+                        : { w: 256, d: 256, h: 256 };
+                    const bedLimit = Math.min(bed.w || 256, bed.d || 256, bed.h || 256);
                     if (maxDim > 0.0005 && maxDim < 2.2) {
-                        rawGeom.scale(1000, 1000, 1000);
-                        autoScaledMeters = true;
+                        const asMm = maxDim * 1000;
+                        if (asMm <= bedLimit * 1.02) {
+                            rawGeom.scale(1000, 1000, 1000);
+                            autoScaledMode = 'meters';
+                        } else {
+                            // Normalized unit-cube / AI-generated GLB (e.g. 2.0 units -> avoid 2000mm explosion!)
+                            autoFitTargetMm = Math.round(bedLimit * 0.55); // ~140mm on 256mm Bambu bed
+                            const k = autoFitTargetMm / maxDim;
+                            rawGeom.scale(k, k, k);
+                            autoScaledMode = 'autofit';
+                        }
                     }
                 }
                 const { geom, colors, optInfo } = simplifyGeometryIfNeeded(rawGeom, hasAnyColor ? combinedColors : null);
-                setLoadedGeometry(geom, colors, optInfo, extractedFromTexture || autoScaledMeters);
-                if (extractedFromTexture || autoScaledMeters) {
-                    const scaleNote = autoScaledMeters ? (currentLang === 'fr' ? ' (mètres ➔ mm)' : ' (meters ➔ mm)') : '';
+                setLoadedGeometry(geom, colors, optInfo, extractedFromTexture || !!autoScaledMode);
+                if (extractedFromTexture || autoScaledMode) {
+                    const scaleNote = autoScaledMode === 'meters'
+                        ? (currentLang === 'fr' ? ' (mètres ➔ mm)' : ' (meters ➔ mm)')
+                        : (autoScaledMode === 'autofit'
+                            ? (currentLang === 'fr' ? ` (auto-ajusté à ${autoFitTargetMm} mm — réglable)` : ` (auto-sized to ${autoFitTargetMm} mm — editable)`)
+                            : '');
                     showToast(currentLang === 'fr'
                         ? `🌈 GLB converti en ${filamentSlots.length} couleurs AMS${scaleNote} !`
                         : `🌈 GLB converted into ${filamentSlots.length} print-ready AMS colors${scaleNote}!`);

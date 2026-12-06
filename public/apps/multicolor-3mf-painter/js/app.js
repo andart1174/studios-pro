@@ -13,6 +13,7 @@ let pointerDirty = false;
 let dirLight1 = null;
 let dirLight2 = null;
 let ambientLight = null;
+let hemiLight = null;
 var brushRadius = 2.6;
 let _renderDirty = true;
 let _orbitDampingFrames = 0;
@@ -115,7 +116,7 @@ function init3D() {
     ambientLight = new THREE.AmbientLight(0xffffff, 0.62);
     scene.add(ambientLight);
 
-    const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x0f172a, 0.35);
+    hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x0f172a, 0.35);
     scene.add(hemiLight);
 
     dirLight1 = new THREE.DirectionalLight(0xffffff, 0.85);
@@ -244,6 +245,9 @@ function animate() {
     if (typeof isColorByNumbersActive !== 'undefined' && isColorByNumbersActive && typeof updateColorByNumbersOverlay === 'function') {
         updateColorByNumbersOverlay();
     }
+    if (typeof updateV6ProjectedOverlays === 'function') {
+        updateV6ProjectedOverlays();
+    }
 }
 
 function snapCameraView(preset) {
@@ -318,12 +322,14 @@ function updateContextToolbar() {
         const nameLbl = tool === 'airbrush'
             ? (isFr ? 'Aérographe Dither' : 'Airbrush Dither')
             : (tool === 'eraser' ? (isFr ? 'Gomme' : 'Eraser') : (isFr ? 'Pinceau' : 'Brush'));
+        const isSubNozzleNow = (tool === 'brush' && rad * 2 < 0.42);
         bar.innerHTML = `
             <span class="ctx-badge">${nameLbl}</span>
             <span class="ctx-sep"></span>
             ${slotChip}
             <span class="ctx-sep"></span>
             <span>${isFr ? 'Rayon' : 'Radius'}: <strong style="color:#38bdf8;">${rad.toFixed(1)}mm</strong></span>
+            <span id="v6-nozzle-warn-pill" class="v6-nozzle-warn" style="display:${isSubNozzleNow ? 'inline-flex' : 'none'};" title="${isFr ? 'Trait plus fin que la buse standard 0.4 mm !' : 'Stroke narrower than standard 0.4 mm nozzle!'}">⚠ &lt;0.4mm</span>
             <button class="btn-secondary" style="padding:2px 6px;font-size:0.68rem;" onclick="setBrushRadius(Math.max(0.2, +((brushRadius||2)*0.75).toFixed(2)))">−</button>
             <button class="btn-secondary" style="padding:2px 6px;font-size:0.68rem;" onclick="setBrushRadius(Math.min(${maxR}, +((brushRadius||2)*1.3).toFixed(2)))">+</button>
             <button class="btn-secondary ${smoothOn ? 'active' : ''}" style="padding:2px 7px;font-size:0.68rem;" onclick="toggleSmoothBoundary(); updateContextToolbar();">${isFr ? 'Bords Lisses' : 'Smooth Edges'}: ${smoothOn ? 'ON' : 'OFF'}</button>
@@ -405,6 +411,7 @@ function onWindowResize() {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h);
+    if (typeof updateV6ProjectedOverlays === 'function') updateV6ProjectedOverlays();
     window.requestRender();
 }
 
@@ -623,6 +630,10 @@ function onKeyDown(e) {
             e.target.blur();
             return;
         }
+        // 0. Cancel active v6.0 interactive modes (Laser Caliper Measure or Keychain Click-to-Place)
+        if (typeof cancelV6InteractiveModes === 'function' && cancelV6InteractiveModes(false)) {
+            return;
+        }
         // 1. Cancel any active stamping / decal gizmo mode (Text, Stencil, QR, Batch, Decal)
         if ((typeof isTextStampingMode !== 'undefined' && isTextStampingMode) ||
             (typeof isStencilStampingMode !== 'undefined' && isStencilStampingMode) ||
@@ -794,7 +805,9 @@ function downloadShareSnapshot() {
     if (!renderer || !scene || !camera) return;
     const prevRing = brushHelperRing ? brushHelperRing.visible : false;
     if (brushHelperRing) brushHelperRing.visible = false;
+    if (typeof setV6HelpersVisible === 'function') setV6HelpersVisible(false);
     renderer.render(scene, camera);
+    if (typeof setV6HelpersVisible === 'function') setV6HelpersVisible(true);
     if (brushHelperRing) brushHelperRing.visible = prevRing;
 
     const src = renderer.domElement;

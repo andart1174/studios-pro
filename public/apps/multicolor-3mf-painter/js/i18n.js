@@ -604,7 +604,39 @@ const translations = {
         scRow9: "3D Text / Stencil / QR",
         scRow10: "AI Auto-Paint / Relief",
         scRow11: "Rotate / Scale Stamp",
-        scRow12: "Shortcuts / Close"
+        scRow12: "Shortcuts / Close",
+        v6BtnFitBedShort: "Fit Bed",
+        v6BtnScaleEdit: "Scale…",
+        v6KeychainClickPrompt: "Click any edge on the model to weld keychain loop",
+        v6TitleToggleDims: "Toggle 3D CAD Dimensions & PEI Bed Ruler",
+        v6TitleToggleProp: "Show 1:1 Real-World Scale Reference Prop",
+        v6TitleMeasure: "2-Point Laser Caliper Distance Tool",
+        v6HudMeasure: "Measure",
+        v6TitleLight: "Cycle Studio Lighting Preset",
+        v6TitleClickToResize: "Click to open Real-Scale Studio",
+        v6VariantsTitle: "🎭 A/B Color Variants:",
+        v6BtnSaveVariant: "+ Save",
+        v6ScaleStudioTitle: "📐 Real-Scale Dimensions",
+        v6AxisW: "X Width",
+        v6AxisD: "Y Depth",
+        v6AxisH: "Z Height",
+        v6BtnResetOrig: "↺ 100%",
+        v6LabelScalePct: "Scale %:",
+        v6LabelUnitFix: "Unit fix:",
+        v6RefPropsTitle: "👁️ 1:1 Real-World Scale Comparison",
+        v6PropNone: "Off",
+        v6BtnToggle3DDims: "📐 3D CAD Dims",
+        v6BtnCaliper: "📏 2-Pt Caliper",
+        v6LightingTitle: "💡 Studio Lighting",
+        v6LightStudio: "Studio",
+        v6LightWarm: "Warm",
+        v6LightRelief: "Relief",
+        v6LightSilk: "Silk",
+        v6FlatBaseTitle: "✂️ Flat Base Trimmer (Watertight)",
+        v6BtnApplyTrim: "✂️ Cut Flat Base & Close Bottom",
+        v6KeychainTitle: "🔑 Keychain Loop Builder",
+        v6BtnKeychainTop: "⬆️ Auto-Top",
+        v6BtnKeychainClick: "🎯 Click Edge"
     },
     fr: {
         headerSubtitle: "Colorateur 3D Multi-Matériaux",
@@ -1208,7 +1240,39 @@ const translations = {
         scRow9: "Texte 3D / Pochoir / QR",
         scRow10: "Peinture IA / Relief",
         scRow11: "Pivoter / Taille Tampon",
-        scRow12: "Raccourcis / Fermer"
+        scRow12: "Raccourcis / Fermer",
+        v6BtnFitBedShort: "Ajuster Plateau",
+        v6BtnScaleEdit: "Taille…",
+        v6KeychainClickPrompt: "Cliquez un bord du modèle pour souder l'anneau porte-clé",
+        v6TitleToggleDims: "Afficher les cotes 3D CAD & règle du plateau PEI",
+        v6TitleToggleProp: "Afficher un objet de référence 1:1 à côté du modèle",
+        v6TitleMeasure: "Pied à coulisse laser 2 points (distance mm)",
+        v6HudMeasure: "Mesurer",
+        v6TitleLight: "Changer l'éclairage studio",
+        v6TitleClickToResize: "Cliquez pour ouvrir le Studio d'Échelle Réelle",
+        v6VariantsTitle: "🎭 Variantes Couleur A/B :",
+        v6BtnSaveVariant: "+ Variante",
+        v6ScaleStudioTitle: "📐 Dimensions Réelles",
+        v6AxisW: "X Larg.",
+        v6AxisD: "Y Prof.",
+        v6AxisH: "Z Haut.",
+        v6BtnResetOrig: "↺ 100%",
+        v6LabelScalePct: "Échelle % :",
+        v6LabelUnitFix: "Unités :",
+        v6RefPropsTitle: "👁️ Comparaison Taille Réelle 1:1",
+        v6PropNone: "Aucun",
+        v6BtnToggle3DDims: "📐 Cotes 3D",
+        v6BtnCaliper: "📏 Mesure 2 Pts",
+        v6LightingTitle: "💡 Éclairage Studio",
+        v6LightStudio: "Studio",
+        v6LightWarm: "Chaud",
+        v6LightRelief: "Relief",
+        v6LightSilk: "Silk",
+        v6FlatBaseTitle: "✂️ Aplanir la Base (Étanche)",
+        v6BtnApplyTrim: "✂️ Couper & Fermer la Base",
+        v6KeychainTitle: "🔑 Anneau Porte-Clé 3D",
+        v6BtnKeychainTop: "⬆️ Haut Auto",
+        v6BtnKeychainClick: "🎯 Cliquer Bord"
     }
 };
 
@@ -1296,6 +1360,9 @@ function setLang(lang) {
     if (typeof updateLayerScrubberBounds === 'function') updateLayerScrubberBounds();
     if (typeof updateVirtualPrintBedVisual === 'function') updateVirtualPrintBedVisual();
     if (typeof updateStats === 'function') updateStats();
+    if (typeof refreshScaleProUI === 'function') refreshScaleProUI(true);
+    if (typeof updateV6MeasureBarUI === 'function') updateV6MeasureBarUI();
+    if (typeof renderV6PaletteVariants === 'function') renderV6PaletteVariants();
     // Refresh open dynamic modals live when switching EN <-> FR
     const purgeMod = document.getElementById('purge-optimizer-modal');
     if (purgeMod && purgeMod.classList.contains('open') && typeof refreshPurgeOptimizerReport === 'function') {

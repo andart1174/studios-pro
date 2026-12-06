@@ -120,6 +120,33 @@
         <div id="color-by-numbers-bar"></div>
         <div id="cbn-overlay-container" class="cbn-overlay-container"></div>
 
+        <!-- V6.0 Projected 3D CAD Dimension, PEI Ruler, 1:1 Prop & Caliper Labels -->
+        <div id="v6-overlay-labels" class="v6-overlay-labels"></div>
+
+        <!-- V6.0 Smart Scale Overflow / Tiny Model Alert Banner -->
+        <div id="v6-scale-alert-banner" class="v6-scale-alert-banner" style="display:none;">
+            <span id="v6-scale-alert-text" class="v6-alert-text"></span>
+            <button type="button" class="btn-primary v6-alert-btn" onclick="fitModelToPrintBed()" data-i18n="v6BtnFitBedShort">Fit Bed</button>
+            <button type="button" id="btn-v6-alert-unit" class="btn-secondary v6-alert-btn">÷10</button>
+            <button type="button" class="btn-secondary v6-alert-btn" onclick="openV6ScaleStudio()" data-i18n="v6BtnScaleEdit">Scale…</button>
+            <button type="button" class="btn-secondary v6-alert-x" onclick="dismissV6ScaleAlert()" aria-label="Dismiss">&times;</button>
+        </div>
+
+        <!-- V6.0 2-Point Laser Caliper Measure Bar -->
+        <div id="v6-measure-bar" class="v6-float-bar" style="display:none;">
+            <i data-lucide="ruler" style="width:14px;height:14px;color:#34d399;"></i>
+            <span id="v6-measure-text">Click Point A on the model</span>
+            <button type="button" class="btn-secondary" style="padding:2px 8px;font-size:0.7rem;" onclick="clearV6MeasurementPoints()" data-i18n="btnClear">Clear</button>
+            <button type="button" class="btn-secondary" style="padding:2px 8px;font-size:0.7rem;color:#f87171;" onclick="cancelV6InteractiveModes(false)">Esc</button>
+        </div>
+
+        <!-- V6.0 Keychain Click-to-Place Banner -->
+        <div id="v6-keychain-banner" class="v6-float-bar" style="display:none;">
+            <i data-lucide="key-round" style="width:14px;height:14px;color:#fbbf24;"></i>
+            <span data-i18n="v6KeychainClickPrompt">Click any edge on the model to weld keychain loop</span>
+            <button type="button" class="btn-secondary" style="padding:2px 8px;font-size:0.7rem;color:#f87171;" onclick="cancelV6InteractiveModes(false)">Esc</button>
+        </div>
+
         <!-- Live 3D Stamp Ghost Preview HUD -->
         <div id="stamp-live-hud" class="stamp-live-hud">
             <i data-lucide="crosshair" style="width:15px;height:15px;color:#38bdf8;"></i>
@@ -240,6 +267,22 @@
                     <i data-lucide="arrow-up-circle" style="width:14px;height:14px;"></i>
                     <span data-i18n="hudOrientUp">Lay Flat / Z-Up</span>
                 </button>
+                <button id="btn-v6-dims" class="hud-btn" onclick="toggleV6Dimensions()" title="Toggle 3D CAD Dimensions & PEI Bed Ruler" data-i18n-title="v6TitleToggleDims">
+                    <i data-lucide="scaling" style="width:14px;height:14px;"></i>
+                    <span id="hud-v6-dims">3D Dims: <strong>OFF</strong></span>
+                </button>
+                <button id="btn-v6-prop" class="hud-btn" onclick="cycleV6ScaleProp()" title="Show 1:1 Real-World Scale Reference Prop" data-i18n-title="v6TitleToggleProp">
+                    <i data-lucide="box" style="width:14px;height:14px;"></i>
+                    <span id="hud-v6-prop">1:1 Ref: <strong>OFF</strong></span>
+                </button>
+                <button id="btn-v6-measure" class="hud-btn" onclick="toggleV6MeasureMode()" title="2-Point Laser Caliper Distance Tool" data-i18n-title="v6TitleMeasure">
+                    <i data-lucide="ruler" style="width:14px;height:14px;"></i>
+                    <span data-i18n="v6HudMeasure">Measure</span>
+                </button>
+                <button id="btn-v6-light" class="hud-btn" onclick="cycleV6LightingPreset()" title="Cycle Studio Lighting Preset" data-i18n-title="v6TitleLight">
+                    <i data-lucide="sun" style="width:14px;height:14px;"></i>
+                    <span id="hud-v6-light">Light: <strong>Studio</strong></span>
+                </button>
             </div>
             <!-- Contextual Active-Tool Quick Bar (v4.0) -->
             <div id="context-tool-bar" class="context-tool-bar"></div>
@@ -284,7 +327,7 @@
             <div class="hud-stats">
                 <span>Tris: <strong id="stat-tris">0</strong></span>
                 <span>Slots: <strong id="stat-colors">0 / 4</strong></span>
-                <span>Size: <strong id="stat-dims">0×0×0 mm</strong></span>
+                <span class="v6-dims-trigger" onclick="openV6ScaleStudio()" title="Click to resize & inspect exact dimensions" data-i18n-title="v6TitleClickToResize">Size: <strong id="stat-dims">0×0×0 mm</strong> <i data-lucide="sliders-horizontal" style="width:11px;height:11px;opacity:0.8;"></i></span>
                 <span class="stat-badge-metric">AMS: <strong id="stat-swaps">0 swaps</strong></span>
             </div>
             <div class="viewport-nav-hint">
@@ -370,6 +413,15 @@
                         <button class="preset-chip" onclick="applyPresetPalette('cyberpunk')">Cyberpunk</button>
                         <button class="preset-chip" onclick="applyPresetPalette('earth')">Earth / Wood</button>
                         <button class="preset-chip" onclick="applyPresetPalette('pastel')">Kawaii Pastel</button>
+                    </div>
+
+                    <!-- V6.0 A/B Palette Variants (Instant 1-Click Color Scheme Comparison) -->
+                    <div class="v6-variants-box">
+                        <div class="v6-variants-head">
+                            <span data-i18n="v6VariantsTitle">🎭 A/B Color Variants:</span>
+                            <button type="button" class="preset-chip v6-var-save-btn" onclick="saveV6PaletteVariant()" data-i18n="v6BtnSaveVariant">+ Save</button>
+                        </div>
+                        <div id="v6-palette-variants-list" class="v6-variants-list"></div>
                     </div>
 
                     <!-- #5 Shared My Spool Rack (276 Spools) + PBR Filament Finish -->
@@ -694,6 +746,118 @@
                             <i data-lucide="maximize" style="width:15px;height:15px;color:#38bdf8;"></i>
                             <span data-i18n="scaleTitle">Build Plate, Scale &amp; AMS Pro</span>
                         </span>
+                    </div>
+
+                    <!-- V6.0 REAL-SCALE STUDIO (Exact X/Y/Z in mm/cm/in, %, Presets, Unit Fix) -->
+                    <div id="v6-scale-studio-card" class="v3-subcard v6-scale-card" style="margin-bottom:10px;">
+                        <div class="v6-card-head">
+                            <span class="v6-card-title" data-i18n="v6ScaleStudioTitle">📐 Real-Scale Dimensions</span>
+                            <div class="v6-unit-switch" role="group" aria-label="Units">
+                                <button type="button" class="v6-unit-btn active" data-unit="mm" onclick="setV6ScaleUnit('mm')">mm</button>
+                                <button type="button" class="v6-unit-btn" data-unit="cm" onclick="setV6ScaleUnit('cm')">cm</button>
+                                <button type="button" class="v6-unit-btn" data-unit="in" onclick="setV6ScaleUnit('in')">in</button>
+                            </div>
+                        </div>
+
+                        <div class="v6-dims-grid">
+                            <label class="v6-dim-field">
+                                <span class="v6-axis-lbl x" data-i18n="v6AxisW">X Width</span>
+                                <div class="v6-input-wrap">
+                                    <input id="inp-v6-dim-x" type="number" step="0.5" min="1" max="2000" value="0" onchange="applyV6DimensionInput('x')" onkeydown="if(event.key==='Enter')this.blur()">
+                                    <span class="v6-unit-tag">mm</span>
+                                </div>
+                            </label>
+                            <label class="v6-dim-field">
+                                <span class="v6-axis-lbl y" data-i18n="v6AxisD">Y Depth</span>
+                                <div class="v6-input-wrap">
+                                    <input id="inp-v6-dim-d" type="number" step="0.5" min="1" max="2000" value="0" onchange="applyV6DimensionInput('z')" onkeydown="if(event.key==='Enter')this.blur()">
+                                    <span class="v6-unit-tag">mm</span>
+                                </div>
+                            </label>
+                            <label class="v6-dim-field">
+                                <span class="v6-axis-lbl z" data-i18n="v6AxisH">Z Height</span>
+                                <div class="v6-input-wrap">
+                                    <input id="inp-v6-dim-h" type="number" step="0.5" min="1" max="2000" value="0" onchange="applyV6DimensionInput('y')" onkeydown="if(event.key==='Enter')this.blur()">
+                                    <span class="v6-unit-tag">mm</span>
+                                </div>
+                            </label>
+                        </div>
+
+                        <div style="display:flex;gap:5px;margin:7px 0 6px;">
+                            <button type="button" id="btn-v6-lock-aspect" class="btn-secondary active" style="flex:1;padding:4px 6px;font-size:0.71rem;" onclick="toggleV6AspectLock()">🔒 Uniform</button>
+                            <button type="button" class="btn-secondary" style="padding:4px 8px;font-size:0.71rem;" onclick="resetV6OriginalScale()" data-i18n="v6BtnResetOrig">↺ 100%</button>
+                        </div>
+
+                        <div class="control-label" style="margin-bottom:3px;">
+                            <span data-i18n="v6LabelScalePct">Scale %:</span>
+                            <strong id="val-v6-scale-pct" style="color:#38bdf8;">100%</strong>
+                        </div>
+                        <input id="slider-v6-scale-pct" class="control-slider" type="range" min="5" max="400" step="1" value="100" oninput="onV6ScaleSliderPreview(this.value)" onchange="onV6ScaleSliderCommit(this.value)">
+
+                        <div id="v6-bed-occupancy-badge" class="v6-bed-occ ok"></div>
+
+                        <div class="v6-preset-row">
+                            <button type="button" class="v6-mini-btn" onclick="scaleModelToTargetMaxMm(45)" title="45 mm Keychain">45mm</button>
+                            <button type="button" class="v6-mini-btn" onclick="scaleModelToTargetMaxMm(75)" title="75 mm Miniature">75mm</button>
+                            <button type="button" class="v6-mini-btn" onclick="scaleModelToTargetMaxMm(120)" title="120 mm Figurine">120mm</button>
+                            <button type="button" class="v6-mini-btn" onclick="scaleModelToTargetMaxMm(180)" title="180 mm Large">180mm</button>
+                            <button type="button" class="v6-mini-btn accent" onclick="fitModelToPrintBed()" data-i18n="v6BtnFitBedShort">Fit Bed</button>
+                        </div>
+
+                        <div class="v6-unit-fix-row">
+                            <span style="font-size:0.67rem;color:#94a3b8;" data-i18n="v6LabelUnitFix">Unit fix:</span>
+                            <button type="button" class="v6-mini-btn" onclick="scaleModel(25.4)" title="Convert Inches to Millimeters">×25.4 in→mm</button>
+                            <button type="button" class="v6-mini-btn" onclick="scaleModel(0.1)" title="Divide size by 10">÷10</button>
+                            <button type="button" class="v6-mini-btn" onclick="scaleModel(10)" title="Multiply size by 10">×10</button>
+                        </div>
+                    </div>
+
+                    <!-- V6.0 1:1 REAL-WORLD PROPS, CALIPER & STUDIO LIGHTING -->
+                    <div class="v3-subcard" style="margin-bottom:10px;">
+                        <div style="font-size:0.73rem;font-weight:700;color:#cbd5e1;margin-bottom:6px;" data-i18n="v6RefPropsTitle">👁️ 1:1 Real-World Scale Comparison</div>
+                        <div class="v6-prop-grid">
+                            <button type="button" class="v6-mini-btn v6-prop-btn active" data-prop="none" onclick="setV6ScaleProp('none')" data-i18n="v6PropNone">Off</button>
+                            <button type="button" class="v6-mini-btn v6-prop-btn" data-prop="coin" onclick="setV6ScaleProp('coin')" title="1 Euro Coin (Ø 23.2 mm)">🪙 1€</button>
+                            <button type="button" class="v6-mini-btn v6-prop-btn" data-prop="cube" onclick="setV6ScaleProp('cube')" title="20×20×20 mm Calibration Cube">🧱 20mm</button>
+                            <button type="button" class="v6-mini-btn v6-prop-btn" data-prop="can" onclick="setV6ScaleProp('can')" title="330ml Soda Can (66×115 mm)">🥫 Can</button>
+                            <button type="button" class="v6-mini-btn v6-prop-btn" data-prop="phone" onclick="setV6ScaleProp('phone')" title="Smartphone (71×147 mm)">📱 Phone</button>
+                        </div>
+                        <div style="display:flex;gap:5px;margin-top:6px;">
+                            <button type="button" class="btn-secondary" style="flex:1;padding:5px 6px;font-size:0.7rem;" onclick="toggleV6Dimensions()" data-i18n="v6BtnToggle3DDims">📐 3D CAD Dims</button>
+                            <button type="button" id="btn-v6-measure-panel" class="btn-secondary" style="flex:1;padding:5px 6px;font-size:0.7rem;" onclick="toggleV6MeasureMode()" data-i18n="v6BtnCaliper">📏 2-Pt Caliper</button>
+                        </div>
+
+                        <div style="font-size:0.71rem;font-weight:700;color:#94a3b8;margin:8px 0 4px;" data-i18n="v6LightingTitle">💡 Studio Lighting</div>
+                        <div class="v6-light-grid">
+                            <button type="button" class="v6-mini-btn v6-light-btn active" data-light="studio" onclick="setV6LightingPreset('studio')" data-i18n="v6LightStudio">Studio</button>
+                            <button type="button" class="v6-mini-btn v6-light-btn" data-light="warm" onclick="setV6LightingPreset('warm')" data-i18n="v6LightWarm">Warm</button>
+                            <button type="button" class="v6-mini-btn v6-light-btn" data-light="relief" onclick="setV6LightingPreset('relief')" data-i18n="v6LightRelief">Relief</button>
+                            <button type="button" class="v6-mini-btn v6-light-btn" data-light="silk" onclick="setV6LightingPreset('silk')" data-i18n="v6LightSilk">Silk</button>
+                        </div>
+                    </div>
+
+                    <!-- V6.0 WATERTIGHT FLAT BASE TRIMMER & KEYCHAIN LOOP BUILDER -->
+                    <div class="v3-subcard" style="margin-bottom:10px;">
+                        <div class="control-label" style="margin-bottom:3px;">
+                            <span style="font-weight:700;color:#cbd5e1;" data-i18n="v6FlatBaseTitle">✂️ Flat Base Trimmer (Watertight)</span>
+                            <strong id="val-v6-base-trim" style="color:#fb7185;">0.0 mm</strong>
+                        </div>
+                        <input id="slider-v6-base-trim" class="control-slider" type="range" min="0" max="20" step="0.2" value="0" oninput="setV6TrimPreview(this.value)">
+                        <button type="button" class="btn-secondary" style="width:100%;margin-top:5px;padding:5px 8px;font-size:0.72rem;" onclick="applyV6FlatBaseTrim()" data-i18n="v6BtnApplyTrim">✂️ Cut Flat Base &amp; Close Bottom</button>
+
+                        <div style="border-top:1px solid rgba(255,255,255,0.08);margin:8px 0 7px;"></div>
+                        <div class="control-label" style="margin-bottom:5px;">
+                            <span style="font-weight:700;color:#cbd5e1;" data-i18n="v6KeychainTitle">🔑 Keychain Loop Builder</span>
+                            <select id="select-v6-keychain-hole" class="select-box" style="width:auto;padding:2px 6px;font-size:0.7rem;" title="Ring Hole Diameter">
+                                <option value="4">Ø 4 mm</option>
+                                <option value="5" selected>Ø 5 mm</option>
+                                <option value="6">Ø 6 mm</option>
+                            </select>
+                        </div>
+                        <div style="display:flex;gap:5px;">
+                            <button type="button" class="btn-secondary" style="flex:1;padding:5px 6px;font-size:0.7rem;" onclick="addV6KeychainLoopAutoTop()" data-i18n="v6BtnKeychainTop">⬆️ Auto-Top</button>
+                            <button type="button" id="btn-v6-keychain-click" class="btn-secondary" style="flex:1;padding:5px 6px;font-size:0.7rem;" onclick="toggleV6KeychainClickMode()" data-i18n="v6BtnKeychainClick">🎯 Click Edge</button>
+                        </div>
                     </div>
 
                     <!-- #4 Virtual Print Bed & Multi-Copy Plate Waste Saver -->
@@ -2110,6 +2274,7 @@ SOPHIE</textarea>
 <script src="js/export-3mf.js"></script>
 <script src="js/persistence.js"></script>
 <script src="js/studio-v3-pro.js"></script>
+<script src="js/scale-pro-v6.js"></script>
 <script src="js/app.js"></script>
 
 </body>
