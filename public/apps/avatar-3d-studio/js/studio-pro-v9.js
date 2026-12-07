@@ -614,21 +614,30 @@ window.AvatarProV9 = (function () {
       segs = 28, rings = 10
     } = opts || {};
 
-    const safeTopY = Math.max(baseY + 0.036, topY);
+    const safeTopY = Math.max(baseY + 0.036, Math.min(baseY + 0.38, topY));
+    // Anatomical safety clamp: guarantees the neck can NEVER shoot sideways out of a shoulder under any transform!
+    const rawDx = topX - baseX;
+    const rawDz = topZ - baseZ;
+    const horizDist = Math.hypot(rawDx, rawDz);
+    const maxDrift = 0.16;
+    const driftScale = horizDist > maxDrift ? (maxDrift / horizDist) : 1.0;
+    const clampedBaseX = topX - rawDx * driftScale;
+    const clampedBaseZ = topZ - rawDz * driftScale;
+
     const r0 = Math.max(0.022, baseRadius * Math.max(0.55, Math.min(1.45, thicknessMult)));
     const positions = [];
     const indices = [];
 
     // Bottom closed pole center
-    positions.push(baseX, baseY, baseZ);
+    positions.push(clampedBaseX, baseY, clampedBaseZ);
 
     for (let k = 0; k <= rings; k++) {
       const t = k / rings;
       // Smooth S-curve center path (rises straight from collar, bends organically toward skull!)
       const s = t * t * (3 - 2 * t);
-      const cx = baseX + (topX - baseX) * s;
+      const cx = clampedBaseX + (topX - clampedBaseX) * s;
       const cy = baseY + (safeTopY - baseY) * t;
-      const cz = baseZ + (topZ - baseZ) * s;
+      const cz = clampedBaseZ + (topZ - clampedBaseZ) * s;
 
       // Natural anatomical taper: gentle shoulder flare at base -> slim waist mid-neck -> smooth skull seat
       let profile;
@@ -758,6 +767,36 @@ window.AvatarProV9 = (function () {
     return { w: sz.x, h: sz.y, d: sz.z, box };
   }
 
+  function _withZeroYaw(root, fn) {
+    if (!root || !root.rotation) return fn();
+    const prevY = root.rotation.y;
+    const changed = Math.abs(prevY) > 1e-6;
+    if (changed) root.rotation.y = 0;
+    root.updateMatrixWorld(true);
+    try {
+      return fn();
+    } finally {
+      if (changed) {
+        root.rotation.y = prevY;
+        root.updateMatrixWorld(true);
+      }
+    }
+  }
+
+  function _resolveSlotCollarWorldPos(slot) {
+    if (slot && slot.neckAnchor && slot.scalePivot) {
+      slot.scalePivot.updateMatrixWorld(true);
+      const a = slot.neckAnchor;
+      const topY = Math.max(a.yBot + 0.04, (a.yTop + a.yBot) * 0.5);
+      const p = new THREE.Vector3(a.x, topY, a.z).applyMatrix4(slot.scalePivot.matrixWorld);
+      const sc = slot.scalePivot.scale ? slot.scalePivot.scale.y : 1.0;
+      return { x: p.x, y: p.y, z: p.z, scale: sc };
+    }
+    const wp = new THREE.Vector3();
+    slot.headSocketGroup.getWorldPosition(wp);
+    return { x: wp.x, y: Math.max(0.20, wp.y - 0.18), z: wp.z, scale: 1.0 };
+  }
+
   /**
    * Builds a 3-Part Print-Ready Bobblehead Plate Group:
    *  Part 1 (Left): Body + Pedestal with sturdy cylindrical neck spring peg
@@ -765,74 +804,74 @@ window.AvatarProV9 = (function () {
    *  Part 3 (Right): Printable 3D Helical Coil Spring (0 open edges!)
    */
   function buildBobbleheadPlateGroup(avatarRoot, slots, activeSquadCount, sharedBaseMat, sharedAccentMat) {
-    const plate = new THREE.Group();
-    plate.name = 'Bobblehead_3Part_Plate';
+    return _withZeroYaw(avatarRoot, () => {
+      const plate = new THREE.Group();
+      plate.name = 'Bobblehead_3Part_Plate';
 
-    const headSet = new Set();
-    for (let i = 0; i < activeSquadCount; i++) {
-      if (slots[i] && slots[i].headSocketGroup) {
-        slots[i].headSocketGroup.traverse((o) => { if (o.isMesh) headSet.add(o); });
-      }
-    }
-
-    // 1. Body + Pedestal Assembly + Neck Spring Bosses
-    const bodyPart = new THREE.Group();
-    _cloneVisibleMeshesToGroup(avatarRoot, bodyPart, (o) => !headSet.has(o) && !o.userData.isBobbleSpringPreview && !(o.name || '').includes('dynamic_neck'));
-    for (let i = 0; i < activeSquadCount; i++) {
-      const s = slots[i];
-      if (!s || !s.headSocketGroup || !s.headSocketGroup.visible) continue;
-      const wp = new THREE.Vector3();
-      s.headSocketGroup.getWorldPosition(wp);
-      // Sturdy cylindrical neck boss where the spring snaps/glues cleanly!
-      const peg = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.052, 0.14, 24), sharedBaseMat);
-      peg.position.set(wp.x, Math.max(0.20, wp.y - 0.18), wp.z);
-      peg.name = 'zone_base';
-      peg.userData.amsColor = '#' + sharedBaseMat.color.getHexString();
-      bodyPart.add(peg);
-    }
-    const bDim = _groundAndCenterPart(bodyPart);
-    plate.add(bodyPart);
-
-    // 2. Detached Head(s) + Watertight Spring Collar Ring at Base + 3. Printable Helical Spring(s)
-    let cursorX = (bDim.w * 0.5) + 0.32;
-    for (let i = 0; i < activeSquadCount; i++) {
-      const s = slots[i];
-      if (!s || !s.headSocketGroup || !s.headSocketGroup.visible) continue;
-
-      const headPart = new THREE.Group();
-      _cloneVisibleMeshesToGroup(s.headSocketGroup, headPart, (o) => !(o.name || '').includes('plug'));
-      // Add watertight bottom collar ring creating the exact recessed spring pocket on the skull underside!
-      headPart.updateMatrixWorld(true);
-      const hb = new THREE.Box3().setFromObject(headPart);
-      if (!hb.isEmpty()) {
-        const hc = new THREE.Vector3(); hb.getCenter(hc);
-        const collar = buildWatertightAnnularCollar(0.082, 0.048, 0.065, s.headBundle.earMat, 'zone_skin');
-        collar.position.set(hc.x, hb.min.y - 0.015, hc.z);
-        collar.userData.amsColor = s.colors.skin;
-        headPart.add(collar);
-      }
-      const hDim = _groundAndCenterPart(headPart);
-      headPart.position.x += cursorX + hDim.w * 0.5;
-      plate.add(headPart);
-      cursorX += hDim.w + 0.22;
-
-      // 3. Printable 3D Helical Coil Spring right beside the head!
-      const sp = buildBobbleSpringGroup(sharedAccentMat, sharedBaseMat);
-      sp.group.traverse((o) => {
-        if (o.isMesh) {
-          o.userData.amsColor = (o.name || '').includes('base')
-            ? '#' + sharedBaseMat.color.getHexString()
-            : '#' + sharedAccentMat.color.getHexString();
+      const headSet = new Set();
+      for (let i = 0; i < activeSquadCount; i++) {
+        if (slots[i] && slots[i].headSocketGroup) {
+          slots[i].headSocketGroup.traverse((o) => { if (o.isMesh) headSet.add(o); });
         }
-      });
-      const sDim = _groundAndCenterPart(sp.group);
-      sp.group.position.x += cursorX + sDim.w * 0.5;
-      plate.add(sp.group);
-      cursorX += sDim.w + 0.22;
-    }
+      }
 
-    plate.updateMatrixWorld(true);
-    return plate;
+      // 1. Body + Pedestal Assembly + Neck Spring Bosses anchored cleanly to each slot's collar!
+      const bodyPart = new THREE.Group();
+      _cloneVisibleMeshesToGroup(avatarRoot, bodyPart, (o) => !headSet.has(o) && !o.userData.isBobbleSpringPreview && !(o.name || '').includes('dynamic_neck'));
+      for (let i = 0; i < activeSquadCount; i++) {
+        const s = slots[i];
+        if (!s || !s.headSocketGroup || !s.headSocketGroup.visible) continue;
+        const cp = _resolveSlotCollarWorldPos(s);
+        const sc = Math.max(0.6, Math.min(1.25, cp.scale));
+        const peg = new THREE.Mesh(new THREE.CylinderGeometry(0.044 * sc, 0.052 * sc, 0.14 * sc, 24), sharedBaseMat);
+        peg.position.set(cp.x, Math.max(0.20, cp.y + 0.02 * sc), cp.z);
+        peg.name = 'zone_base';
+        peg.userData.amsColor = '#' + sharedBaseMat.color.getHexString();
+        bodyPart.add(peg);
+      }
+      const bDim = _groundAndCenterPart(bodyPart);
+      plate.add(bodyPart);
+
+      // 2. Detached Head(s) + Watertight Spring Collar Ring at Base + 3. Printable Helical Spring(s)
+      let cursorX = (bDim.w * 0.5) + 0.32;
+      for (let i = 0; i < activeSquadCount; i++) {
+        const s = slots[i];
+        if (!s || !s.headSocketGroup || !s.headSocketGroup.visible) continue;
+
+        const headPart = new THREE.Group();
+        _cloneVisibleMeshesToGroup(s.headSocketGroup, headPart, (o) => !(o.name || '').includes('plug'));
+        headPart.updateMatrixWorld(true);
+        const hb = new THREE.Box3().setFromObject(headPart);
+        if (!hb.isEmpty()) {
+          const hc = new THREE.Vector3(); hb.getCenter(hc);
+          const collar = buildWatertightAnnularCollar(0.082, 0.048, 0.065, s.headBundle.earMat, 'zone_skin');
+          collar.position.set(hc.x, hb.min.y - 0.015, hc.z);
+          collar.userData.amsColor = s.colors.skin;
+          headPart.add(collar);
+        }
+        const hDim = _groundAndCenterPart(headPart);
+        headPart.position.x += cursorX + hDim.w * 0.5;
+        plate.add(headPart);
+        cursorX += hDim.w + 0.22;
+
+        // 3. Printable 3D Helical Coil Spring right beside the head!
+        const sp = buildBobbleSpringGroup(sharedAccentMat, sharedBaseMat);
+        sp.group.traverse((o) => {
+          if (o.isMesh) {
+            o.userData.amsColor = (o.name || '').includes('base')
+              ? '#' + sharedBaseMat.color.getHexString()
+              : '#' + sharedAccentMat.color.getHexString();
+          }
+        });
+        const sDim = _groundAndCenterPart(sp.group);
+        sp.group.position.x += cursorX + sDim.w * 0.5;
+        plate.add(sp.group);
+        cursorX += sDim.w + 0.22;
+      }
+
+      plate.updateMatrixWorld(true);
+      return plate;
+    });
   }
 
   /**
@@ -841,72 +880,434 @@ window.AvatarProV9 = (function () {
    * with calibrated snap-fit peg connectors — print multi-color with ZERO AMS swaps!
    */
   function buildSnapFitZeroWastePlateGroup(avatarRoot, slots, activeSquadCount, sharedBaseMat, sharedAccentMat) {
-    const plate = new THREE.Group();
-    plate.name = 'SnapFit_ZeroWaste_Plate';
+    return _withZeroYaw(avatarRoot, () => {
+      const plate = new THREE.Group();
+      plate.name = 'SnapFit_ZeroWaste_Plate';
 
-    const headSet = new Set();
-    const hairSet = new Set();
-    for (let i = 0; i < activeSquadCount; i++) {
-      const s = slots[i];
-      if (!s) continue;
-      if (s.headSocketGroup) s.headSocketGroup.traverse((o) => { if (o.isMesh) headSet.add(o); });
-      if (s.hairGroup) s.hairGroup.traverse((o) => { if (o.isMesh) hairSet.add(o); });
-    }
-
-    // Island 1: Body + Pedestal with top alignment peg
-    const bodyGrp = new THREE.Group();
-    _cloneVisibleMeshesToGroup(avatarRoot, bodyGrp, (o) => !headSet.has(o) && !o.userData.isBobbleSpringPreview && !(o.name || '').includes('dynamic_neck'));
-    for (let i = 0; i < activeSquadCount; i++) {
-      const s = slots[i];
-      if (!s || !s.headSocketGroup || !s.headSocketGroup.visible) continue;
-      const wp = new THREE.Vector3();
-      s.headSocketGroup.getWorldPosition(wp);
-      const peg = new THREE.Mesh(new THREE.CylinderGeometry(0.040, 0.044, 0.11, 24), sharedBaseMat);
-      peg.position.set(wp.x, Math.max(0.20, wp.y - 0.17), wp.z);
-      peg.name = 'zone_base';
-      peg.userData.amsColor = '#' + sharedBaseMat.color.getHexString();
-      bodyGrp.add(peg);
-    }
-    const bDim = _groundAndCenterPart(bodyGrp);
-    plate.add(bodyGrp);
-
-    let cursorX = (bDim.w * 0.5) + 0.26;
-    for (let i = 0; i < activeSquadCount; i++) {
-      const s = slots[i];
-      if (!s || !s.headSocketGroup || !s.headSocketGroup.visible) continue;
-
-      // Island 2: Face / Head (separate skin-filament part with calibrated bottom alignment collar!)
-      const faceGrp = new THREE.Group();
-      _cloneVisibleMeshesToGroup(s.headSocketGroup, faceGrp, (o) => !hairSet.has(o) && !(o.name || '').includes('plug'));
-      faceGrp.updateMatrixWorld(true);
-      const fb = new THREE.Box3().setFromObject(faceGrp);
-      if (!fb.isEmpty()) {
-        const fc = new THREE.Vector3(); fb.getCenter(fc);
-        const socket = buildWatertightAnnularCollar(0.072, 0.046, 0.052, s.headBundle.earMat, 'zone_skin');
-        socket.position.set(fc.x, fb.min.y - 0.012, fc.z);
-        socket.userData.amsColor = s.colors.skin;
-        faceGrp.add(socket);
+      const headSet = new Set();
+      const hairSet = new Set();
+      for (let i = 0; i < activeSquadCount; i++) {
+        const s = slots[i];
+        if (!s) continue;
+        if (s.headSocketGroup) s.headSocketGroup.traverse((o) => { if (o.isMesh) headSet.add(o); });
+        if (s.hairGroup) s.hairGroup.traverse((o) => { if (o.isMesh) hairSet.add(o); });
       }
-      const fDim = _groundAndCenterPart(faceGrp);
-      faceGrp.position.x += cursorX + fDim.w * 0.5;
-      plate.add(faceGrp);
-      cursorX += fDim.w + 0.20;
 
-      // Island 3: Hair Cap (separate hair-filament part — print in brown/blonde/black with 0 swaps!)
-      if (s.hairGroup && s.hairGroup.children.length > 0) {
-        const hairGrp = new THREE.Group();
-        _cloneVisibleMeshesToGroup(s.hairGroup, hairGrp);
-        if (hairGrp.children.length > 0) {
-          const hDim = _groundAndCenterPart(hairGrp);
-          hairGrp.position.x += cursorX + hDim.w * 0.5;
-          plate.add(hairGrp);
-          cursorX += hDim.w + 0.20;
+      // Island 1: Body + Pedestal with top alignment peg anchored to real collar!
+      const bodyGrp = new THREE.Group();
+      _cloneVisibleMeshesToGroup(avatarRoot, bodyGrp, (o) => !headSet.has(o) && !o.userData.isBobbleSpringPreview && !(o.name || '').includes('dynamic_neck'));
+      for (let i = 0; i < activeSquadCount; i++) {
+        const s = slots[i];
+        if (!s || !s.headSocketGroup || !s.headSocketGroup.visible) continue;
+        const cp = _resolveSlotCollarWorldPos(s);
+        const sc = Math.max(0.6, Math.min(1.25, cp.scale));
+        const peg = new THREE.Mesh(new THREE.CylinderGeometry(0.040 * sc, 0.044 * sc, 0.11 * sc, 24), sharedBaseMat);
+        peg.position.set(cp.x, Math.max(0.20, cp.y + 0.015 * sc), cp.z);
+        peg.name = 'zone_base';
+        peg.userData.amsColor = '#' + sharedBaseMat.color.getHexString();
+        bodyGrp.add(peg);
+      }
+      const bDim = _groundAndCenterPart(bodyGrp);
+      plate.add(bodyGrp);
+
+      let cursorX = (bDim.w * 0.5) + 0.26;
+      for (let i = 0; i < activeSquadCount; i++) {
+        const s = slots[i];
+        if (!s || !s.headSocketGroup || !s.headSocketGroup.visible) continue;
+
+        // Island 2: Face / Head (separate skin-filament part with calibrated bottom alignment collar!)
+        const faceGrp = new THREE.Group();
+        _cloneVisibleMeshesToGroup(s.headSocketGroup, faceGrp, (o) => !hairSet.has(o) && !(o.name || '').includes('plug'));
+        faceGrp.updateMatrixWorld(true);
+        const fb = new THREE.Box3().setFromObject(faceGrp);
+        if (!fb.isEmpty()) {
+          const fc = new THREE.Vector3(); fb.getCenter(fc);
+          const socket = buildWatertightAnnularCollar(0.072, 0.046, 0.052, s.headBundle.earMat, 'zone_skin');
+          socket.position.set(fc.x, fb.min.y - 0.012, fc.z);
+          socket.userData.amsColor = s.colors.skin;
+          faceGrp.add(socket);
+        }
+        const fDim = _groundAndCenterPart(faceGrp);
+        faceGrp.position.x += cursorX + fDim.w * 0.5;
+        plate.add(faceGrp);
+        cursorX += fDim.w + 0.20;
+
+        // Island 3: Hair Cap (separate hair-filament part — print in brown/blonde/black with 0 swaps!)
+        if (s.hairGroup && s.hairGroup.children.length > 0) {
+          const hairGrp = new THREE.Group();
+          _cloneVisibleMeshesToGroup(s.hairGroup, hairGrp);
+          if (hairGrp.children.length > 0) {
+            const hDim = _groundAndCenterPart(hairGrp);
+            hairGrp.position.x += cursorX + hDim.w * 0.5;
+            plate.add(hairGrp);
+            cursorX += hDim.w + 0.20;
+          }
         }
       }
+
+      plate.updateMatrixWorld(true);
+      return plate;
+    });
+  }
+
+  // =========================================================================
+  // 8. V10.0 WORLD-FIRST: PRINTABILITY X-RAY OVERHANG HEAT-MAP & STABILITY AUDIT
+  //    Colors every triangle by real overhang angle (<45° Green, 45-60° Amber, >60° Red)
+  //    + computes Print Score (0-100) & Center-of-Gravity stability!
+  // =========================================================================
+  function buildPrintabilityXRayOverlay(avatarRoot, heightMm = 150, layFlatMedallion = false) {
+    return _withZeroYaw(avatarRoot, () => {
+      const overlay = new THREE.Group();
+      overlay.name = 'print_xray_overlay';
+      overlay.userData.ignoreExport = true;
+      overlay.userData.isHelper = true;
+
+      const stopAt = avatarRoot.parent;
+      const box = new THREE.Box3();
+      const meshes = [];
+      avatarRoot.traverse((o) => {
+        if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+        let cur = o;
+        while (cur && cur !== stopAt) {
+          if (!cur.visible || (cur.userData && (cur.userData.ignoreExport || cur.userData.isHelper))) return;
+          cur = cur.parent;
+        }
+        meshes.push(o);
+        box.expandByObject(o);
+      });
+
+      if (!meshes.length || box.isEmpty()) {
+        return { group: overlay, score: 100, safePct: 100, warnPct: 0, critPct: 0, stable: true };
+      }
+
+      const upDir = layFlatMedallion ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0);
+      const bedMin = layFlatMedallion ? box.min.z : box.min.y;
+      const span = Math.max(0.1, layFlatMedallion ? (box.max.z - box.min.z) : (box.max.y - box.min.y));
+      const bedTol = Math.max(0.018, span * 0.025);
+
+      const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+      const ab = new THREE.Vector3(), ac = new THREE.Vector3(), fn = new THREE.Vector3();
+      let safeArea = 0, warnArea = 0, critArea = 0;
+      let comX = 0, comZ = 0, totalArea = 0;
+      let baseMinX = Infinity, baseMaxX = -Infinity, baseMinZ = Infinity, baseMaxZ = -Infinity;
+
+      // Vivid sRGB -> Linear overhang palette so heat-map colors read crystal-clear under sRGBEncoding!
+      const cSafe = new THREE.Color('#10b981').convertSRGBToLinear();
+      const cWarn = new THREE.Color('#f59e0b').convertSRGBToLinear();
+      const cCrit = new THREE.Color('#ef4444').convertSRGBToLinear();
+
+      const xrayMat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.68,
+        metalness: 0.02,
+        envMapIntensity: 0.32,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2
+      });
+
+      for (const m of meshes) {
+        const srcGeo = m.geometry;
+        const pos = srcGeo.attributes.position;
+        const idx = srcGeo.index;
+        const matW = m.matrixWorld;
+        const triCount = idx ? Math.floor(idx.count / 3) : Math.floor(pos.count / 3);
+        const outPos = new Float32Array(triCount * 9);
+        const outCol = new Float32Array(triCount * 9);
+
+        for (let t = 0; t < triCount; t++) {
+          const i0 = idx ? idx.getX(t * 3) : t * 3;
+          const i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1;
+          const i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+          a.fromBufferAttribute(pos, i0).applyMatrix4(matW);
+          b.fromBufferAttribute(pos, i1).applyMatrix4(matW);
+          c.fromBufferAttribute(pos, i2).applyMatrix4(matW);
+
+          ab.subVectors(b, a);
+          ac.subVectors(c, a);
+          fn.crossVectors(ab, ac);
+          const area = fn.length() * 0.5;
+          if (area > 1e-10) fn.divideScalar(area * 2);
+          else fn.set(0, 1, 0);
+
+          const cx = (a.x + b.x + c.x) / 3;
+          const cy = (a.y + b.y + c.y) / 3;
+          const cz = (a.z + b.z + c.z) / 3;
+          const hCoord = layFlatMedallion ? cz : cy;
+
+          if (hCoord <= bedMin + bedTol * 2.5) {
+            if (cx < baseMinX) baseMinX = cx;
+            if (cx > baseMaxX) baseMaxX = cx;
+            if (cz < baseMinZ) baseMinZ = cz;
+            if (cz > baseMaxZ) baseMaxZ = cz;
+          }
+          comX += cx * area;
+          comZ += cz * area;
+          totalArea += area;
+
+          const downDot = -fn.dot(upDir); // > 0 means downward-facing overhang!
+          let cr = cSafe.r, cg = cSafe.g, cb = cSafe.b; // Vivid Emerald Green (Safe < 45°)
+          if (hCoord > bedMin + bedTol && downDot > 0.707) {
+            if (downDot > 0.866) {
+              // > 60° Critical Overhang -> Vivid Coral Red
+              cr = cCrit.r; cg = cCrit.g; cb = cCrit.b;
+              critArea += area;
+            } else {
+              // 45°–60° Mild Overhang -> Vivid Amber Gold
+              cr = cWarn.r; cg = cWarn.g; cb = cWarn.b;
+              warnArea += area;
+            }
+          } else {
+            safeArea += area;
+          }
+
+          const o9 = t * 9;
+          outPos[o9] = a.x; outPos[o9 + 1] = a.y; outPos[o9 + 2] = a.z;
+          outPos[o9 + 3] = b.x; outPos[o9 + 4] = b.y; outPos[o9 + 5] = b.z;
+          outPos[o9 + 6] = c.x; outPos[o9 + 7] = c.y; outPos[o9 + 8] = c.z;
+          outCol[o9] = cr; outCol[o9 + 1] = cg; outCol[o9 + 2] = cb;
+          outCol[o9 + 3] = cr; outCol[o9 + 4] = cg; outCol[o9 + 5] = cb;
+          outCol[o9 + 6] = cr; outCol[o9 + 7] = cg; outCol[o9 + 8] = cb;
+        }
+
+        const xGeo = new THREE.BufferGeometry();
+        xGeo.setAttribute('position', new THREE.BufferAttribute(outPos, 3));
+        xGeo.setAttribute('color', new THREE.BufferAttribute(outCol, 3));
+        xGeo.computeVertexNormals();
+        const xm = new THREE.Mesh(xGeo, xrayMat);
+        xm.userData.ignoreExport = true;
+        xm.userData.isHelper = true;
+        overlay.add(xm);
+      }
+
+      const denom = Math.max(1e-8, safeArea + warnArea + critArea);
+      const safePct = Math.round((safeArea / denom) * 100);
+      const critPct = Math.round((critArea / denom) * 100);
+      const warnPct = Math.max(0, 100 - safePct - critPct);
+
+      let stable = true;
+      if (!layFlatMedallion && totalArea > 1e-8 && Number.isFinite(baseMinX)) {
+        const cgX = comX / totalArea;
+        const cgZ = comZ / totalArea;
+        const padX = (baseMaxX - baseMinX) * 0.12;
+        const padZ = (baseMaxZ - baseMinZ) * 0.12;
+        stable = cgX >= (baseMinX + padX) && cgX <= (baseMaxX - padX) && cgZ >= (baseMinZ + padZ) && cgZ <= (baseMaxZ - padZ);
+      }
+      const score = Math.max(58, Math.min(100, Math.round(100 - critPct * 1.4 - warnPct * 0.35 - (stable ? 0 : 12))));
+      return { group: overlay, score, safePct, warnPct, critPct, stable };
+    });
+  }
+
+  // =========================================================================
+  // 9. V10.0 WORLD-FIRST: 1:1 REAL-WORLD PHYSICAL SCALE COMPARATOR
+  //    Places a millimeter-accurate Soda Can (115mm) or €1 Coin (23.25mm) beside the avatar!
+  // =========================================================================
+  function buildRealWorldScaleComparator(avatarRoot, heightMm = 150, isCompactMode = false) {
+    return _withZeroYaw(avatarRoot, () => {
+      const grp = new THREE.Group();
+      grp.name = 'real_world_scale_ref';
+      grp.userData.ignoreExport = true;
+      grp.userData.isHelper = true;
+
+      const stopAt = avatarRoot.parent;
+      const box = new THREE.Box3();
+      avatarRoot.traverse((o) => {
+        if (!o.isMesh || !o.geometry) return;
+        let cur = o;
+        while (cur && cur !== stopAt) {
+          if (!cur.visible || (cur.userData && (cur.userData.ignoreExport || cur.userData.isHelper))) return;
+          cur = cur.parent;
+        }
+        box.expandByObject(o);
+      });
+      if (box.isEmpty()) return { group: grp, label: '' };
+
+      const sz = new THREE.Vector3();
+      box.getSize(sz);
+      const targetH = Math.max(25, heightMm || 150);
+      const unitsPerMm = (sz.y || 1.8) / targetH;
+      const refMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.28,
+        roughness: 0.25,
+        metalness: 0.45,
+        depthWrite: false
+      });
+      const wireMat = new THREE.LineBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.78 });
+
+      const addGhostPart = (geo, px, py, pz, rx = 0) => {
+        const mesh = new THREE.Mesh(geo, refMat);
+        mesh.position.set(px, py, pz);
+        if (rx) mesh.rotation.x = rx;
+        mesh.userData.ignoreExport = true; mesh.userData.isHelper = true;
+        const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 22), wireMat);
+        edges.position.copy(mesh.position);
+        edges.rotation.copy(mesh.rotation);
+        edges.userData.ignoreExport = true; edges.userData.isHelper = true;
+        grp.add(mesh, edges);
+      };
+
+      let label = '';
+      if (isCompactMode || targetH <= 72) {
+        // €1 Coin (Ø 23.25mm × 2.33mm) standing beside Keychain / Medallion!
+        const coinR = (23.25 * 0.5) * unitsPerMm;
+        const coinT = 2.33 * unitsPerMm;
+        const xOff = box.max.x + coinR + Math.max(0.08, 8 * unitsPerMm);
+        addGhostPart(new THREE.CylinderGeometry(coinR, coinR, coinT, 32), xOff, box.min.y + coinR, 0, Math.PI / 2);
+        label = '🪙 1€ Coin (23.25 mm)';
+      } else {
+        // Standard 330ml Soda Can (Ø 66mm × 115mm tall) standing flat on build plate!
+        const canR = (66 * 0.5) * unitsPerMm;
+        const canH = 115 * unitsPerMm;
+        const xOff = box.max.x + canR + Math.max(0.14, 14 * unitsPerMm);
+        const bodyH = canH * 0.86;
+        addGhostPart(new THREE.CylinderGeometry(canR, canR, bodyH, 28), xOff, box.min.y + bodyH * 0.5, 0);
+        addGhostPart(new THREE.CylinderGeometry(canR * 0.82, canR, canH * 0.14, 28), xOff, box.min.y + bodyH + canH * 0.07, 0);
+        label = '🥫 330ml Can (115 mm)';
+      }
+
+      return { group: grp, label };
+    });
+  }
+
+  // =========================================================================
+  // 10. V10.0 PRO CREATOR ALL-IN-ONE BUNDLE (.ZIP: 3MF + STL + HTML + 3 PNG + Specs)
+  // =========================================================================
+  async function exportProCreatorBundle(opts) {
+    if (typeof JSZip === 'undefined') throw new Error('JSZip not loaded');
+    const {
+      renderer, scene, camera, controls, avatarRoot, exportRoot,
+      studioTheme, exportTag, title, heightMm, amsMaxSpools, layFlatMedallion,
+      dimsText, weightText, timeText, costText, spoolStats, lang,
+      hideHelpersFn, restoreHelpersFn, nfcEnabled, bobbleheadEnabled, qrText
+    } = opts;
+
+    const zip = new JSZip();
+    const targetRoot = exportRoot || avatarRoot;
+    const isFr = lang === 'fr';
+
+    // 1. Watertight Bambu AMS .3MF
+    if (window.AvatarExporters && typeof window.AvatarExporters.build3MFBuffer === 'function') {
+      const built3mf = await window.AvatarExporters.build3MFBuffer(targetRoot, heightMm, {
+        amsMaxSpools: amsMaxSpools || 16,
+        layFlatMedallion: !!layFlatMedallion
+      });
+      zip.file(`01_Model_Bambu_AMS_${exportTag}.3mf`, built3mf.buffer);
     }
 
-    plate.updateMatrixWorld(true);
-    return plate;
+    // 2. Watertight Universal Binary .STL
+    if (window.AvatarExporters && typeof window.AvatarExporters.buildSTLBuffer === 'function') {
+      const builtStl = window.AvatarExporters.buildSTLBuffer(targetRoot, heightMm, {
+        layFlatMedallion: !!layFlatMedallion
+      });
+      zip.file(`02_Model_Universal_${exportTag}_${heightMm}mm.stl`, builtStl.buffer);
+    }
+
+    // 3. Offline Interactive 3D .HTML Showcase
+    if (window.AvatarExporters && typeof window.AvatarExporters.buildHTMLString === 'function') {
+      const builtHtml = window.AvatarExporters.buildHTMLString(avatarRoot, heightMm, {
+        lang, title, studioTheme
+      });
+      zip.file(`03_Interactive_3D_Preview_${exportTag}.html`, builtHtml.htmlStr);
+    }
+
+    // 4. 3 HD Studio Marketing Renders (Front, 3/4 Hero, Back Detail)
+    const prevCam = camera.position.clone();
+    const prevTarget = controls.target.clone();
+    const prevRotY = avatarRoot.rotation.y;
+    const bgStops = {
+      cyan: ['#17233d', '#090e1a', '#050811'],
+      sunset: ['#47251e', '#1c1018', '#0c070d'],
+      neon: ['#2b1348', '#100926', '#060412'],
+      white: ['#ffffff', '#e8eef5', '#cbd5e1'],
+      cosmic: ['#0d3b38', '#071923', '#030a10']
+    }[studioTheme] || ['#17233d', '#090e1a', '#050811'];
+
+    const renderAnglePng = (rotY, labelBadge) => {
+      avatarRoot.rotation.y = rotY;
+      renderer.render(scene, camera);
+      const glCanvas = renderer.domElement;
+      const out = document.createElement('canvas');
+      out.width = glCanvas.width; out.height = glCanvas.height;
+      const ctx = out.getContext('2d');
+      const grad = ctx.createRadialGradient(out.width * 0.5, out.height * 0.42, 0, out.width * 0.5, out.height * 0.42, Math.max(out.width, out.height) * 0.65);
+      grad.addColorStop(0, bgStops[0]); grad.addColorStop(0.68, bgStops[1]); grad.addColorStop(1, bgStops[2]);
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, out.width, out.height);
+      ctx.drawImage(glCanvas, 0, 0);
+      const pad = Math.round(Math.max(14, out.width * 0.016));
+      const fSize = Math.round(Math.max(13, out.width * 0.015));
+      ctx.font = `700 ${fSize}px Outfit, Inter, sans-serif`;
+      const pillTxt = `${title}  •  ${dimsText}  •  ${labelBadge}`;
+      const tw = ctx.measureText(pillTxt).width;
+      ctx.fillStyle = 'rgba(7, 11, 20, 0.72)';
+      ctx.fillRect(pad, out.height - fSize - pad * 2.1, tw + pad * 1.4, fSize + pad * 1.0);
+      ctx.fillStyle = '#e0f2fe'; ctx.textBaseline = 'middle';
+      ctx.fillText(pillTxt, pad * 1.7, out.height - pad * 1.6 - fSize * 0.5);
+      const b64 = out.toDataURL('image/png').split(',')[1];
+      const bin = atob(b64);
+      const u8 = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      return u8;
+    };
+
+    try {
+      if (hideHelpersFn) hideHelpersFn();
+      zip.file(`04_Render_Front_${exportTag}.png`, renderAnglePng(0, isFr ? 'Vue Face' : 'Front View'));
+      zip.file(`05_Render_3Quarter_${exportTag}.png`, renderAnglePng(0.58, isFr ? 'Vue 3/4' : '3/4 Hero View'));
+      zip.file(`06_Render_Back_${exportTag}.png`, renderAnglePng(Math.PI, isFr ? 'Vue Dos' : 'Back Detail'));
+    } finally {
+      avatarRoot.rotation.y = prevRotY;
+      camera.position.copy(prevCam);
+      controls.target.copy(prevTarget);
+      controls.update();
+      if (restoreHelpersFn) restoreHelpersFn();
+      renderer.render(scene, camera);
+    }
+
+    const spoolLines = (spoolStats && spoolStats.length)
+      ? spoolStats.map((s) => `  - Slot #${s.slot}: ${s.name} (${s.color}) — ${s.pct}%`).join('\n')
+      : '  - Standard Multi-Color PLA / Bambu AMS';
+    const specTxt = [
+      '========================================================',
+      '  AVATAR 3D STUDIO v10 — PRO CREATOR ALL-IN-ONE BUNDLE',
+      '  Generated 100% Locally on Studios-Pro.com',
+      '========================================================',
+      `Title:       ${title}`,
+      `Dimensions:  ${dimsText}`,
+      `Est. Weight: ${weightText}`,
+      `Est. Time:   ${timeText}`,
+      `Est. Cost:   ${costText}`,
+      '',
+      'INCLUDED FILES:',
+      '  01. Bambu Studio / OrcaSlicer Multi-Color .3MF (0 open edges)',
+      '  02. Universal Watertight Binary .STL (mm)',
+      '  03. 100% Offline Interactive 3D .HTML Client Showcase',
+      '  04-06. 3x Studio HD Marketing PNGs (Front, 3/4 Hero, Back)',
+      '',
+      'RECOMMENDED SLICER SETTINGS:',
+      '  - Layer Height: 0.16 mm Optimal (0.12 mm adaptive on face)',
+      '  - Walls: 3 perimeters • Infill: 10-15% Gyroid',
+      '  - Supports: Tree (Auto), Build Plate Only (0 supports for Medallion)',
+      bobbleheadEnabled ? '  - BOBBLEHEAD MODE: 3 parts auto-arranged (Body + Hollow Head + Spring).' : '',
+      nfcEnabled ? '  - NFC 25mm POCKET: Add Pause at Z = 1.6 mm, drop 25mm NTAG215 tag, resume!' : '',
+      qrText ? `  - 3D QR CODE LINK: ${qrText}` : '',
+      '',
+      'AMS FILAMENT PALETTE:',
+      spoolLines,
+      ''
+    ].filter(Boolean).join('\n');
+    zip.file(`00_Print_Specs_${exportTag}.txt`, specTxt);
+
+    const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `avatar-3d-PRO-BUNDLE-${exportTag}.zip`;
+    a.dataset.bypassed = 'true';
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 1500);
+    return { bytes: blob.size };
   }
 
   // =========================================================================
@@ -1045,6 +1446,9 @@ window.AvatarProV9 = (function () {
     restoreCrystalLowPolyFromGeometry,
     buildBobbleheadPlateGroup,
     buildSnapFitZeroWastePlateGroup,
-    exportSellerMarketingKit
+    buildPrintabilityXRayOverlay,
+    buildRealWorldScaleComparator,
+    exportSellerMarketingKit,
+    exportProCreatorBundle
   };
 })();

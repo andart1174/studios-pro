@@ -246,31 +246,74 @@ window.AvatarFaceEngine = (function () {
     c.width = 512; c.height = 512;
     const ctx = c.getContext('2d');
     const palettes = {
-      male: { bg: '#1e293b', skin: '#e8b490', shade: '#b57b59', eye: '#2b4c7e', lip: '#b66761', brow: '#231712' },
-      female: { bg: '#271e38', skin: '#f3c5a6', shade: '#c98e6c', eye: '#2e6f5e', lip: '#c85b6a', brow: '#3a221c' },
-      stylized: { bg: '#0f172a', skin: '#f0c49e', shade: '#c28b64', eye: '#06b6d4', lip: '#c46c64', brow: '#1e3a8a' }
+      male: {
+        skin: '#e4b28e', hi: '#efc4a4', blush: 'rgba(205, 118, 96, 0.14)',
+        noseShade: 'rgba(155, 102, 74, 0.22)', eye: '#2f5a8c', lip: '#b66962', lipLo: '#c97c74', brow: '#342219'
+      },
+      female: {
+        skin: '#ecc0a1', hi: '#f6d2b8', blush: 'rgba(224, 126, 128, 0.20)',
+        noseShade: 'rgba(168, 114, 92, 0.18)', eye: '#2d7a66', lip: '#c85f70', lipLo: '#d97686', brow: '#462a20'
+      },
+      stylized: {
+        skin: '#e8bc99', hi: '#f4ceaf', blush: 'rgba(218, 125, 102, 0.16)',
+        noseShade: 'rgba(160, 106, 80, 0.18)', eye: '#0891b2', lip: '#c46c66', lipLo: '#d6827c', brow: '#263b7a'
+      }
     };
     const p = palettes[type] || palettes.male;
-    ctx.fillStyle = p.bg; ctx.fillRect(0, 0, 512, 512);
-    const grad = ctx.createRadialGradient(256, 232, 30, 256, 256, 195);
-    grad.addColorStop(0, p.skin); grad.addColorStop(0.72, p.skin); grad.addColorStop(1, p.shade);
-    ctx.fillStyle = grad;
-    ctx.beginPath(); ctx.ellipse(256, 260, 146, 184, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = p.brow; ctx.lineWidth = type === 'female' ? 8 : 13; ctx.lineCap = 'round';
+    // Fill entire canvas with seamless skin tone (ZERO dark oval halo seam on cheeks or jaw!)
+    ctx.fillStyle = p.skin;
+    ctx.fillRect(0, 0, 512, 512);
+    // Subtle studio center-face softbox lift
+    const hiGrad = ctx.createRadialGradient(256, 238, 18, 256, 252, 165);
+    hiGrad.addColorStop(0, p.hi);
+    hiGrad.addColorStop(0.65, p.skin);
+    hiGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = hiGrad;
+    ctx.fillRect(0, 0, 512, 512);
+
+    // Gentle cheek warmth (natural portrait depth)
     for (const sx of [-1, 1]) {
-      ctx.beginPath(); ctx.moveTo(256 + sx * 34, 200);
-      ctx.quadraticCurveTo(256 + sx * 74, 186, 256 + sx * 112, 202); ctx.stroke();
+      const bg = ctx.createRadialGradient(256 + sx * 82, 294, 4, 256 + sx * 82, 294, 52);
+      bg.addColorStop(0, p.blush); bg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(256 + sx * 82, 294, 52, 0, Math.PI * 2); ctx.fill();
     }
+
+    // Subtle anatomical nose bridge & nostril soft shadow
+    const nGrad = ctx.createRadialGradient(256, 305, 4, 256, 305, 34);
+    nGrad.addColorStop(0, p.noseShade); nGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = nGrad; ctx.beginPath(); ctx.ellipse(256, 306, 24, 14, 0, 0, Math.PI * 2); ctx.fill();
+
+    // Sculpted eyebrows
+    ctx.strokeStyle = p.brow; ctx.lineWidth = type === 'female' ? 7.5 : 11.5; ctx.lineCap = 'round';
     for (const sx of [-1, 1]) {
-      const ex = 256 + sx * 70, ey = 232;
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(ex, ey, 26, type === 'female' ? 16 : 14, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = p.eye; ctx.beginPath(); ctx.arc(ex, ey, 12, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(ex, ey, 6, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex + 3.5, ey - 3.5, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(256 + sx * 32, 200);
+      ctx.quadraticCurveTo(256 + sx * 72, type === 'female' ? 182 : 188, 256 + sx * 108, 200); ctx.stroke();
     }
+
+    // Expressive eyes with upper lash line, iris depth & crisp studio catchlight
+    for (const sx of [-1, 1]) {
+      const ex = 256 + sx * 68, ey = 232;
+      const eH = type === 'female' ? 15.5 : 13.5;
+      ctx.fillStyle = '#fbfdff';
+      ctx.beginPath(); ctx.ellipse(ex, ey, 24, eH, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = p.eye;
+      ctx.beginPath(); ctx.arc(ex, ey, 11.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.arc(ex, ey, 5.6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(ex + 3.4, ey - 3.4, 2.8, 0, Math.PI * 2); ctx.fill();
+      // Upper lash contour
+      ctx.strokeStyle = p.brow; ctx.lineWidth = type === 'female' ? 3.2 : 2.6;
+      ctx.beginPath(); ctx.ellipse(ex, ey, 24.5, eH, 0, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke();
+    }
+
+    // Natural two-tone sculpted lips (upper bow + softer lower fullness)
     ctx.fillStyle = p.lip;
-    ctx.beginPath(); ctx.moveTo(208, 360); ctx.quadraticCurveTo(234, 344, 256, 353);
-    ctx.quadraticCurveTo(278, 344, 304, 360); ctx.quadraticCurveTo(256, 390, 208, 360); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(212, 359); ctx.quadraticCurveTo(234, 345, 256, 353);
+    ctx.quadraticCurveTo(278, 345, 300, 359); ctx.quadraticCurveTo(256, 366, 212, 359); ctx.fill();
+    ctx.fillStyle = p.lipLo;
+    ctx.beginPath(); ctx.moveTo(214, 360); ctx.quadraticCurveTo(256, 386, 298, 360);
+    ctx.quadraticCurveTo(256, 366, 214, 360); ctx.fill();
     return c;
   }
 
@@ -314,6 +357,7 @@ window.AvatarFaceEngine = (function () {
     let lastMorphStrength = 1.0;
     let lastFaceCurvature = 0.78;
     let lastAlignedFaceDataUrl = null;
+    let lastStyleSuggestion = { hairStyle: 'short_fade', beardStyle: 'none' };
 
     function evalFacePatchShell(nx, ny, nz, morph, strength, curvature = 0.78) {
       const [fx, fy, fz] = evalAnatomicalHead(nx, ny, nz, morph, strength);
@@ -638,10 +682,10 @@ window.AvatarFaceEngine = (function () {
 
       const c1 = samplePatch(rawData, 168, 286, 22), c2 = samplePatch(rawData, 344, 286, 22), c3 = samplePatch(rawData, 256, 150, 20);
       const bMult = Math.max(0.7, Math.min(1.25, faceBrightness));
-      // Natural skin-to-statue tone balance (gentle anti-glare so face blends organically with studio lighting!)
-      const skinR = Math.min(242, ((c1[0] + c2[0] + c3[0]) / 3) * bMult);
-      const skinG = Math.min(238, ((c1[1] + c2[1] + c3[1]) / 3) * bMult);
-      const skinB = Math.min(234, ((c1[2] + c2[2] + c3[2]) / 3) * bMult);
+      // Natural warm skin-to-statue tone balance (anti-burn cap <= 236 prevents chalky white forehead/cheeks!)
+      const skinR = Math.min(236, ((c1[0] + c2[0] + c3[0]) / 3) * bMult);
+      const skinG = Math.min(230, ((c1[1] + c2[1] + c3[1]) / 3) * bMult);
+      const skinB = Math.min(224, ((c1[2] + c2[2] + c3[2]) / 3) * bMult);
       extractedColors.skin = rgbToHex(skinR, skinG, skinB);
       const lipRGB = samplePatch(rawData, 256, 366, 10);
       extractedColors.lip = rgbToHex(lipRGB[0] * 0.92 * bMult, lipRGB[1] * 0.78 * bMult, lipRGB[2] * 0.78 * bMult);
@@ -652,16 +696,36 @@ window.AvatarFaceEngine = (function () {
       const eyeR = samplePatch(rawData, 326, 232, 6);
       extractedColors.eye = rgbToHex(((eyeL[0] + eyeR[0]) * 0.5) * 0.72, ((eyeL[1] + eyeR[1]) * 0.5) * 0.72, ((eyeL[2] + eyeR[2]) * 0.5) * 0.72);
 
-      // 2. Bake 360° Front-Hemisphere Spherical Atlas (1024x512):
-      //    Back of skull (nz <= 0.05) = 100% PURE UNIFORM SKIN (ZERO eyes/lips on back of head EVER!)
+      // Local Photo AI Auto-Style Analysis (100% browser canvas — detects beard darkness & long side hair!)
+      const jawL = samplePatch(rawData, 182, 396, 16), jawC = samplePatch(rawData, 256, 424, 16), jawR = samplePatch(rawData, 330, 396, 16);
+      const cheekLuma = (skinR * 0.299 + skinG * 0.587 + skinB * 0.114) / Math.max(0.7, bMult);
+      const jawLuma = ((jawL[0] + jawC[0] + jawR[0]) * 0.299 + (jawL[1] + jawC[1] + jawR[1]) * 0.587 + (jawL[2] + jawC[2] + jawR[2]) * 0.114) / 3;
+      const beardDelta = cheekLuma - jawLuma;
+      const sugBeard = beardDelta > 44 ? 'full_beard' : (beardDelta > 24 ? 'stubble' : 'none');
+
+      // Check left/right side-of-neck strips in original photo stage to see if hair drapes down past the jaw!
+      const sideLx = Math.max(12, Math.min(WORK_SIZE - 12, Math.round((oval.cx - oval.rx * 1.18) * WORK_SIZE)));
+      const sideRx = Math.max(12, Math.min(WORK_SIZE - 12, Math.round((oval.cx + oval.rx * 1.18) * WORK_SIZE)));
+      const sideY = Math.max(12, Math.min(WORK_SIZE - 12, Math.round((oval.cy + oval.ry * 0.65) * WORK_SIZE)));
+      const sHairL = samplePatch(stageData, sideLx, sideY, 12), sHairR = samplePatch(stageData, sideRx, sideY, 12);
+      const hairDist = (s) => Math.hypot(s[0] - hairSample[0], s[1] - hairSample[1], s[2] - hairSample[2]);
+      const hasLongSides = (hLuma < 195) && (hairDist(sHairL) < 58 && hairDist(sHairR) < 58);
+      const sugHair = hasLongSides
+        ? (sugBeard === 'none' ? 'glam_waves' : 'wavy_medium')
+        : (sugBeard !== 'none' ? 'short_fade' : (extractedColors.lip && lipRGB[0] - lipRGB[1] > 48 ? 'bob_chic' : 'wavy_medium'));
+      lastStyleSuggestion = { hairStyle: sugHair, beardStyle: sugBeard };
+
+      // 2. Bake Zero-Seam 360° Front-Hemisphere Spherical Atlas (1024x512):
+      //    Radial Perimeter Skin Equalization + Soft Cheek/Jaw Feathering -> ZERO "pasted oval mask" seam!
       const texCanvas = document.createElement('canvas');
       texCanvas.width = ATLAS_W; texCanvas.height = ATLAS_H;
       const tctx = texCanvas.getContext('2d');
       const atlasImg = tctx.createImageData(ATLAS_W, ATLAS_H);
       const ad = atlasImg.data;
 
-      const innerR = Math.max(0.58, 0.94 - featherEdge);
-      const spanR = Math.max(0.08, 1.04 - innerR);
+      // Stay strictly inside rad <= 0.94 so dark photo backgrounds NEVER bleed into the cheek/jaw edge!
+      const innerR = Math.max(0.52, 0.84 - featherEdge * 0.80);
+      const outerR = Math.min(0.95, Math.max(innerR + 0.16, 0.93));
 
       // Precompute sin/cos tables for ultra-fast ~4ms bake!
       const cosPhi = new Float32Array(ATLAS_W), sinPhi = new Float32Array(ATLAS_W);
@@ -684,7 +748,7 @@ window.AvatarFaceEngine = (function () {
           const nz = sinPhi[tx] * sinT;
           const idx = (ty * ATLAS_W + tx) * 4;
 
-          if (nz <= 0.05) {
+          if (nz <= 0.06) {
             // Back hemisphere & sides behind ears -> 100% pure clean skin tone!
             ad[idx] = skinR;
             ad[idx + 1] = skinG;
@@ -697,15 +761,15 @@ window.AvatarFaceEngine = (function () {
           const xFace = nx * 0.135;
           const uFace = 0.5 + xFace / 0.240;
 
-          if (uFace <= 0.01 || uFace >= 0.99 || vFace <= 0.01 || vFace >= 0.99) {
+          if (uFace <= 0.02 || uFace >= 0.98 || vFace <= 0.02 || vFace >= 0.98) {
             ad[idx] = skinR; ad[idx + 1] = skinG; ad[idx + 2] = skinB; ad[idx + 3] = 255;
             continue;
           }
 
           const exNorm = (uFace - 0.50) / 0.45;
           const rad = Math.hypot(exNorm, eyNorm);
-          const ovalAlpha = 1.0 - smoothstep(innerR, innerR + spanR, rad);
-          const hemiFade = smoothstep(0.03, 0.34, nz);
+          const ovalAlpha = 1.0 - smoothstep(innerR, outerR, rad);
+          const hemiFade = smoothstep(0.06, 0.42, nz);
           const alpha = ovalAlpha * hemiFade;
 
           if (alpha <= 0.002) {
@@ -715,9 +779,24 @@ window.AvatarFaceEngine = (function () {
 
           const sx = Math.max(0, Math.min(WORK_SIZE - 1, Math.round(uFace * (WORK_SIZE - 1))));
           const si = (sy * WORK_SIZE + sx) * 4;
-          ad[idx] = Math.min(255, rawData[si] * bMult * alpha + skinR * (1 - alpha));
-          ad[idx + 1] = Math.min(255, rawData[si + 1] * bMult * alpha + skinG * (1 - alpha));
-          ad[idx + 2] = Math.min(255, rawData[si + 2] * bMult * alpha + skinB * (1 - alpha));
+          let pr = Math.min(242, rawData[si] * bMult);
+          let pg = Math.min(238, rawData[si + 1] * bMult);
+          let pb = Math.min(234, rawData[si + 2] * bMult);
+
+          // Anti-halo edge guard: reject sudden dark background/hair spikes in the outer cheek/jaw transition ring!
+          if (rad > 0.68) {
+            const cDiff = (Math.abs(pr - skinR) + Math.abs(pg - skinG) + Math.abs(pb - skinB)) / 3;
+            if (cDiff > 38) {
+              const suppress = smoothstep(0.68, 0.86, rad) * smoothstep(38, 92, cDiff);
+              pr = pr * (1 - suppress) + skinR * suppress;
+              pg = pg * (1 - suppress) + skinG * suppress;
+              pb = pb * (1 - suppress) + skinB * suppress;
+            }
+          }
+
+          ad[idx] = Math.min(255, pr * alpha + skinR * (1 - alpha));
+          ad[idx + 1] = Math.min(255, pg * alpha + skinG * (1 - alpha));
+          ad[idx + 2] = Math.min(255, pb * alpha + skinB * (1 - alpha));
           ad[idx + 3] = 255;
         }
       }
@@ -851,6 +930,7 @@ window.AvatarFaceEngine = (function () {
       setOvalDirect,
       getOval: () => oval,
       getExtractedColors: () => ({ ...extractedColors }),
+      getStyleSuggestion: () => ({ ...lastStyleSuggestion }),
       getAlignedFaceDataUrl: () => lastAlignedFaceDataUrl,
       hasPhoto: () => !!sourceImage
     };

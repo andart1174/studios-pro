@@ -230,6 +230,16 @@
         </div>
       </div>
 
+      <!-- V10.0 FLOATING PRINTABILITY X-RAY HEAT-MAP & STABILITY BANNER (Visible when Print Check is ON!) -->
+      <div id="print-xray-banner" class="print-xray-banner" style="display:none;">
+        <span id="xray-score-pill" class="xray-score-pill">98/100</span>
+        <span id="xray-legend-text" class="xray-legend-text">🟢 88% • 🟡 9% • 🔴 3%</span>
+        <span id="xray-stable-pill" class="xray-stable-pill">✅ Stable</span>
+      </div>
+
+      <!-- V10.0 FLOATING 1:1 REAL-WORLD SCALE COMPARATOR BADGE -->
+      <div id="scale-ref-badge" class="scale-ref-badge" style="display:none;">🥫 330ml Can (115 mm)</div>
+
       <!-- FLOATING BOBBLEHEAD TAP TEST PILL (Visible ONLY when Bobblehead Mode is ON!) -->
       <button id="btn-tap-bobblehead" class="btn-tap-bobblehead" type="button" style="display:none;">
         <span>👋</span>
@@ -268,6 +278,14 @@
         <button id="btn-plate" class="hud-btn active">
           <i data-lucide="layout-grid" style="width:14px;height:14px;"></i>
           <span data-i18n="btnPlate">Bambu Bed</span>
+        </button>
+        <button id="btn-print-xray" class="hud-btn" title="Live 3D Overhang Heat-Map & Printability Score" data-i18n-title="tipPrintXray">
+          <i data-lucide="scan-search" style="width:14px;height:14px;"></i>
+          <span data-i18n="btnPrintXray">Print Check</span>
+        </button>
+        <button id="btn-scale-ref" class="hud-btn" title="Show 1:1 Real-World Scale Reference (330ml Can / 1€ Coin)" data-i18n-title="tipScaleRef">
+          <i data-lucide="ruler" style="width:14px;height:14px;"></i>
+          <span data-i18n="btnScaleRef">1:1 Scale</span>
         </button>
         <button id="btn-snapshot" class="hud-btn">
           <i data-lucide="camera" style="width:14px;height:14px;"></i>
@@ -507,8 +525,8 @@
             </label>
           </div>
 
-          <div class="demo-row" style="margin-top:4px;">
-            <button id="btn-auto-match-photo" class="btn-sub" type="button">
+          <div style="display:flex;margin-top:4px;">
+            <button id="btn-auto-match-photo" class="btn-sub" type="button" style="width:100%;">
               <span>🎨</span>
               <span data-i18n="btnAutoMatchPhoto">Auto-Match Hair & Eyes</span>
             </button>
@@ -888,6 +906,17 @@
             </div>
 
             <button id="btn-swap-sides" class="btn-sub" style="width:100%;" data-i18n="btnSwapSides">⇄ Swap Left / Right</button>
+
+            <!-- V10.0 SMART COUPLE & FAMILY POSE DIRECTOR -->
+            <div class="control-group" style="margin-top:2px;">
+              <span class="control-label" data-i18n="lblPoseDirector">🎬 1-Click Pose Director</span>
+              <div id="pose-director-row" class="pose-director-row">
+                <button type="button" class="side-btn" data-pose-dir="romantic" data-i18n="poseRomantic">💍 Romantic</button>
+                <button type="button" class="side-btn" data-pose-dir="squad" data-i18n="poseSquad">🦸 Squad</button>
+                <button type="button" class="side-btn" data-pose-dir="family" data-i18n="poseFamily">👨‍👩‍👧 Family</button>
+                <button type="button" class="side-btn" data-pose-dir="neutral" data-i18n="poseReset">↺ Neutral</button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -1199,6 +1228,14 @@
                 <small data-i18n="expSellerSub">3 HD studio angles (Front, 3/4, Back) + print spec sheet</small>
               </div>
               <i data-lucide="package-check" style="width:18px;height:18px;"></i>
+            </button>
+
+            <button id="btn-exp-creator-bundle" class="btn-export export-bundle">
+              <div>
+                <div data-i18n="expBundleTitle">Pro Creator All-in-One Bundle (.ZIP)</div>
+                <small data-i18n="expBundleSub">.3MF AMS + .STL + .HTML 3D + 3 HD PNGs + Print Guide</small>
+              </div>
+              <i data-lucide="briefcase" style="width:18px;height:18px;"></i>
             </button>
 
             <button id="btn-send-peinture" class="btn-export export-peinture">

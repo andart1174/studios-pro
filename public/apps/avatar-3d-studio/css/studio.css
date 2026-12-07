@@ -685,17 +685,20 @@ html, body {
 
 .viewport-hud-bottom {
   position: absolute;
-  bottom: 16px;
+  bottom: 12px;
   left: 50%;
   transform: translateX(-50%);
+  max-width: calc(100% - 20px);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 7px;
-  background: rgba(9, 14, 28, 0.82);
+  justify-content: center;
+  gap: 4px;
+  background: rgba(9, 14, 28, 0.86);
   backdrop-filter: blur(14px);
   border: 1px solid var(--border);
-  padding: 6px 10px;
-  border-radius: 999px;
+  padding: 5px 8px;
+  border-radius: 18px;
   z-index: 10;
 }
 
@@ -703,10 +706,11 @@ html, body {
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-dim);
-  padding: 6px 11px;
+  padding: 5px 8px;
   border-radius: 999px;
-  font-size: 0.74rem;
+  font-size: 0.69rem;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -2229,4 +2233,93 @@ input[type="range"]::-webkit-slider-thumb {
   .hud-stat-val {
     font-size: 0.72rem;
   }
+}
+
+/* ================= V10.0 PRINTABILITY X-RAY, 1:1 SCALE & POSE DIRECTOR ================= */
+.print-xray-banner {
+  position: absolute;
+  top: 66px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 26;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(7, 11, 22, 0.90);
+  border: 1px solid rgba(16, 185, 129, 0.55);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
+  backdrop-filter: blur(12px);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #e2e8f0;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.xray-score-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: #fff;
+  font-family: 'Outfit', sans-serif;
+  font-weight: 800;
+  font-size: 0.74rem;
+}
+
+.xray-score-pill.warn {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+}
+
+.xray-stable-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+.xray-stable-pill.unstable {
+  background: rgba(239, 68, 68, 0.18);
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.45);
+}
+
+.scale-ref-badge {
+  position: absolute;
+  bottom: 72px;
+  right: 16px;
+  z-index: 22;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(14, 165, 233, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  color: #bae6fd;
+  font-size: 0.72rem;
+  font-weight: 700;
+  backdrop-filter: blur(10px);
+  pointer-events: none;
+}
+
+.pose-director-row {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 5px;
+}
+
+.btn-export.export-bundle {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(14, 165, 233, 0.22));
+  border-color: rgba(52, 211, 153, 0.55);
+}
+
+.btn-export.export-bundle:hover {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.34), rgba(14, 165, 233, 0.34));
+  border-color: #34d399;
+}
+
+.hud-btn.active-xray {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.32), rgba(5, 150, 105, 0.32));
+  border-color: #34d399;
+  color: #ecfdf5;
 }

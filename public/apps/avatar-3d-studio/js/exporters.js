@@ -711,19 +711,20 @@ window.AvatarExporters = (function () {
     return mesh;
   }
 
-  function buildCakeTopperBase(squadCount, extraWidthFactor, baseMat, plaqueMat, accentMat) {
+  function buildCakeTopperBase(squadCount, extraWidthFactor, baseMat, plaqueMat, accentMat, extraDepthFactor = 0) {
     const group = new THREE.Group();
     group.name = 'cake_topper_base_group';
     const isTrio = squadCount >= 3;
     const isDuo = squadCount === 2;
     const sx = (isTrio ? 2.48 : (isDuo ? 1.72 : 1.0)) + (extraWidthFactor || 0);
+    const sz = 0.92 + Math.max(0, extraDepthFactor || 0);
     const baseR = 0.42;
 
     // Thin elegant beveled wafer deck resting right under boots (y = 0.095 .. 0.142)
     const deck = new THREE.Mesh(new THREE.CylinderGeometry(baseR, baseR + 0.015, 0.046, 48), baseMat);
-    deck.scale.set(sx, 1, 0.92); deck.position.y = 0.119; deck.name = 'zone_base'; deck.receiveShadow = true;
+    deck.scale.set(sx, 1, sz); deck.position.y = 0.119; deck.name = 'zone_base'; deck.receiveShadow = true;
     const trim = new THREE.Mesh(new THREE.TorusGeometry(baseR, 0.010, 12, 48), accentMat);
-    trim.scale.set(sx, 0.92, 1); trim.rotation.x = Math.PI / 2; trim.position.y = 0.136; trim.name = 'zone_accent';
+    trim.scale.set(sx, sz, 1); trim.rotation.x = Math.PI / 2; trim.position.y = 0.136; trim.name = 'zone_accent';
     group.add(deck, trim);
 
     // 2 sturdy flat food-cake insertion prongs extending downward with pointed tips (0 open edges!)
@@ -740,12 +741,12 @@ window.AvatarExporters = (function () {
 
     const plaqueW = isTrio ? 0.88 : (isDuo ? 0.72 : 0.36);
     const plaqueH = 0.066;
-    const plaqueFrontZ = baseR * 0.92 + 0.012;
+    const plaqueFrontZ = baseR * sz + 0.012;
     const plaque = new THREE.Mesh(new THREE.BoxGeometry(plaqueW, plaqueH, 0.028), plaqueMat);
     plaque.position.set(0, 0.118, plaqueFrontZ); plaque.rotation.x = -0.08; plaque.name = 'zone_plaque';
     group.add(plaque);
 
-    return { group, plaqueFrontZ: plaqueFrontZ + 0.014, plaqueBackZ: -(baseR * 0.92 + 0.012), plaqueY: 0.118, plaqueW, plaqueH, topY: 0.142 };
+    return { group, plaqueFrontZ: plaqueFrontZ + 0.014, plaqueBackZ: -(baseR * sz + 0.012), plaqueY: 0.118, plaqueW, plaqueH, topY: 0.142 };
   }
 
   function buildHeartPedestalMesh(scaleX, scaleZ, height, mat, yOffset = 0) {
@@ -786,8 +787,9 @@ window.AvatarExporters = (function () {
 
     const isTrio = squadCount >= 3;
     const isDuo = squadCount === 2;
+    const extraDepth = (opts && typeof opts.extraDepthFactor === 'number') ? Math.max(0, opts.extraDepthFactor) : 0;
     const sx = (isTrio ? 2.48 : (isDuo ? 1.72 : 1.0)) + extraWidthFactor;
-    const sz = isTrio ? 1.08 : (isDuo ? 1.04 : 1.0);
+    const sz = (isTrio ? 1.08 : (isDuo ? 1.04 : 1.0)) + extraDepth;
     const baseR = 0.45;
     let plaqueFrontZ = baseR * sz + 0.016;
     let plaqueBackZ = -(baseR * sz + 0.014);
@@ -796,8 +798,8 @@ window.AvatarExporters = (function () {
     const plaqueY = 0.082; // Centered cleanly with zero bottom clipping!
 
     if (themeId === 'heart') {
-      const hScaleX = (isTrio ? 1.18 : (isDuo ? 0.88 : 0.56)) + extraWidthFactor * 0.38;
-      const hScaleZ = isTrio ? 0.66 : (isDuo ? 0.60 : 0.52);
+      const hScaleX = (isTrio ? 1.18 : (isDuo ? 0.88 : 0.56)) + extraWidthFactor * 0.42;
+      const hScaleZ = (isTrio ? 0.66 : (isDuo ? 0.60 : 0.52)) + extraDepth * 0.42;
       const mainHeart = buildHeartPedestalMesh(hScaleX, hScaleZ, 0.118, baseMat, 0);
       const trimHeart = buildHeartPedestalMesh(hScaleX * 1.03, hScaleZ * 1.03, 0.032, accentMat, 0.0);
       trimHeart.name = 'zone_accent';
@@ -1043,13 +1045,13 @@ window.AvatarExporters = (function () {
     return mesh;
   }
 
-  function buildHaloArch(archId, squadCount, baseMat, accentMat, extraWidthFactor = 0, isCakeTopper = false) {
+  function buildHaloArch(archId, squadCount, baseMat, accentMat, extraWidthFactor = 0, isCakeTopper = false, extraDepthFactor = 0) {
     const group = new THREE.Group();
     group.name = `halo_arch_${archId}`;
     if (!archId || archId === 'none') return group;
 
-    const halfW = (squadCount >= 3 ? 1.18 : (squadCount === 2 ? 0.84 : 0.54)) + (extraWidthFactor || 0) * 0.34;
-    const zPos = -0.26;
+    const halfW = (squadCount >= 3 ? 1.18 : (squadCount === 2 ? 0.84 : 0.54)) + (extraWidthFactor || 0) * 0.40;
+    const zPos = -0.26 - Math.max(0, extraDepthFactor || 0) * 0.28;
     const peakY = squadCount >= 3 ? 2.18 : 2.08;
     const baseY = isCakeTopper ? 0.115 : 0.04;
 
@@ -1276,13 +1278,13 @@ window.AvatarExporters = (function () {
   // ==========================================================================
   // 1D. COLLECTOR BLISTER-CARD BACKPLATE (Clean Display Header — NO awkward top ring!)
   // ==========================================================================
-  function buildCollectorBlisterCard(squadCount, titleText, subtitleText, baseMat, accentMat, textMat, iconId = 'none', extraWidthFactor = 0) {
+  function buildCollectorBlisterCard(squadCount, titleText, subtitleText, baseMat, accentMat, textMat, iconId = 'none', extraWidthFactor = 0, extraDepthFactor = 0) {
     const group = new THREE.Group();
     group.name = 'collector_blister_card_group';
 
-    const w = (squadCount >= 3 ? 2.34 : (squadCount === 2 ? 1.74 : 1.16)) + (extraWidthFactor || 0) * 0.48;
+    const w = (squadCount >= 3 ? 2.34 : (squadCount === 2 ? 1.74 : 1.16)) + (extraWidthFactor || 0) * 0.54;
     const h = 2.38; // Tall enough so BOTH Title AND Subtitle sit 100% ABOVE the avatar's head!
-    const zBack = -0.34;
+    const zBack = -0.34 - Math.max(0, extraDepthFactor || 0) * 0.30;
 
     // Solid main collector card backplate resting flat at y=0
     const board = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.055), baseMat);
@@ -1456,7 +1458,27 @@ window.AvatarExporters = (function () {
     return true;
   }
 
+  function withZeroedRootYaw(rootGroup, fn) {
+    if (!rootGroup) return fn();
+    const prevRotY = rootGroup.rotation ? rootGroup.rotation.y : 0;
+    const hadYaw = Math.abs(prevRotY) > 1e-6;
+    if (hadYaw) rootGroup.rotation.y = 0;
+    rootGroup.updateMatrixWorld(true);
+    try {
+      return fn();
+    } finally {
+      if (hadYaw) {
+        rootGroup.rotation.y = prevRotY;
+        rootGroup.updateMatrixWorld(true);
+      }
+    }
+  }
+
   function collectWeldedMeshesAndColors(rootGroup, targetHeightMm, exportOpts = {}) {
+    return withZeroedRootYaw(rootGroup, () => _collectWeldedMeshesAndColorsInner(rootGroup, targetHeightMm, exportOpts));
+  }
+
+  function _collectWeldedMeshesAndColorsInner(rootGroup, targetHeightMm, exportOpts = {}) {
     rootGroup.updateMatrixWorld(true);
     const stopAt = rootGroup.parent;
     const box = new THREE.Box3();
@@ -1661,13 +1683,13 @@ window.AvatarExporters = (function () {
   // ==========================================================================
   // 3. BINARY .STL EXPORTER (Welded, Exact Millimeters, Z-Up / Auto-Flat Medallion)
   // ==========================================================================
-  function exportSTL(rootGroup, targetHeightMm, filename = 'avatar-3d-studio.stl', exportOpts = {}) {
+  function buildSTLBuffer(rootGroup, targetHeightMm, exportOpts = {}) {
     const { vertices, triangles, openEdges } = collectWeldedMeshesAndColors(rootGroup, targetHeightMm, exportOpts);
     const totalTris = triangles.length;
     const buffer = new ArrayBuffer(84 + totalTris * 50);
     const view = new DataView(buffer);
 
-    const header = 'Avatar 3D Studio v3 - Watertight Welded Binary STL (mm)';
+    const header = 'Avatar 3D Studio v10 - Watertight Welded Binary STL (mm)';
     for (let i = 0; i < 80; i++) view.setUint8(i, i < header.length ? header.charCodeAt(i) : 32);
     view.setUint32(80, totalTris, true);
 
@@ -1696,8 +1718,13 @@ window.AvatarExporters = (function () {
       view.setUint16(offset, 0, true); offset += 2;
     }
 
-    downloadBlob(new Blob([buffer], { type: 'application/octet-stream' }), filename);
-    return { triangles: totalTris, openEdges };
+    return { buffer, triangles: totalTris, openEdges };
+  }
+
+  function exportSTL(rootGroup, targetHeightMm, filename = 'avatar-3d-studio.stl', exportOpts = {}) {
+    const res = buildSTLBuffer(rootGroup, targetHeightMm, exportOpts);
+    downloadBlob(new Blob([res.buffer], { type: 'application/octet-stream' }), filename);
+    return { triangles: res.triangles, openEdges: res.openEdges };
   }
 
   // ==========================================================================
@@ -1817,7 +1844,11 @@ window.AvatarExporters = (function () {
     return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
   }
 
-  function exportHTML(rootGroup, targetHeightMm, filename = 'avatar-3d-showcase.html', meta = {}) {
+  function buildHTMLString(rootGroup, targetHeightMm, meta = {}) {
+    return withZeroedRootYaw(rootGroup, () => _buildHTMLStringInner(rootGroup, targetHeightMm, meta));
+  }
+
+  function _buildHTMLStringInner(rootGroup, targetHeightMm, meta = {}) {
     rootGroup.updateMatrixWorld(true);
     const stopAt = rootGroup.parent;
     const box = new THREE.Box3();
@@ -1868,7 +1899,11 @@ window.AvatarExporters = (function () {
       const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
       const sampler = mat && mat.map ? getSampler(mat.map) : null;
       const baseHex = (obj.userData.amsColor || (mat && mat.color ? '#' + mat.color.getHexString() : '#cccccc')).toUpperCase();
-      const [br, bg, bb] = hexToRgbTriplet(mat && mat.color ? '#' + mat.color.getHexString() : baseHex);
+      // For untextured meshes (like linear-space earMat / neckMat), always use true sRGB baseHex so Offline HTML matches WebGL 1:1!
+      const colorSrcHex = sampler
+        ? (mat && mat.color ? '#' + mat.color.getHexString() : '#ffffff')
+        : baseHex;
+      const [br, bg, bb] = hexToRgbTriplet(colorSrcHex);
       if (!paletteSet.has(baseHex)) paletteSet.set(baseHex, (obj.name || 'Part').replace(/^zone_/i, '').replace(/_/g, ' '));
 
       normMat.getNormalMatrix(obj.matrixWorld);
@@ -2034,40 +2069,47 @@ if(gl){
 </body>
 </html>`;
 
-    const blob = new Blob([htmlStr], { type: 'text/html;charset=utf-8' });
+    return { htmlStr, triangles: tris, wMm, dMm, hMm };
+  }
+
+  function exportHTML(rootGroup, targetHeightMm, filename = 'avatar-3d-showcase.html', meta = {}) {
+    const built = buildHTMLString(rootGroup, targetHeightMm, meta);
+    const blob = new Blob([built.htmlStr], { type: 'text/html;charset=utf-8' });
     downloadBlob(blob, filename);
-    return { bytes: blob.size, triangles: tris, wMm, dMm, hMm };
+    return { bytes: blob.size, triangles: built.triangles, wMm: built.wMm, dMm: built.dMm, hMm: built.hMm };
   }
 
   function exportGLB(rootGroup, filename = 'avatar-3d-studio.glb', targetHeightMm = 150) {
     return new Promise((resolve, reject) => {
       if (!THREE.GLTFExporter) { reject(new Error('GLTFExporter missing')); return; }
-      rootGroup.updateMatrixWorld(true);
-      const stopAt = rootGroup.parent;
-      const box = new THREE.Box3();
-      rootGroup.traverse((o) => {
-        if (o.isMesh && o.geometry && isEffectivelyExportable(o, stopAt)) box.expandByObject(o);
-      });
-      const size = new THREE.Vector3(), center = new THREE.Vector3();
-      box.getSize(size); box.getCenter(center);
-      const scaleM = (Math.max(25, targetHeightMm || 150) / 1000) / (size.y || 1);
+      const { glbRoot, clonedGeos } = withZeroedRootYaw(rootGroup, () => {
+        const stopAt = rootGroup.parent;
+        const box = new THREE.Box3();
+        rootGroup.traverse((o) => {
+          if (o.isMesh && o.geometry && isEffectivelyExportable(o, stopAt)) box.expandByObject(o);
+        });
+        const size = new THREE.Vector3(), center = new THREE.Vector3();
+        box.getSize(size); box.getCenter(center);
+        const scaleM = (Math.max(25, targetHeightMm || 150) / 1000) / (size.y || 1);
 
-      // Build exact real-world meter-scale, grounded (Y=0) export clone without mutating live viewport!
-      const glbRoot = new THREE.Group();
-      glbRoot.name = 'Avatar_3D_RealScale';
-      const clonedGeos = [];
-      rootGroup.traverse((o) => {
-        if (!o.isMesh || !o.geometry || !isEffectivelyExportable(o, stopAt)) return;
-        const geo = o.geometry.clone();
-        geo.applyMatrix4(o.matrixWorld);
-        geo.translate(-center.x, -box.min.y, -center.z);
-        geo.scale(scaleM, scaleM, scaleM);
-        clonedGeos.push(geo);
-        const mesh = new THREE.Mesh(geo, o.material);
-        mesh.name = o.name || 'part';
-        glbRoot.add(mesh);
+        // Build exact real-world meter-scale, grounded (Y=0) export clone without mutating live viewport!
+        const outRoot = new THREE.Group();
+        outRoot.name = 'Avatar_3D_RealScale';
+        const geos = [];
+        rootGroup.traverse((o) => {
+          if (!o.isMesh || !o.geometry || !isEffectivelyExportable(o, stopAt)) return;
+          const geo = o.geometry.clone();
+          geo.applyMatrix4(o.matrixWorld);
+          geo.translate(-center.x, -box.min.y, -center.z);
+          geo.scale(scaleM, scaleM, scaleM);
+          geos.push(geo);
+          const mesh = new THREE.Mesh(geo, o.material);
+          mesh.name = o.name || 'part';
+          outRoot.add(mesh);
+        });
+        outRoot.updateMatrixWorld(true);
+        return { glbRoot: outRoot, clonedGeos: geos };
       });
-      glbRoot.updateMatrixWorld(true);
 
       const exporter = new THREE.GLTFExporter();
       exporter.parse(
@@ -2091,6 +2133,7 @@ if(gl){
     PEDESTAL_THEMES,
     HALO_ARCHES,
     SIDEKICK_PROPS,
+    withZeroedRootYaw,
     build3DTextPlate,
     buildVoiceWaveBars,
     buildCollectorMedallion,
@@ -2101,9 +2144,11 @@ if(gl){
     buildCollectorBlisterCard,
     buildQuantizedAmsTexture,
     analyzeAmsBreakdown,
+    buildSTLBuffer,
     exportSTL,
     build3MFBuffer,
     export3MF,
+    buildHTMLString,
     exportHTML,
     exportGLB
   };

@@ -87,12 +87,14 @@
   ];
 
   const STUDIO_THEMES = {
-    cyan: { hemiSky: 0xe0f2fe, hemiGnd: 0x1e293b, hemiInt: 0.52, key: 0xfffaf0, keyInt: 1.35, fill: 0xbae6fd, fillInt: 0.48, rim: 0x38bdf8, rimInt: 0.82, exp: 1.15 },
-    sunset: { hemiSky: 0xffedd5, hemiGnd: 0x291519, hemiInt: 0.58, key: 0xffd29d, keyInt: 1.48, fill: 0xfda4af, fillInt: 0.50, rim: 0xf97316, rimInt: 0.92, exp: 1.18 },
-    neon: { hemiSky: 0xe879f9, hemiGnd: 0x1e1b4b, hemiInt: 0.50, key: 0xf0f9ff, keyInt: 1.25, fill: 0xec4899, fillInt: 0.72, rim: 0x22d3ee, rimInt: 1.15, exp: 1.18 },
-    white: { hemiSky: 0xffffff, hemiGnd: 0xdce4ef, hemiInt: 0.88, key: 0xffffff, keyInt: 1.32, fill: 0xe2e8f0, fillInt: 0.65, rim: 0x94a3b8, rimInt: 0.50, exp: 1.10 },
-    cosmic: { hemiSky: 0xa7f3d0, hemiGnd: 0x06202a, hemiInt: 0.52, key: 0xecfdf5, keyInt: 1.30, fill: 0x34d399, fillInt: 0.62, rim: 0x10b981, rimInt: 1.08, exp: 1.16 }
+    cyan: { hemiSky: 0xe0f2fe, hemiGnd: 0x1e293b, hemiInt: 0.56, key: 0xfff7ed, keyInt: 1.08, fill: 0xcbe8ff, fillInt: 0.62, rim: 0x38bdf8, rimInt: 0.78, exp: 1.05 },
+    sunset: { hemiSky: 0xffedd5, hemiGnd: 0x291519, hemiInt: 0.60, key: 0xffd7ab, keyInt: 1.14, fill: 0xfecdd3, fillInt: 0.60, rim: 0xf97316, rimInt: 0.85, exp: 1.07 },
+    neon: { hemiSky: 0xe879f9, hemiGnd: 0x1e1b4b, hemiInt: 0.54, key: 0xf0f9ff, keyInt: 1.06, fill: 0xf472b6, fillInt: 0.68, rim: 0x22d3ee, rimInt: 1.02, exp: 1.08 },
+    white: { hemiSky: 0xffffff, hemiGnd: 0xdce4ef, hemiInt: 0.82, key: 0xffffff, keyInt: 1.08, fill: 0xe2e8f0, fillInt: 0.68, rim: 0x94a3b8, rimInt: 0.45, exp: 1.02 },
+    cosmic: { hemiSky: 0xa7f3d0, hemiGnd: 0x06202a, hemiInt: 0.55, key: 0xecfdf5, keyInt: 1.08, fill: 0x34d399, fillInt: 0.62, rim: 0x10b981, rimInt: 0.96, exp: 1.06 }
   };
+
+  const FEMININE_MODELS = new Set(['wedding_bride', 'valkyrie_queen', 'kawaii_chibi', 'alien_crystal_oracle']);
 
   const OCCASION_PRESETS = [
     {
@@ -209,12 +211,15 @@
     nfcPocket: false,
     qrCodeText: '',
     ghostMirror: false,
-    ghostOpacity: 0.42
+    ghostOpacity: 0.42,
+    // V10.0 World-First Studio Tools
+    printXray: false,
+    scaleRef: false
   };
 
   let scene, camera, renderer, controls, transformControls;
-  let hemiLight, keyLight, fillLight, rimLight;
-  let avatarRoot, sceneExtrasGroup, selectionRingMesh, buildPlateGroup, gltfLoader;
+  let hemiLight, keyLight, fillLight, rimLight, lithoBacklight;
+  let avatarRoot, sceneExtrasGroup, selectionRingMesh, buildPlateGroup, xrayOverlayGroup, scaleRefGroup, gltfLoader;
   let slots = [];
   let webcamStream = null;
   let toastTimer = null;
@@ -249,13 +254,44 @@
     return slots[state.activeSlot] || slots[0];
   }
 
-  function clearGroup(group, disposeGeo = false) {
+  function clearGroup(group, disposeGeo = false, disposeMatsAndTex = false) {
     if (!group) return;
     while (group.children.length) {
       const ch = group.children[0];
       group.remove(ch);
-      if (disposeGeo) {
-        ch.traverse((o) => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
+      if (disposeGeo || disposeMatsAndTex) {
+        ch.traverse((o) => {
+          if (o.isMesh) {
+            if (disposeGeo && o.geometry) o.geometry.dispose();
+            if (disposeMatsAndTex) {
+              if (o.userData && o.userData.amsQuantized && o.userData.amsQuantized.texture) {
+                o.userData.amsQuantized.texture.dispose();
+              }
+              const mats = Array.isArray(o.material) ? o.material : [o.material];
+              for (const m of mats) {
+                if (m && m !== sharedBaseMat && m !== sharedPlaqueMat && m !== sharedAccentMat && m !== textPlateMat) {
+                  if (m.dispose) m.dispose();
+                }
+              }
+            }
+          }
+        });
+      }
+    }
+  }
+
+  function withZeroedAvatarYaw(fn) {
+    if (!avatarRoot) return fn();
+    const prevY = avatarRoot.rotation.y;
+    const hadYaw = Math.abs(prevY) > 1e-6;
+    if (hadYaw) avatarRoot.rotation.y = 0;
+    avatarRoot.updateMatrixWorld(true);
+    try {
+      return fn();
+    } finally {
+      if (hadYaw) {
+        avatarRoot.rotation.y = prevY;
+        avatarRoot.updateMatrixWorld(true);
       }
     }
   }
@@ -296,6 +332,8 @@
     return {
       index,
       initialized: false,
+      _modelLoadSeq: 0,
+      _hairLoadSeq: 0,
       slotRoot,
       scalePivot,
       bodyGroup,
@@ -446,7 +484,7 @@
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.05;
     renderer.outputEncoding = THREE.sRGBEncoding;
 
     scene.environment = createStudioEnvironmentMap(renderer);
@@ -454,15 +492,15 @@
     controls = new THREE.OrbitControls(camera, canvas);
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
-    controls.target.set(0, 0.94, 0);
+    controls.target.set(0, 0.88, 0);
     controls.minDistance = 0.45;
     controls.maxDistance = 9.5;
     controls.maxPolarAngle = Math.PI * 0.52;
 
-    hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 0.52);
+    hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 0.56);
     scene.add(hemiLight);
 
-    keyLight = new THREE.DirectionalLight(0xfffaf0, 1.35);
+    keyLight = new THREE.DirectionalLight(0xfff7ed, 1.08);
     keyLight.position.set(2.6, 4.4, 3.6);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(2048, 2048);
@@ -475,13 +513,18 @@
     keyLight.shadow.bias = -0.0005;
     scene.add(keyLight);
 
-    fillLight = new THREE.DirectionalLight(0xbae6fd, 0.48);
+    fillLight = new THREE.DirectionalLight(0xcbe8ff, 0.62);
     fillLight.position.set(-2.8, 2.2, 2.0);
     scene.add(fillLight);
 
-    rimLight = new THREE.DirectionalLight(0x38bdf8, 0.82);
+    rimLight = new THREE.DirectionalLight(0x38bdf8, 0.78);
     rimLight.position.set(0.0, 2.8, -3.4);
     scene.add(rimLight);
+
+    // V10.0 Interactive 2700K Backlit Lithophane Warm Lamp Light (auto-activates in Lithophane art style!)
+    lithoBacklight = new THREE.PointLight(0xffb454, 0, 2.6, 1.6);
+    lithoBacklight.position.set(0, 1.55, -0.35);
+    scene.add(lithoBacklight);
 
     buildPlateGroup = createBambuBuildPlate();
     scene.add(buildPlateGroup);
@@ -493,6 +536,18 @@
     sceneExtrasGroup = new THREE.Group();
     sceneExtrasGroup.name = 'Scene_Extras_Group';
     avatarRoot.add(sceneExtrasGroup);
+
+    xrayOverlayGroup = new THREE.Group();
+    xrayOverlayGroup.name = 'XRay_Overlay_Group';
+    xrayOverlayGroup.userData.ignoreExport = true;
+    xrayOverlayGroup.userData.isHelper = true;
+    avatarRoot.add(xrayOverlayGroup);
+
+    scaleRefGroup = new THREE.Group();
+    scaleRefGroup.name = 'Scale_Ref_Group';
+    scaleRefGroup.userData.ignoreExport = true;
+    scaleRefGroup.userData.isHelper = true;
+    avatarRoot.add(scaleRefGroup);
 
     // Glowing cyan floor ring marking the currently selected figurine in Couple / Family Mode (NOT exported!)
     selectionRingMesh = new THREE.Mesh(
@@ -701,6 +756,7 @@
         bobblePhysics.active = false;
         for (let i = 0; i < state.squadCount; i++) {
           const s = slots[i];
+      if (!s) continue;
           if (s && s.headSocketGroup && !s.isCustomModel) {
             s.headSocketGroup.rotation.x = s.baseHeadRotX || 0;
             s.headSocketGroup.rotation.z = s.baseHeadRotZ || 0;
@@ -711,6 +767,7 @@
         const oscZ = Math.cos(t * 17.0) * decay * bobblePhysics.ampZ;
         for (let i = 0; i < state.squadCount; i++) {
           const s = slots[i];
+      if (!s) continue;
           if (s && s.headSocketGroup && !s.isCustomModel) {
             s.headSocketGroup.rotation.x = (s.baseHeadRotX || 0) + oscX;
             s.headSocketGroup.rotation.z = (s.baseHeadRotZ || 0) + oscZ;
@@ -739,6 +796,8 @@
     frameCameraForCurrentMode();
     if (selectionRingMesh) selectionRingMesh.visible = false; // Hide UI selection ring during video!
     if (transformControls) { transformControls.visible = false; transformControls.enabled = false; }
+    if (xrayOverlayGroup) xrayOverlayGroup.visible = false;
+    if (scaleRefGroup) scaleRefGroup.visible = false;
 
     const stream = canvas.captureStream(60);
     const mimeCandidates = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
@@ -775,6 +834,8 @@
     }
     avatarRoot.rotation.y = recordState.startRotY;
     document.getElementById('btn-record-360').classList.remove('recording');
+    if (xrayOverlayGroup) xrayOverlayGroup.visible = true;
+    if (scaleRefGroup) scaleRefGroup.visible = true;
     updateSelectionRing();
     syncCustomGizmo();
   }
@@ -811,6 +872,7 @@
     const spec = state.manifest.find((m) => m.id === modelId) || state.manifest[0];
     if (!spec || !slot) return;
 
+    const loadSeq = ++slot._modelLoadSeq;
     slot.modelId = spec.id;
     slot.spec = spec;
     slot.initialized = true;
@@ -830,7 +892,7 @@
     slot.neckThickness = 1.0;
     slot.headPreset = 'auto';
     setPickFaceMode(false);
-    clearGroup(slot.bodyGroup);
+    clearGroup(slot.bodyGroup, true, true);
     clearGroup(slot.neckGroup, true);
 
     let gltf = null;
@@ -840,9 +902,12 @@
       const b64 = window.AVATAR_STUDIO_GLB_BASE64 && window.AVATAR_STUDIO_GLB_BASE64[spec.id];
       if (b64) gltf = await new Promise((resolve, reject) => gltfLoader.parse(base64ToArrayBuffer(b64), '', resolve, reject));
     }
-    if (!gltf) return;
+    if (!gltf || loadSeq !== slot._modelLoadSeq) return;
 
     const root = gltf.scene;
+    root.position.set(0, 0, 0);
+    root.rotation.set(0, 0, 0);
+    root.scale.setScalar(1);
     root.traverse((obj) => {
       if (obj.isMesh) {
         obj.castShadow = true;
@@ -865,9 +930,9 @@
         });
       }
     });
-    slot.bodyGroup.add(root);
 
-    // Extract exact anatomical collar anchor from built-in GLB zone_skin mesh for Dynamic Anatomical Neck!
+    // CRITICAL FIX: Extract anatomical collar anchor strictly in LOCAL root space BEFORE attaching to slot.bodyGroup!
+    // Prevents Couple/Family slotRoot.position.x, scalePivot.scale, or Turntable rotation from ever stretching the neck!
     root.updateMatrixWorld(true);
     let skinAnchorBox = null;
     root.traverse((obj) => {
@@ -903,6 +968,8 @@
       };
     }
 
+    slot.bodyGroup.add(root);
+
     const keepSkin = slot.faceSession.hasPhoto() && spec.id !== 'imperial_bust';
     const preservedSkin = slot.skinTintActive
       ? slot.colors.skin
@@ -919,6 +986,7 @@
     slot.accessories = new Set(spec.defaultAccessory && spec.defaultAccessory !== 'none' ? [spec.defaultAccessory] : []);
 
     await rebuildHairAndAccessoriesForSlot(slot);
+    if (loadSeq !== slot._modelLoadSeq) return;
     rebuildChestBadgeForSlot(slot);
     applyArtStyleToSlotMeshes(slot);
     updateSceneLayout();
@@ -928,9 +996,11 @@
     if (slot.index === state.activeSlot) syncUIForActiveSlot();
   }
 
-  // V9.0 Low-Poly Crystal Faceting Helper (100% Reversible & Watertight!)
+  // V9.0 Low-Poly Crystal Faceting Helper (100% Reversible & Watertight — Medallion-Safe!)
   function applyArtStyleToSlotMeshes(slot) {
     if (!slot || !window.AvatarProV9) return;
+    const wasMed = !!(state.medallionMode && lastMedallionMetrics);
+    if (wasMed) restoreMedallionHeadVerticesForSlot(slot);
     const isCrystal = slot.artStyle === 'lowpoly_crystal';
     const applyGroup = (grp, quantum) => {
       if (!grp) return;
@@ -944,6 +1014,7 @@
     };
     if (!slot.isCustomModel) applyGroup(slot.bodyGroup, 0.030);
     applyGroup(slot.hairGroup, 0.018);
+    if (wasMed) applyMedallionHeadClamp(slot, lastMedallionMetrics);
   }
 
   // ==========================================================================
@@ -1140,6 +1211,9 @@
     if (!slot || !slot.customModelRaw) return;
     restoreCustomModelGeometryForSlot(slot);
     const raw = slot.customModelRaw;
+    // CRITICAL FIX: Detach temporarily so Box3.setFromObject runs strictly in LOCAL space (immune to Couple/Family offset & Turntable!)
+    const prevParent = raw.parent;
+    if (prevParent) prevParent.remove(raw);
     raw.rotation.order = 'YXZ';
     raw.rotation.set(
       slot.customModelOrient.standUp ? -Math.PI / 2 : 0,
@@ -1164,6 +1238,7 @@
     const center = new THREE.Vector3();
     box2.getCenter(center);
     raw.position.set(-center.x, -box2.min.y, -center.z);
+    if (prevParent) prevParent.add(raw);
     raw.updateMatrixWorld(true);
   }
 
@@ -1774,20 +1849,30 @@
 
   async function rebuildHairAndAccessoriesForSlot(slot) {
     if (!slot || !slot.headBundle) return;
+    const hairSeq = ++slot._hairLoadSeq;
     restoreMedallionHeadVerticesForSlot(slot);
-    if (slot.hairGroup) slot.headBundle.group.remove(slot.hairGroup);
-    if (slot.beardGroup) slot.headBundle.group.remove(slot.beardGroup);
-    if (slot.accGroup) slot.headBundle.group.remove(slot.accGroup);
+    const disposeGroomGrp = (g) => {
+      if (!g) return;
+      slot.headBundle.group.remove(g);
+      g.traverse((o) => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
+    };
+    disposeGroomGrp(slot.hairGroup);
+    disposeGroomGrp(slot.beardGroup);
+    disposeGroomGrp(slot.accGroup);
+    slot.hairGroup = null; slot.beardGroup = null; slot.accGroup = null;
 
     const regEntry = state.hairManifest.find((h) => h.id === slot.hairStyle);
+    let nextHair = null;
     if (slot.hairStyle === 'custom_glb_hair' && slot.customHairGLB && slot.customHairGLB.template) {
-      slot.hairGroup = cloneHairTemplateWithSlotMaterial(slot.customHairGLB.template, slot);
+      nextHair = cloneHairTemplateWithSlotMaterial(slot.customHairGLB.template, slot);
     } else if (regEntry) {
-      try { slot.hairGroup = cloneHairTemplateWithSlotMaterial(await loadRegistryHairTemplate(regEntry), slot); }
-      catch (_) { slot.hairGroup = window.AvatarHairLibrary.buildHair('short_fade', slot.hairMat); }
+      try { nextHair = cloneHairTemplateWithSlotMaterial(await loadRegistryHairTemplate(regEntry), slot); }
+      catch (_) { nextHair = window.AvatarHairLibrary.buildHair('short_fade', slot.hairMat); }
     } else {
-      slot.hairGroup = window.AvatarHairLibrary.buildHair(slot.hairStyle, slot.hairMat);
+      nextHair = window.AvatarHairLibrary.buildHair(slot.hairStyle, slot.hairMat);
     }
+    if (hairSeq !== slot._hairLoadSeq) return;
+    slot.hairGroup = nextHair;
 
     slot.beardGroup = window.AvatarHairLibrary.buildBeard(slot.beardStyle, slot.beardMat);
     slot.accGroup = window.AvatarHairLibrary.buildAccessories(slot.accessories, slot.accTrimMat, slot.accMainMat);
@@ -1810,22 +1895,23 @@
     if (oldBail) sceneExtrasGroup.remove(oldBail);
     const s0 = slots[0];
     if (!s0) return;
-    avatarRoot.updateMatrixWorld(true);
-    const invRoot = new THREE.Matrix4().copy(avatarRoot.matrixWorld).invert();
-    const targetGrp = (s0.isCustomModel && !s0.customFace.enabled) ? s0.bodyGroup : s0.headSocketGroup;
-    const box = new THREE.Box3();
-    targetGrp.traverse((o) => {
-      if (!o.isMesh || !o.visible || !o.geometry) return;
-      const gBox = new THREE.Box3().setFromObject(o);
-      if (!gBox.isEmpty()) box.union(gBox);
+    withZeroedAvatarYaw(() => {
+      const invRoot = new THREE.Matrix4().copy(avatarRoot.matrixWorld).invert();
+      const targetGrp = (s0.isCustomModel && !s0.customFace.enabled) ? s0.bodyGroup : s0.headSocketGroup;
+      const box = new THREE.Box3();
+      targetGrp.traverse((o) => {
+        if (!o.isMesh || !o.visible || !o.geometry) return;
+        const gBox = new THREE.Box3().setFromObject(o);
+        if (!gBox.isEmpty()) box.union(gBox);
+      });
+      if (box.isEmpty()) box.setFromObject(s0.slotRoot);
+      if (box.isEmpty()) return;
+      const topCenterW = new THREE.Vector3((box.min.x + box.max.x) * 0.5, box.max.y, (box.min.z + box.max.z) * 0.5);
+      const topLocal = topCenterW.applyMatrix4(invRoot);
+      const bail = window.AvatarProV9.buildKeychainCrownBail(sharedAccentMat);
+      bail.position.set(topLocal.x, topLocal.y - 0.036, topLocal.z);
+      sceneExtrasGroup.add(bail);
     });
-    if (box.isEmpty()) box.setFromObject(s0.slotRoot);
-    if (box.isEmpty()) return;
-    const topCenterW = new THREE.Vector3((box.min.x + box.max.x) * 0.5, box.max.y, (box.min.z + box.max.z) * 0.5);
-    const topLocal = topCenterW.applyMatrix4(invRoot);
-    const bail = window.AvatarProV9.buildKeychainCrownBail(sharedAccentMat);
-    bail.position.set(topLocal.x, topLocal.y - 0.036, topLocal.z);
-    sceneExtrasGroup.add(bail);
   }
 
   // ==========================================================================
@@ -2036,10 +2122,13 @@
         applyMedallionHeadClamp(s, medRes);
       });
 
+      syncCustomModelPanelUI();
       syncCustomGizmo();
       updateSelectionRing();
       applyColorsAndViewMode();
       updateHudStats();
+      refreshPrintXRayOverlay();
+      refreshScaleComparator();
       if (undoStack.length > 0) scheduleUndoPush();
       return;
     }
@@ -2077,6 +2166,7 @@
 
     for (let i = 0; i < slots.length; i++) {
       const s = slots[i];
+      if (!s) continue;
       const active = i < effSquadCount;
       s.slotRoot.visible = active;
       s.bodyGroup.visible = active;
@@ -2138,6 +2228,54 @@
       if (s.isCustomModel) applyCustomFaceRecessForSlot(s);
     }
 
+    // 2B. AUTO-FIT PEDESTAL ENGINE (Measures actual active figurine X/Z footprint including wide wedding gowns & squadSpacing!)
+    let autoExtraWidth = extraWidthFactor;
+    let autoExtraDepth = 0;
+    if (useSharedThematicPedestal) {
+      withZeroedAvatarYaw(() => {
+        const invRoot = new THREE.Matrix4().copy(avatarRoot.matrixWorld).invert();
+        let maxAbsX = 0, maxAbsZ = 0;
+        const cPt = new THREE.Vector3();
+        for (let i = 0; i < effSquadCount; i++) {
+          const s = slots[i];
+      if (!s) continue;
+          if (!s || !s.bodyGroup) continue;
+          s.bodyGroup.traverse((o) => {
+            if (!o.isMesh || !o.visible || !o.geometry) return;
+            const n = (o.name || '').toLowerCase();
+            if (n.includes('base') || n.includes('plaque')) return;
+            if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+            const bb = o.geometry.boundingBox;
+            const relM = new THREE.Matrix4().multiplyMatrices(invRoot, o.matrixWorld);
+            for (let cx = 0; cx < 2; cx++) {
+              for (let cy = 0; cy < 2; cy++) {
+                for (let cz = 0; cz < 2; cz++) {
+                  cPt.set(cx ? bb.max.x : bb.min.x, cy ? bb.max.y : bb.min.y, cz ? bb.max.z : bb.min.z).applyMatrix4(relM);
+                  if (cPt.y < 0.72) {
+                    maxAbsX = Math.max(maxAbsX, Math.abs(cPt.x));
+                    maxAbsZ = Math.max(maxAbsZ, Math.abs(cPt.z));
+                  }
+                }
+              }
+            }
+          });
+        }
+        const baseR = state.cakeTopper ? 0.42 : 0.45;
+        const baseSx = (effSquadCount >= 3 ? 2.48 : (effSquadCount === 2 ? 1.72 : 1.0)) + extraWidthFactor;
+        const baseSz = state.cakeTopper ? 0.92 : (effSquadCount >= 3 ? 1.08 : (effSquadCount === 2 ? 1.04 : 1.0));
+        const needHalfX = maxAbsX + 0.08 + (hasSidekick ? 0.16 : 0);
+        const needHalfZ = maxAbsZ + 0.07;
+        const curHalfX = baseR * baseSx * (state.pedestalTheme === 'heart' ? 0.96 : 0.94);
+        const curHalfZ = baseR * baseSz * 0.92;
+        if (needHalfX > curHalfX) {
+          autoExtraWidth = extraWidthFactor + (needHalfX - curHalfX) / Math.max(0.35, baseR * 0.92);
+        }
+        if (needHalfZ > curHalfZ) {
+          autoExtraDepth = Math.min(0.85, (needHalfZ - curHalfZ) / Math.max(0.35, baseR * 0.90));
+        }
+      });
+    }
+
     // 3. CAKE TOPPER OR 9 THEMATIC/FUNCTIONAL PEDESTALS (+ NFC 25mm POCKET!) + CENTERED FRONT/BACK 3D TEXT
     const hasFrontLabel = !isKeychain && (state.plaqueText.trim() || (state.plaqueIcon && state.plaqueIcon !== 'none'));
     const backGiftClean = !isKeychain ? (state.backPlaqueText || '').trim() : '';
@@ -2146,10 +2284,10 @@
 
     if (useSharedThematicPedestal) {
       const ped = state.cakeTopper
-        ? window.AvatarExporters.buildCakeTopperBase(effSquadCount, extraWidthFactor, sharedBaseMat, sharedPlaqueMat, sharedAccentMat)
+        ? window.AvatarExporters.buildCakeTopperBase(effSquadCount, autoExtraWidth, sharedBaseMat, sharedPlaqueMat, sharedAccentMat, autoExtraDepth)
         : window.AvatarExporters.buildThematicPedestal(
-            state.pedestalTheme, effSquadCount, sharedBaseMat, sharedPlaqueMat, sharedAccentMat, extraWidthFactor,
-            { nfcPocket: !!state.nfcPocket, heightMm: state.heightMm || 150 }
+            state.pedestalTheme, effSquadCount, sharedBaseMat, sharedPlaqueMat, sharedAccentMat, autoExtraWidth,
+            { nfcPocket: !!state.nfcPocket, heightMm: state.heightMm || 150, extraDepthFactor: autoExtraDepth }
           );
       sceneExtrasGroup.add(ped.group);
       pedBackZ = ped.plaqueBackZ || -0.45;
@@ -2228,7 +2366,7 @@
     // 4. 3D HALO ARCH BACKLIGHT FRAME (Cyber Portal / Romantic Heart Arch / Royal Arch!)
     if (!isKeychain && state.haloArch && state.haloArch !== 'none') {
       const arch = window.AvatarExporters.buildHaloArch(
-        state.haloArch, effSquadCount, sharedBaseMat, sharedAccentMat, extraWidthFactor, state.cakeTopper
+        state.haloArch, effSquadCount, sharedBaseMat, sharedAccentMat, autoExtraWidth, state.cakeTopper, autoExtraDepth
       );
       if (pedLift > 0) arch.position.y += pedLift;
       sceneExtrasGroup.add(arch);
@@ -2238,7 +2376,7 @@
     if (!isKeychain && state.blisterCard && !state.cakeTopper) {
       const card = window.AvatarExporters.buildCollectorBlisterCard(
         effSquadCount, state.plaqueText, state.blisterSub,
-        sharedBaseMat, sharedAccentMat, textPlateMat, state.plaqueIcon, extraWidthFactor
+        sharedBaseMat, sharedAccentMat, textPlateMat, state.plaqueIcon, autoExtraWidth, autoExtraDepth
       );
       sceneExtrasGroup.add(card);
     }
@@ -2288,27 +2426,30 @@
       }
     }
 
-    // 6C. V9.0 BOBBLEHEAD PREVIEW COIL SPRING INSIDE NECK GAP (Auto-replaced by 3-Part Plate on 3MF/STL export!)
+    // 6C. V9.0 BOBBLEHEAD PREVIEW COIL SPRING ANCHORED TO COLLAR (Auto-replaced by 3-Part Plate on 3MF/STL export!)
     if (isBobblehead && window.AvatarProV9 && typeof window.AvatarProV9.buildBobbleSpringGroup === 'function') {
-      avatarRoot.updateMatrixWorld(true);
-      const invRoot = new THREE.Matrix4().copy(avatarRoot.matrixWorld).invert();
-      for (let i = 0; i < effSquadCount; i++) {
-        const s = slots[i];
-        if (!s || s.isCustomModel || !s.headSocketGroup || !s.headSocketGroup.visible) continue;
-        const wp = new THREE.Vector3();
-        s.headSocketGroup.getWorldPosition(wp);
-        wp.applyMatrix4(invRoot);
-        const spRes = window.AvatarProV9.buildBobbleSpringGroup(sharedAccentMat, sharedBaseMat);
-        spRes.group.scale.setScalar(0.82 * (effSquadCount >= 2 ? s.heightScale : 1.0));
-        spRes.group.position.set(wp.x, wp.y - 0.25, wp.z - 0.005);
-        spRes.group.traverse((o) => {
-          if (o.isMesh) {
-            o.userData.isBobbleSpringPreview = true;
-            o.userData.amsColor = (o.name || '').includes('base') ? s0.colors.base : s0.colors.accent;
-          }
-        });
-        sceneExtrasGroup.add(spRes.group);
-      }
+      withZeroedAvatarYaw(() => {
+        const invRoot = new THREE.Matrix4().copy(avatarRoot.matrixWorld).invert();
+        for (let i = 0; i < effSquadCount; i++) {
+          const s = slots[i];
+      if (!s) continue;
+          if (!s || s.isCustomModel || !s.headSocketGroup || !s.headSocketGroup.visible) continue;
+          const a = s.neckAnchor || { x: 0, yBot: 1.48, yTop: 1.60, z: 0 };
+          const collarPt = new THREE.Vector3(a.x, a.yBot + 0.02, a.z)
+            .applyMatrix4(s.scalePivot.matrixWorld)
+            .applyMatrix4(invRoot);
+          const spRes = window.AvatarProV9.buildBobbleSpringGroup(sharedAccentMat, sharedBaseMat);
+          spRes.group.scale.setScalar(0.82 * (effSquadCount >= 2 ? s.heightScale : 1.0));
+          spRes.group.position.set(collarPt.x, collarPt.y, collarPt.z);
+          spRes.group.traverse((o) => {
+            if (o.isMesh) {
+              o.userData.isBobbleSpringPreview = true;
+              o.userData.amsColor = (o.name || '').includes('base') ? s0.colors.base : s0.colors.accent;
+            }
+          });
+          sceneExtrasGroup.add(spRes.group);
+        }
+      });
     }
 
     // 6D. V9.0 MINI-ME KEYCHAIN WATERTIGHT CROWN BAIL (Welded directly onto crown of head/hair!)
@@ -2320,11 +2461,135 @@
       if ((slots[i].chestBadge || '').trim()) rebuildChestBadgeForSlot(slots[i]);
     }
 
+    syncCustomModelPanelUI();
     syncCustomGizmo();
     updateSelectionRing();
     applyColorsAndViewMode();
     updateHudStats();
+    refreshPrintXRayOverlay();
+    refreshScaleComparator();
     if (undoStack.length > 0) scheduleUndoPush();
+  }
+
+  // ==========================================================================
+  // V10.0 WORLD-FIRST TOOLS: PRINTABILITY X-RAY, 1:1 SCALE COMPARATOR,
+  // 2700K BACKLIT LITHOPHANE GLOW & SMART COUPLE/FAMILY POSE DIRECTOR
+  // ==========================================================================
+  function refreshPrintXRayOverlay() {
+    if (!xrayOverlayGroup) return;
+    clearGroup(xrayOverlayGroup, true, true);
+    const banner = document.getElementById('print-xray-banner');
+    const btn = document.getElementById('btn-print-xray');
+    if (btn) btn.classList.toggle('active-xray', !!state.printXray);
+    if (!state.printXray || !window.AvatarProV9 || typeof window.AvatarProV9.buildPrintabilityXRayOverlay !== 'function') {
+      if (banner) banner.style.display = 'none';
+      return;
+    }
+    const res = window.AvatarProV9.buildPrintabilityXRayOverlay(avatarRoot, state.heightMm || 150, !!state.medallionMode);
+    xrayOverlayGroup.add(res.group);
+    if (banner) {
+      banner.style.display = 'inline-flex';
+      const scoreEl = document.getElementById('xray-score-pill');
+      const legEl = document.getElementById('xray-legend-text');
+      const stabEl = document.getElementById('xray-stable-pill');
+      if (scoreEl) {
+        scoreEl.textContent = `${res.score}/100`;
+        scoreEl.classList.toggle('warn', res.score < 85);
+      }
+      if (legEl) legEl.textContent = `🟢 ${res.safePct}% • 🟡 ${res.warnPct}% • 🔴 ${res.critPct}%`;
+      if (stabEl) {
+        stabEl.classList.toggle('unstable', !res.stable);
+        stabEl.textContent = res.stable
+          ? (state.lang === 'fr' ? '✅ Stable' : '✅ Stable')
+          : (state.lang === 'fr' ? '⚠️ Centre décalé' : '⚠️ Check Balance');
+      }
+    }
+  }
+
+  function refreshScaleComparator() {
+    if (!scaleRefGroup) return;
+    clearGroup(scaleRefGroup, true, true);
+    const badge = document.getElementById('scale-ref-badge');
+    const btn = document.getElementById('btn-scale-ref');
+    if (btn) btn.classList.toggle('active', !!state.scaleRef);
+    if (!state.scaleRef || !window.AvatarProV9 || typeof window.AvatarProV9.buildRealWorldScaleComparator !== 'function') {
+      if (badge) badge.style.display = 'none';
+      return;
+    }
+    const compact = !!(state.medallionMode || state.keychainMode);
+    const res = window.AvatarProV9.buildRealWorldScaleComparator(avatarRoot, state.heightMm || 150, compact);
+    scaleRefGroup.add(res.group);
+    if (badge) {
+      badge.textContent = res.label || '';
+      badge.style.display = res.label ? 'block' : 'none';
+    }
+  }
+
+  function updateLithophaneBacklight() {
+    if (!lithoBacklight) return;
+    const active = getActiveSlot();
+    const anyLitho = slots.some((s, i) => i < state.squadCount && s && s.artStyle === 'lithophane');
+    if (!anyLitho || state.viewMode === 'sculpt') {
+      lithoBacklight.intensity = 0;
+      return;
+    }
+    lithoBacklight.intensity = 2.6;
+    if (active && active.headSocketGroup) {
+      const wp = new THREE.Vector3();
+      active.headSocketGroup.getWorldPosition(wp);
+      lithoBacklight.position.set(wp.x, wp.y, wp.z - 0.36);
+    }
+  }
+
+  function applySquadPoseDirector(presetId) {
+    if (state.squadCount < 2 || state.medallionMode) return;
+    const isTrio = state.squadCount >= 3;
+    if (presetId === 'romantic') {
+      state.squadSpacing = isTrio ? 0.35 : 0.34;
+      slots[0].poseYawDeg = 14; slots[0].headYaw = 16; slots[0].headTilt = -2; slots[0].headRoll = -5; slots[0].expression = 'smile';
+      slots[1].poseYawDeg = -14; slots[1].headYaw = -16; slots[1].headTilt = 2; slots[1].headRoll = 5; slots[1].expression = 'smile';
+      if (isTrio) { slots[2].poseYawDeg = -10; slots[2].headYaw = -10; slots[2].headTilt = 4; slots[2].headRoll = 3; slots[2].expression = 'smile'; }
+    } else if (presetId === 'squad') {
+      state.squadSpacing = 0.42;
+      slots[0].poseYawDeg = -18; slots[0].headYaw = 14; slots[0].headTilt = -3; slots[0].headRoll = 0; slots[0].expression = 'heroic';
+      slots[1].poseYawDeg = isTrio ? 0 : 18; slots[1].headYaw = isTrio ? 0 : -14; slots[1].headTilt = -4; slots[1].headRoll = 0; slots[1].expression = 'heroic';
+      if (isTrio) { slots[2].poseYawDeg = 18; slots[2].headYaw = -14; slots[2].headTilt = -3; slots[2].headRoll = 0; slots[2].expression = 'heroic'; }
+    } else if (presetId === 'family') {
+      state.squadSpacing = 0.36;
+      slots[0].heightScale = 1.02; slots[0].poseYawDeg = 10; slots[0].headYaw = 8; slots[0].headTilt = 0; slots[0].headRoll = -3; slots[0].expression = 'smile';
+      slots[1].heightScale = isTrio ? 0.94 : 0.95; slots[1].poseYawDeg = isTrio ? 0 : -10; slots[1].headYaw = isTrio ? 0 : -8; slots[1].headTilt = 0; slots[1].headRoll = 3; slots[1].expression = 'smile';
+      if (isTrio) { slots[2].heightScale = 0.74; slots[2].poseYawDeg = -8; slots[2].headYaw = -6; slots[2].headTilt = 5; slots[2].headRoll = 4; slots[2].expression = 'smile'; }
+    } else {
+      state.squadSpacing = 0.37;
+      for (let i = 0; i < state.squadCount; i++) {
+        slots[i].poseYawDeg = 0; slots[i].headYaw = 0; slots[i].headTilt = 0; slots[i].headRoll = 0; slots[i].expression = 'neutral';
+      }
+    }
+    const spEl = document.getElementById('sl-squad-spacing');
+    const spVal = document.getElementById('val-squad-spacing');
+    if (spEl) spEl.value = state.squadSpacing;
+    if (spVal) spVal.textContent = `${Math.round((state.squadSpacing / 0.37) * 100)}%`;
+    for (let i = 0; i < state.squadCount; i++) {
+      if (slots[i].faceSession && slots[i].faceSession.hasPhoto()) {
+        slots[i].faceSession.applySculptAndTexture(slots[i].headBundle, {
+          reliefDepth: slots[i].reliefDepth, noseScale: slots[i].noseScale, featherEdge: slots[i].featherEdge,
+          faceBrightness: slots[i].faceBrightness, expression: slots[i].expression,
+          artStyle: slots[i].artStyle || 'ultra_real', equalizeLighting: !!slots[i].equalizeLighting,
+          faceCurvature: slots[i].customFace.curvature,
+          previewCanvas: i === state.activeSlot ? document.getElementById('face-preview-canvas') : null
+        });
+      }
+    }
+    updateSceneLayout();
+    syncUIForActiveSlot();
+    pushUndoSnapshot();
+    const names = {
+      romantic: state.lang === 'fr' ? '💍 Pose Romantique appliquée !' : '💍 Romantic Gaze pose applied!',
+      squad: state.lang === 'fr' ? '🦸 Pose Escouade Héros appliquée !' : '🦸 Hero Squad pose applied!',
+      family: state.lang === 'fr' ? '👨‍👩‍👧 Pose Famille harmonisée !' : '👨‍👩‍👧 Cozy Family pose applied!',
+      neutral: state.lang === 'fr' ? '↺ Poses réinitialisées !' : '↺ Poses reset to neutral!'
+    };
+    showToast(names[presetId] || names.neutral);
   }
 
   function updateDynamicNeckForSlot(slot) {
@@ -2462,6 +2727,7 @@
     }
     updateDynamicNeckForSlot(slot);
     if (state.keychainMode && slot.index === 0) repositionKeychainBail();
+    if (state.printXray) refreshPrintXRayOverlay();
   }
 
   // ==========================================================================
@@ -2565,7 +2831,7 @@
           headMap = isAmsPreview ? (slot.headBundle.amsTexture || slot.headBundle.faceTexture) : slot.headBundle.faceTexture;
         }
         slotTexturedSkin = !!headMap;
-        const effSkin = isSculpt ? sculptColor : (isMonoFinish ? finishSpec.hex : (isLithoHead ? '#f6f1e3' : (isMatchModelMat ? slot.customModelSampleColor : slot.colors.skin)));
+        const effSkin = isSculpt ? sculptColor : (isMonoFinish ? finishSpec.hex : (isLithoHead ? '#dec49c' : (isMatchModelMat ? slot.customModelSampleColor : slot.colors.skin)));
         slot.headBundle.headMat.map = headMap;
         if (headMap) {
           // Fix #3: Manually editing Skin/Face (#col-skin) visibly tints the 3D photo face LIVE & matches .3MF 1:1!
@@ -2576,9 +2842,15 @@
           }
         } else {
           slot.headBundle.headMat.color.set(effSkin);
+          if (isLithoHead && !isSculpt && !isMonoFinish) slot.headBundle.headMat.color.convertSRGBToLinear();
         }
-        slot.headBundle.headMat.roughness = isSculpt ? 0.45 : (isMonoFinish ? finishSpec.roughness : (isMatchModelMat ? slot.customModelSampleRough : 0.54));
+        slot.headBundle.headMat.roughness = isSculpt ? 0.45 : (isMonoFinish ? finishSpec.roughness : (isMatchModelMat ? slot.customModelSampleRough : (isLithoHead ? 0.76 : 0.54)));
         slot.headBundle.headMat.metalness = isSculpt ? 0.06 : (isMonoFinish ? finishSpec.metalness : (isMatchModelMat ? slot.customModelSampleMetal : 0.02));
+        // V10.0 Interactive 2700K Warm Candlelight Backlit Glow when Lithophane style is active!
+        if (slot.headBundle.headMat.emissive) {
+          slot.headBundle.headMat.emissive.setHex((isLithoHead && !isSculpt && !isMonoFinish) ? 0xc26d18 : 0x000000);
+          slot.headBundle.headMat.emissiveIntensity = (isLithoHead && !isSculpt && !isMonoFinish) ? 0.16 : 0;
+        }
         slot.headBundle.headMat.wireframe = isWire;
         slot.headBundle.headMat.needsUpdate = true;
 
@@ -2772,6 +3044,7 @@
         swatchBar.classList.remove('visible');
       }
     }
+    updateLithophaneBacklight();
     scheduleAmsBreakdownUpdate();
   }
 
@@ -2803,20 +3076,21 @@
   // ==========================================================================
   function updateHudStats() {
     if (!avatarRoot) return;
-    avatarRoot.updateMatrixWorld(true);
-
-    const box = new THREE.Box3();
+    let box = null;
     let tris = 0;
-    avatarRoot.traverse((o) => {
-      if (o.isMesh && o.visible && !o.userData.ignoreExport && o.geometry) {
-        let p = o.parent, vis = true;
-        while (p) { if (!p.visible || p.userData.ignoreExport) { vis = false; break; } p = p.parent; }
-        if (!vis) return;
-        box.expandByObject(o);
-        tris += o.geometry.index ? o.geometry.index.count / 3 : o.geometry.attributes.position.count / 3;
-      }
+    withZeroedAvatarYaw(() => {
+      box = new THREE.Box3();
+      avatarRoot.traverse((o) => {
+        if (o.isMesh && o.visible && !o.userData.ignoreExport && !o.userData.isHelper && o.geometry) {
+          let p = o.parent, vis = true;
+          while (p) { if (!p.visible || p.userData.ignoreExport || p.userData.isHelper) { vis = false; break; } p = p.parent; }
+          if (!vis) return;
+          box.expandByObject(o);
+          tris += o.geometry.index ? o.geometry.index.count / 3 : o.geometry.attributes.position.count / 3;
+        }
+      });
     });
-    if (box.isEmpty()) return;
+    if (!box || box.isEmpty()) return;
 
     const size = new THREE.Vector3(); box.getSize(size);
     const scaleMm = state.heightMm / (size.y || 1);
@@ -3042,10 +3316,12 @@
     updateSceneLayout();
     updateSquadBarsUI();
     syncUIForActiveSlot();
+    pushUndoSnapshot();
     showToast(state.lang === 'fr' ? '⇄ Positions inversées !' : '⇄ Swapped Left & Right!');
   }
 
   function updateSquadBarsUI() {
+    if (!slots || !slots.length) return;
     const isMedCouple = state.medallionMode && state.medallionCouple !== 'single';
     const effCount = state.medallionMode ? (isMedCouple ? 2 : 1) : state.squadCount;
     const isMulti = effCount >= 2;
@@ -3076,6 +3352,7 @@
       bV.classList.toggle('active', state.activeSlot === i);
 
       const s = slots[i];
+      if (!s) continue;
       const em = state.medallionMode ? '🪙' : (MODEL_EMOJIS[s.modelId] || '👤');
       const shortName = state.medallionMode
         ? (state.lang === 'fr' ? `Portrait ${i + 1}` : `Face ${i + 1}`)
@@ -3269,23 +3546,23 @@
     const wideExtra = (state.sidekickProp && state.sidekickProp !== 'none') || state.pedestalTheme === 'desk_stand' || state.pedestalTheme === 'valet_dish';
     if (state.medallionMode) {
       const medWide = state.medallionCouple !== 'single' || state.medallionDeskStand;
-      camera.position.set(state.medallionDeskStand ? 0.14 : 0.08, 0.28, medWide ? 1.24 : 0.96);
-      controls.target.set(state.medallionDeskStand ? 0.06 : 0, 0.25, 0);
+      camera.position.set(state.medallionDeskStand ? 0.14 : 0.08, 0.26, medWide ? 1.32 : 1.04);
+      controls.target.set(state.medallionDeskStand ? 0.06 : 0, 0.22, 0);
     } else if (state.keychainMode) {
-      camera.position.set(0.24, 1.15, 2.75);
-      controls.target.set(0, 0.92, 0);
+      camera.position.set(0.24, 1.10, 2.95);
+      controls.target.set(0, 0.86, 0);
     } else if (state.squadCount === 3) {
-      camera.position.set(0.22, 1.58, wideExtra ? 5.55 : 4.95);
-      controls.target.set(0, 0.96, 0);
+      camera.position.set(0.22, 1.56, wideExtra ? 5.95 : 5.35);
+      controls.target.set(0, 0.88, 0);
     } else if (state.squadCount === 2) {
-      camera.position.set(0.24, 1.48, state.blisterCard || state.haloArch !== 'none' || wideExtra ? 4.55 : 3.85);
-      controls.target.set(0, 0.95, 0);
+      camera.position.set(0.24, 1.46, state.blisterCard || state.haloArch !== 'none' || wideExtra ? 4.85 : 4.25);
+      controls.target.set(0, 0.85, 0);
     } else if (state.blisterCard || state.haloArch !== 'none' || wideExtra) {
-      camera.position.set(0.28, 1.48, wideExtra ? 3.85 : 3.65);
-      controls.target.set(0, 0.98, -0.02);
+      camera.position.set(0.28, 1.46, wideExtra ? 4.15 : 3.92);
+      controls.target.set(0, 0.90, -0.02);
     } else {
-      camera.position.set(0.32, 1.42, 3.15);
-      controls.target.set(0, 0.94, 0);
+      camera.position.set(0.32, 1.38, 3.40);
+      controls.target.set(0, 0.86, 0);
     }
     controls.update();
   }
@@ -3345,7 +3622,7 @@
       const mId = (preset.models && preset.models[i]) || 'orbital_astronaut';
       await loadModelIntoSlot(slots[i], mId);
       if (!slots[i].faceSession.hasPhoto()) {
-        const demoType = i === 1 ? 'female' : (i === 2 ? 'stylized' : 'male');
+        const demoType = FEMININE_MODELS.has(mId) ? 'female' : (mId === 'designer_chibi' ? 'stylized' : 'male');
         await handlePortraitImageForSlot(slots[i], window.AvatarFaceEngine.generateDemoPortrait(demoType));
       }
       slots[i].chestBadge = i === 0 ? (preset.chestBadge || '') : '';
@@ -3390,9 +3667,15 @@
 
     state.activeOccasion = null;
     state.medallionMode = false;
+    state.keychainMode = false;
+    state.bobbleheadMode = false;
     state.cakeTopper = false;
+    state.heightMm = state.savedBodyHeightMm || 150;
     document.getElementById('chk-medallion').checked = false;
     document.getElementById('chk-cake-topper').checked = false;
+    const chkKcR = document.getElementById('chk-keychain'); if (chkKcR) chkKcR.checked = false;
+    const chkBbR = document.getElementById('chk-bobblehead'); if (chkBbR) chkBbR.checked = false;
+    syncHeightSliderUI();
     state.pedestalTheme = randPed.id;
     state.sidekickProp = randProp;
     state.sidekickSide = randSide;
@@ -3596,6 +3879,7 @@
       Object.assign(state, snap.state);
       for (let i = 0; i < Math.min(slots.length, snap.slots.length); i++) {
         const s = slots[i];
+      if (!s) continue;
         const d = snap.slots[i];
         const needModel = d.initialized && d.modelId && d.modelId !== 'custom_glb' && (s.modelId !== d.modelId || !s.initialized);
         if (needModel) await loadModelIntoSlot(s, d.modelId);
@@ -3817,6 +4101,7 @@
     renderModelGrid();
     renderHairChips();
     updateHudStats();
+    refreshPrintXRayOverlay();
   }
 
   function renderArtStyleChips() {
@@ -3882,10 +4167,14 @@
     const wasRing = selectionRingMesh ? selectionRingMesh.visible : false;
     const wasGizmo = transformControls ? transformControls.visible : false;
     const wasPlate = buildPlateGroup ? buildPlateGroup.visible : false;
+    const wasXray = xrayOverlayGroup ? xrayOverlayGroup.visible : false;
+    const wasScaleRef = scaleRefGroup ? scaleRefGroup.visible : false;
     try {
       if (selectionRingMesh) selectionRingMesh.visible = false;
       if (transformControls) transformControls.visible = false;
       if (buildPlateGroup) buildPlateGroup.visible = false;
+      if (xrayOverlayGroup) xrayOverlayGroup.visible = false;
+      if (scaleRefGroup) scaleRefGroup.visible = false;
       renderer.render(scene, camera);
       const glCanvas = renderer.domElement;
       const out = document.createElement('canvas');
@@ -3912,6 +4201,8 @@
       if (selectionRingMesh) selectionRingMesh.visible = wasRing;
       if (transformControls) transformControls.visible = wasGizmo;
       if (buildPlateGroup) buildPlateGroup.visible = wasPlate;
+      if (xrayOverlayGroup) xrayOverlayGroup.visible = wasXray;
+      if (scaleRefGroup) scaleRefGroup.visible = wasScaleRef;
       renderer.render(scene, camera);
     }
   }
@@ -3980,15 +4271,19 @@
       b.textContent = sp.label[state.lang] || sp.label.en;
       b.onclick = () => {
         state.sidekickProp = sp.id;
-        if (sp.id !== 'none' && state.medallionMode) {
+        if (sp.id !== 'none' && (state.medallionMode || state.keychainMode)) {
           state.medallionMode = false;
+          state.keychainMode = false;
           state.heightMm = state.savedBodyHeightMm || 150;
           document.getElementById('chk-medallion').checked = false;
+          const kcS = document.getElementById('chk-keychain'); if (kcS) kcS.checked = false;
           syncHeightSliderUI();
+          updateSquadBarsUI();
         }
         renderSidekickChips();
         updateSceneLayout();
         frameCameraForCurrentMode();
+        scheduleUndoPush();
         if (sp.id !== 'none') showToast(sp.label[state.lang] || sp.label.en);
       };
       wrap.appendChild(b);
@@ -4009,7 +4304,7 @@
       const b = document.createElement('button');
       b.className = 'chip-btn' + (slot && slot.expression === ex.id ? ' active' : '');
       b.textContent = ex.label[state.lang] || ex.label.en;
-      b.onclick = () => { getActiveSlot().expression = ex.id; renderExpressionChips(); resculptActiveSlotLive(); };
+      b.onclick = () => { getActiveSlot().expression = ex.id; renderExpressionChips(); resculptActiveSlotLive(); scheduleUndoPush(); };
       wrap.appendChild(b);
     }
   }
@@ -4027,6 +4322,7 @@
         renderMuseumFinishes();
         applyColorsAndViewMode();
         updateHudStats();
+        scheduleUndoPush();
         showToast(fin.label[state.lang] || fin.label.en);
       };
       wrap.appendChild(b);
@@ -4047,15 +4343,19 @@
           state.cakeTopper = false;
           document.getElementById('chk-cake-topper').checked = false;
         }
-        if (state.medallionMode) {
+        if (state.medallionMode || state.keychainMode) {
           state.medallionMode = false;
+          state.keychainMode = false;
           state.heightMm = state.savedBodyHeightMm || 150;
           document.getElementById('chk-medallion').checked = false;
+          const kcP = document.getElementById('chk-keychain'); if (kcP) kcP.checked = false;
           syncHeightSliderUI();
+          updateSquadBarsUI();
         }
         renderPedestalChips();
         updateSceneLayout();
         frameCameraForCurrentMode();
+        scheduleUndoPush();
         showToast(pt.label[state.lang] || pt.label.en);
       };
       wrap.appendChild(b);
@@ -4072,15 +4372,19 @@
       b.textContent = ha.label[state.lang] || ha.label.en;
       b.onclick = () => {
         state.haloArch = ha.id;
-        if (ha.id !== 'none' && state.medallionMode) {
+        if (ha.id !== 'none' && (state.medallionMode || state.keychainMode)) {
           state.medallionMode = false;
+          state.keychainMode = false;
           state.heightMm = state.savedBodyHeightMm || 150;
           document.getElementById('chk-medallion').checked = false;
+          const kcH = document.getElementById('chk-keychain'); if (kcH) kcH.checked = false;
           syncHeightSliderUI();
+          updateSquadBarsUI();
         }
         renderHaloChips();
         updateSceneLayout();
         frameCameraForCurrentMode();
+        scheduleUndoPush();
       };
       wrap.appendChild(b);
     }
@@ -4095,7 +4399,7 @@
       b.className = 'icon-chip' + (state.plaqueIcon === ic.id ? ' active' : '');
       b.title = ic.label[state.lang] || ic.label.en;
       b.textContent = ic.glyph;
-      b.onclick = () => { state.plaqueIcon = ic.id; renderPlaqueIcons(); updateSceneLayout(); };
+      b.onclick = () => { state.plaqueIcon = ic.id; renderPlaqueIcons(); updateSceneLayout(); scheduleUndoPush(); };
       wrap.appendChild(b);
     }
   }
@@ -4162,14 +4466,14 @@
       const b = document.createElement('button');
       b.className = 'chip-btn' + (slot.hairStyle === h.id ? ' active' : '');
       b.textContent = h.label[state.lang] || h.label.en;
-      b.onclick = async () => { slot.hairStyle = h.id; await rebuildHairAndAccessoriesForSlot(slot); renderHairChips(); };
+      b.onclick = async () => { slot.hairStyle = h.id; await rebuildHairAndAccessoriesForSlot(slot); renderHairChips(); scheduleUndoPush(); };
       hairWrap.appendChild(b);
     }
     for (const bd of window.AvatarHairLibrary.BEARD_STYLES) {
       const b = document.createElement('button');
       b.className = 'chip-btn' + (slot.beardStyle === bd.id ? ' active' : '');
       b.textContent = bd.label[state.lang] || bd.label.en;
-      b.onclick = async () => { slot.beardStyle = bd.id; await rebuildHairAndAccessoriesForSlot(slot); renderHairChips(); };
+      b.onclick = async () => { slot.beardStyle = bd.id; await rebuildHairAndAccessoriesForSlot(slot); renderHairChips(); scheduleUndoPush(); };
       beardWrap.appendChild(b);
     }
     for (const acc of window.AvatarHairLibrary.ACCESSORIES) {
@@ -4179,7 +4483,7 @@
       b.onclick = async () => {
         if (slot.accessories.has(acc.id)) slot.accessories.delete(acc.id);
         else slot.accessories.add(acc.id);
-        await rebuildHairAndAccessoriesForSlot(slot); renderHairChips();
+        await rebuildHairAndAccessoriesForSlot(slot); renderHairChips(); scheduleUndoPush();
       };
       accWrap.appendChild(b);
     }
@@ -4702,6 +5006,7 @@
       state.heightMm = v;
       if (!state.medallionMode && !state.keychainMode) state.savedBodyHeightMm = v;
       updateHudStats();
+      if (state.scaleRef) refreshScaleComparator();
       if ((state.medallionMode && state.medallionMagnet !== 'none') || state.nfcPocket) {
         clearTimeout(heightPocketTimer);
         heightPocketTimer = setTimeout(() => updateSceneLayout(), 120);
@@ -4722,7 +5027,7 @@
 
     const btnAutoMatch = document.getElementById('btn-auto-match-photo');
     if (btnAutoMatch) {
-      btnAutoMatch.onclick = () => {
+      btnAutoMatch.onclick = async () => {
         const slot = getActiveSlot();
         if (!slot || !slot.faceSession || !slot.faceSession.hasPhoto()) {
           showToast(state.lang === 'fr' ? 'Importez d’abord une photo !' : 'Upload a photo first!');
@@ -4737,12 +5042,19 @@
           slot.colors.skin = ec.skin;
           slot.skinTintActive = false;
         }
+        if (!slot.isCustomModel && typeof slot.faceSession.getStyleSuggestion === 'function') {
+          const sug = slot.faceSession.getStyleSuggestion();
+          if (sug && sug.hairStyle) slot.hairStyle = sug.hairStyle;
+          if (sug && sug.beardStyle !== undefined) slot.beardStyle = sug.beardStyle;
+          await rebuildHairAndAccessoriesForSlot(slot);
+          renderHairChips();
+        }
         syncColorInputs();
         applyColorsAndViewMode();
         scheduleUndoPush();
         showToast(state.lang === 'fr'
-          ? `🎨 Couleurs extraites de la photo (Cheveux ${ec.hair}, Yeux ${ec.eye || '#1f1b18'}) !`
-          : `🎨 Matched photo colors (Hair ${ec.hair}, Eyes ${ec.eye || '#1f1b18'})!`);
+          ? `✨ Auto-Style appliqué (Cheveux ${ec.hair}, Coiffure + Barbe détectées) !`
+          : `✨ Auto-Style matched (Hair ${ec.hair}, Hair & Beard detected)!`);
       };
     }
 
@@ -4756,6 +5068,12 @@
         }
         state.ghostMirror = !state.ghostMirror;
         if (state.ghostMirror) {
+          if (state.turntable) {
+            state.turntable = false;
+            const tb = document.getElementById('btn-turntable'); if (tb) tb.classList.remove('active');
+          }
+          avatarRoot.rotation.y = 0;
+          avatarRoot.updateMatrixWorld(true);
           const wp = new THREE.Vector3();
           slot.headSocketGroup.getWorldPosition(wp);
           camera.position.set(wp.x, wp.y + 0.01, wp.z + (state.medallionMode ? 0.62 : 0.86));
@@ -5022,7 +5340,13 @@
       updateSquadBarsUI();
       updateSceneLayout();
       frameCameraForCurrentMode();
+      scheduleUndoPush();
     };
+
+    // V10.0 SMART COUPLE & FAMILY POSE DIRECTOR
+    document.querySelectorAll('#pose-director-row [data-pose-dir]').forEach((b) => {
+      b.onclick = () => applySquadPoseDirector(b.dataset.poseDir);
+    });
 
     // ⚡ 1-CLICK AUTO-FIT TO BAMBU 256MM PLATE
     document.getElementById('btn-autofit-bed').onclick = () => {
@@ -5091,13 +5415,41 @@
       updateSquadBarsUI();
       updateSceneLayout();
       frameCameraForCurrentMode();
+      scheduleUndoPush();
     };
 
     // VIEWPORT HUD BUTTONS
     document.getElementById('btn-turntable').onclick = (e) => { state.turntable = !state.turntable; e.currentTarget.classList.toggle('active', state.turntable); };
     document.getElementById('btn-plate').onclick = (e) => { state.showPlate = !state.showPlate; e.currentTarget.classList.toggle('active', state.showPlate); if (buildPlateGroup) buildPlateGroup.visible = state.showPlate; };
+    const btnXray = document.getElementById('btn-print-xray');
+    if (btnXray) {
+      btnXray.onclick = () => {
+        state.printXray = !state.printXray;
+        refreshPrintXRayOverlay();
+        showToast(state.printXray
+          ? (state.lang === 'fr' ? '🔍 Audit Print 3D activé (🟢 <45° Sans support • 🟡 45-60° • 🔴 >60°) !' : '🔍 Printability X-Ray ON (🟢 <45° Zero Supports • 🟡 45–60° • 🔴 >60°)!')
+          : (state.lang === 'fr' ? 'Audit Print 3D masqué' : 'Printability X-Ray OFF'));
+      };
+    }
+    const btnScaleRef = document.getElementById('btn-scale-ref');
+    if (btnScaleRef) {
+      btnScaleRef.onclick = () => {
+        state.scaleRef = !state.scaleRef;
+        refreshScaleComparator();
+        if (state.scaleRef) {
+          // Pull camera slightly back so the 1:1 Soda Can / Coin beside wide Couple figurines stays 100% in frame!
+          camera.position.z = Math.max(camera.position.z, state.medallionMode ? 1.48 : (state.squadCount >= 2 ? 4.95 : 3.85));
+          controls.update();
+        }
+        showToast(state.scaleRef
+          ? (state.lang === 'fr' ? '📏 Référence physique 1:1 activée à côté de la figurine !' : '📏 1:1 Real-World Scale Reference shown beside figurine!')
+          : (state.lang === 'fr' ? 'Référence 1:1 masquée' : '1:1 Scale Reference hidden'));
+      };
+    }
     document.getElementById('btn-reset-cam').onclick = frameCameraForCurrentMode;
     document.getElementById('btn-cam-face').onclick = () => {
+      avatarRoot.rotation.y = 0;
+      avatarRoot.updateMatrixWorld(true);
       const slot = getActiveSlot();
       const wp = new THREE.Vector3();
       if (slot.isCustomModel && !slot.customFace.enabled && !state.medallionMode) {
@@ -5111,6 +5463,8 @@
       controls.target.copy(wp); controls.update();
     };
     document.getElementById('btn-cam-profile').onclick = () => {
+      avatarRoot.rotation.y = 0;
+      avatarRoot.updateMatrixWorld(true);
       const slot = getActiveSlot();
       const wp = new THREE.Vector3();
       if (slot.isCustomModel && !slot.customFace.enabled && !state.medallionMode) {
@@ -5126,8 +5480,12 @@
     document.getElementById('btn-snapshot').onclick = () => {
       const wasRing = selectionRingMesh.visible;
       const wasGizmo = transformControls ? transformControls.visible : false;
+      const wasXray = xrayOverlayGroup ? xrayOverlayGroup.visible : false;
+      const wasScale = scaleRefGroup ? scaleRefGroup.visible : false;
       selectionRingMesh.visible = false;
       if (transformControls) transformControls.visible = false;
+      if (xrayOverlayGroup) xrayOverlayGroup.visible = false;
+      if (scaleRefGroup) scaleRefGroup.visible = false;
       renderer.render(scene, camera);
       const glCanvas = renderer.domElement;
       const out = document.createElement('canvas');
@@ -5147,6 +5505,8 @@
       const url = out.toDataURL('image/png');
       selectionRingMesh.visible = wasRing;
       if (transformControls) transformControls.visible = wasGizmo;
+      if (xrayOverlayGroup) xrayOverlayGroup.visible = wasXray;
+      if (scaleRefGroup) scaleRefGroup.visible = wasScale;
       const a = document.createElement('a');
       a.href = url; a.download = `avatar-3d-${getExportTag()}-${state.studioTheme}.png`; a.click();
       showToast('Studio Snapshot PNG saved!');
@@ -5171,49 +5531,50 @@
 
     // Build exact real-scale (meters) temporary clone for AR Viewer so Google SceneViewer & iOS QuickLook show true physical cm!
     function buildRealScaleARGroup() {
-      avatarRoot.updateMatrixWorld(true);
-      const box = new THREE.Box3();
-      avatarRoot.traverse((o) => {
-        if (!o.isMesh || !o.geometry) return;
-        let cur = o;
-        while (cur && cur !== avatarRoot.parent) {
-          if (!cur.visible || (cur.userData && (cur.userData.ignoreExport || cur.userData.isHelper))) return;
-          cur = cur.parent;
-        }
-        box.expandByObject(o);
-      });
-      const size = new THREE.Vector3(), center = new THREE.Vector3();
-      box.getSize(size); box.getCenter(center);
-      const targetH = Math.max(25, state.heightMm || 150);
-      const scaleM = (targetH / 1000) / (size.y || 1);
-      const scaleMm = targetH / (size.y || 1);
-      const dimsMm = {
-        x: Math.round(size.x * scaleMm * 10) / 10,
-        y: Math.round(targetH * 10) / 10,
-        z: Math.round(size.z * scaleMm * 10) / 10
-      };
+      return withZeroedAvatarYaw(() => {
+        const box = new THREE.Box3();
+        avatarRoot.traverse((o) => {
+          if (!o.isMesh || !o.geometry) return;
+          let cur = o;
+          while (cur && cur !== avatarRoot.parent) {
+            if (!cur.visible || (cur.userData && (cur.userData.ignoreExport || cur.userData.isHelper))) return;
+            cur = cur.parent;
+          }
+          box.expandByObject(o);
+        });
+        const size = new THREE.Vector3(), center = new THREE.Vector3();
+        box.getSize(size); box.getCenter(center);
+        const targetH = Math.max(25, state.heightMm || 150);
+        const scaleM = (targetH / 1000) / (size.y || 1);
+        const scaleMm = targetH / (size.y || 1);
+        const dimsMm = {
+          x: Math.round(size.x * scaleMm * 10) / 10,
+          y: Math.round(targetH * 10) / 10,
+          z: Math.round(size.z * scaleMm * 10) / 10
+        };
 
-      const arRoot = new THREE.Group();
-      avatarRoot.traverse((o) => {
-        if (!o.isMesh || !o.geometry) return;
-        let cur = o;
-        while (cur && cur !== avatarRoot.parent) {
-          if (!cur.visible || (cur.userData && (cur.userData.ignoreExport || cur.userData.isHelper))) return;
-          cur = cur.parent;
-        }
-        const geo = o.geometry.clone();
-        geo.applyMatrix4(o.matrixWorld);
-        geo.translate(-center.x, -box.min.y, -center.z);
-        geo.scale(scaleM, scaleM, scaleM);
-        const mat = Array.isArray(o.material)
-          ? o.material.map((m) => (m && m.clone ? m.clone() : m))
-          : (o.material && o.material.clone ? o.material.clone() : new THREE.MeshStandardMaterial({ color: 0xcccccc }));
-        const mesh = new THREE.Mesh(geo, mat);
-        mesh.name = o.name || 'part';
-        arRoot.add(mesh);
+        const arRoot = new THREE.Group();
+        avatarRoot.traverse((o) => {
+          if (!o.isMesh || !o.geometry) return;
+          let cur = o;
+          while (cur && cur !== avatarRoot.parent) {
+            if (!cur.visible || (cur.userData && (cur.userData.ignoreExport || cur.userData.isHelper))) return;
+            cur = cur.parent;
+          }
+          const geo = o.geometry.clone();
+          geo.applyMatrix4(o.matrixWorld);
+          geo.translate(-center.x, -box.min.y, -center.z);
+          geo.scale(scaleM, scaleM, scaleM);
+          const mat = Array.isArray(o.material)
+            ? o.material.map((m) => (m && m.clone ? m.clone() : m))
+            : (o.material && o.material.clone ? o.material.clone() : new THREE.MeshStandardMaterial({ color: 0xcccccc }));
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.name = o.name || 'part';
+          arRoot.add(mesh);
+        });
+        arRoot.updateMatrixWorld(true);
+        return { arRoot, dimsMm };
       });
-      arRoot.updateMatrixWorld(true);
-      return { arRoot, dimsMm };
     }
 
     const disposeTempExportGroup = (grp) => {
@@ -5326,6 +5687,8 @@
           showToast(state.lang === 'fr' ? '📸 Génération du Kit Vendeur HD (3 angles + fiche print)...' : '📸 Rendering Etsy / MakerWorld Seller Kit (3 HD angles + print specs)...');
           const wasRing = selectionRingMesh ? selectionRingMesh.visible : false;
           const wasGizmo = transformControls ? transformControls.visible : false;
+          const wasXray = xrayOverlayGroup ? xrayOverlayGroup.visible : false;
+          const wasScale = scaleRefGroup ? scaleRefGroup.visible : false;
           const res = await window.AvatarProV9.exportSellerMarketingKit({
             renderer, scene, camera, controls, avatarRoot,
             studioTheme: state.studioTheme,
@@ -5343,10 +5706,14 @@
             hideHelpersFn: () => {
               if (selectionRingMesh) selectionRingMesh.visible = false;
               if (transformControls) transformControls.visible = false;
+              if (xrayOverlayGroup) xrayOverlayGroup.visible = false;
+              if (scaleRefGroup) scaleRefGroup.visible = false;
             },
             restoreHelpersFn: () => {
               if (selectionRingMesh) selectionRingMesh.visible = wasRing;
               if (transformControls) transformControls.visible = wasGizmo;
+              if (xrayOverlayGroup) xrayOverlayGroup.visible = wasXray;
+              if (scaleRefGroup) scaleRefGroup.visible = wasScale;
             }
           });
           showToast(state.lang === 'fr'
@@ -5354,6 +5721,59 @@
             : `📸 Seller Marketing Kit .ZIP saved (${(res.bytes / 1024).toFixed(0)} KB)!`);
           return true;
         } catch (err) { showToast('Seller Kit error: ' + err.message); return false; }
+      });
+    }
+
+    // V10.0 PRO CREATOR ALL-IN-ONE BUNDLE (.ZIP: 3MF + STL + HTML + 3 HD PNGs + Specs)
+    const btnCreatorBundle = document.getElementById('btn-exp-creator-bundle');
+    if (btnCreatorBundle) {
+      btnCreatorBundle.onclick = () => runWithPaywall(async () => {
+        let tempRoot = null;
+        try {
+          showToast(state.lang === 'fr' ? '📦 Compilation du Pack Créateur Pro (.3MF + .STL + .HTML + 3 PNG)...' : '📦 Building Pro Creator Bundle (.3MF + .STL + .HTML + 3 HD PNGs)...');
+          const picked = resolvePrimaryExportRoot();
+          if (picked.isTemp) tempRoot = picked.root;
+          const wasRing = selectionRingMesh ? selectionRingMesh.visible : false;
+          const wasGizmo = transformControls ? transformControls.visible : false;
+          const wasXray = xrayOverlayGroup ? xrayOverlayGroup.visible : false;
+          const wasScale = scaleRefGroup ? scaleRefGroup.visible : false;
+          const res = await window.AvatarProV9.exportProCreatorBundle({
+            renderer, scene, camera, controls, avatarRoot,
+            exportRoot: picked.root,
+            studioTheme: state.studioTheme,
+            exportTag: getExportTag(),
+            title: (state.plaqueText || 'AVATAR 3D').trim() || 'AVATAR 3D',
+            heightMm: state.heightMm,
+            amsMaxSpools: state.amsMaxSpools || 16,
+            layFlatMedallion: !!state.medallionMode,
+            dimsText: document.getElementById('hud-dims').textContent,
+            weightText: document.getElementById('hud-weight').textContent,
+            timeText: document.getElementById('hud-print-time').textContent,
+            costText: document.getElementById('hud-print-cost').textContent,
+            spoolStats: lastAmsBreakdown && lastAmsBreakdown.slotStats ? lastAmsBreakdown.slotStats : [],
+            lang: state.lang,
+            nfcEnabled: !!state.nfcPocket || state.medallionMagnet === 'nfc25',
+            bobbleheadEnabled: !!state.bobbleheadMode && !state.medallionMode && !state.keychainMode,
+            qrText: (state.qrCodeText || '').trim(),
+            hideHelpersFn: () => {
+              if (selectionRingMesh) selectionRingMesh.visible = false;
+              if (transformControls) transformControls.visible = false;
+              if (xrayOverlayGroup) xrayOverlayGroup.visible = false;
+              if (scaleRefGroup) scaleRefGroup.visible = false;
+            },
+            restoreHelpersFn: () => {
+              if (selectionRingMesh) selectionRingMesh.visible = wasRing;
+              if (transformControls) transformControls.visible = wasGizmo;
+              if (xrayOverlayGroup) xrayOverlayGroup.visible = wasXray;
+              if (scaleRefGroup) scaleRefGroup.visible = wasScale;
+            }
+          });
+          showToast(state.lang === 'fr'
+            ? `📦 Pack Créateur Pro prêt (${(res.bytes / 1024).toFixed(0)} KB — 7 fichiers inclus) !`
+            : `📦 Pro Creator Bundle ready (${(res.bytes / 1024).toFixed(0)} KB — 7 files included)!`);
+          return true;
+        } catch (err) { showToast('Pro Bundle error: ' + err.message); return false; }
+        finally { disposeTempExportGroup(tempRoot); }
       });
     }
 
@@ -5424,7 +5844,7 @@
     if (nextLang !== 'fr' && nextLang !== 'en') return;
     if (state.lang === nextLang) return;
     state.lang = nextLang;
-    applyI18n();
+    if (slots.length > 0) applyI18n();
   };
 
   async function init() {

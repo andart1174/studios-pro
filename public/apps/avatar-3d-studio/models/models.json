@@ -478,10 +478,10 @@
     "badge": "WEDDING PRO",
     "headPos": [
       0,
-      1.633,
-      0.066
+      1.622,
+      0.064
     ],
-    "headScale": 0.9,
+    "headScale": 0.78,
     "headRotX": 0,
     "neckRadius": 0.041,
     "hasHelmet": false,
@@ -518,10 +518,10 @@
     "badge": "WEDDING PRO",
     "headPos": [
       0,
-      1.659,
-      0.015
+      1.651,
+      0.014
     ],
-    "headScale": 0.91,
+    "headScale": 0.83,
     "headRotX": 0,
     "neckRadius": 0.046,
     "hasHelmet": false,
@@ -558,10 +558,10 @@
     "badge": "GIFT HIT",
     "headPos": [
       0,
-      1.657,
+      1.653,
       -0.13
     ],
-    "headScale": 0.91,
+    "headScale": 0.88,
     "headRotX": 0,
     "neckRadius": 0.047,
     "hasHelmet": false,
@@ -598,10 +598,10 @@
     "badge": "PRO GIFT",
     "headPos": [
       0,
-      1.665,
+      1.659,
       -0.038
     ],
-    "headScale": 0.91,
+    "headScale": 0.86,
     "headRotX": 0,
     "neckRadius": 0.047,
     "hasHelmet": false,
@@ -798,10 +798,10 @@
     "badge": "CHAMPION",
     "headPos": [
       0,
-      1.658,
+      1.654,
       -0.065
     ],
-    "headScale": 0.92,
+    "headScale": 0.88,
     "headRotX": 0,
     "neckRadius": 0.052,
     "hasHelmet": false,
@@ -878,10 +878,10 @@
     "badge": "ULTRA REAL",
     "headPos": [
       0,
-      1.678,
+      1.671,
       0.047
     ],
-    "headScale": 0.91,
+    "headScale": 0.84,
     "headRotX": 0,
     "neckRadius": 0.048,
     "hasHelmet": false,
@@ -918,10 +918,10 @@
     "badge": "WESTERN",
     "headPos": [
       0,
-      1.676,
+      1.671,
       0.004
     ],
-    "headScale": 0.91,
+    "headScale": 0.87,
     "headRotX": 0,
     "neckRadius": 0.048,
     "hasHelmet": false,

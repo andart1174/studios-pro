@@ -243,7 +243,18 @@ window.AVATAR_I18N = {
     lblHeadHeight: 'Head Length / Height (Y)',
     lblNeckThick: '🦴 Anatomical Neck Thickness',
     lblHeadYaw: '👀 Turn Head Left ↔ Right (Yaw)',
-    lblHeadRoll: '💫 Cute Side Tilt (Roll)'
+    lblHeadRoll: '💫 Cute Side Tilt (Roll)',
+    btnPrintXray: 'Print Check',
+    tipPrintXray: 'Live 3D Overhang Heat-Map & Printability Score (<45° Green, 45–60° Amber, >60° Red)',
+    btnScaleRef: '1:1 Scale',
+    tipScaleRef: 'Show real-world physical scale reference beside figurine (330ml Can / €1 Coin)',
+    lblPoseDirector: '🎬 1-Click Pose Director',
+    poseRomantic: '💍 Romantic',
+    poseSquad: '🦸 Squad',
+    poseFamily: '👨‍👩‍👧 Family',
+    poseReset: '↺ Neutral',
+    expBundleTitle: 'Pro Creator All-in-One Bundle (.ZIP)',
+    expBundleSub: '.3MF AMS + .STL + .HTML 3D + 3 HD PNGs + Print Guide'
   },
   fr: {
     subtitle: 'Photo → Figurine & Diorama 3D Personnalisés',
@@ -486,6 +497,17 @@ window.AVATAR_I18N = {
     lblHeadHeight: 'Hauteur Crâne (Y)',
     lblNeckThick: '🦴 Épaisseur du Cou Anatomique',
     lblHeadYaw: '👀 Tourner Tête Gauche ↔ Droite (Yaw)',
-    lblHeadRoll: '💫 Inclinaison Latérale (Roll)'
+    lblHeadRoll: '💫 Inclinaison Latérale (Roll)',
+    btnPrintXray: 'Audit 3D',
+    tipPrintXray: 'Carte thermique des porte-à-faux & score d’imprimabilité (<45° Vert, 45–60° Ambre, >60° Rouge)',
+    btnScaleRef: 'Échelle 1:1',
+    tipScaleRef: 'Affiche un objet réel à l’échelle 1:1 (Canette 330ml / Pièce 1€) à côté de la figurine',
+    lblPoseDirector: '🎬 Metteur en Scène 1-Clic',
+    poseRomantic: '💍 Romantique',
+    poseSquad: '🦸 Héros',
+    poseFamily: '👨‍👩‍👧 Famille',
+    poseReset: '↺ Neutre',
+    expBundleTitle: 'Pack Créateur Pro Tout-en-Un (.ZIP)',
+    expBundleSub: '.3MF AMS + .STL + .HTML 3D + 3 PNG HD + Fiche Print'
   }
 };
