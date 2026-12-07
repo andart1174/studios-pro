@@ -165,12 +165,6 @@
 
 # Bilingual French SEO routes (/fr/)
 [[redirects]]
-  from = "/fr"
-  to = "/fr/"
-  status = 301
-  force = true
-
-[[redirects]]
   from = "/fr/"
   to = "/fr/index.html"
   status = 200
@@ -189,12 +183,6 @@
   force = false
 
 [[redirects]]
-  from = "/fr/blog"
-  to = "/fr/blog/"
-  status = 301
-  force = true
-
-[[redirects]]
   from = "/fr/blog/"
   to = "/fr/blog/index.html"
   status = 200
@@ -205,12 +193,6 @@
   to = "/fr/blog/:splat.html"
   status = 200
   force = false
-
-[[redirects]]
-  from = "/fr/tools"
-  to = "/fr/tools/"
-  status = 301
-  force = true
 
 [[redirects]]
   from = "/fr/tools/"
@@ -225,12 +207,6 @@
   force = false
 
 [[redirects]]
-  from = "/fr/compare"
-  to = "/fr/compare/"
-  status = 301
-  force = true
-
-[[redirects]]
   from = "/fr/compare/"
   to = "/fr/compare/index.html"
   status = 200
@@ -241,12 +217,6 @@
   to = "/fr/compare/:splat.html"
   status = 200
   force = false
-
-[[redirects]]
-  from = "/blog"
-  to = "/blog/"
-  status = 301
-  force = true
 
 [[redirects]]
   from = "/blog/"
@@ -303,12 +273,6 @@
   force = false
 
 [[redirects]]
-  from = "/tools"
-  to = "/tools/"
-  status = 301
-  force = true
-
-[[redirects]]
   from = "/tools/"
   to = "/tools/index.html"
   status = 200
@@ -319,12 +283,6 @@
   to = "/tools/:splat.html"
   status = 200
   force = false
-
-[[redirects]]
-  from = "/compare"
-  to = "/compare/"
-  status = 301
-  force = true
 
 [[redirects]]
   from = "/compare/"
@@ -340,22 +298,10 @@
 
 # Showcase, Changelog, Embed & Extensions clean SEO routes (EN + FR)
 [[redirects]]
-  from = "/showcase"
-  to = "/showcase/"
-  status = 301
-  force = true
-
-[[redirects]]
   from = "/showcase/"
   to = "/showcase/index.html"
   status = 200
   force = false
-
-[[redirects]]
-  from = "/fr/showcase"
-  to = "/fr/showcase/"
-  status = 301
-  force = true
 
 [[redirects]]
   from = "/fr/showcase/"
