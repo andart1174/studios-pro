@@ -28,7 +28,7 @@
       this.originY = 0;
 
       // Interaction state
-      this.dragMode = null; // 'item' | 'rotate' | 'pan' | 'ruler' | 'arch'
+      this.dragMode = null; // 'item' | 'rotate' | 'pan' | 'ruler' | 'arch' | 'wall' | 'calibrate'
       this.dragTarget = null;
       this.dragOffsetX = 0;
       this.dragOffsetY = 0;
@@ -36,7 +36,9 @@
       this.panStartY = 0;
       this.panOrigX = 0;
       this.panOrigY = 0;
-      this.rulerLine = null; // { x1, y1, x2, y2 } persists until cleared/next measure!
+      this.rulerLine = null; // { x1, y1, x2, y2 }
+      this.wallDraft = null; // { x1, y1, x2, y2 } while drawing partition wall
+      this.calLine = null;   // { x1, y1, x2, y2 } for blueprint scale calibration
 
       this._bindEvents();
       this.resize();
@@ -188,6 +190,25 @@
           return;
         }
 
+        // Freehand Interior Wall Partition Drawing Tool
+        if (ui.tool === 'wall') {
+          const snap = ui.snap ? ui.snapSize : 5;
+          const x1 = Math.max(0, Math.min(geom.W, Math.round(wx / snap) * snap));
+          const y1 = Math.max(0, Math.min(geom.D, Math.round(wy / snap) * snap));
+          this.dragMode = 'wall';
+          this.wallDraft = { x1, y1, x2: x1, y2: y1 };
+          this.render();
+          return;
+        }
+
+        // Blueprint Scale Calibration Tool
+        if (ui.tool === 'calibrate') {
+          this.dragMode = 'calibrate';
+          this.calLine = { x1: wx, y1: wy, x2: wx, y2: wy };
+          this.render();
+          return;
+        }
+
         // Ruler tool
         if (ui.tool === 'ruler') {
           this.dragMode = 'ruler';
@@ -269,6 +290,20 @@
           this.panX = this.panOrigX + (sx - this.panStartX);
           this.panY = this.panOrigY + (sy - this.panStartY);
           this.render();
+        } else if (this.dragMode === 'wall' && this.wallDraft) {
+          const snap = ui.snap ? ui.snapSize : 5;
+          let nx = Math.max(0, Math.min(geom.W, Math.round(wx / snap) * snap));
+          let ny = Math.max(0, Math.min(geom.D, Math.round(wy / snap) * snap));
+          // Orthogonal constraint when nearly horizontal or vertical!
+          if (Math.abs(nx - this.wallDraft.x1) < 18) nx = this.wallDraft.x1;
+          else if (Math.abs(ny - this.wallDraft.y1) < 18) ny = this.wallDraft.y1;
+          this.wallDraft.x2 = nx;
+          this.wallDraft.y2 = ny;
+          this.render();
+        } else if (this.dragMode === 'calibrate' && this.calLine) {
+          this.calLine.x2 = wx;
+          this.calLine.y2 = wy;
+          this.render();
         } else if (this.dragMode === 'ruler' && this.rulerLine) {
           const snap = ui.snap ? ui.snapSize : 1;
           this.rulerLine.x2 = Math.round(wx / snap) * snap;
@@ -316,9 +351,37 @@
 
       const endDrag = () => {
         if (!this.dragMode) return;
-        const wasEdit = this.dragMode === 'item' || this.dragMode === 'rotate' || this.dragMode === 'arch';
+        const mode = this.dragMode;
+        const wasEdit = mode === 'item' || mode === 'rotate' || mode === 'arch';
         this.dragMode = null;
         this.dragTarget = null;
+        if (mode === 'wall' && this.wallDraft) {
+          const len = Math.hypot(this.wallDraft.x2 - this.wallDraft.x1, this.wallDraft.y2 - this.wallDraft.y1);
+          const draft = this.wallDraft;
+          this.wallDraft = null;
+          if (len >= 35) {
+            const st = this.cb.getState();
+            if (!st.room.partitions) st.room.partitions = [];
+            st.room.partitions.push({
+              uid: DC().makeUid('wall'),
+              x1: draft.x1, y1: draft.y1, x2: draft.x2, y2: draft.y2,
+              material: st.room.wallMaterial || 'paint',
+              color: st.room.wallColor || '#ede9e2'
+            });
+            this.cb.onCommitHistory();
+            this.cb.onMutate(true);
+            return;
+          }
+          this.render();
+        } else if (mode === 'calibrate' && this.calLine) {
+          const lenCm = Math.hypot(this.calLine.x2 - this.calLine.x1, this.calLine.y2 - this.calLine.y1);
+          const line = this.calLine;
+          this.calLine = null;
+          if (lenCm >= 20 && this.cb.onCalibrateUnderlay) {
+            this.cb.onCalibrateUnderlay(lenCm, line);
+          }
+          this.render();
+        }
         if (wasEdit) {
           this.cb.onCommitHistory();
           this.cb.onMutate(true);
@@ -374,10 +437,18 @@
       ctx.closePath();
       ctx.clip();
 
-      // Floor tint matching selected real floor color!
+      // Floor tint matching selected real floor color + optional Blueprint Tracer Underlay!
       ctx.fillStyle = state.room.floorColor || '#c49a6c';
       ctx.globalAlpha = 0.24;
       ctx.fillRect(this.originX, this.originY, geom.W * sc, geom.D * sc);
+      if (ui.underlay && ui.underlay.img) {
+        const u = ui.underlay;
+        const scaleFactor = u.scale || 1;
+        const uw = geom.W * sc * scaleFactor;
+        const uh = (u.img.height / Math.max(1, u.img.width)) * uw;
+        ctx.globalAlpha = u.opacity ?? 0.36;
+        ctx.drawImage(u.img, this.originX + (geom.W * sc - uw) * 0.5, this.originY + (geom.D * sc - uh) * 0.5, uw, uh);
+      }
       ctx.globalAlpha = 1.0;
 
       // Subtle architectural floor texture lines strictly inside clipped polygon
@@ -443,11 +514,11 @@
       ];
       sorted.forEach(item => {
         const isSel = ui.selection && ui.selection.kind === 'furniture' && ui.selection.uid === item.uid;
-        const isCol = ergo.collisions.has(item.uid);
+        const isCol = ergo.collisions.has(item.uid) || (ergo.doorSwingConflicts && ergo.doorSwingConflicts.has(item.uid));
         this._drawFurniture2D(ctx, item, sc, isSel, isCol, ui);
       });
 
-      // 7. Ergonomic Walkway Clearance Warnings (when Ergonomics toggle ON!)
+      // 7. Ergonomic Clearance, ADA 150cm Circle, Acoustic Heatmap & MEP Layers!
       if (ui.showErgonomics && ergo.tightPairs.length) {
         ergo.tightPairs.forEach(([a, b]) => {
           const [ax, ay] = this.worldToScreen(a.x, a.y, sc);
@@ -460,9 +531,37 @@
           ctx.fillStyle = '#f59e0b';
           ctx.font = '700 10px Inter, sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText('<55cm', (ax + bx) * 0.5, (ay + by) * 0.5 - 5);
+          ctx.fillText('<45cm', (ax + bx) * 0.5, (ay + by) * 0.5 - 5);
           ctx.restore();
         });
+      }
+
+      if (ui.showADA) {
+        this._drawADAAndSightlines(ctx, state, geom, ergo, sc);
+      }
+      if (ui.showAcoustics) {
+        this._drawAcousticOverlay(ctx, state, geom, sc);
+      }
+      if (ui.showMEP && window.DesignProLabs) {
+        this._drawMEPLayer(ctx, window.DesignProLabs.generateMEPPoints(state), sc);
+      }
+      if (this.wallDraft) {
+        const [x1, y1] = this.worldToScreen(this.wallDraft.x1, this.wallDraft.y1, sc);
+        const [x2, y2] = this.worldToScreen(this.wallDraft.x2, this.wallDraft.y2, sc);
+        const lenCm = Math.hypot(this.wallDraft.x2 - this.wallDraft.x1, this.wallDraft.y2 - this.wallDraft.y1);
+        ctx.save();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = Math.max(4, wallPx * 0.72);
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = '700 11px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(DC().fmtLen(lenCm, unit), (x1 + x2) * 0.5, (y1 + y2) * 0.5 - 12);
+        ctx.restore();
+      }
+      if (this.calLine) {
+        this._drawRulerLine(ctx, this.calLine, sc, unit);
       }
 
       // 8. Live Smart Laser Distance Guides for Selected Item (N / S / E / W clearances!)
@@ -481,8 +580,8 @@
         this._drawRulerLine(ctx, this.rulerLine, sc, unit);
       }
 
-      // 11. Compass & Crisp Single Scale Bar (ZERO double-unit bug!)
-      this._drawCompassAndScale(ctx, sc, unit);
+      // 11. Interactive North Compass & Crisp Single Scale Bar
+      this._drawCompassAndScale(ctx, sc, unit, state.lighting?.compassDeg || 0);
 
       ctx.restore();
     }
@@ -605,13 +704,33 @@
         if (def.isCeiling) ctx.setLineDash([4, 3]);
         ctx.stroke();
         ctx.setLineDash([]);
-        if (def.id === 'chandelier' || def.id === 'lamp') {
+        if (def.id === 'plant' || def.id === 'olive_tree') {
+          ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+          ctx.lineWidth = 1;
+          for (let k = 0; k < 6; k++) {
+            const a = (k / 6) * Math.PI * 2;
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * wPx * 0.42, Math.sin(a) * dPx * 0.42); ctx.stroke();
+          }
+        } else if (def.id === 'chandelier' || def.id === 'lamp') {
           ctx.beginPath(); ctx.moveTo(-wPx * 0.25, 0); ctx.lineTo(wPx * 0.25, 0);
           ctx.moveTo(0, -dPx * 0.25); ctx.lineTo(0, dPx * 0.25); ctx.stroke();
         }
       } else {
         ctx.beginPath();
-        ctx.roundRect(-wPx * 0.5, -dPx * 0.5, wPx, dPx, 3);
+        if (def.id === 'sofa_l') {
+          // Authentic Architectural L-Sectional Contour
+          const bodyD = dPx * 0.54;
+          const chW = wPx * 0.36;
+          ctx.moveTo(-wPx * 0.5, -dPx * 0.5);
+          ctx.lineTo(wPx * 0.5, -dPx * 0.5);
+          ctx.lineTo(wPx * 0.5, dPx * 0.5);
+          ctx.lineTo(wPx * 0.5 - chW, dPx * 0.5);
+          ctx.lineTo(wPx * 0.5 - chW, -dPx * 0.5 + bodyD);
+          ctx.lineTo(-wPx * 0.5, -dPx * 0.5 + bodyD);
+          ctx.closePath();
+        } else {
+          ctx.roundRect(-wPx * 0.5, -dPx * 0.5, wPx, dPx, 3);
+        }
         ctx.fill();
         ctx.globalAlpha = 1;
         ctx.strokeStyle = isCol ? '#ef4444' : (isSel ? '#38bdf8' : 'rgba(255,255,255,0.45)');
@@ -620,23 +739,32 @@
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // Architectural internal line details
-        ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+        // Architectural internal CAD symbol details
+        ctx.strokeStyle = 'rgba(255,255,255,0.38)';
         ctx.lineWidth = 1;
         if (def.id.includes('sofa') || def.id === 'armchair') {
-          // Backrest line + cushion divisions
-          ctx.strokeRect(-wPx * 0.46, -dPx * 0.46, wPx * 0.92, dPx * 0.24);
-          if (def.id === 'sofa' || def.id === 'sofa_l') {
+          const bH = def.id === 'sofa_l' ? dPx * 0.14 : dPx * 0.24;
+          ctx.strokeRect(-wPx * 0.46, -dPx * 0.46, wPx * 0.92, bH);
+          if (def.id === 'sofa') {
             ctx.beginPath(); ctx.moveTo(-wPx * 0.16, -dPx * 0.2); ctx.lineTo(-wPx * 0.16, dPx * 0.46);
             ctx.moveTo(wPx * 0.16, -dPx * 0.2); ctx.lineTo(wPx * 0.16, dPx * 0.46); ctx.stroke();
           }
         } else if (def.id.includes('bed')) {
-          // Pillows + duvet fold line
           ctx.fillStyle = 'rgba(255,255,255,0.55)';
           const pw = wPx * 0.34, ph = dPx * 0.14;
           ctx.fillRect(-wPx * 0.42, -dPx * 0.42, pw, ph);
           if (def.id !== 'bed_single') ctx.fillRect(wPx * 0.08, -dPx * 0.42, pw, ph);
           ctx.beginPath(); ctx.moveTo(-wPx * 0.48, -dPx * 0.15); ctx.lineTo(wPx * 0.48, -dPx * 0.15); ctx.stroke();
+        } else if (def.id === 'stove') {
+          [[-0.22, -0.20], [0.22, -0.20], [-0.22, 0.20], [0.22, 0.20]].forEach(([bx, by]) => {
+            ctx.beginPath(); ctx.arc(bx * wPx, by * dPx, Math.min(wPx, dPx) * 0.13, 0, Math.PI * 2); ctx.stroke();
+          });
+        } else if (def.id === 'kitchen_counter' || def.id === 'sink' || def.id === 'double_sink') {
+          ctx.strokeRect(-wPx * 0.22, -dPx * 0.32, wPx * 0.44, dPx * 0.64);
+          ctx.beginPath(); ctx.arc(0, -dPx * 0.24, 2.5, 0, Math.PI * 2); ctx.stroke();
+        } else if (def.id === 'toilet') {
+          ctx.strokeRect(-wPx * 0.44, -dPx * 0.46, wPx * 0.88, dPx * 0.24);
+          ctx.beginPath(); ctx.ellipse(0, dPx * 0.14, wPx * 0.36, dPx * 0.32, 0, 0, Math.PI * 2); ctx.stroke();
         } else if (def.id === 'bathtub') {
           ctx.beginPath();
           ctx.roundRect(-wPx * 0.42, -dPx * 0.38, wPx * 0.84, dPx * 0.76, Math.min(wPx, dPx) * 0.25);
@@ -647,20 +775,27 @@
           ctx.moveTo(wPx * 0.45, -dPx * 0.45); ctx.lineTo(-wPx * 0.45, dPx * 0.45);
           ctx.stroke();
         } else if (def.id === 'tv_stand') {
-          // Screen bar along back
           ctx.fillStyle = '#0f172a';
           ctx.fillRect(-wPx * 0.38, -dPx * 0.35, wPx * 0.76, Math.max(3, dPx * 0.16));
         }
       }
 
-      // Crisp label (respects showDims / size!)
-      if (ui.showDims && wPx >= 34 && dPx >= 22 && !def.isRug) {
-        ctx.fillStyle = '#f8fafc';
-        ctx.font = '600 10px Inter, sans-serif';
+      // Upright Non-Inverted Labels + Offset Ceiling Annotations so NOTHING overlaps or reads upside-down!
+      if (ui.showDims && wPx >= 32 && dPx >= 20 && !def.isRug) {
+        const normRot = ((item.rot || 0) % 360 + 360) % 360;
+        const flipText = (normRot > 90 && normRot <= 270);
+        ctx.save();
+        if (def.isCeiling) {
+          ctx.translate(0, -Math.max(22, dPx * 0.62) - 10);
+        }
+        if (flipText) ctx.rotate(Math.PI);
+        ctx.fillStyle = def.isCeiling ? 'rgba(253, 230, 138, 0.92)' : '#f8fafc';
+        ctx.font = def.isCeiling ? '600 9px Inter, sans-serif' : '600 10px Inter, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         const name = (ui.lang === 'en' ? def.en : def.fr).slice(0, 14);
         ctx.fillText(name, 0, 0);
+        ctx.restore();
       }
 
       // Collision Warning Badge
@@ -758,6 +893,131 @@
       ctx.rotate(-Math.PI / 2);
       ctx.fillText(`${DC().fmtLen(geom.D, unit)} (${DC().fmtMeters(geom.D, unit)})`, 0, 0);
       ctx.restore();
+
+      // Inner Segment Lengths on L-Shape, Alcove & Custom Partitions!
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = '600 9.5px Inter, sans-serif';
+      geom.walls.forEach(w => {
+        if (!w.isPartition && (geom.shape === 'rect' || geom.shape === 'loft')) return;
+        const [mx, my] = this.worldToScreen((w.x1 + w.x2) * 0.5 + w.nx * 14, (w.y1 + w.y2) * 0.5 + w.ny * 14, sc);
+        ctx.fillText(DC().fmtLen(w.len, unit), mx, my);
+      });
+      ctx.restore();
+    }
+
+    _drawADAAndSightlines(ctx, state, geom, ergo, sc) {
+      if (ergo && ergo.adaPos) {
+        const [ax, ay] = this.worldToScreen(ergo.adaPos.x, ergo.adaPos.y, sc);
+        const rPx = ergo.adaPos.r * sc;
+        ctx.save();
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.10)';
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath(); ctx.arc(ax, ay, rPx, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#6ee7b7';
+        ctx.font = '700 9.5px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('♿ Ø 150 cm ADA Clear', ax, ay);
+        ctx.restore();
+      }
+      // Draw OLED TV Sightline Triangle
+      const tv = (state.furniture || []).find(f => f.id === 'tv_stand');
+      const sofa = (state.furniture || []).find(f => f.id.includes('sofa'));
+      if (tv && sofa) {
+        const [tx, ty] = this.worldToScreen(tv.x, tv.y, sc);
+        const [sx, sy] = this.worldToScreen(sofa.x, sofa.y, sc);
+        const dist = Math.round(Math.hypot(tv.x - sofa.x, tv.y - sofa.y));
+        ctx.save();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(sx, sy); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = '700 9.5px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`📺 ${DC().fmtLen(dist, 'metric')}`, (tx + sx) * 0.5, (ty + sy) * 0.5 - 6);
+        ctx.restore();
+      }
+    }
+
+    _drawAcousticOverlay(ctx, state, geom, sc) {
+      if (!window.DesignProLabs) return;
+      const rep = window.DesignProLabs.analyzeRoomComfort(state);
+      // Warm glow along glass windows indicating thermal delta + central RT60 acoustic wave rings!
+      ctx.save();
+      (state.windows || []).forEach(win => {
+        const wall = geom.walls.find(w => w.id === win.wallId);
+        if (!wall) return;
+        const ux = (wall.x2 - wall.x1) / wall.len, uy = (wall.y2 - wall.y1) / wall.len;
+        const [wx, wy] = this.worldToScreen(wall.x1 + ux * (win.offset + win.w * 0.5) + wall.nx * 30, wall.y1 + uy * (win.offset + win.w * 0.5) + wall.ny * 30, sc);
+        const g = ctx.createRadialGradient(wx, wy, 4, wx, wy, 56);
+        g.addColorStop(0, 'rgba(56, 189, 248, 0.35)');
+        g.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(wx, wy, 56, 0, Math.PI * 2); ctx.fill();
+      });
+
+      const [cx, cy] = this.worldToScreen(geom.W * 0.5, geom.D * 0.5, sc);
+      ctx.strokeStyle = rep.acousticColor;
+      ctx.lineWidth = 1.3;
+      [32, 60, 88].forEach((r, idx) => {
+        ctx.globalAlpha = 0.55 - idx * 0.14;
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+      });
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = rep.acousticColor;
+      ctx.font = '700 10.5px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`🔊 RT60: ${rep.rt60Sec}s (${rep.acousticGrade})`, cx, cy + 4);
+      ctx.restore();
+    }
+
+    _drawMEPLayer(ctx, mep, sc) {
+      if (!mep) return;
+      ctx.save();
+      // Dashed Lighting Circuit Wire Runs from Switch -> Ceiling Fixture
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.72)';
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([5, 4]);
+      mep.switches.forEach(sw => {
+        const [sx, sy] = this.worldToScreen(sw.x, sw.y, sc);
+        mep.ceilingLights.forEach(cl => {
+          const [lx, ly] = this.worldToScreen(cl.x, cl.y, sc);
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.quadraticCurveTo((sx + lx) * 0.5, sy - 20, lx, ly);
+          ctx.stroke();
+        });
+      });
+      ctx.setLineDash([]);
+
+      // Electrical Outlets (Amber Power Symbol)
+      mep.outlets.forEach(o => {
+        const [px, py] = this.worldToScreen(o.x, o.y, sc);
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fef3c7';
+        ctx.font = '700 8px Inter, sans-serif';
+        ctx.fillText(`⚡${o.label}`, px + 8, py + 3);
+      });
+      // Door Switches
+      mep.switches.forEach(sw => {
+        const [px, py] = this.worldToScreen(sw.x, sw.y, sc);
+        ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(px, py, 4.5, 0, Math.PI * 2); ctx.stroke();
+      });
+      // Plumbing Feeds & Drains (Cyan/Blue Pipe Markers)
+      mep.plumbing.forEach(pl => {
+        const [px, py] = this.worldToScreen(pl.x, pl.y, sc);
+        ctx.fillStyle = '#06b6d4';
+        ctx.beginPath(); ctx.arc(px, py, 5.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#a5f3fc';
+        ctx.font = '700 8px Inter, sans-serif';
+        ctx.fillText(`💧${pl.label}`, px + 8, py + 3);
+      });
       ctx.restore();
     }
 
@@ -786,19 +1046,25 @@
       ctx.restore();
     }
 
-    _drawCompassAndScale(ctx, sc, unit) {
-      // Top-right minimalist North compass
-      const cx = this.viewW - 30, cy = 30;
+    _drawCompassAndScale(ctx, sc, unit, compassDeg = 0) {
+      // Top-right Interactive Rotating North Compass
+      const cx = this.viewW - 32, cy = 32;
       ctx.save();
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.42)';
       ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.arc(cx, cy, 15, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, 16, 0, Math.PI * 2); ctx.stroke();
+      ctx.translate(cx, cy);
+      ctx.rotate((Number(compassDeg) || 0) * Math.PI / 180);
       ctx.fillStyle = '#ef4444';
-      ctx.beginPath(); ctx.moveTo(cx, cy - 11); ctx.lineTo(cx - 4, cy); ctx.lineTo(cx + 4, cy); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#cbd5e1'; ctx.font = '700 9px Inter, sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('N', cx, cy - 17);
+      ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(-4, 0); ctx.lineTo(4, 0); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#64748b';
+      ctx.beginPath(); ctx.moveTo(0, 12); ctx.lineTo(-3, 0); ctx.lineTo(3, 0); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#f8fafc'; ctx.font = '700 9px Inter, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('N', 0, -18);
+      ctx.restore();
 
       // Bottom-left accurate single-unit scale ruler (100 cm or 1 m / 3 ft)
+      ctx.save();
       const barCm = unit === 'imperial' ? 91.44 : 100;
       const barPx = barCm * sc;
       const bx = 16, by = this.viewH - 18;

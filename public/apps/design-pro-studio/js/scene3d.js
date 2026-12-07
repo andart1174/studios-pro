@@ -14,8 +14,10 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   createFloorMaterial, createWallMaterial, createFabricMaterial,
-  createWoodMaterial, createMetalMaterial
+  createWoodMaterial, createMetalMaterial, createArtworkTexture,
+  createOLEDArtTexture, createContactShadowTexture, createCustomImageTexture
 } from './materials-pbr.js';
+import { computeSolarParameters, generateMEPPoints } from './pro-labs.js';
 
 function DC() { return window.DesignCore; }
 
@@ -52,6 +54,63 @@ function addCyl(parent, rt, rb, h, segs, x, y, z, mat, cast = true, recv = true)
   return mesh;
 }
 
+// Smooth chamfered rounded box for plush cushions, armchairs & slabs ("Anti-Boxy" CAD!)
+const _bevelCache = new Map();
+function addBevelBox(parent, w, h, d, r, x, y, z, mat, cast = true, recv = true) {
+  const rad = Math.min(r, w * 0.42, d * 0.42, h * 0.45);
+  const key = `${w.toFixed(3)}_${h.toFixed(3)}_${d.toFixed(3)}_${rad.toFixed(3)}`;
+  let geo = _bevelCache.get(key);
+  if (!geo) {
+    const hw = w * 0.5 - rad, hd = d * 0.5 - rad;
+    const s = new THREE.Shape();
+    s.moveTo(-hw, -d * 0.5);
+    s.lineTo(hw, -d * 0.5); s.quadraticCurveTo(w * 0.5, -d * 0.5, w * 0.5, -hd);
+    s.lineTo(w * 0.5, hd); s.quadraticCurveTo(w * 0.5, d * 0.5, hw, d * 0.5);
+    s.lineTo(-hw, d * 0.5); s.quadraticCurveTo(-w * 0.5, d * 0.5, -w * 0.5, hd);
+    s.lineTo(-w * 0.5, -hd); s.quadraticCurveTo(-w * 0.5, -d * 0.5, -hw, -d * 0.5);
+    const bev = Math.min(rad * 0.65, h * 0.35);
+    geo = new THREE.ExtrudeGeometry(s, {
+      depth: Math.max(0.01, h - bev * 2),
+      bevelEnabled: true, bevelThickness: bev, bevelSize: rad * 0.55, bevelSegments: 3
+    });
+    geo.rotateX(-Math.PI / 2);
+    geo.center();
+    _bevelCache.set(key, geo);
+  }
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = cast;
+  mesh.receiveShadow = recv;
+  parent.add(mesh);
+  return mesh;
+}
+
+function addGooseneckSpout(parent, x, y, z, scaleH, mat) {
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(0, scaleH * 0.85, 0),
+    new THREE.Vector3(0, scaleH * 1.12, 0.07),
+    new THREE.Vector3(0, scaleH * 0.82, 0.14)
+  ]);
+  const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.013, 8, false), mat);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
+function addContactShadow(parent, w, d) {
+  const mat = new THREE.MeshBasicMaterial({
+    map: createContactShadowTexture(), transparent: true, opacity: 0.72, depthWrite: false
+  });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.18, d * 1.18), mat);
+  m.rotation.x = -Math.PI / 2;
+  m.position.y = 0.004;
+  m.renderOrder = 1;
+  m.userData.isContactShadow = true;
+  parent.add(m);
+}
+
 // =========================================================================
 // MULTI-PART ARCHITECTURAL FURNITURE GEOMETRY BUILDER (1:1 METERS!)
 // =========================================================================
@@ -84,79 +143,80 @@ function buildDetailedFurnitureGroup(item, lampsOn) {
   const id = def.id;
 
   if (id === 'sofa' || id === 'sofa2' || id === 'sofa_office' || id === 'sofa_l' || id === 'armchair') {
-    const legH = 0.13;
-    const baseH = 0.16;
-    const seatH = 0.16;
-    const armW = Math.min(0.16, w * 0.12);
-    const backD = Math.min(0.20, d * 0.24);
+    const legH = 0.14;
+    const baseH = 0.15;
+    const seatH = 0.17;
+    const armW = Math.min(0.17, w * 0.13);
+    const backD = Math.min(0.22, d * 0.25);
     const bodyD = id === 'sofa_l' ? d * 0.56 : d;
     const zBack = -d * 0.5 + backD * 0.5;
     const zSeat = -d * 0.5 + bodyD * 0.5;
 
+    addContactShadow(grp, w, bodyD);
     // 4 Tapered Oak Legs
     const lx = w * 0.5 - 0.08, lz1 = -d * 0.5 + 0.08, lz2 = -d * 0.5 + bodyD - 0.08;
-    [[-lx, lz1], [lx, lz1], [-lx, lz2], [lx, lz2]].forEach(([x, z]) => addCyl(grp, 0.024, 0.015, legH, 10, x, legH * 0.5, z, oakMat));
-    // Base plinth + Backrest + Armrests
-    addBox(grp, w, baseH, bodyD, 0, legH + baseH * 0.5, zSeat, fabricMat);
-    addBox(grp, w - armW * 0.4, h - legH - baseH, backD, 0, legH + baseH + (h - legH - baseH) * 0.5, zBack, fabricMat);
-    addBox(grp, armW, h * 0.52, bodyD, -w * 0.5 + armW * 0.5, legH + h * 0.26, zSeat, fabricMat);
-    addBox(grp, armW, h * 0.52, bodyD, w * 0.5 - armW * 0.5, legH + h * 0.26, zSeat, fabricMat);
-    // Individual Seat & Back Cushions
+    [[-lx, lz1], [lx, lz1], [-lx, lz2], [lx, lz2]].forEach(([x, z]) => addCyl(grp, 0.023, 0.014, legH, 12, x, legH * 0.5, z, oakMat));
+    // Soft Beveled Plinth + Curved Backrest + Rounded Armrests
+    addBevelBox(grp, w, baseH, bodyD, 0.04, 0, legH + baseH * 0.5, zSeat, fabricMat);
+    addBevelBox(grp, w - armW * 0.3, h - legH - baseH, backD, 0.055, 0, legH + baseH + (h - legH - baseH) * 0.5, zBack, fabricMat);
+    addBevelBox(grp, armW, h * 0.52, bodyD, 0.055, -w * 0.5 + armW * 0.5, legH + h * 0.26, zSeat, fabricMat);
+    addBevelBox(grp, armW, h * 0.52, bodyD, 0.055, w * 0.5 - armW * 0.5, legH + h * 0.26, zSeat, fabricMat);
+    // Plush Rounded Seat & Back Cushions!
     const innerW = w - armW * 2 - 0.03;
     const nCush = id === 'armchair' ? 1 : (id === 'sofa2' ? 2 : 3);
-    const cw = innerW / nCush - 0.018;
-    const pillowMat = createFabricMaterial('#e6dfd3', 2);
+    const cw = innerW / nCush - 0.02;
+    const pillowMat = createFabricMaterial('#e9e2d6', 2);
     for (let i = 0; i < nCush; i++) {
       const cx = -innerW * 0.5 + (i + 0.5) * (innerW / nCush);
-      addBox(grp, cw, seatH, bodyD - backD - 0.02, cx, legH + baseH + seatH * 0.5, zSeat + backD * 0.45, fabricMat);
-      addBox(grp, cw * 0.96, h * 0.36, 0.14, cx, legH + baseH + seatH + h * 0.16, zBack + backD * 0.5 + 0.06, fabricMat);
+      addBevelBox(grp, cw, seatH, bodyD - backD - 0.02, 0.045, cx, legH + baseH + seatH * 0.5, zSeat + backD * 0.45, fabricMat);
+      addBevelBox(grp, cw * 0.96, h * 0.36, 0.16, 0.045, cx, legH + baseH + seatH + h * 0.16, zBack + backD * 0.5 + 0.06, fabricMat);
     }
-    // Designer Throw Pillows!
-    addBox(grp, 0.34, 0.32, 0.11, -innerW * 0.38, legH + baseH + seatH + 0.16, zBack + backD * 0.5 + 0.14, pillowMat).rotation.z = 0.16;
+    addBevelBox(grp, 0.34, 0.32, 0.11, 0.04, -innerW * 0.38, legH + baseH + seatH + 0.16, zBack + backD * 0.5 + 0.14, pillowMat).rotation.z = 0.16;
     if (nCush >= 2) {
-      addBox(grp, 0.34, 0.32, 0.11, innerW * 0.38, legH + baseH + seatH + 0.16, zBack + backD * 0.5 + 0.14, pillowMat).rotation.z = -0.16;
+      addBevelBox(grp, 0.34, 0.32, 0.11, 0.04, innerW * 0.38, legH + baseH + seatH + 0.16, zBack + backD * 0.5 + 0.14, pillowMat).rotation.z = -0.16;
     }
-    // Chaise lounge extension for L-Shape Sectional
     if (id === 'sofa_l') {
       const chW = w * 0.36, chD = d - bodyD;
       const chX = w * 0.5 - chW * 0.5, chZ = d * 0.5 - chD * 0.5;
-      addBox(grp, chW, baseH + seatH, chD, chX, legH + (baseH + seatH) * 0.5, chZ, fabricMat);
-      addCyl(grp, 0.024, 0.015, legH, 10, chX - chW * 0.38, legH * 0.5, d * 0.5 - 0.08, oakMat);
-      addCyl(grp, 0.024, 0.015, legH, 10, chX + chW * 0.38, legH * 0.5, d * 0.5 - 0.08, oakMat);
+      addBevelBox(grp, chW, baseH + seatH, chD, 0.045, chX, legH + (baseH + seatH) * 0.5, chZ, fabricMat);
+      addCyl(grp, 0.023, 0.014, legH, 12, chX - chW * 0.38, legH * 0.5, d * 0.5 - 0.08, oakMat);
+      addCyl(grp, 0.023, 0.014, legH, 12, chX + chW * 0.38, legH * 0.5, d * 0.5 - 0.08, oakMat);
     }
   } else if (id === 'tv_stand') {
     const cabH = 0.48, legH = 0.14;
-    // Credenza body + slender legs + fluted drawer fronts + brass handles
-    addBox(grp, w, cabH - legH, d, 0, legH + (cabH - legH) * 0.5, 0, woodMat);
+    addContactShadow(grp, w, d);
+    addBevelBox(grp, w, cabH - legH, d, 0.02, 0, legH + (cabH - legH) * 0.5, 0, woodMat);
     [[-w * 0.44, -d * 0.38], [w * 0.44, -d * 0.38], [-w * 0.44, d * 0.38], [w * 0.44, d * 0.38]]
       .forEach(([x, z]) => addCyl(grp, 0.018, 0.012, legH, 10, x, legH * 0.5, z, darkMetal));
     for (let i = -1; i <= 1; i++) {
-      addBox(grp, w * 0.30, (cabH - legH) * 0.78, 0.018, i * w * 0.32, legH + (cabH - legH) * 0.5, d * 0.5 + 0.008, woodMat);
+      addBevelBox(grp, w * 0.30, (cabH - legH) * 0.78, 0.02, 0.008, i * w * 0.32, legH + (cabH - legH) * 0.5, d * 0.5 + 0.008, woodMat);
       addBox(grp, 0.12, 0.014, 0.022, i * w * 0.32, cabH - 0.08, d * 0.5 + 0.022, brassMat);
     }
-    // 65" Ultra-Thin 4K OLED TV Mounted Above!
     const tvW = Math.min(w * 0.82, 1.48), tvH = tvW * 0.56;
     const tvY = cabH + 0.18 + tvH * 0.5;
-    addBox(grp, tvW + 0.03, tvH + 0.03, 0.028, 0, tvY, -d * 0.18, darkMetal);
-    const screenMat = new THREE.MeshStandardMaterial({
-      color: 0x0f1b2e, emissive: 0x1e3a5f, emissiveIntensity: 0.45, roughness: 0.08, metalness: 0.25
+    addBox(grp, tvW + 0.03, tvH + 0.03, 0.026, 0, tvY, -d * 0.18, darkMetal);
+    const customTvTex = item.customTexDataUrl ? createCustomImageTexture(item.customTexDataUrl) : createOLEDArtTexture();
+    const screenMat = new THREE.MeshPhysicalMaterial({
+      map: customTvTex, emissiveMap: customTvTex, emissive: 0xffffff,
+      emissiveIntensity: lampsOn ? 0.55 : 0.18, roughness: 0.06, metalness: 0.1, clearcoat: 0.9
     });
-    addBox(grp, tvW, tvH, 0.008, 0, tvY, -d * 0.18 + 0.016, screenMat, false, false);
-    // TV Center Stand Stem
+    addBox(grp, tvW, tvH, 0.008, 0, tvY, -d * 0.18 + 0.015, screenMat, false, false);
     addBox(grp, 0.18, 0.22, 0.06, 0, cabH + 0.10, -d * 0.18, darkMetal);
   } else if (id === 'coffee_table' || id === 'dining_table' || id === 'kitchen_table' || id === 'meeting_table' || id === 'desk' || id === 'office_desk') {
     const topH = 0.042;
     const tableH = id === 'office_desk' ? 0.75 : h;
-    const topMat = id === 'coffee_table' ? new THREE.MeshStandardMaterial({ color: new THREE.Color(mainCol), roughness: 0.18, metalness: 0.06 }) : woodMat;
-    addBox(grp, w, topH, d, 0, tableH - topH * 0.5, 0, topMat);
+    addContactShadow(grp, w, d);
+    const topMat = id === 'coffee_table'
+      ? new THREE.MeshPhysicalMaterial({ color: new THREE.Color(mainCol), roughness: 0.14, metalness: 0.05, clearcoat: 0.55 })
+      : woodMat;
+    addBevelBox(grp, w, topH, d, 0.025, 0, tableH - topH * 0.5, 0, topMat);
     const legH = tableH - topH;
     const legMat = (id === 'coffee_table' || id === 'office_desk' || id === 'meeting_table') ? darkMetal : woodMat;
     const lx = w * 0.5 - 0.08, lz = d * 0.5 - 0.08;
     [[-lx, -lz], [lx, -lz], [-lx, lz], [lx, lz]].forEach(([x, z]) => {
-      addBox(grp, 0.045, legH, 0.045, x, legH * 0.5, z, legMat);
+      addCyl(grp, 0.024, 0.018, legH, 12, x, legH * 0.5, z, legMat);
     });
     if (id === 'office_desk') {
-      // Dual 4K Studio Monitors + Keyboard!
       [-0.32, 0.32].forEach(mx => {
         const mon = addBox(grp, 0.58, 0.34, 0.02, mx, tableH + 0.28, -d * 0.26, darkMetal);
         mon.rotation.y = mx < 0 ? 0.12 : -0.12;
@@ -180,8 +240,8 @@ function buildDetailedFurnitureGroup(item, lampsOn) {
       addBox(grp, w * 0.78, 0.016, 0.016, 0, 0.22, lz, darkMetal);
       addBox(grp, w * 0.78, 0.016, 0.016, 0, 0.22, -lz, darkMetal);
     }
-    addBox(grp, w * 0.90, 0.055, d * 0.88, 0, seatY + 0.025, 0, fabricMat);
-    addBox(grp, w * 0.86, h - seatY - 0.05, 0.055, 0, seatY + 0.05 + (h - seatY - 0.05) * 0.5, -d * 0.40, fabricMat);
+    addBevelBox(grp, w * 0.90, 0.055, d * 0.88, 0.025, 0, seatY + 0.025, 0, fabricMat);
+    addBevelBox(grp, w * 0.86, h - seatY - 0.05, 0.055, 0.022, 0, seatY + 0.05 + (h - seatY - 0.05) * 0.5, -d * 0.40, fabricMat);
   } else if (id === 'office_chair') {
     // 5-Star Ergonomic Swivel Chair!
     for (let i = 0; i < 5; i++) {
@@ -191,26 +251,24 @@ function buildDetailedFurnitureGroup(item, lampsOn) {
       addCyl(grp, 0.024, 0.024, 0.04, 10, Math.sin(a) * 0.28, 0.025, Math.cos(a) * 0.28, darkMetal);
     }
     addCyl(grp, 0.026, 0.026, 0.42, 12, 0, 0.26, 0, chromeMat);
-    addBox(grp, 0.50, 0.07, 0.48, 0, 0.48, 0, fabricMat);
-    addBox(grp, 0.46, 0.58, 0.06, 0, 0.82, -0.22, fabricMat);
+    addBevelBox(grp, 0.50, 0.07, 0.48, 0.03, 0, 0.48, 0, fabricMat);
+    addBevelBox(grp, 0.46, 0.58, 0.06, 0.03, 0, 0.82, -0.22, fabricMat);
     addBox(grp, 0.05, 0.04, 0.30, -0.27, 0.66, -0.04, darkMetal);
     addBox(grp, 0.05, 0.04, 0.30, 0.27, 0.66, -0.04, darkMetal);
   } else if (id === 'bed_king' || id === 'bed_double' || id === 'bed_single') {
     const legH = 0.10, frameH = 0.22, mattH = 0.22;
+    addContactShadow(grp, w, d);
     [[-w * 0.44, -d * 0.45], [w * 0.44, -d * 0.45], [-w * 0.44, d * 0.45], [w * 0.44, d * 0.45]]
       .forEach(([x, z]) => addCyl(grp, 0.025, 0.018, legH, 10, x, legH * 0.5, z, oakMat));
-    // Upholstered platform frame + tall tufted headboard
-    addBox(grp, w, frameH, d, 0, legH + frameH * 0.5, 0, fabricMat);
-    addBox(grp, w + 0.04, h - legH, 0.11, 0, legH + (h - legH) * 0.5, -d * 0.5 + 0.055, fabricMat);
-    // Crisp White Mattress + Folded Duvet Blanket
-    addBox(grp, w - 0.08, mattH, d - 0.16, 0, legH + frameH + mattH * 0.5 - 0.03, 0.05, matteWhite);
+    addBevelBox(grp, w, frameH, d, 0.04, 0, legH + frameH * 0.5, 0, fabricMat);
+    addBevelBox(grp, w + 0.04, h - legH, 0.11, 0.04, 0, legH + (h - legH) * 0.5, -d * 0.5 + 0.055, fabricMat);
+    addBevelBox(grp, w - 0.08, mattH, d - 0.16, 0.045, 0, legH + frameH + mattH * 0.5 - 0.03, 0.05, matteWhite);
     const duvetMat = createFabricMaterial(mainCol, 2);
-    addBox(grp, w - 0.04, mattH * 0.65, d * 0.58, 0, legH + frameH + mattH * 0.62, d * 0.16, duvetMat);
-    // Layered Pillows
+    addBevelBox(grp, w - 0.04, mattH * 0.65, d * 0.58, 0.05, 0, legH + frameH + mattH * 0.62, d * 0.16, duvetMat);
     const nPil = id === 'bed_single' ? 1 : 2;
     for (let i = 0; i < nPil; i++) {
       const px = nPil === 1 ? 0 : (i === 0 ? -w * 0.23 : w * 0.23);
-      addBox(grp, w * 0.38, 0.14, 0.38, px, legH + frameH + mattH + 0.04, -d * 0.5 + 0.34, matteWhite);
+      addBevelBox(grp, w * 0.38, 0.14, 0.38, 0.045, px, legH + frameH + mattH + 0.04, -d * 0.5 + 0.34, matteWhite);
     }
   } else if (id === 'nightstand') {
     const cabH = 0.54;
@@ -273,8 +331,7 @@ function buildDetailedFurnitureGroup(item, lampsOn) {
     // Stainless Recessed Sink + Gooseneck Faucet on kitchen_counter!
     if (id === 'kitchen_counter') {
       addBox(grp, 0.64, 0.015, 0.42, 0.15, cntH + 0.004, 0.02, chromeMat);
-      addCyl(grp, 0.014, 0.016, 0.28, 12, 0.15, cntH + 0.14, -0.18, chromeMat);
-      addBox(grp, 0.028, 0.028, 0.14, 0.15, cntH + 0.27, -0.11, chromeMat);
+      addGooseneckSpout(grp, 0.15, cntH, -0.18, 0.26, chromeMat);
       // Upper wall cabinets + warm under-cabinet LED strip!
       addBox(grp, w, 0.72, 0.34, 0, cntH + 0.56 + 0.36, -d * 0.5 + 0.17, woodMat);
       addBox(grp, w - 0.1, 0.016, 0.04, 0, cntH + 0.55, -d * 0.5 + 0.22, warmGlow, false, false);
@@ -307,19 +364,35 @@ function buildDetailedFurnitureGroup(item, lampsOn) {
       win.rotation.x = Math.PI / 2;
     }
   } else if (id === 'bathtub') {
-    // TRUE HOLLOW FREESTANDING SOAKING BATHTUB + CHROME FLOOR FILLER!
-    const wallT = 0.08;
-    addBox(grp, w, 0.08, d, 0, 0.04, 0, whiteMat); // bottom
-    addBox(grp, w, h, wallT, 0, h * 0.5, -d * 0.5 + wallT * 0.5, whiteMat);
-    addBox(grp, w, h, wallT, 0, h * 0.5, d * 0.5 - wallT * 0.5, whiteMat);
-    addBox(grp, wallT, h, d - wallT * 2, -w * 0.5 + wallT * 0.5, h * 0.5, 0, whiteMat);
-    addBox(grp, wallT, h, d - wallT * 2, w * 0.5 - wallT * 0.5, h * 0.5, 0, whiteMat);
-    // Calm azure water surface inside!
-    const waterMat = new THREE.MeshPhysicalMaterial({ color: 0x7dd3fc, roughness: 0.08, transparent: true, opacity: 0.52 });
-    addBox(grp, w - wallT * 2.1, 0.02, d - wallT * 2.1, 0, h * 0.72, 0, waterMat, false, false);
-    // Freestanding Chrome Floor-Mount Filler Faucet
-    addCyl(grp, 0.022, 0.032, h + 0.28, 14, -w * 0.34, (h + 0.28) * 0.5, -d * 0.5 + 0.05, chromeMat);
-    addBox(grp, 0.026, 0.024, 0.16, -w * 0.34, h + 0.26, -d * 0.5 + 0.12, chromeMat);
+    // SCULPTED OVAL FREESTANDING SOAKING BATHTUB + CURVED CHROME FLOOR FILLER!
+    addContactShadow(grp, w, d);
+    const outerS = new THREE.Shape();
+    outerS.absellipse(0, 0, w * 0.49, d * 0.48, 0, Math.PI * 2, false);
+    const innerH = new THREE.Path();
+    innerH.absellipse(0, 0, w * 0.42, d * 0.39, 0, Math.PI * 2, true);
+    outerS.holes.push(innerH);
+    const wallGeo = new THREE.ExtrudeGeometry(outerS, { depth: h - 0.06, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.02, bevelSegments: 3 });
+    wallGeo.rotateX(-Math.PI / 2);
+    const tubWall = new THREE.Mesh(wallGeo, whiteMat);
+    tubWall.position.y = 0.06;
+    tubWall.castShadow = true; tubWall.receiveShadow = true;
+    grp.add(tubWall);
+    const baseGeo = new THREE.ExtrudeGeometry(outerS, { depth: 0.06, bevelEnabled: false });
+    baseGeo.rotateX(-Math.PI / 2);
+    const tubBase = new THREE.Mesh(baseGeo, whiteMat);
+    tubBase.position.y = 0.01;
+    grp.add(tubBase);
+
+    const waterShape = new THREE.Shape();
+    waterShape.absellipse(0, 0, w * 0.41, d * 0.38, 0, Math.PI * 2, false);
+    const waterGeo = new THREE.ExtrudeGeometry(waterShape, { depth: 0.02, bevelEnabled: false });
+    waterGeo.rotateX(-Math.PI / 2);
+    const waterMat = new THREE.MeshPhysicalMaterial({ color: 0x7dd3fc, roughness: 0.05, clearcoat: 0.9, transparent: true, opacity: 0.56 });
+    const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+    waterMesh.position.y = h * 0.68;
+    grp.add(waterMesh);
+    addCyl(grp, 0.02, 0.032, h + 0.14, 14, -w * 0.34, (h + 0.14) * 0.5, -d * 0.48, chromeMat);
+    addGooseneckSpout(grp, -w * 0.34, h + 0.12, -d * 0.48, 0.18, chromeMat);
   } else if (id === 'shower') {
     // REAL WALK-IN GLASS SHOWER ENCLOSURE + RAINFALL HEAD!
     addBox(grp, w, 0.06, d, 0, 0.03, 0, whiteMat); // Stone tray
@@ -344,8 +417,7 @@ function buildDetailedFurnitureGroup(item, lampsOn) {
     const basins = id === 'double_sink' ? [-w * 0.26, w * 0.26] : [0];
     basins.forEach(bx => {
       addCyl(grp, 0.20, 0.15, 0.12, 24, bx, 0.92, 0.03, whiteMat);
-      addCyl(grp, 0.014, 0.016, 0.20, 12, bx, 0.96, -0.16, chromeMat);
-      addBox(grp, 0.02, 0.02, 0.10, bx, 1.05, -0.12, chromeMat);
+      addGooseneckSpout(grp, bx, 0.87, -0.15, 0.19, chromeMat);
     });
     // Backlit LED Mirror mounted above vanity
     addBox(grp, w * 0.88, 0.78, 0.025, 0, 1.50, -d * 0.45, mirrorMat);
@@ -378,27 +450,40 @@ function buildDetailedFurnitureGroup(item, lampsOn) {
       grp.add(g);
     }
     if (lampsOn) {
-      const pl = new THREE.PointLight(0xffe0ad, 2.8, 8.5, 1.5);
+      const pl = new THREE.PointLight(0xffe0ad, 3.2, 10.5, 1.45);
       pl.position.set(0, h * 0.22, 0);
+      pl.castShadow = true;
+      pl.shadow.mapSize.set(512, 512);
+      pl.shadow.bias = -0.001;
       grp.add(pl);
     }
   } else if (id === 'plant' || id === 'olive_tree') {
-    // Architectural Ceramic Planter + Real Trunk + Layered Organic Foliage Clusters!
-    addCyl(grp, w * 0.38, w * 0.28, 0.36, 20, 0, 0.18, 0, matteWhite);
-    addCyl(grp, w * 0.34, w * 0.34, 0.04, 16, 0, 0.35, 0, createWoodMaterial('#4a3525'));
-    addCyl(grp, 0.024, 0.038, h * 0.56, 10, 0, 0.35 + h * 0.26, 0, createWoodMaterial('#634731'));
-    const leafMat1 = new THREE.MeshStandardMaterial({ color: new THREE.Color(mainCol), roughness: 0.72 });
-    const leafMat2 = new THREE.MeshStandardMaterial({ color: new THREE.Color(mainCol).multiplyScalar(1.18), roughness: 0.68 });
-    const clusters = [
-      [0, h * 0.82, 0, 0.24], [-0.15, h * 0.72, 0.11, 0.18], [0.16, h * 0.74, -0.10, 0.19],
-      [0.08, h * 0.64, 0.15, 0.17], [-0.14, h * 0.66, -0.13, 0.16], [0, h * 0.92, 0.04, 0.15]
-    ];
-    clusters.forEach(([x, y, z, r], idx) => {
-      const m = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), idx % 2 === 0 ? leafMat1 : leafMat2);
-      m.position.set(x, y, z);
-      m.castShadow = true; m.receiveShadow = true;
-      grp.add(m);
-    });
+    // SCULPTED ARCHITECTURAL PLANTER + ORGANIC BRANCHES + INDIVIDUAL BOTANICAL LEAVES!
+    addContactShadow(grp, w * 0.9, d * 0.9);
+    addCyl(grp, w * 0.36, w * 0.25, 0.38, 24, 0, 0.19, 0, matteWhite);
+    addCyl(grp, w * 0.37, w * 0.36, 0.03, 24, 0, 0.38, 0, brassMat);
+    addCyl(grp, w * 0.32, w * 0.32, 0.03, 18, 0, 0.36, 0, createWoodMaterial('#3d2b1d'));
+    const barkMat = createWoodMaterial('#5c412c');
+    addCyl(grp, 0.022, 0.038, h * 0.56, 10, 0, 0.36 + h * 0.26, 0, barkMat);
+
+    const leafMat1 = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(mainCol), roughness: 0.42, clearcoat: 0.25, side: THREE.DoubleSide });
+    const leafMat2 = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(mainCol).multiplyScalar(1.22), roughness: 0.38, clearcoat: 0.28, side: THREE.DoubleSide });
+    const leafGeo = new THREE.SphereGeometry(0.11, 10, 8);
+    leafGeo.scale(1.0, 0.16, 1.75); // Slender oval realistic fiddle/olive leaf blade!
+
+    const twigs = 22;
+    for (let k = 0; k < twigs; k++) {
+      const a = k * 2.39996; // Golden angle Fibonacci phyllotaxis!
+      const layer = k / twigs;
+      const yPos = h * (0.50 + layer * 0.44);
+      const rad = (0.12 + (1 - Math.abs(layer - 0.5)) * 0.22) * (w / 0.52);
+      const lx = Math.cos(a) * rad, lz = Math.sin(a) * rad;
+      const leaf = new THREE.Mesh(leafGeo, k % 2 === 0 ? leafMat1 : leafMat2);
+      leaf.position.set(lx, yPos, lz);
+      leaf.rotation.set(0.32 + (k % 3) * 0.14, -a + Math.PI * 0.5, (k % 2 ? 0.18 : -0.18));
+      leaf.castShadow = true; leaf.receiveShadow = true;
+      grp.add(leaf);
+    }
   } else if (id === 'wall_art' || id === 'wall_art_trio') {
     const panels = id === 'wall_art_trio' ? 3 : 1;
     const gap = 0.06;
@@ -406,9 +491,10 @@ function buildDetailedFurnitureGroup(item, lampsOn) {
     for (let i = 0; i < panels; i++) {
       const px = -w * 0.5 + pw * 0.5 + i * (pw + gap);
       addBox(grp, pw, h, 0.035, px, h * 0.5, 0, oakMat);
-      addBox(grp, pw - 0.06, h - 0.06, 0.02, px, h * 0.5, 0.015, matteWhite);
-      // Abstract warm minimalist geometric composition
-      addBox(grp, pw * 0.58, h * 0.48, 0.008, px, h * 0.54, 0.026, fabricMat, false, false);
+      addBox(grp, pw - 0.05, h - 0.05, 0.02, px, h * 0.5, 0.015, matteWhite);
+      const artTex = item.customTexDataUrl ? createCustomImageTexture(item.customTexDataUrl) : createArtworkTexture(i + (Math.round(w * 10) % 3), mainCol);
+      const artMat = new THREE.MeshPhysicalMaterial({ map: artTex, roughness: 0.24, clearcoat: 0.5 });
+      addBox(grp, pw * 0.72, h * 0.72, 0.008, px, h * 0.5, 0.026, artMat, false, false);
     }
   } else if (id === 'mirror') {
     addBox(grp, w, h, 0.035, 0, h * 0.5, 0, brassMat);
@@ -424,10 +510,13 @@ function buildDetailedFurnitureGroup(item, lampsOn) {
       grp.add(pl);
     }
   } else if (id === 'rug' || id === 'rug_round') {
+    const rugMat = item.customTexDataUrl
+      ? new THREE.MeshPhysicalMaterial({ map: createCustomImageTexture(item.customTexDataUrl), roughness: 0.88 })
+      : fabricMat;
     if (id === 'rug_round') {
-      addCyl(grp, w * 0.5, w * 0.5, 0.014, 36, 0, 0.007, 0, fabricMat, false, true);
+      addCyl(grp, w * 0.5, w * 0.5, 0.016, 40, 0, 0.008, 0, rugMat, false, true);
     } else {
-      addBox(grp, w, 0.014, d, 0, 0.007, 0, fabricMat, false, true);
+      addBevelBox(grp, w, 0.016, d, 0.015, 0, 0.008, 0, rugMat, false, true);
     }
   } else if (id === 'towel_rack') {
     addCyl(grp, 0.014, 0.014, h, 10, -w * 0.46, h * 0.5, 0, darkMetal);
@@ -538,23 +627,31 @@ export class InteriorScene3D {
     this.sunLight.shadow.normalBias = 0.025;
     this.scene.add(this.hemiLight, this.ambientLight, this.sunLight, this.sunLight.target);
 
-    // Exterior Horizon Ground Plane (seen through real cutout windows — ZERO black void!)
-    const lawn = new THREE.Mesh(
-      new THREE.CircleGeometry(42, 48),
-      new THREE.MeshStandardMaterial({ color: 0x6f8c66, roughness: 0.95 })
+    // Procedural Sky Gradient Dome + Architectural Terrace Garden (seen through windows — ZERO void!)
+    const skyCanvas = document.createElement('canvas');
+    skyCanvas.width = 4; skyCanvas.height = 128;
+    this._skyCanvas = skyCanvas;
+    this._skyTex = new THREE.CanvasTexture(skyCanvas);
+    this._skyTex.colorSpace = THREE.SRGBColorSpace;
+    this.skyDome = new THREE.Mesh(
+      new THREE.SphereGeometry(55, 24, 16),
+      new THREE.MeshBasicMaterial({ map: this._skyTex, side: THREE.BackSide, fog: false })
     );
-    lawn.rotation.x = -Math.PI / 2;
-    lawn.position.y = -0.14;
-    lawn.receiveShadow = true;
-    this.scene.add(lawn);
+    this.scene.add(this.skyDome);
 
-    // Architectural Exportable Root Group (strictly room + furniture, NO lights/lawn -> clean GLB/AR!)
+    this.exteriorGroup = new THREE.Group();
+    this._buildExteriorGardenWorld();
+    this.scene.add(this.exteriorGroup);
+
+    // Architectural Exportable Root Group (strictly room + furniture, NO exterior/lights -> clean GLB/AR!)
     this.archRoot = new THREE.Group();
     this.archRoot.name = 'DesignProStudio_Interior';
     this.roomGroup = new THREE.Group();
     this.furnitureGroup = new THREE.Group();
+    this.mepGroup = new THREE.Group();
+    this.mepGroup.visible = false;
     this.archRoot.add(this.roomGroup, this.furnitureGroup);
-    this.scene.add(this.archRoot);
+    this.scene.add(this.archRoot, this.mepGroup);
 
     this.raycaster = new THREE.Raycaster();
     this.clock = new THREE.Clock();
@@ -622,6 +719,53 @@ export class InteriorScene3D {
       if (k === 'a' || k === 'arrowleft') this.walkKeys.a = false;
       if (k === 'd' || k === 'arrowright') this.walkKeys.d = false;
     });
+  }
+
+  _buildExteriorGardenWorld() {
+    const lawn = new THREE.Mesh(
+      new THREE.CircleGeometry(48, 48),
+      new THREE.MeshStandardMaterial({ color: 0x628056, roughness: 0.94 })
+    );
+    lawn.rotation.x = -Math.PI / 2;
+    lawn.position.y = -0.16;
+    lawn.receiveShadow = true;
+    this.exteriorGroup.add(lawn);
+
+    // Warm Cedar Exterior Wrap-Around Terrace Deck outside room perimeter
+    const deckMat = createWoodMaterial('#7d5e42', 4);
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(16, 0.08, 16), deckMat);
+    deck.position.set(2.8, -0.11, 2.2);
+    deck.receiveShadow = true;
+    this.exteriorGroup.add(deck);
+
+    // Architectural Outdoor Trees framed gracefully outside windows (positioned well clear of back wall!)
+    const trunkMat = createWoodMaterial('#5a4230');
+    const canopyMat = new THREE.MeshStandardMaterial({ color: 0x4c7a49, roughness: 0.85 });
+    const treeCoords = [[-4.8, 2.4], [-5.2, 5.2], [9.8, 2.0], [10.4, 5.6], [2.2, 10.2]];
+    treeCoords.forEach(([tx, tz], idx) => {
+      const tg = new THREE.Group();
+      addCyl(tg, 0.09, 0.15, 2.2, 10, 0, 1.1, 0, trunkMat, false, false);
+      const canopyGeo = new THREE.SphereGeometry(0.95 + (idx % 2) * 0.2, 14, 10);
+      const cMesh = new THREE.Mesh(canopyGeo, canopyMat);
+      cMesh.position.set(0, 2.55, 0);
+      cMesh.scale.set(1.15, 0.78, 1.15);
+      tg.add(cMesh);
+      tg.position.set(tx, -0.16, tz);
+      this.exteriorGroup.add(tg);
+    });
+  }
+
+  _paintSkyDome(topHex, horHex, gndHex) {
+    if (!this._skyCanvas) return;
+    const ctx = this._skyCanvas.getContext('2d');
+    const g = ctx.createLinearGradient(0, 0, 0, 128);
+    g.addColorStop(0.0, topHex);
+    g.addColorStop(0.48, horHex);
+    g.addColorStop(0.55, gndHex);
+    g.addColorStop(1.0, gndHex);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 4, 128);
+    this._skyTex.needsUpdate = true;
   }
 
   // =========================================================================
@@ -790,8 +934,9 @@ export class InteriorScene3D {
       this.wallAssemblies.push({ group: wallGrp, nx: wall.nx, nz: wall.ny, isPartition: wall.isPartition });
     });
 
-    // 4. Rebuild All 3D Furniture Meshes cleanly
+    // 4. Rebuild All 3D Furniture Meshes + Optional 3D MEP Overlay cleanly
     this.rebuildFurniture(state);
+    this.rebuildMEP3D(state);
 
     // 5. Update Lighting & Shadows for exact room bounds
     this.updateLighting(state, geom);
@@ -801,6 +946,28 @@ export class InteriorScene3D {
       this.setCameraPreset(this.cameraMode, geom);
       this.hasFramedOnce = true;
     }
+  }
+
+  setMEPVisible(v) {
+    if (this.mepGroup) this.mepGroup.visible = !!v;
+  }
+
+  rebuildMEP3D(state) {
+    if (!this.mepGroup) return;
+    disposeObjectTree(this.mepGroup);
+    this.mepGroup.clear();
+    const mep = generateMEPPoints(state);
+    const plateMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.45 });
+    const pipeMat = new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x0891b2, emissiveIntensity: 0.4 });
+    mep.outlets.forEach(o => {
+      addBox(this.mepGroup, 0.09, 0.09, 0.025, o.x * 0.01, (o.zCm || 30) * 0.01, o.y * 0.01, plateMat, false, false);
+    });
+    mep.switches.forEach(s => {
+      addBox(this.mepGroup, 0.08, 0.08, 0.025, s.x * 0.01, 1.10, s.y * 0.01, plateMat, false, false);
+    });
+    mep.plumbing.forEach(p => {
+      addCyl(this.mepGroup, 0.035, 0.035, 0.06, 12, p.x * 0.01, (p.zCm || 50) * 0.01, p.y * 0.01, pipeMat, false, false);
+    });
   }
 
   rebuildFurniture(state) {
@@ -829,45 +996,57 @@ export class InteriorScene3D {
 
   updateLighting(state, geomOpt) {
     const geom = geomOpt || DC().buildRoomGeometry(state.room);
-    const cx = geom.W * 0.005, cz = geom.D * 0.005;
     const maxDim = Math.max(geom.W, geom.D) * 0.01;
     const hour = state.lighting?.timeOfDay ?? 14;
     const amb = state.lighting?.ambient ?? 0.72;
+    const season = state.lighting?.season || 'equinox';
+    const compassDeg = state.lighting?.compassDeg || 0;
 
-    // Accurate solar arc & real golden-hour / twilight / night color temperature!
-    const solarAngle = ((hour - 6) / 14) * Math.PI; // 06:00 sunrise -> 13:00 zenith -> 20:00 sunset
-    const sunElev = Math.max(0.18, Math.sin(Math.max(0, Math.min(Math.PI, solarAngle))));
-    const sunDist = maxDim * 2.2;
-    this.sunLight.position.set(cx - Math.cos(solarAngle) * sunDist, Math.max(2.5, sunElev * sunDist * 1.1), cz + sunDist * 0.45);
-    this.sunLight.target.position.set(cx, 0.5, cz);
+    // Geographic Heliodon Solar Arc + Rotating North Orientation!
+    const solar = computeSolarParameters(hour, season, compassDeg, geom);
+    this.sunLight.position.set(solar.pos[0], solar.pos[1], solar.pos[2]);
+    this.sunLight.target.position.set(solar.target[0], solar.target[1], solar.target[2]);
 
-    // Tight room-fitted shadow frustum (razor-sharp shadows!)
+    const sunDist = maxDim * 2.4;
     const pad = maxDim * 0.78;
     const sc = this.sunLight.shadow.camera;
     sc.left = -pad; sc.right = pad; sc.top = pad; sc.bottom = -pad;
     sc.near = 0.5; sc.far = sunDist * 3.5;
     sc.updateProjectionMatrix();
 
-    let skyHex = 0xd8e8fa, sunHex = 0xfff8ec, sunInt = 2.0, hemiSky = 0xf4f8ff, hemiGnd = 0xcab69b;
+    // True Daylight -> Golden Hour -> Blue Twilight -> Deep Intimate Night (scales IBL environmentIntensity!)
+    let skyTop = '#6fa8dc', skyHor = '#e4f0fb', skyHex = 0xd8e8fa;
+    let sunHex = 0xfff8ec, sunInt = 2.05, hemiSky = 0xf4f8ff, hemiGnd = 0xcab69b;
+    let envInt = 0.72, exposure = 1.08;
+
     if (hour >= 19.5 || hour < 6.5) {
-      // Cozy Architectural Evening / Night (warm lamps shine!)
-      skyHex = 0x162038; sunHex = 0x7da4e0; sunInt = 0.35; hemiSky = 0x4b6394; hemiGnd = 0x2c2520;
+      // Cozy Night Mode: dark ambient + cool moon + dramatic warm interior practical lamps!
+      skyTop = '#070b18'; skyHor = '#1a2847'; skyHex = 0x111a2e;
+      sunHex = 0x6b93d6; sunInt = 0.16; hemiSky = 0x3b4d78; hemiGnd = 0x1e1915;
+      envInt = 0.08; exposure = 0.96;
     } else if (hour >= 17.5) {
       // Blue Hour Twilight
-      skyHex = 0x4b6b9e; sunHex = 0xffa66b; sunInt = 0.85; hemiSky = 0x89a8d8; hemiGnd = 0x615044;
+      skyTop = '#1f3664'; skyHor = '#827aa8'; skyHex = 0x4b6b9e;
+      sunHex = 0xffa66b; sunInt = 0.65; hemiSky = 0x6c88bd; hemiGnd = 0x4d4036;
+      envInt = 0.24; exposure = 1.02;
     } else if (hour >= 15.8 || hour < 8.5) {
-      // True Golden Hour Sunset / Sunrise (warm amber — NOT cyan!)
-      skyHex = 0xf7d8bc; sunHex = 0xffab6b; sunInt = 1.85; hemiSky = 0xffe4c4; hemiGnd = 0xb59172;
+      // Golden Hour Sunrise / Sunset
+      skyTop = '#5b84b1'; skyHor = '#fbd0a8'; skyHex = 0xf7d8bc;
+      sunHex = 0xffab6b; sunInt = 1.95; hemiSky = 0xffe4c4; hemiGnd = 0xb59172;
+      envInt = 0.52; exposure = 1.12;
     }
 
+    this._paintSkyDome(skyTop, skyHor, '#5b7352');
     this.scene.background.setHex(skyHex);
     this.scene.fog.color.setHex(skyHex);
+    this.scene.environmentIntensity = envInt;
+    this.renderer.toneMappingExposure = exposure;
     this.sunLight.color.setHex(sunHex);
     this.sunLight.intensity = sunInt;
     this.hemiLight.color.setHex(hemiSky);
     this.hemiLight.groundColor.setHex(hemiGnd);
-    this.hemiLight.intensity = 0.55 + amb * 0.55;
-    this.ambientLight.intensity = 0.12 + amb * 0.32;
+    this.hemiLight.intensity = (hour >= 19.5 || hour < 6.5) ? (0.14 + amb * 0.25) : (0.52 + amb * 0.52);
+    this.ambientLight.intensity = (hour >= 19.5 || hour < 6.5) ? (0.04 + amb * 0.12) : (0.10 + amb * 0.28);
   }
 
   setCameraPreset(mode, geomOpt) {
@@ -1000,6 +1179,7 @@ export class InteriorScene3D {
   prepareExportRoot(opts = {}) {
     this.wallAssemblies.forEach(wa => { wa.group.visible = true; });
     if (this.ceilingMesh) this.ceilingMesh.visible = false; // Open ceiling looks much cleaner in AR & 3D viewers!
+    this.furnitureGroup.traverse(obj => { if (obj.userData && obj.userData.isContactShadow) obj.visible = false; });
     if (this.lastState) {
       const rw = (this.lastState.room.w || 500) * 0.01;
       const rd = (this.lastState.room.d || 400) * 0.01;
@@ -1013,6 +1193,7 @@ export class InteriorScene3D {
   }
 
   restoreAfterExport() {
+    this.furnitureGroup.traverse(obj => { if (obj.userData && obj.userData.isContactShadow) obj.visible = true; });
     this.archRoot.scale.setScalar(1);
     this.archRoot.position.set(0, 0, 0);
     this.archRoot.updateMatrixWorld(true);

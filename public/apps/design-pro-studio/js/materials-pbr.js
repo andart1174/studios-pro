@@ -258,17 +258,39 @@ function buildTextureSet(kind, hexColor, repeatX = 2, repeatY = 2) {
         bCtx.fillRect(x, y, 4, 4);
       }
     }
+  } else if (kind === 'paint') {
+    // Crisp Matte Architectural Painted Drywall — micro eggshell stipple, ZERO muddy blotches!
+    for (let i = 0; i < 900; i++) {
+      const px = rng() * S, py = rng() * S;
+      const d = (rng() - 0.5) * 8;
+      ctx.fillStyle = shade(rgb, d);
+      ctx.fillRect(px, py, 2, 2);
+      const b = Math.round(128 + d * 1.4);
+      bCtx.fillStyle = `rgb(${b},${b},${b})`;
+      bCtx.fillRect(px, py, 2, 2);
+    }
   } else {
-    // Matte Plaster / Venetian Limewash / Architectural Microcement
-    const clouds = kind === 'plaster' || kind === 'concrete' ? 140 : 40;
+    // Toroidally-Tiled Seamless Venetian Limewash Plaster & Architectural Microcement!
+    const clouds = kind === 'concrete' ? 75 : 48;
     for (let i = 0; i < clouds; i++) {
-      const cx = rng() * S, cy = rng() * S, rad = 24 + rng() * 90;
-      const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, rad);
-      const d = (rng() - 0.5) * (kind === 'concrete' ? 28 : 18);
-      g.addColorStop(0, `rgba(${Math.max(0, Math.min(255, rgb.r + d))},${Math.max(0, Math.min(255, rgb.g + d))},${Math.max(0, Math.min(255, rgb.b + d))},0.22)`);
-      g.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+      const cx = rng() * S, cy = rng() * S, rad = 45 + rng() * 95;
+      const d = (rng() - 0.5) * (kind === 'concrete' ? 22 : 13);
+      const alpha = kind === 'concrete' ? 0.14 : 0.085;
+      const rVal = Math.max(0, Math.min(255, Math.round(rgb.r + d)));
+      const gVal = Math.max(0, Math.min(255, Math.round(rgb.g + d)));
+      const bVal = Math.max(0, Math.min(255, Math.round(rgb.b + d)));
+      // Wrap across periodic tile boundaries for 100% seamless tiling!
+      for (const ox of [-S, 0, S]) {
+        for (const oy of [-S, 0, S]) {
+          const px = cx + ox, py = cy + oy;
+          if (px + rad < 0 || px - rad > S || py + rad < 0 || py - rad > S) continue;
+          const g = ctx.createRadialGradient(px, py, 4, px, py, rad);
+          g.addColorStop(0, `rgba(${rVal},${gVal},${bVal},${alpha})`);
+          g.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = g;
+          ctx.fillRect(px - rad, py - rad, rad * 2, rad * 2);
+        }
+      }
     }
   }
 
@@ -292,15 +314,18 @@ export function createFloorMaterial(kind, hexColor, roomW_m, roomD_m) {
   const repY = Math.max(1, roomD_m / 1.4);
   const { map, bumpMap } = buildTextureSet(kind, hexColor, repX, repY);
   const roughnessMap = {
-    marble: 0.14, tile: 0.24, checker: 0.22, parquet: 0.36, wood: 0.44,
-    walnut: 0.34, concrete: 0.52, terracotta: 0.62, slate: 0.58, carpet: 0.94
+    marble: 0.14, tile: 0.22, checker: 0.20, parquet: 0.34, wood: 0.42,
+    walnut: 0.32, concrete: 0.48, terracotta: 0.60, slate: 0.55, carpet: 0.94
   };
-  return new THREE.MeshStandardMaterial({
+  const isPolished = kind === 'marble' || kind === 'tile' || kind === 'checker';
+  return new THREE.MeshPhysicalMaterial({
     map,
     bumpMap,
-    bumpScale: kind === 'carpet' ? 0.014 : 0.006,
+    bumpScale: kind === 'carpet' ? 0.016 : 0.006,
     roughness: roughnessMap[kind] ?? 0.45,
-    metalness: kind === 'marble' ? 0.08 : 0.02
+    metalness: kind === 'marble' ? 0.06 : 0.02,
+    clearcoat: isPolished ? 0.42 : (kind === 'parquet' || kind === 'walnut' ? 0.14 : 0.0),
+    clearcoatRoughness: isPolished ? 0.14 : 0.35
   });
 }
 
@@ -309,23 +334,129 @@ export function createWallMaterial(kind, hexColor, lenM, heightM) {
   const repY = Math.max(1, heightM / 1.5);
   const { map, bumpMap } = buildTextureSet(kind, hexColor, repX, repY);
   const rough = {
-    marble_wall: 0.16, subway_tile: 0.20, wood_slats: 0.46,
-    wallpaper: 0.68, plaster: 0.72, concrete: 0.78, brick: 0.86, paint: 0.84
+    marble_wall: 0.15, subway_tile: 0.18, wood_slats: 0.44,
+    wallpaper: 0.66, plaster: 0.72, concrete: 0.78, brick: 0.86, paint: 0.86
   };
-  return new THREE.MeshStandardMaterial({
+  return new THREE.MeshPhysicalMaterial({
     map,
     bumpMap,
-    bumpScale: kind === 'wood_slats' ? 0.032 : kind === 'brick' ? 0.022 : 0.008,
-    roughness: rough[kind] ?? 0.82,
-    metalness: kind === 'marble_wall' ? 0.06 : 0.0
+    bumpScale: kind === 'wood_slats' ? 0.036 : kind === 'brick' ? 0.024 : (kind === 'paint' ? 0.002 : 0.007),
+    roughness: rough[kind] ?? 0.84,
+    metalness: kind === 'marble_wall' ? 0.05 : 0.0,
+    clearcoat: (kind === 'marble_wall' || kind === 'subway_tile') ? 0.45 : 0.0,
+    clearcoatRoughness: 0.12
   });
 }
 
 export function createFabricMaterial(hexColor, repeat = 2) {
   const { map, bumpMap } = buildTextureSet('fabric', hexColor, repeat, repeat);
-  return new THREE.MeshStandardMaterial({
-    map, bumpMap, bumpScale: 0.01, roughness: 0.88, metalness: 0.0
+  return new THREE.MeshPhysicalMaterial({
+    map, bumpMap, bumpScale: 0.011, roughness: 0.88, metalness: 0.0,
+    sheen: 0.45, sheenRoughness: 0.72, sheenColor: new THREE.Color('#ffffff')
   });
+}
+
+const _artCache = new Map();
+export function createArtworkTexture(variant = 0, accentHex = '#c98a5b') {
+  const key = `${variant}_${accentHex}`;
+  if (_artCache.has(key)) return _artCache.get(key);
+  const cv = document.createElement('canvas');
+  cv.width = 512; cv.height = 384;
+  const ctx = cv.getContext('2d');
+
+  // Warm museum rag paper canvas background
+  const bg = ctx.createLinearGradient(0, 0, 512, 384);
+  bg.addColorStop(0, '#f5f1e8');
+  bg.addColorStop(1, '#e6ded0');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 512, 384);
+
+  const acc = accentHex || '#c98a5b';
+  if (variant % 3 === 0) {
+    // Bauhaus Terracotta & Slate Arch + Sun Disc
+    ctx.fillStyle = acc;
+    ctx.beginPath(); ctx.arc(256, 175, 110, Math.PI, 0); ctx.lineTo(366, 330); ctx.lineTo(146, 330); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#263242';
+    ctx.beginPath(); ctx.arc(205, 145, 58, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#d4af5e'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(256, 192, 130, 0.2, Math.PI * 1.45); ctx.stroke();
+  } else if (variant % 3 === 1) {
+    // Serene Horizon Hills & Golden Light
+    ctx.fillStyle = '#d9b589';
+    ctx.beginPath(); ctx.arc(340, 110, 42, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#536878';
+    ctx.beginPath(); ctx.moveTo(0, 250); ctx.quadraticCurveTo(160, 170, 320, 235); ctx.quadraticCurveTo(420, 270, 512, 220); ctx.lineTo(512, 384); ctx.lineTo(0, 384); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = acc;
+    ctx.beginPath(); ctx.moveTo(0, 310); ctx.quadraticCurveTo(220, 240, 512, 300); ctx.lineTo(512, 384); ctx.lineTo(0, 384); ctx.closePath(); ctx.fill();
+  } else {
+    // Minimalist Botanical Line Composition
+    ctx.strokeStyle = '#2c3639'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(256, 355); ctx.bezierCurveTo(250, 250, 270, 140, 230, 55); ctx.stroke();
+    ctx.fillStyle = acc;
+    [[235, 140, -0.6], [265, 195, 0.65], [242, 250, -0.55], [268, 105, 0.4]].forEach(([lx, ly, rot]) => {
+      ctx.save(); ctx.translate(lx, ly); ctx.rotate(rot);
+      ctx.beginPath(); ctx.ellipse(0, 0, 44, 18, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    });
+  }
+
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  _artCache.set(key, tex);
+  return tex;
+}
+
+let _tvTex = null;
+export function createOLEDArtTexture() {
+  if (_tvTex) return _tvTex;
+  const cv = document.createElement('canvas');
+  cv.width = 512; cv.height = 288;
+  const ctx = cv.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 512, 288);
+  g.addColorStop(0, '#0f172a');
+  g.addColorStop(0.45, '#1e3a5f');
+  g.addColorStop(0.75, '#7c3aed');
+  g.addColorStop(1, '#f59e0b');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 512, 288);
+  // Flowing aurora wave highlight
+  ctx.fillStyle = 'rgba(56, 189, 248, 0.28)';
+  ctx.beginPath(); ctx.moveTo(0, 180); ctx.bezierCurveTo(140, 80, 340, 260, 512, 110); ctx.lineTo(512, 288); ctx.lineTo(0, 288); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+  ctx.font = '600 18px Inter, sans-serif';
+  ctx.fillText('18:45 · GALLERY OLED', 22, 34);
+  _tvTex = new THREE.CanvasTexture(cv);
+  _tvTex.colorSpace = THREE.SRGBColorSpace;
+  return _tvTex;
+}
+
+let _aoTex = null;
+export function createContactShadowTexture() {
+  if (_aoTex) return _aoTex;
+  const cv = document.createElement('canvas');
+  cv.width = 128; cv.height = 128;
+  const ctx = cv.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 10, 64, 64, 62);
+  g.addColorStop(0, 'rgba(12, 14, 18, 0.38)');
+  g.addColorStop(0.6, 'rgba(12, 14, 18, 0.16)');
+  g.addColorStop(1, 'rgba(12, 14, 18, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  _aoTex = new THREE.CanvasTexture(cv);
+  return _aoTex;
+}
+
+const _customTexCache = new Map();
+export function createCustomImageTexture(dataUrl) {
+  if (!dataUrl) return null;
+  if (_customTexCache.has(dataUrl)) return _customTexCache.get(dataUrl);
+  const img = new Image();
+  const tex = new THREE.Texture(img);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  img.onload = () => { tex.needsUpdate = true; };
+  img.src = dataUrl;
+  _customTexCache.set(dataUrl, tex);
+  return tex;
 }
 
 export function createWoodMaterial(hexColor, repeat = 1.5) {

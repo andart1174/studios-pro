@@ -144,6 +144,7 @@
     partitions.forEach((p, idx) => {
       const dx = p.x2 - p.x1, dy = p.y2 - p.y1;
       const len = Math.hypot(dx, dy);
+      if (len < 20) return;
       const ov = wallOverrides[p.id] || {};
       walls.push({
         id: p.id, index: walls.length, label: `Partition ${idx + 1}`,
@@ -153,6 +154,24 @@
         isPartition: true,
         material: ov.material || room.accentMaterial || 'wood_slats',
         color: ov.color || room.accentColor || '#a67b51'
+      });
+    });
+
+    // Merge user-drawn custom interior partition walls (Free Wall Drawing / Multi-Room!)
+    (room.partitions || []).forEach((p, idx) => {
+      const dx = p.x2 - p.x1, dy = p.y2 - p.y1;
+      const len = Math.hypot(dx, dy);
+      if (len < 25) return;
+      const ov = wallOverrides[p.uid] || {};
+      walls.push({
+        id: p.uid, index: walls.length, label: `Cloison ${idx + 1}`,
+        x1: p.x1, y1: p.y1, x2: p.x2, y2: p.y2, len,
+        angle: Math.atan2(dy, dx),
+        nx: -dy / len, ny: dx / len,
+        isPartition: true,
+        isCustomPartition: true,
+        material: ov.material || p.material || room.wallMaterial || 'paint',
+        color: ov.color || p.color || room.wallColor || '#ede9e2'
       });
     });
 
@@ -430,29 +449,89 @@
     return item;
   }
 
-  // Ergonomic Walkway & Door Clearance Audit!
+  // Check whether a furniture piece obstructs an exterior window or inward door swing arc!
+  function itemIntersectsOpening(item, doors, windows, geom) {
+    if (!item || !geom) return false;
+    const def = getCatalogItem(item.id);
+    if (def.isRug || def.isCeiling || def.id === 'curtains' || def.id === 'mirror') return false;
+    const corners = getOBBCorners(item);
+
+    // Check Doors (swing clearance box inward from wall)
+    for (const d of (doors || [])) {
+      const wall = geom.walls.find(w => w.id === d.wallId);
+      if (!wall) continue;
+      const ux = (wall.x2 - wall.x1) / wall.len, uy = (wall.y2 - wall.y1) / wall.len;
+      const clearance = d.swing === 'outward' ? 28 : Math.min(92, d.w * 0.95);
+      for (const [cx, cy] of corners) {
+        const vx = cx - wall.x1, vy = cy - wall.y1;
+        const along = vx * ux + vy * uy;
+        const distIn = vx * wall.nx + vy * wall.ny;
+        if (along >= d.offset - 8 && along <= d.offset + d.w + 8 && distIn >= -12 && distIn <= clearance) {
+          return { kind: 'door', opening: d };
+        }
+      }
+      const icx = item.x - wall.x1, icy = item.y - wall.y1;
+      const iAlong = icx * ux + icy * uy;
+      const iDistIn = icx * wall.nx + icy * wall.ny;
+      if (iAlong >= d.offset - item.w * 0.35 && iAlong <= d.offset + d.w + item.w * 0.35 && iDistIn >= 0 && iDistIn <= clearance + 10) {
+        return { kind: 'door', opening: d };
+      }
+    }
+
+    // Check Tall Furniture Blocking Windows (items taller than sill height!)
+    const itemTop = (item.z || 0) + item.h;
+    for (const win of (windows || [])) {
+      const sill = win.sill || 82;
+      if (itemTop <= sill + 10) continue; // Low sofa/bench under a window sill is fine!
+      const wall = geom.walls.find(w => w.id === win.wallId);
+      if (!wall) continue;
+      const ux = (wall.x2 - wall.x1) / wall.len, uy = (wall.y2 - wall.y1) / wall.len;
+      for (const [cx, cy] of corners) {
+        const vx = cx - wall.x1, vy = cy - wall.y1;
+        const along = vx * ux + vy * uy;
+        const distIn = vx * wall.nx + vy * wall.ny;
+        if (along >= win.offset - 6 && along <= win.offset + win.w + 6 && distIn >= -12 && distIn <= 58) {
+          return { kind: 'window', opening: win };
+        }
+      }
+    }
+    return false;
+  }
+
+  // Ergonomic Walkway, Door Swing, Window & ADA 150cm Audit!
   function analyzeErgonomics(state) {
     const collisions = new Set();
     const tightPairs = [];
+    const doorSwingConflicts = new Set();
     const items = state.furniture || [];
+    const geom = buildRoomGeometry(state.room);
+
+    items.forEach(f => {
+      const obs = itemIntersectsOpening(f, state.doors, [], geom);
+      if (obs && obs.kind === 'door') doorSwingConflicts.add(f.uid);
+    });
+
     for (let i = 0; i < items.length; i++) {
       for (let j = i + 1; j < items.length; j++) {
         if (itemsCollideOBB(items[i], items[j], -1)) {
           collisions.add(items[i].uid);
           collisions.add(items[j].uid);
         } else {
-          // Check tight walkway (< 55 cm between non-paired major pieces)
+          // Check tight walkway (< 50 cm between non-paired major pieces)
           const ca = getCatalogItem(items[i].id), cb = getCatalogItem(items[j].id);
-          const isAccentDecor = c => c.isRug || c.isWallMount || c.isCeiling || c.id === 'lamp' || c.id === 'plant' || c.id === 'olive_tree' || c.id === 'side_table';
+          const isAccentDecor = c => c.isRug || c.isWallMount || c.isCeiling || c.id === 'lamp' || c.id === 'plant' || c.id === 'olive_tree' || c.id === 'side_table' || c.id === 'nightstand';
           if (!isAccentDecor(ca) && !isAccentDecor(cb)) {
             const pairExempt = (a, b) =>
               (a.includes('sofa') && (b.includes('coffee') || b.includes('side') || b.includes('ottoman'))) ||
               (a.includes('table') && b.includes('chair')) ||
               (a.includes('desk') && (b.includes('chair') || b.includes('filing'))) ||
-              (a.includes('bed') && (b.includes('nightstand') || b.includes('bench'))) ||
-              (a.includes('island') && b.includes('bar_stool'));
+              (a.includes('bed') && (b.includes('nightstand') || b.includes('bench') || b.includes('dresser'))) ||
+              (a.includes('island') && b.includes('bar_stool')) ||
+              ((a === 'kitchen_counter' || a === 'kitchen_base') && (b === 'stove' || b === 'fridge' || b === 'dishwasher')) ||
+              (a === 'bar_stool' && b === 'bar_stool') ||
+              (a.includes('chair') && b.includes('chair'));
             if (!pairExempt(items[i].id, items[j].id) && !pairExempt(items[j].id, items[i].id)) {
-              if (itemsCollideOBB(items[i], items[j], 45)) {
+              if (itemsCollideOBB(items[i], items[j], 44)) {
                 tightPairs.push([items[i], items[j]]);
               }
             }
@@ -460,7 +539,24 @@
         }
       }
     }
-    return { collisions, tightPairs };
+
+    // Check ADA 150cm wheelchair turning circle placement (r = 75cm)
+    let adaPos = null;
+    for (let gy = 95; gy <= geom.D - 95; gy += 35) {
+      for (let gx = 95; gx <= geom.W - 95; gx += 35) {
+        if (!pointInPoly(gx, gy, geom.poly)) continue;
+        const probe = { uid: '_ada', id: 'rug_round', x: gx, y: gy, w: 146, d: 146, h: 140, z: 0, rot: 0 };
+        const blocked = items.some(f => {
+          const def = getCatalogItem(f.id);
+          if (def.isRug || def.isCeiling) return false;
+          return itemsCollideOBB({ ...probe, id: 'sofa' }, f, 0);
+        });
+        if (!blocked) { adaPos = { x: gx, y: gy, r: 75 }; break; }
+      }
+      if (adaPos) break;
+    }
+
+    return { collisions, tightPairs, doorSwingConflicts, adaPos };
   }
 
   // =========================================================================
@@ -544,15 +640,16 @@
 
     const windows = [];
     if (westWall && westWall.len >= 150) {
-      const winW = Math.min(180, Math.round(westWall.len * 0.44));
+      const isBath = type === 'bathroom';
+      const winW = isBath ? Math.min(100, Math.round(westWall.len * 0.35)) : Math.min(180, Math.round(westWall.len * 0.44));
       windows.push({
         uid: makeUid('win'),
         wallId: westWall.id,
         offset: Math.round((westWall.len - winW) * 0.5),
-        w: winW, h: 145, sill: 82, style: 'double', color: '#2b303a'
+        w: winW, h: isBath ? 90 : 145, sill: isBath ? 132 : 82, style: isBath ? 'single' : 'double', color: '#2b303a'
       });
     }
-    if (eastWall && eastWall.len >= 220 && shape !== 'alcove') {
+    if (eastWall && eastWall.len >= 220 && shape !== 'alcove' && type !== 'bathroom') {
       const winW = Math.min(150, Math.round(eastWall.len * 0.38));
       windows.push({
         uid: makeUid('win'),
@@ -566,7 +663,8 @@
     const tryAdd = (id, x, y, rot, ov = {}) => {
       const item = createPlacedItem(id, x, y, rot, st, ov);
       clampItemToRoom(item, room);
-      const hasConflict = furniture.some(other => itemsCollideOBB(item, other, 2));
+      const hasConflict = furniture.some(other => itemsCollideOBB(item, other, 2)) ||
+        !!itemIntersectsOpening(item, doors, windows, geom);
       if (!hasConflict) furniture.push(item);
       return !hasConflict ? item : null;
     };
@@ -604,14 +702,18 @@
       tryAdd('plant', 42, 42, 0);
       tryAdd('chandelier', safeCX, cy, 0, { z: H - 62 });
     } else if (type === 'kitchen') {
-      const cntW = Math.max(120, Math.min(240, safeW - 95));
-      tryAdd('kitchen_counter', 10 + cntW * 0.5, 36, 0, { w: cntW });
-      tryAdd('fridge', safeW - 48, 44, 0, { w: Math.min(80, safeW - cntW - 22) });
-      tryAdd('stove', 42, 138, 90);
+      // North ergonomic cooking & prep wall (counter + stove cleanly clear of side windows!)
+      const hasStoveSpace = safeW >= 340;
+      const cntW = hasStoveSpace ? Math.min(210, safeW - 190) : Math.max(120, Math.min(220, safeW - 95));
+      tryAdd('kitchen_counter', 16 + cntW * 0.5, 36, 0, { w: cntW });
+      if (hasStoveSpace) {
+        tryAdd('stove', 16 + cntW + 46, 36, 0);
+      }
+      tryAdd('fridge', safeW - 48, 44, 0, { w: Math.min(82, Math.max(66, safeW - cntW - 110)) });
       if (D >= 320 && safeW >= 320) {
-        tryAdd('island', safeCX + 20, Math.round(D * 0.58), 0, { w: Math.min(165, safeW - 140) });
-        tryAdd('bar_stool', safeCX - 15, Math.round(D * 0.58) + 68, 180);
-        tryAdd('bar_stool', safeCX + 55, Math.round(D * 0.58) + 68, 180);
+        tryAdd('island', safeCX, Math.round(D * 0.56), 0, { w: Math.min(165, safeW - 140) });
+        tryAdd('bar_stool', safeCX - 36, Math.round(D * 0.56) + 68, 180);
+        tryAdd('bar_stool', safeCX + 36, Math.round(D * 0.56) + 68, 180);
       } else {
         tryAdd('kitchen_table', W - 82, D - 70, 0, { w: 110, d: 74 });
         tryAdd('kitchen_chair', W - 82, D - 126, 0);
@@ -619,15 +721,15 @@
       tryAdd('chandelier', safeCX, Math.round(D * 0.55), 0, { z: H - 62 });
     } else if (type === 'bathroom') {
       if (safeW >= 270) {
-        tryAdd('bathtub', 94, 46, 0, { w: Math.min(168, safeW - 120) });
-        tryAdd('shower', safeW - 56, 54, 0, { w: 96, d: 92 });
-        tryAdd('double_sink', safeCX, D - 34, 180, { w: Math.min(130, safeW - 110) });
+        tryAdd('bathtub', 86, 46, 0, { w: Math.min(156, safeW - 125) });
+        tryAdd('shower', safeW - 50, 52, 0, { w: 92, d: 90 });
+        tryAdd('sink', Math.min(130, safeW - 165), D - 28, 180, { w: 76 });
       } else {
         tryAdd('shower', 54, 52, 0, { w: 92, d: 90 });
-        tryAdd('sink', safeCX, D - 32, 180, { w: 80 });
+        tryAdd('sink', safeW - 56, D - 32, 180, { w: 76 });
         tryAdd('bathtub', W - 84, D - 46, 0, { w: 135, d: 72 });
       }
-      tryAdd('toilet', 38, Math.round(D * 0.62), 90);
+      tryAdd('toilet', 34, Math.round(D * 0.56), 90);
       tryAdd('towel_rack', safeW - 10, Math.round(D * 0.62), 270);
       tryAdd('plant', safeW - 32, D - 32, 0, { w: 36, d: 36, h: 105 });
     } else if (type === 'office') {
@@ -665,7 +767,9 @@
         timeOfDay: st.timeOfDay,
         ambient: st.ambient,
         lampsOn: true,
-        preset: st.timeOfDay >= 16.5 ? 'sunset' : 'day'
+        preset: st.timeOfDay >= 16.5 ? 'sunset' : 'day',
+        season: 'equinox',
+        compassDeg: 0
       },
       budgetLimit: 8500,
       currency: 'EUR'
@@ -737,33 +841,50 @@
   function computeDevis(state) {
     const geom = buildRoomGeometry(state.room);
     const floorMat = FLOOR_MATERIALS.find(m => m.id === state.room.floorMaterial) || FLOOR_MATERIALS[0];
-    const wallMat = WALL_MATERIALS.find(m => m.id === state.room.wallMaterial) || WALL_MATERIALS[0];
-    const accentMat = WALL_MATERIALS.find(m => m.id === state.room.accentMaterial) || WALL_MATERIALS[0];
+    const defaultWallMat = WALL_MATERIALS.find(m => m.id === state.room.wallMaterial) || WALL_MATERIALS[0];
 
-    const openingsAreaM2 =
-      (state.doors || []).reduce((acc, d) => acc + (d.w * d.h) / 10000, 0) +
-      (state.windows || []).reduce((acc, w) => acc + (w.w * w.h) / 10000, 0);
-
-    let mainWallM2 = 0, accentWallM2 = 0;
+    // Group EVERY wall + custom partition by its actual finish & subtract only its own openings!
+    const wallAreaByMat = new Map();
+    let mainWallM2 = 0;
+    let accentWallM2 = 0;
     geom.walls.forEach(w => {
-      const m2 = (w.len * geom.H) / 10000;
-      if (w.material === state.room.accentMaterial && w.id === 'w0') accentWallM2 += m2;
-      else mainWallM2 += m2;
+      const openAreaOnWall =
+        (state.doors || []).filter(d => d.wallId === w.id).reduce((s, d) => s + (d.w * d.h) / 10000, 0) +
+        (state.windows || []).filter(win => win.wallId === w.id).reduce((s, win) => s + (win.w * win.h) / 10000, 0);
+      const netM2 = Math.max(0, (w.len * geom.H) / 10000 - openAreaOnWall);
+      const matId = w.material || defaultWallMat.id;
+      wallAreaByMat.set(matId, (wallAreaByMat.get(matId) || 0) + netM2);
+      if (w.id === 'w0' || w.material !== state.room.wallMaterial) accentWallM2 += netM2;
+      else mainWallM2 += netM2;
     });
-    mainWallM2 = Math.max(0, mainWallM2 - openingsAreaM2);
 
     const floorOrderM2 = geom.areaM2 * 1.10; // 10% real architectural waste allowance!
     const doorWidthM = (state.doors || []).reduce((acc, d) => acc + d.w / 100, 0);
-    const baseboardM = Math.max(0, geom.perimeterM - doorWidthM);
+    const customPartM = (state.room.partitions || []).reduce((s, p) => s + Math.hypot(p.x2 - p.x1, p.y2 - p.y1) / 100, 0);
+    const baseboardM = Math.max(0, geom.perimeterM + customPartM * 2 - doorWidthM);
 
     const floorCost = Math.round(floorOrderM2 * floorMat.priceM2);
-    const mainWallCost = Math.round(mainWallM2 * wallMat.priceM2);
-    const accentWallCost = Math.round(accentWallM2 * accentMat.priceM2);
     const baseboardCost = Math.round(baseboardM * 16);
     const doorsCost = (state.doors || []).length * 380;
     const windowsCost = (state.windows || []).length * 620;
+    const partitionsCost = Math.round(customPartM * 210);
 
-    const materialsSubtotal = floorCost + mainWallCost + accentWallCost + baseboardCost + doorsCost + windowsCost;
+    const wallLines = [];
+    let allWallsCost = 0;
+    wallAreaByMat.forEach((m2, matId) => {
+      const m = WALL_MATERIALS.find(x => x.id === matId) || defaultWallMat;
+      const c = Math.round(m2 * m.priceM2);
+      allWallsCost += c;
+      wallLines.push({
+        key: `wall_${matId}`,
+        en: `Wall Finish (${m.en})`,
+        fr: `Finition Mur (${m.fr})`,
+        qty: `${m2.toFixed(1)} m²`,
+        cost: c
+      });
+    });
+
+    const materialsSubtotal = floorCost + allWallsCost + baseboardCost + doorsCost + windowsCost + partitionsCost;
     const furnitureSubtotal = (state.furniture || []).reduce((acc, f) => acc + (Number(f.price) || 0), 0);
     const grandTotal = materialsSubtotal + furnitureSubtotal;
 
@@ -774,10 +895,10 @@
       accentWallM2,
       baseboardM,
       lines: [
-        { key: 'floor',    en: `Flooring (${floorMat.en}, +10%)`, fr: `Sol (${floorMat.fr}, +10%)`, qty: `${floorOrderM2.toFixed(1)} m²`, cost: floorCost },
-        { key: 'walls',    en: `Walls (${wallMat.en})`,           fr: `Murs (${wallMat.fr})`,       qty: `${mainWallM2.toFixed(1)} m²`,   cost: mainWallCost },
-        ...(accentWallM2 > 0 ? [{ key: 'accent', en: `Accent Wall (${accentMat.en})`, fr: `Mur Accent (${accentMat.fr})`, qty: `${accentWallM2.toFixed(1)} m²`, cost: accentWallCost }] : []),
-        { key: 'trim',     en: 'Baseboards & Trim',               fr: 'Plinthes & Finitions',       qty: `${baseboardM.toFixed(1)} ml`,   cost: baseboardCost },
+        { key: 'floor', en: `Flooring (${floorMat.en}, +10%)`, fr: `Sol (${floorMat.fr}, +10%)`, qty: `${floorOrderM2.toFixed(1)} m²`, cost: floorCost },
+        ...wallLines,
+        { key: 'trim', en: 'Baseboards & Trim', fr: 'Plinthes & Finitions', qty: `${baseboardM.toFixed(1)} ml`, cost: baseboardCost },
+        ...(partitionsCost > 0 ? [{ key: 'part', en: 'Custom Partition Walls', fr: 'Cloisons Sur Mesure', qty: `${customPartM.toFixed(1)} ml`, cost: partitionsCost }] : []),
         ...(doorsCost > 0 ? [{ key: 'doors', en: 'Interior Doors', fr: 'Portes Intérieures', qty: `${state.doors.length} u`, cost: doorsCost }] : []),
         ...(windowsCost > 0 ? [{ key: 'windows', en: 'Architectural Windows', fr: 'Fenêtres Double Vitr.', qty: `${state.windows.length} u`, cost: windowsCost }] : [])
       ],
@@ -858,7 +979,27 @@
       expCsv: 'Devis Tableur Excel (.CSV)',
       expCsvDesc: 'Matériaux m² + mobilier chiffré (UTF-8 Excel)',
       expSaveFree: 'Sauver Projet (.spdesign GRATUIT)',
-      expSaveFreeDesc: 'Sauvegarde locale complète modifiable à tout moment'
+      expSaveFreeDesc: 'Sauvegarde locale complète modifiable à tout moment',
+      toolWall: '+ Cloison',
+      toolCalibrate: 'Calibrer Plan',
+      mepLayer: 'Élec & Plomberie',
+      adaLayer: 'ADA 150cm',
+      acousticsLayer: 'Acoustique',
+      beforeAfter: 'Avant / Après',
+      photoPalette: 'Extraire Palette d’une Photo',
+      optimizeAcoustics: '🎛️ Optimiser Acoustique (Tasseaux / Tapis)',
+      hdrComfort: 'Acoustique RT60 & Confort',
+      hdrDevisList: 'Détail Travaux (m²) & Mobilier',
+      lblSeason: 'Saison Héliodon',
+      lblCompass: 'Nord',
+      geomHdr: 'Géométrie & Dimensions Live',
+      inspTitle: '🎯 Inspecteur Précision',
+      expVideo: 'Visite Vidéo Cinéma 60fps (.WEBM)',
+      expVideoDesc: 'Survol fluide Dollhouse + Intérieur + Promenade',
+      expTourHtml: 'Visite 3D Client Autonome (.HTML)',
+      expTourHtmlDesc: 'Ouvre le modèle interactif 3D hors-ligne dans tout navigateur',
+      expArTable: 'AR Maquette Table (1:20)',
+      expArTableDesc: 'Pose la pièce sur un bureau en réalité augmentée'
     },
     en: {
       back: 'Back',
@@ -926,7 +1067,27 @@
       expCsv: 'Itemized Quote Spreadsheet (.CSV)',
       expCsvDesc: 'Renovation m² materials + furniture BOM (UTF-8 Excel)',
       expSaveFree: 'Save Project (.spdesign FREE)',
-      expSaveFreeDesc: 'Full local backup editable anytime without limits'
+      expSaveFreeDesc: 'Full local backup editable anytime without limits',
+      toolWall: '+ Wall',
+      toolCalibrate: 'Calibrate Plan',
+      mepLayer: 'MEP Utilities',
+      adaLayer: 'ADA 150cm',
+      acousticsLayer: 'Acoustics',
+      beforeAfter: 'Before / After',
+      photoPalette: 'Extract Photo Palette',
+      optimizeAcoustics: '🎛️ Optimize Acoustics (Slats / Rug)',
+      hdrComfort: 'RT60 Acoustics & Comfort',
+      hdrDevisList: 'Materials (m²) & Furniture',
+      lblSeason: 'Solar Season',
+      lblCompass: 'North',
+      geomHdr: 'Live Room Geometry',
+      inspTitle: '🎯 Precision Inspector',
+      expVideo: 'Cinema Walkthrough Video (.WEBM)',
+      expVideoDesc: 'Smooth Dolly Dollhouse -> Interior -> Eye-Level flythrough',
+      expTourHtml: 'Interactive Client 3D Tour (.HTML)',
+      expTourHtmlDesc: 'Standalone shareable WebGL room tour in any browser',
+      expArTable: 'AR Tabletop Maquette (1:20)',
+      expArTableDesc: 'Inspect the scaled interior cleanly on any table in AR'
     }
   };
 
@@ -937,7 +1098,7 @@
     FLOOR_MATERIALS, WALL_MATERIALS, CATALOG_CATEGORIES, FURNITURE_CATALOG, I18N,
     fmtLen, fmtMeters, fmtArea, fmtMoney, getT,
     buildRoomGeometry, pointInPoly, getCatalogItem, getRotatedHalfExtents, getOBBCorners,
-    itemsCollideOBB, clampItemToRoom, analyzeErgonomics,
+    itemsCollideOBB, itemIntersectsOpening, clampItemToRoom, analyzeErgonomics,
     makeUid, createPlacedItem, generateFullRoom, applyDesignStyleToState, parseRoomPrompt, computeDevis
   };
 

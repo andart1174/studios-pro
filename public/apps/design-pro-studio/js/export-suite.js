@@ -12,6 +12,9 @@ import * as THREE from 'three';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { STLExporter } from 'three/addons/exporters/STLExporter.js';
 import { OBJExporter } from 'three/addons/exporters/OBJExporter.js';
+import {
+  generateMEPPoints, recordCinemaTourWEBM, buildStandaloneTourHTML
+} from './pro-labs.js';
 
 function DC() { return window.DesignCore; }
 
@@ -58,7 +61,7 @@ function pdfSafe(s) {
 // 1. ARCHITECTURAL 2D CAD BLUEPRINT (.SVG) — Complete with ALL Doors & Windows!
 // =========================================================================
 
-export function buildBlueprintSVG(state, unit = 'metric', lang = 'fr') {
+export function buildBlueprintSVG(state, unit = 'metric', lang = 'fr', opts = {}) {
   const geom = DC().buildRoomGeometry(state.room);
   const devis = DC().computeDevis(state);
   const pad = 95;
@@ -128,6 +131,24 @@ export function buildBlueprintSVG(state, unit = 'metric', lang = 'fr') {
   const areaLbl = DC().fmtArea(geom.areaM2, unit);
   const totLbl = DC().fmtMoney(devis.grandTotal, state.currency || 'EUR');
 
+  // Optional Technical MEP Layer (Electrical Outlets, Switches, Lighting Loops & Plumbing)
+  let mepSvg = '';
+  if (opts && opts.includeMEP) {
+    const mep = generateMEPPoints(state);
+    mep.switches.forEach(sw => {
+      mep.ceilingLights.forEach(cl => {
+        mepSvg += `<path d="M ${(sw.x + pad).toFixed(1)} ${(sw.y + pad).toFixed(1)} Q ${((sw.x + cl.x) * 0.5 + pad).toFixed(1)} ${(sw.y - 25 + pad).toFixed(1)} ${(cl.x + pad).toFixed(1)} ${(cl.y + pad).toFixed(1)}" fill="none" stroke="#eab308" stroke-width="1.5" stroke-dasharray="6,4"/>`;
+      });
+      mepSvg += `<circle cx="${(sw.x + pad).toFixed(1)}" cy="${(sw.y + pad).toFixed(1)}" r="5" fill="#fef08a" stroke="#ca8a04" stroke-width="2"/>`;
+    });
+    mep.outlets.forEach(o => {
+      mepSvg += `<circle cx="${(o.x + pad).toFixed(1)}" cy="${(o.y + pad).toFixed(1)}" r="5" fill="#f59e0b"/><text x="${(o.x + pad + 8).toFixed(1)}" y="${(o.y + pad + 3).toFixed(1)}" font-family="Inter,Arial,sans-serif" font-size="10" font-weight="700" fill="#b45309">${esc(o.label)}</text>`;
+    });
+    mep.plumbing.forEach(p => {
+      mepSvg += `<circle cx="${(p.x + pad).toFixed(1)}" cy="${(p.y + pad).toFixed(1)}" r="5.5" fill="#06b6d4"/><text x="${(p.x + pad + 8).toFixed(1)}" y="${(p.y + pad + 3).toFixed(1)}" font-family="Inter,Arial,sans-serif" font-size="10" font-weight="700" fill="#0e7490">${esc(p.label)}</text>`;
+    });
+  }
+
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vbW} ${vbH}" width="${Math.round(vbW * 1.4)}" height="${Math.round(vbH * 1.4)}">
   <rect width="100%" height="100%" fill="#f8fafc"/>
@@ -136,6 +157,7 @@ export function buildBlueprintSVG(state, unit = 'metric', lang = 'fr') {
   ${doorsSvg}
   ${winsSvg}
   ${furnSvg}
+  ${mepSvg}
   <!-- Dimension Witness Lines -->
   <g stroke="#334155" stroke-width="2" font-family="Inter,Arial,sans-serif" font-size="16" font-weight="700" fill="#0f172a">
     <line x1="${pad}" y1="${pad - 36}" x2="${pad + geom.W}" y2="${pad - 36}"/>
@@ -155,10 +177,10 @@ export function buildBlueprintSVG(state, unit = 'metric', lang = 'fr') {
 </svg>`;
 }
 
-export function exportBlueprintSVG(state, unit, lang) {
-  const svg = buildBlueprintSVG(state, unit, lang);
+export function exportBlueprintSVG(state, unit, lang, opts = {}) {
+  const svg = buildBlueprintSVG(state, unit, lang, opts);
   const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
-  const fname = safeName(state) + '_Blueprint.svg';
+  const fname = safeName(state) + (opts.includeMEP ? '_MEP_Blueprint.svg' : '_Blueprint.svg');
   downloadBlob(blob, fname);
   return { filename: fname, size: blob.size };
 }
@@ -329,13 +351,15 @@ export function exportOBJ(scene3d, state) {
   return { filename: fname, size: blob.size };
 }
 
-// DIRECT 1:1 REAL-SCALE AR VIEW HANDOFF (ES-Module GLTFExporter -> StudiosProAR.sendModel({ modelData, ... })!)
-export async function openInARViewer(scene3d, state) {
+// DIRECT 1:1 REAL-SCALE OR 1:20 TABLETOP MAQUETTE AR VIEW HANDOFF!
+export async function openInARViewer(scene3d, state, arMode = 'real1to1') {
   if (!window.StudiosProAR || typeof window.StudiosProAR.sendModel !== 'function') {
     throw new Error('StudiosProAR bridge unavailable');
   }
-  const glbBuffer = await encodeSceneToGLB(scene3d, { maxExtentM: 4.4 });
-  const fname = safeName(state) + '_AR_1to1.glb';
+  const isTable = arMode === 'tabletop';
+  const glbBuffer = await encodeSceneToGLB(scene3d, isTable ? { maxExtentM: 1.15 } : {});
+  const fname = safeName(state) + (isTable ? '_AR_Tabletop.glb' : '_AR_1to1.glb');
+  const scaleFactor = isTable ? (1.15 / Math.max((state.room.w || 500) * 0.01, (state.room.d || 400) * 0.01)) : 1.0;
   const ok = window.StudiosProAR.sendModel({
     modelData: glbBuffer,
     name: fname,
@@ -343,13 +367,29 @@ export async function openInARViewer(scene3d, state) {
     isBinary: true,
     placement: 'floor',
     dimensionsMm: {
-      x: Math.round((state.room.w || 500) * 10),
-      y: Math.round((state.room.h || 270) * 10),
-      z: Math.round((state.room.d || 400) * 10)
+      x: Math.round((state.room.w || 500) * 10 * Math.min(1, scaleFactor)),
+      y: Math.round((state.room.h || 270) * 10 * Math.min(1, scaleFactor)),
+      z: Math.round((state.room.d || 400) * 10 * Math.min(1, scaleFactor))
     },
     sourceStudio: 'design-pro-studio'
   });
   return { ok, filename: fname, size: glbBuffer.byteLength };
+}
+
+export async function exportCinemaVideo(scene3d, state, isPro, onProgress) {
+  const blob = await recordCinemaTourWEBM(scene3d, state, isPro, onProgress);
+  const fname = safeName(state) + '_CinemaTour.webm';
+  downloadBlob(blob, fname);
+  return { filename: fname, size: blob.size };
+}
+
+export async function exportInteractiveTourHTML(scene3d, state, lang = 'fr') {
+  const glb = await encodeSceneToGLB(scene3d, {});
+  const html = buildStandaloneTourHTML(glb, state, lang);
+  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+  const fname = safeName(state) + '_3DTour.html';
+  downloadBlob(blob, fname);
+  return { filename: fname, size: blob.size };
 }
 
 // =========================================================================

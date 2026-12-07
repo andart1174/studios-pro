@@ -4,10 +4,14 @@
  * + Studios-Pro BroadcastChannel('studios_pro_channel') + Direct 1:1 AR View + Undo/Redo!
  */
 import { InteriorScene3D } from './scene3d.js';
+import * as ProLabs from './pro-labs.js';
 import {
   exportRender2KPNG, exportBlueprintSVG, exportClientPDF,
-  exportGLB, exportSTL, exportOBJ, openInARViewer, exportQuoteCSV, exportProjectFree
+  exportGLB, exportSTL, exportOBJ, openInARViewer, exportQuoteCSV, exportProjectFree,
+  exportCinemaVideo, exportInteractiveTourHTML
 } from './export-suite.js';
+
+window.DesignProLabs = ProLabs;
 
 const DC = window.DesignCore;
 const $ = id => document.getElementById(id);
@@ -22,6 +26,10 @@ const ui = {
   showDims: true,
   showErgonomics: true,
   showCeiling: true,
+  showADA: false,
+  showAcoustics: false,
+  showMEP: false,
+  underlay: null,
   selection: null, // { kind: 'furniture'|'door'|'window', uid }
   catalogCat: 'all',
   catalogQuery: '',
@@ -31,6 +39,9 @@ const ui = {
   wizShape: 'rect',
   wizStyle: 'modern'
 };
+
+let beforeAfterSnap = null;
+let showingBefore = false;
 
 let state = null;
 const history = [];
@@ -328,6 +339,27 @@ function renderArchPanel() {
   (state.doors || []).forEach(d => addRow(d, 'door', '🚪'));
   (state.windows || []).forEach(w => addRow(w, 'window', '🪟'));
 
+  // Custom Freehand Partition Walls List
+  const pList = $('arch-partitions-list');
+  if (pList) {
+    pList.innerHTML = '';
+    (state.room.partitions || []).forEach((p, idx) => {
+      const len = Math.round(Math.hypot(p.x2 - p.x1, p.y2 - p.y1));
+      const row = document.createElement('div');
+      row.className = 'list-row';
+      row.innerHTML = `<span>🧱 ${ui.lang === 'fr' ? 'Cloison' : 'Wall'} #${idx + 1} (${DC.fmtLen(len, ui.unit)})</span>`;
+      const del = document.createElement('button');
+      del.type = 'button'; del.className = 'mini-del'; del.textContent = '✕';
+      del.addEventListener('click', () => {
+        state.room.partitions.splice(idx, 1);
+        commitHistory();
+        fullSyncAll(false);
+      });
+      row.appendChild(del);
+      pList.appendChild(row);
+    });
+  }
+
   // Per-Wall Finish Overrides!
   const wList = $('walls-override-list');
   wList.innerHTML = '';
@@ -376,6 +408,9 @@ function renderDesignTabValues() {
   $('slider-ambient').value = ambPct;
   $('val-ambient').textContent = `${ambPct}%`;
   $('chk-lamps').checked = state.lighting?.lampsOn !== false;
+  if ($('sel-season')) $('sel-season').value = state.lighting?.season || 'equinox';
+  if ($('slider-compass')) $('slider-compass').value = state.lighting?.compassDeg || 0;
+  if ($('val-compass')) $('val-compass').textContent = `${Math.round(state.lighting?.compassDeg || 0)}°`;
 
   document.querySelectorAll('.env-btn').forEach(b => b.classList.toggle('active', b.dataset.env === (state.lighting?.preset || 'day')));
 }
@@ -409,6 +444,18 @@ function renderDevisPanel() {
   furnRow.className = 'devis-line';
   furnRow.innerHTML = `<span style="color:#38bdf8;font-weight:700">${ui.lang === 'fr' ? 'Mobilier & Déco' : 'Furniture & Decor'} (${state.furniture.length})</span><strong style="color:#38bdf8">${DC.fmtMoney(devis.furnitureSubtotal, cur)}</strong>`;
   list.appendChild(furnRow);
+
+  // Live Acoustic RT60 & Thermal / TV Ergonomics Box
+  const cBox = $('comfort-audit-box');
+  if (cBox) {
+    const rep = ProLabs.analyzeRoomComfort(state);
+    cBox.innerHTML = `
+      <div class="stat-box"><span>RT60 Reverb</span><strong style="color:${rep.acousticColor}">${rep.rt60Sec} s · ${rep.acousticGrade}</strong></div>
+      <div class="stat-box"><span>${ui.lang === 'fr' ? 'Enveloppe' : 'Thermal'}</span><strong>${rep.thermalLabel}</strong></div>
+      <div class="stat-box"><span>${ui.lang === 'fr' ? 'Volume' : 'Volume'}</span><strong>${rep.volumeM3} m³</strong></div>
+      <div class="stat-box"><span>📺 Sightline</span><strong>${rep.tvReport ? `${rep.tvReport.distCm} cm · ${rep.tvReport.status}` : 'N/A'}</strong></div>
+    `;
+  }
 }
 
 function renderInspector() {
@@ -422,6 +469,7 @@ function renderInspector() {
     const item = state.furniture.find(f => f.uid === ui.selection.uid);
     if (!item) { ui.selection = null; renderInspector(); return; }
     const def = DC.getCatalogItem(item.id);
+    const canCustomArt = ['wall_art', 'wall_art_trio', 'tv_stand', 'rug', 'rug_round'].includes(def.id);
     body.innerHTML = `
       <div class="card">
         <div class="card-title">${ui.lang === 'en' ? def.en : def.fr}</div>
@@ -429,6 +477,7 @@ function renderInspector() {
           <span style="font-size:11px;color:#8ea0c2">${ui.lang === 'fr' ? 'Couleur / Finition' : 'Color / Finish'}</span>
           <input id="insp-color" class="color-swatch" type="color" value="${item.color || def.color}">
         </div>
+        ${canCustomArt ? `<button id="insp-custom-img" class="btn-soft full" type="button">🖼️ ${ui.lang === 'fr' ? 'Importer Image / Photo 3D' : 'Upload Custom Image / Art'}</button>` : ''}
         <div class="field-3col">
           <label>W (cm)<input id="insp-w" class="pro-input sm" type="number" min="15" max="450" value="${item.w}"></label>
           <label>D (cm)<input id="insp-d" class="pro-input sm" type="number" min="4" max="350" value="${item.d}"></label>
@@ -452,6 +501,12 @@ function renderInspector() {
     `;
 
     $('insp-color').addEventListener('input', e => { item.color = e.target.value; fullSyncAll(false); });
+    if ($('insp-custom-img') && $('file-insp-img')) {
+      $('insp-custom-img').addEventListener('click', () => {
+        window.__pendingArtTargetUid = item.uid;
+        $('file-insp-img').click();
+      });
+    }
     ['w', 'd', 'h', 'x', 'y', 'z', 'rot', 'price'].forEach(k => {
       $(`insp-${k}`).addEventListener('change', e => {
         item[k] = Number(e.target.value) || 0;
@@ -641,7 +696,9 @@ function bindEvents() {
     }
   });
 
-  $('btn-wiz-create').addEventListener('click', launchRoomFromWizard);
+  const goBtn = $('btn-wiz-create');
+  goBtn.onclick = null;
+  goBtn.addEventListener('click', launchRoomFromWizard);
   $('btn-new-room').addEventListener('click', () => {
     populateWizard();
     $('wizard-overlay').classList.remove('hidden');
@@ -750,6 +807,28 @@ function bindEvents() {
     e.currentTarget.classList.toggle('active', ui.showCeiling);
     if (scene3d) scene3d.setCeilingVisible(ui.showCeiling);
   });
+  if ($('btn-ada')) {
+    $('btn-ada').addEventListener('click', e => {
+      ui.showADA = !ui.showADA;
+      e.currentTarget.classList.toggle('active', ui.showADA);
+      if (cad2d) cad2d.render();
+    });
+  }
+  if ($('btn-acoustics')) {
+    $('btn-acoustics').addEventListener('click', e => {
+      ui.showAcoustics = !ui.showAcoustics;
+      e.currentTarget.classList.toggle('active', ui.showAcoustics);
+      if (cad2d) cad2d.render();
+    });
+  }
+  if ($('btn-mep')) {
+    $('btn-mep').addEventListener('click', e => {
+      ui.showMEP = !ui.showMEP;
+      e.currentTarget.classList.toggle('active', ui.showMEP);
+      if (cad2d) cad2d.render();
+      if (scene3d) scene3d.setMEPVisible(ui.showMEP);
+    });
+  }
 
   // Left Dock Tabs
   document.querySelectorAll('.dock-tab').forEach(tab => {
@@ -777,6 +856,8 @@ function bindEvents() {
   $('btn-ai-prompt').addEventListener('click', runPrompt);
   $('ai-prompt-input').addEventListener('keydown', e => { if (e.key === 'Enter') runPrompt(); });
   $('btn-auto-arrange').addEventListener('click', () => {
+    beforeAfterSnap = cloneProjectState(state);
+    showingBefore = false;
     state = DC.generateFullRoom({
       type: state.room.type, shape: state.room.shape, style: state.room.style,
       w: state.room.w, d: state.room.d, h: state.room.h
@@ -786,6 +867,126 @@ function bindEvents() {
     fullSyncAll(true);
     showToast(ui.lang === 'fr' ? '✨ Pièce réaménagée sans collision !' : '✨ Room Auto-Arranged Collision-Free!');
   });
+
+  if ($('btn-before-after')) {
+    $('btn-before-after').addEventListener('click', () => {
+      if (!beforeAfterSnap) {
+        beforeAfterSnap = cloneProjectState(history[0] || state);
+      }
+      const tmp = cloneProjectState(state);
+      state = cloneProjectState(beforeAfterSnap);
+      beforeAfterSnap = tmp;
+      showingBefore = !showingBefore;
+      $('btn-before-after').classList.toggle('active', showingBefore);
+      fullSyncAll(false);
+      showToast(showingBefore ? (ui.lang === 'fr' ? '👁️ Vue Avant' : '👁️ Before State') : (ui.lang === 'fr' ? '✨ Vue Après' : '✨ After State'));
+    });
+  }
+
+  // Inspiration Photo 5-Color Harmony Extractor
+  if ($('btn-photo-palette') && $('file-photo-palette')) {
+    $('btn-photo-palette').addEventListener('click', () => $('file-photo-palette').click());
+    $('file-photo-palette').addEventListener('change', e => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const img = new Image();
+      img.onload = () => {
+        beforeAfterSnap = cloneProjectState(state);
+        const pal = ProLabs.extractPaletteFromImage(img);
+        state.room.wallColor = pal.wallColor;
+        state.room.floorColor = pal.floorColor;
+        state.room.accentColor = pal.accentColor;
+        if (!state.room.wallStyles) state.room.wallStyles = {};
+        state.room.wallStyles.w0 = { material: state.room.accentMaterial, color: pal.accentColor };
+        state.furniture.forEach(item => {
+          const def = DC.getCatalogItem(item.id);
+          if (def.role === 'primary') item.color = pal.primaryColor;
+          else if (def.role === 'fabric') item.color = pal.fabricColor;
+          else if (def.role === 'accent') item.color = pal.accentColor;
+        });
+        const swEl = $('palette-swatches');
+        if (swEl) {
+          swEl.innerHTML = pal.swatches.map(h => `<span class="palette-dot" style="background:${h}" title="${h}"></span>`).join('');
+          swEl.classList.remove('hidden');
+        }
+        commitHistory();
+        fullSyncAll(false);
+        showToast(ui.lang === 'fr' ? '🎨 Palette harmonisée depuis votre photo !' : '🎨 Room palette harmonized from photo!');
+      };
+      img.src = URL.createObjectURL(file);
+      e.target.value = '';
+    });
+  }
+
+  // Blueprint Underlay Tracer & Scale Calibration
+  if ($('btn-load-underlay') && $('file-underlay')) {
+    $('btn-load-underlay').addEventListener('click', () => $('file-underlay').click());
+    $('file-underlay').addEventListener('change', e => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      const img = new Image();
+      img.onload = () => {
+        ui.underlay = { img, opacity: 0.38, scale: 1.0 };
+        if ($('underlay-controls')) $('underlay-controls').classList.remove('hidden');
+        if (cad2d) cad2d.render();
+        showToast(ui.lang === 'fr' ? '📐 Plan chargé ! Utilisez Calibrer ou + Cloison.' : '📐 Blueprint loaded! Calibrate or draw + Wall.');
+      };
+      img.src = URL.createObjectURL(f);
+      e.target.value = '';
+    });
+  }
+  if ($('slider-underlay-op')) {
+    $('slider-underlay-op').addEventListener('input', e => {
+      const pct = Number(e.target.value) || 38;
+      if ($('val-underlay-op')) $('val-underlay-op').textContent = `${pct}%`;
+      if (ui.underlay) { ui.underlay.opacity = pct / 100; if (cad2d) cad2d.render(); }
+    });
+  }
+  if ($('btn-clear-underlay')) {
+    $('btn-clear-underlay').addEventListener('click', () => {
+      ui.underlay = null;
+      if ($('underlay-controls')) $('underlay-controls').classList.add('hidden');
+      if (cad2d) cad2d.render();
+    });
+  }
+
+  // Acoustic One-Click Room Optimizer
+  if ($('btn-optimize-acoustics')) {
+    $('btn-optimize-acoustics').addEventListener('click', () => {
+      beforeAfterSnap = cloneProjectState(state);
+      state.room.accentMaterial = 'wood_slats';
+      if (!state.room.wallStyles) state.room.wallStyles = {};
+      state.room.wallStyles.w0 = { material: 'wood_slats', color: state.room.accentColor };
+      if (!state.furniture.some(f => DC.getCatalogItem(f.id).isRug)) {
+        smartPlaceFurniture('rug');
+      }
+      commitHistory();
+      fullSyncAll(false);
+      const rep = ProLabs.analyzeRoomComfort(state);
+      showToast(`🔊 RT60 ${ui.lang === 'fr' ? 'optimisé' : 'optimized'}: ${rep.rt60Sec} s (${rep.acousticGrade})`);
+    });
+  }
+
+  // Custom Frame / TV / Rug Texture Upload
+  if ($('file-insp-img')) {
+    $('file-insp-img').addEventListener('change', e => {
+      const f = e.target.files && e.target.files[0];
+      const targetUid = window.__pendingArtTargetUid;
+      if (!f || !targetUid) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const it = state.furniture.find(x => x.uid === targetUid);
+        if (it) {
+          it.customTexDataUrl = String(reader.result);
+          commitHistory();
+          fullSyncAll(false);
+          showToast(ui.lang === 'fr' ? '🖼️ Image appliquée sur le modèle 3D !' : '🖼️ Custom image applied in 3D!');
+        }
+      };
+      reader.readAsDataURL(f);
+      e.target.value = '';
+    });
+  }
 
   // Live Room Geometry Resize
   const onLiveRoomChange = () => {
@@ -866,6 +1067,20 @@ function bindEvents() {
     state.lighting.lampsOn = e.target.checked;
     if (scene3d) scene3d.rebuildFurniture(state);
   });
+  if ($('sel-season')) {
+    $('sel-season').addEventListener('change', e => {
+      state.lighting.season = e.target.value;
+      if (scene3d) scene3d.updateLighting(state);
+    });
+  }
+  if ($('slider-compass')) {
+    $('slider-compass').addEventListener('input', e => {
+      state.lighting.compassDeg = Number(e.target.value) || 0;
+      renderDesignTabValues();
+      if (scene3d) scene3d.updateLighting(state);
+      if (cad2d) cad2d.render();
+    });
+  }
 
   // Devis Budget & Currency
   $('budget-limit').addEventListener('change', e => { state.budgetLimit = Math.max(500, Number(e.target.value) || 8500); renderDevisPanel(); });
@@ -890,7 +1105,7 @@ function bindEvents() {
     setExportStatus(`✅ Exported Client Dossier PDF: ${res.filename}`);
   }));
   $('exp-btn-svg').addEventListener('click', () => requestExportPermission('svg', () => {
-    const res = exportBlueprintSVG(state, ui.unit, ui.lang);
+    const res = exportBlueprintSVG(state, ui.unit, ui.lang, { includeMEP: ui.showMEP });
     setExportStatus(`✅ Exported Architectural CAD SVG: ${res.filename} (${(res.size / 1024).toFixed(1)} KB)`);
   }));
   $('exp-btn-glb').addEventListener('click', () => requestExportPermission('glb', async () => {
@@ -910,6 +1125,34 @@ function bindEvents() {
     $('modal-export').classList.add('hidden');
     await runAR();
   });
+  if ($('exp-btn-ar-table')) {
+    $('exp-btn-ar-table').addEventListener('click', async () => {
+      $('modal-export').classList.add('hidden');
+      try {
+        showToast(ui.lang === 'fr' ? '🏛️ Préparation AR Maquette 1:20...' : '🏛️ Encoding Tabletop 1:20 AR...');
+        const res = await openInARViewer(scene3d, state, 'tabletop');
+        showToast(`📱 Tabletop AR Ready (${(res.size / 1024).toFixed(0)} KB)`);
+      } catch (err) {
+        showToast('❌ AR Error: ' + err.message);
+      }
+    });
+  }
+  if ($('exp-btn-video')) {
+    $('exp-btn-video').addEventListener('click', () => requestExportPermission('webm', async () => {
+      setExportStatus('🎬 Recording 60fps Cinema Walkthrough...');
+      const res = await exportCinemaVideo(scene3d, state, ui.isPro, pct => {
+        setExportStatus(`🎬 Recording Cinema Walkthrough... ${pct}%`);
+      });
+      setExportStatus(`✅ Exported Cinema Video: ${res.filename} (${(res.size / 1024).toFixed(0)} KB)`);
+    }));
+  }
+  if ($('exp-btn-tour')) {
+    $('exp-btn-tour').addEventListener('click', () => requestExportPermission('html', async () => {
+      setExportStatus('🌐 Packaging Standalone 3D Tour HTML...');
+      const res = await exportInteractiveTourHTML(scene3d, state, ui.lang);
+      setExportStatus(`✅ Exported Standalone 3D Tour: ${res.filename} (${(res.size / 1024).toFixed(0)} KB)`);
+    }));
+  }
   $('exp-btn-csv').addEventListener('click', () => requestExportPermission('csv', () => {
     const res = exportQuoteCSV(state, ui.lang);
     setExportStatus(`✅ Exported Excel CSV Quote: ${res.filename}`);
@@ -968,7 +1211,17 @@ function boot() {
       }
       fullSyncAll(false);
     },
-    onCommitHistory: commitHistory
+    onCommitHistory: commitHistory,
+    onCalibrateUnderlay: (measuredCm) => {
+      if (!ui.underlay) return;
+      const realStr = window.prompt(ui.lang === 'fr' ? `Longueur réelle de ce segment (actuel: ${Math.round(measuredCm)} cm) :` : `Actual length in cm of measured segment (current: ${Math.round(measuredCm)} cm):`, String(Math.round(measuredCm)));
+      const realCm = parseFloat(realStr);
+      if (realCm > 20 && measuredCm > 10) {
+        ui.underlay.scale = (ui.underlay.scale || 1) * (realCm / measuredCm);
+        cad2d.render();
+        showToast(ui.lang === 'fr' ? '📐 Échelle calibrée avec précision !' : '📐 Blueprint scale calibrated!');
+      }
+    }
   });
 
   scene3d = new InteriorScene3D($('container-3d'), {
@@ -994,6 +1247,21 @@ function boot() {
     }
   } catch (_) {}
 
+  // Sync selections if user already interacted with non-blocking Wizard while Three.js was loading!
+  if (window.__dpPreWiz) {
+    ui.wizType = window.__dpPreWiz.wizType || ui.wizType;
+    ui.wizShape = window.__dpPreWiz.wizShape || ui.wizShape;
+    ui.wizStyle = window.__dpPreWiz.wizStyle || ui.wizStyle;
+    if (window.__dpPreWiz.autoLaunch) {
+      state = DC.generateFullRoom({
+        type: ui.wizType, shape: ui.wizShape, style: ui.wizStyle,
+        w: Number($('wiz-w').value) || 560,
+        d: Number($('wiz-d').value) || 440,
+        h: Number($('wiz-h').value) || 270
+      });
+      loadedRemix = true;
+    }
+  }
   if (!state) {
     state = DC.generateFullRoom({ type: 'living', shape: 'rect', style: 'modern', w: 560, d: 440, h: 270 });
   }
