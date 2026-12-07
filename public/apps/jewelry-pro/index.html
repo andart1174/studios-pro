@@ -144,6 +144,13 @@
         </div>
         <div class="field">
           <div class="field-row">
+            <span data-en>Head / Prongs Alloy (Two-Tone)</span>
+            <span data-fr>Alliage Tête / Griffes (Bicolore)</span>
+          </div>
+          <select id="selectHeadMaterial"></select>
+        </div>
+        <div class="field">
+          <div class="field-row">
             <span data-en>Surface Finish</span>
             <span data-fr>Finition Surface</span>
           </div>
@@ -180,6 +187,8 @@
             <option value="guilloche" data-en-opt="Fabergé Guilloché Waves" data-fr-opt="Guilloché Fabergé">Fabergé Guilloché Waves</option>
             <option value="florentine" data-en-opt="Florentine Cross-Hatch" data-fr-opt="Gravure Florentine">Florentine Cross-Hatch</option>
             <option value="hammered" data-en-opt="Artisan Hand-Hammered" data-fr-opt="Martelé Artisanal Main">Artisan Hand-Hammered</option>
+            <option value="voronoi" data-en-opt="Cellular Voronoi Filigree" data-fr-opt="Filigrane Cellulaire Voronoi">Cellular Voronoi Filigree</option>
+            <option value="lattice" data-en-opt="Diamond Guilloché Lattice" data-fr-opt="Treillis Diamant Géométrique">Diamond Guilloché Lattice</option>
           </select>
         </div>
         <div class="field">
@@ -208,6 +217,16 @@
           <span data-fr>Inverser Relief (Intaille / Sceau)</span>
           <input id="chkReliefInvert" type="checkbox" />
         </label>
+        <label class="toggle-row" id="signetHollowWrap" style="display:none">
+          <span data-en>Hollow Under-Bezel Chamber (Save Gold)</span>
+          <span data-fr>Évidement Sous-Chaton (Économie Or)</span>
+          <input id="chkSignetHollow" type="checkbox" checked />
+        </label>
+        <label class="toggle-row" id="azurOpenWrap">
+          <span data-en>Open-Air Azur Light Gallery</span>
+          <span data-fr>Mise à Jour Optique (Azur)</span>
+          <input id="chkAzurOpen" type="checkbox" checked />
+        </label>
       </div>
     </aside>
 
@@ -235,8 +254,43 @@
           <button type="button" class="vp-pill loupe" data-cam="loupe10x">🔍 <span data-en>Loupe 10×</span><span data-fr>Loupe 10×</span></button>
           <button type="button" class="vp-pill" id="btnAutoSpin">🔄 360°</button>
           <button type="button" class="vp-pill" id="btnScaleGuide">📏 <span data-en>Finger/mm</span><span data-fr>Doigt/mm</span></button>
+          <button type="button" class="vp-pill" id="btnXray" title="3D Castability Thickness X-Ray">🩻 <span data-en>X-Ray</span><span data-fr>Rayon-X</span></button>
+          <button type="button" class="vp-pill" id="btnSectionSlice" title="Live Cross-Section Clipping Plane">✂️ <span data-en>Slice</span><span data-fr>Coupe</span></button>
+          <button type="button" class="vp-pill" id="btnExplode" title="Assembly Exploded View">💥 <span data-en>Explode</span><span data-fr>Éclaté</span></button>
+          <select id="selectGemOptical" class="vp-select" title="Optical Scope Mode">
+            <option value="standard" data-en-opt="💎 PBR Brilliance" data-fr-opt="💎 Brillance PBR">💎 PBR Brilliance</option>
+            <option value="aset" data-en-opt="🔴 ASET Scope" data-fr-opt="🔴 Optique ASET">🔴 ASET Scope</option>
+            <option value="uv365" data-en-opt="🟣 UV 365nm" data-fr-opt="🟣 UV 365nm">🟣 UV 365nm</option>
+          </select>
+          <button type="button" class="vp-pill loupe" id="btnTryOnHand">✋ <span data-en>Try-On</span><span data-fr>Essai Main</span></button>
           <button type="button" class="vp-pill" id="btnWireframe" title="Toggle Mesh Wireframe">🕸️</button>
           <input id="rangeLightAngle" type="range" min="-180" max="180" value="0" title="Rotate Studio Softboxes" style="width:68px;margin-left:4px" />
+        </div>
+
+        <div class="stage-subbar">
+          <div class="sub-pill-group" id="xrayLegendBar">
+            <span class="xray-legend">
+              <span><i class="xray-dot" style="background:#22c55e"></i>&ge;1.25mm</span>
+              <span><i class="xray-dot" style="background:#f59e0b"></i>0.85–1.24mm</span>
+              <span><i class="xray-dot" style="background:#ef4444"></i>&lt;0.85mm</span>
+            </span>
+          </div>
+          <div class="sub-pill-group" id="skinToneBar">
+            <span data-en>Skin</span><span data-fr>Peau</span>
+            <button type="button" class="skin-dot" data-skin="fair" style="background:#f5d0ba" title="Fair"></button>
+            <button type="button" class="skin-dot active" data-skin="medium" style="background:#e6b595" title="Medium"></button>
+            <button type="button" class="skin-dot" data-skin="olive" style="background:#cfa07b" title="Olive"></button>
+            <button type="button" class="skin-dot" data-skin="tan" style="background:#a9744f" title="Tan"></button>
+            <button type="button" class="skin-dot" data-skin="deep" style="background:#6d422c" title="Deep"></button>
+          </div>
+          <div class="sub-pill-group" id="sliceBar">
+            <span>✂️ <span data-en>Slice Offset</span><span data-fr>Plan Coupe</span></span>
+            <input id="rangeSectionOffset" type="range" min="-1" max="1" step="0.02" value="0" style="width:92px" />
+          </div>
+          <div class="sub-pill-group" id="explodeBar">
+            <span>💥 <span data-en>Assembly</span><span data-fr>Éclaté</span></span>
+            <input id="rangeExploded" type="range" min="0" max="1" step="0.02" value="0.65" style="width:92px" />
+          </div>
         </div>
       </div>
 
@@ -335,6 +389,19 @@
           </div>
           <input id="rangeTaper" type="range" min="0" max="50" step="1" value="25" />
         </div>
+
+        <div id="bridalStackWrap" style="display:flex;flex-direction:column;gap:6px">
+          <label class="toggle-row">
+            <span data-en>Matching Contour Wedding Band (Bridal Stack)</span>
+            <span data-fr>Alliance Contournée Assortie (Duo)</span>
+            <input id="chkBridalBand" type="checkbox" />
+          </label>
+          <select id="selectBridalStyle" style="display:none">
+            <option value="smooth_contour" data-en-opt="Smooth Flush Contour Band" data-fr-opt="Alliance Contournée Lisse">Smooth Flush Contour Band</option>
+            <option value="pave_contour" data-en-opt="Micro-Pavé Contour Eternity" data-fr-opt="Alliance Contournée Pavée">Micro-Pavé Contour Eternity</option>
+            <option value="knife_contour" data-en-opt="Knife-Edge Nesting Band" data-fr-opt="Alliance Fil-de-Couteau">Knife-Edge Nesting Band</option>
+          </select>
+        </div>
       </div>
 
       <div class="section-card">
@@ -392,9 +459,31 @@
             <select id="selectStoneSetting">
               <option value="prong6" data-en-opt="6-Prong Cathedral Basket" data-fr-opt="Panier Cathédrale 6 Griffes">6-Prong Cathedral Basket</option>
               <option value="prong4" data-en-opt="4-Prong Master Claws" data-fr-opt="4 Griffes Joaillier">4-Prong Master Claws</option>
+              <option value="tulip" data-en-opt="Lotus Tulip Petal Gallery" data-fr-opt="Galerie Pétales Tulipe">Lotus Tulip Petal Gallery</option>
+              <option value="trellis" data-en-opt="Crossed Trellis Basket" data-fr-opt="Panier Treillis Croisé">Crossed Trellis Basket</option>
+              <option value="hidden_halo" data-en-opt="Hidden Micro-Pavé Collar" data-fr-opt="Halo Caché Sous-Ceinture">Hidden Micro-Pavé Collar</option>
+              <option value="compass" data-en-opt="N-E-S-W Compass Claws" data-fr-opt="4 Griffes Points Cardinaux">N-E-S-W Compass Claws</option>
               <option value="bezel" data-en-opt="Full Contoured Bezel" data-fr-opt="Serti Clos Intégral">Full Contoured Bezel</option>
               <option value="tension" data-en-opt="Architectural Tension" data-fr-opt="Serti Tension Moderne">Architectural Tension</option>
             </select>
+          </div>
+
+          <div id="giaOpticsWrap" style="display:flex;flex-direction:column;gap:5px;padding-top:4px;border-top:1px solid var(--border)">
+            <div class="field-row" style="font-size:10.5px;color:var(--gold-hi);font-weight:700">
+              <span data-en>GIA Cut Optical Proportions</span><span data-fr>Proportions Optiques GIA</span>
+            </div>
+            <div class="field">
+              <div class="field-row"><span>Table %</span><span class="field-val" id="valGemTable">57%</span></div>
+              <input id="rangeGemTable" type="range" min="52" max="68" step="1" value="57" />
+            </div>
+            <div class="field">
+              <div class="field-row"><span data-en>Crown Angle</span><span data-fr>Angle Couronne</span><span class="field-val" id="valGemCrown">34.5°</span></div>
+              <input id="rangeGemCrown" type="range" min="28" max="40" step="0.5" value="34.5" />
+            </div>
+            <div class="field">
+              <div class="field-row"><span data-en>Pavilion Depth %</span><span data-fr>Prof. Culasse %</span><span class="field-val" id="valGemPavilion">43%</span></div>
+              <input id="rangeGemPavilion" type="range" min="38" max="48" step="0.5" value="43" />
+            </div>
           </div>
         </div>
       </div>
@@ -422,6 +511,14 @@
           <span data-fr>Graver à l'Intérieur / Dos</span>
           <input id="chkEngraveInside" type="checkbox" checked />
         </label>
+        <div style="display:flex;gap:6px;align-items:center">
+          <label class="toggle-row" style="flex:1">
+            <span data-en>Assay Hallmark (750/Pt950)</span>
+            <span data-fr>Poinçon Maître (750/Pt950)</span>
+            <input id="chkHallmark" type="checkbox" />
+          </label>
+          <input id="inputHallmarkInitials" type="text" maxlength="4" value="SP" style="width:54px;text-align:center;font-weight:800;text-transform:uppercase" title="Master Jeweler Hallmark Initials" />
+        </div>
       </div>
 
       <div class="section-card">
@@ -434,6 +531,23 @@
           <span data-fr>Métal Seul Fonte (Griffes Ouvertes)</span>
           <input id="chkCastableOnly" type="checkbox" />
         </label>
+        <label class="toggle-row" id="chainFlatLayWrap" style="display:none">
+          <span data-en>Flat-Lay Chain SLA Plate (0-Supports)</span>
+          <span data-fr>Chaîne à Plat SLA (0 Support)</span>
+          <input id="chkChainFlatLay" type="checkbox" />
+        </label>
+        <div class="field">
+          <div class="field-row">
+            <span data-en>Foundry Sprue / Casting Tree</span>
+            <span data-fr>Tige de Coulée / Arbre Fonderie</span>
+          </div>
+          <select id="selectSprueMode">
+            <option value="none" data-en-opt="Showcase Model Only (No Sprue)" data-fr-opt="Bijou Seul (Sans Tige)">Showcase Model Only (No Sprue)</option>
+            <option value="single" data-en-opt="Single Wax Sprue Gate (2.2 mm)" data-fr-opt="Tige de Coulée Simple (2.2 mm)">Single Wax Sprue Gate (2.2 mm)</option>
+            <option value="tree6" data-en-opt="6× Radial Foundry Casting Tree" data-fr-opt="Arbre Fonderie 6× Pièces">6× Radial Foundry Casting Tree</option>
+            <option value="tree12" data-en-opt="12× Multi-Tier Foundry Tree" data-fr-opt="Arbre Fonderie 12× Double Niveau">12× Multi-Tier Foundry Tree</option>
+          </select>
+        </div>
         <div class="field">
           <div class="field-row">
             <span data-en>Casting Shrinkage Comp.</span>
@@ -451,6 +565,8 @@
           <span data-fr>Exporter STL Étanche (1:1 mm)</span>
         </button>
         <div class="export-grid">
+          <button id="btnExport3mf" type="button" class="export-btn">🎨 3MF Multi-Color</button>
+          <button id="btnExportSplitZip" type="button" class="export-btn">🧩 <span data-en>Two-Tone ZIP</span><span data-fr>ZIP Bicolore</span></button>
           <button id="btnExportGlb" type="button" class="export-btn">📦 GLB (1:1 m)</button>
           <button id="btnExportObj" type="button" class="export-btn">📐 OBJ (mm)</button>
           <button id="btnExportHtml" type="button" class="export-btn">🌐 <span data-en>3D Proof</span><span data-fr>Aperçu 3D</span></button>
@@ -483,6 +599,17 @@
               </div>
               <input id="rangeBrushSize" type="range" min="12" max="140" value="52" />
             </div>
+            <div class="field-row" style="margin-top:4px"><span data-en>Biometric, Audio & SVG Relief</span><span data-fr>Biométrie, Audio & Vectoriel SVG</span></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px">
+              <button id="btnBioFingerprint" type="button" class="export-btn">☝️ <span data-en>Fingerprint</span><span data-fr>Empreinte</span></button>
+              <button id="btnBioSignature" type="button" class="export-btn">✒️ <span data-en>Signature</span><span data-fr>Signature</span></button>
+              <button id="btnRecordWave" type="button" class="export-btn">🎙️ <span data-en>Voice Wave</span><span data-fr>Onde Voix</span></button>
+              <button id="btnLoadWave" type="button" class="export-btn">🎵 <span data-en>Audio File</span><span data-fr>Audio MP3</span></button>
+              <button id="btnImportSvg" type="button" class="export-btn" style="grid-column:1 / -1">📐 <span data-en>Import Vector .SVG Logo</span><span data-fr>Importer Logo Vectoriel .SVG</span></button>
+              <input id="bioPhotoInput" type="file" accept="image/*" style="display:none" />
+              <input id="svgVectorInput" type="file" accept=".svg,image/svg+xml" style="display:none" />
+              <input id="waveAudioInput" type="file" accept="audio/*" style="display:none" />
+            </div>
             <div class="field-row" style="margin-top:4px"><span data-en>Beveled Vector Heraldry Stamps</span><span data-fr>Estampes Héraldiques Vectorielles</span></div>
             <div class="stamp-grid" id="stampGrid"></div>
             <div style="display:flex;gap:6px;margin-top:4px">
@@ -491,7 +618,10 @@
             </div>
           </div>
           <div class="sculpt-canvas-wrap">
-            <canvas id="sculptCanvas" width="768" height="384"></canvas>
+            <div class="sculpt-stage-box">
+              <canvas id="sculptCanvas" width="768" height="384"></canvas>
+              <canvas id="sculptGuideCanvas" width="768" height="384"></canvas>
+            </div>
           </div>
         </div>
       </div>
@@ -590,10 +720,58 @@
     </div>
   </div>
 
+  <!-- MODAL 6: VIRTUAL HAND TRY-ON & PHOTO / CAMERA FITTING -->
+  <div id="tryonModal" class="modal-backdrop">
+    <div class="modal-box" style="max-width:860px">
+      <div class="modal-head">
+        <h3>✋ <span data-en>Virtual Hand Photo & Live Camera Try-On</span><span data-fr>Essayage Virtuel sur Photo Main & Caméra</span></h3>
+        <button type="button" class="modal-close" data-close-modal="tryonModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="tryon-layout">
+          <div class="sculpt-tools">
+            <button id="btnTryonPreset" type="button" class="btn-block">🖐️ <span data-en>Studio Hand Model</span><span data-fr>Main Studio Atelier</span></button>
+            <button id="btnTryonPhoto" type="button" class="btn-block">📷 <span data-en>Upload Hand Photo</span><span data-fr>Charger Photo Main</span></button>
+            <input id="tryonPhotoInput" type="file" accept="image/*" style="display:none" />
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px">
+              <button id="btnTryonWebcam" type="button" class="export-btn">🎥 Webcam</button>
+              <button id="btnTryonSnap" type="button" class="export-btn" disabled>📸 Snap</button>
+            </div>
+            <div class="field">
+              <div class="field-row"><span data-en>Jewelry Scale</span><span data-fr>Échelle Bijou</span><span class="field-val" id="valTryonScale">34%</span></div>
+              <input id="rangeTryonScale" type="range" min="10" max="85" step="1" value="34" />
+            </div>
+            <div class="field">
+              <div class="field-row"><span data-en>Rotation Angle</span><span data-fr>Angle Rotation</span><span class="field-val" id="valTryonRot">-12°</span></div>
+              <input id="rangeTryonRot" type="range" min="-90" max="90" step="1" value="-12" />
+            </div>
+            <div class="field">
+              <div class="field-row"><span data-en>Finger Wrap Mask</span><span data-fr>Masque Doigt</span><span class="field-val" id="valTryonWrap">72%</span></div>
+              <input id="rangeTryonWrap" type="range" min="25" max="100" step="1" value="72" />
+            </div>
+            <p style="margin:2px 0 0;font-size:11px;color:var(--muted)" data-en>Drag jewelry directly on the hand canvas to position perfectly on your finger or neck.</p>
+            <p style="margin:2px 0 0;font-size:11px;color:var(--muted)" data-fr>Glissez directement le bijou sur l'image pour l'ajuster sur le doigt ou le cou.</p>
+          </div>
+          <div class="tryon-stage">
+            <canvas id="tryonCanvas" width="800" height="600"></canvas>
+            <video id="tryonVideo" autoplay playsinline style="display:none"></video>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button id="btnTryonRefresh" type="button" class="h-btn">🔄 <span data-en>Sync Current Angle</span><span data-fr>Sync Angle 3D</span></button>
+        <button id="btnTryonSave" type="button" class="h-btn gold">📸 <span data-en>Save Try-On PNG</span><span data-fr>Sauvegarder PNG</span></button>
+        <button type="button" class="h-btn" data-close-modal="tryonModal"><span data-en>Close</span><span data-fr>Fermer</span></button>
+      </div>
+    </div>
+  </div>
+
   <div id="toastContainer" class="toast-container"></div>
 
   <!-- External AR Bridge (SEALED CONTRACT — NEVER MODIFY AR VIEWER) -->
   <script src="../ar-viewer/ar-bridge.js"></script>
+  <!-- Pure Foundry Forge Utilities (3MF, Two-Tone ZIP, Sprues, Biometric, Soundwave, X-Ray, BOM) -->
+  <script src="jewelry-forge.js"></script>
   <!-- Pure 1:1 mm CAD Engine -->
   <script src="jewelry-engine.js"></script>
   <!-- Photorealistic Three.js r165 Showroom Viewport -->

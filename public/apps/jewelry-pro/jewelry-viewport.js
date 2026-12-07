@@ -14,6 +14,14 @@ const SHOWROOMS = {
   dark:   { bg: 'radial-gradient(circle at 50% 34%, #252834 0%, #14161e 58%, #08090d 100%)', fog: 0x12141b, gridA: 0x475569, gridB: 0x1e293b, shadowOp: 0.42, envInt: 1.75, keyInt: 2.7 }
 };
 
+const SKIN_TONES = {
+  fair:   0xf5d0ba,
+  medium: 0xe6b595,
+  olive:  0xcfa07b,
+  tan:    0xa9744f,
+  deep:   0x6d422c
+};
+
 class JewelryViewport {
   constructor(container) {
     this.container = container;
@@ -22,6 +30,13 @@ class JewelryViewport {
     this.spinSpeed = 1.6;
     this.showScaleGuide = false;
     this.showWireframe = false;
+    this.xrayMode = false;
+    this.sectionActive = false;
+    this.sectionOffset = 0.0;
+    this.explodedFactor = 0;
+    this.gemOpticalMode = 'standard';
+    this.skinTone = 'medium';
+    this.clippingPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0);
     this.lightAngle = 0;
     this.latestBuild = null;
     this.materialCache = new Map();
@@ -44,6 +59,7 @@ class JewelryViewport {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.localClippingEnabled = true;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.18;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -226,9 +242,76 @@ class JewelryViewport {
     return { brushed, sandblasted };
   }
 
+  /**
+   * Builds an angular optical ASET / IdealScope dome texture for evaluating diamond light return & leakage!
+   */
+  _buildAsetEnv() {
+    if (this._asetEnvTex) return this._asetEnvTex;
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    pmrem.compileEquirectangularShader();
+    const asetScene = new THREE.Scene();
+    asetScene.background = new THREE.Color(0x090d16);
+
+    const sphereGeo = new THREE.SphereGeometry(20, 48, 32);
+    const pos = sphereGeo.attributes.position;
+    const cols = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      const r = Math.hypot(x, y, z) || 1;
+      const ny = y / r;
+      const az = Math.atan2(z, x);
+      const octant = Math.abs(Math.cos(az * 4));
+      let cr = 0.05, cg = 0.85, cb = 0.28; // Green band (0..45° light gather)
+      if (ny > 0.94 || (ny > 0.72 && octant > 0.78)) {
+        // Blue high-contrast obstruction star arrows (75..90°!)
+        cr = 0.05; cg = 0.35; cb = 1.0;
+      } else if (ny > 0.50) {
+        // Red high-angle brilliance zone (45..75°!)
+        cr = 1.0; cg = 0.08; cb = 0.14;
+      } else if (ny < -0.18) {
+        // Light leakage black/grey zone under pavilion
+        cr = 0.02; cg = 0.02; cb = 0.05;
+      }
+      cols[i * 3] = cr * 1.9;
+      cols[i * 3 + 1] = cg * 1.9;
+      cols[i * 3 + 2] = cb * 1.9;
+    }
+    sphereGeo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    const dome = new THREE.Mesh(
+      sphereGeo,
+      new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })
+    );
+    asetScene.add(dome);
+    const rt = pmrem.fromScene(asetScene, 0.01);
+    pmrem.dispose();
+    sphereGeo.dispose();
+    this._asetEnvTex = rt.texture;
+    return this._asetEnvTex;
+  }
+
   _getMetalMaterial(alloyId, finish) {
-    const key = `m_${alloyId}_${finish}_${this.showWireframe}`;
+    const modeTag = `${this.xrayMode ? 'xr' : 'std'}_${this.sectionActive ? 'sec' : 'full'}`;
+    const key = `m_${alloyId}_${finish}_${this.showWireframe}_${modeTag}`;
     if (this.materialCache.has(key)) return this.materialCache.get(key);
+
+    const activeClip = this.sectionActive ? [this.clippingPlane] : [];
+    const activeSide = this.sectionActive ? THREE.DoubleSide : THREE.FrontSide;
+
+    if (this.xrayMode) {
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        vertexColors: true,
+        metalness: 0.18,
+        roughness: 0.36,
+        side: activeSide,
+        clippingPlanes: activeClip,
+        clipShadows: true,
+        wireframe: this.showWireframe
+      });
+      this.materialCache.set(key, mat);
+      return mat;
+    }
+
     const alloy = (window.JewelryEngine && window.JewelryEngine.ALLOYS[alloyId]) || {
       color: '#F2C75C', metalness: 0.97, roughness: 0.08
     };
@@ -241,6 +324,7 @@ class JewelryViewport {
     else if (finish === 'sandblasted') { rough = 0.44; bumpMap = this.bumpMaps.sandblasted; bumpScale = 0.08; }
     else if (finish === 'mirror') { rough = Math.max(0.04, alloy.roughness); clearcoat = alloyId === 'waxresin' ? 0.55 : 0.12; }
 
+    const dimFactor = (this.gemOpticalMode === 'uv365') ? 0.35 : 1.0;
     const mat = new THREE.MeshPhysicalMaterial({
       color: new THREE.Color(alloy.color),
       metalness: alloy.metalness,
@@ -249,7 +333,10 @@ class JewelryViewport {
       clearcoatRoughness: 0.06,
       bumpMap,
       bumpScale,
-      envMapIntensity: SHOWROOMS[this.showroom].envInt,
+      side: activeSide,
+      clippingPlanes: activeClip,
+      clipShadows: true,
+      envMapIntensity: SHOWROOMS[this.showroom].envInt * dimFactor,
       wireframe: this.showWireframe
     });
     this.materialCache.set(key, mat);
@@ -257,11 +344,72 @@ class JewelryViewport {
   }
 
   _getGemMaterial(gemId) {
-    const key = `g_${gemId}_${this.showWireframe}`;
+    const modeKey = `${this.xrayMode ? 'xr' : this.gemOpticalMode}_${this.sectionActive ? 'sec' : 'full'}`;
+    const key = `g_${gemId}_${this.showWireframe}_${modeKey}`;
     if (this.materialCache.has(key)) return this.materialCache.get(key);
+    const activeClip = this.sectionActive ? [this.clippingPlane] : [];
+
+    if (this.xrayMode) {
+      const ghostMat = new THREE.MeshPhysicalMaterial({
+        color: 0x38bdf8,
+        metalness: 0.05,
+        roughness: 0.15,
+        transparent: true,
+        opacity: 0.32,
+        depthWrite: false,
+        clippingPlanes: activeClip,
+        wireframe: true
+      });
+      this.materialCache.set(key, ghostMat);
+      return ghostMat;
+    }
+
     const gm = (window.JewelryEngine && window.JewelryEngine.GEM_MATERIALS[gemId]) || {
       color: '#FFFFFF', attenuation: '#EEF6FF', ior: 2.417, dispersion: 0.044, transmission: 0.96, roughness: 0.015
     };
+
+    if (this.gemOpticalMode === 'aset') {
+      const asetMat = new THREE.MeshPhysicalMaterial({
+        color: 0xffffff,
+        metalness: 0.88,
+        roughness: 0.02,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.01,
+        ior: gm.ior || 2.417,
+        transmission: 0.0,
+        reflectivity: 1.0,
+        envMap: this._buildAsetEnv(),
+        envMapIntensity: 2.2,
+        flatShading: true,
+        clippingPlanes: activeClip,
+        wireframe: this.showWireframe
+      });
+      this.materialCache.set(key, asetMat);
+      return asetMat;
+    }
+
+    if (this.gemOpticalMode === 'uv365') {
+      const isRuby = gemId === 'ruby';
+      const isEmerald = gemId === 'emerald';
+      const isAmethyst = gemId === 'amethyst' || gemId === 'morganite';
+      const uvHex = isRuby ? 0xff0044 : (isEmerald ? 0x10b981 : (isAmethyst ? 0xa855f7 : 0x3b82f6));
+      const uvInt = isRuby ? 2.1 : (isEmerald ? 1.05 : 1.75);
+      const uvMat = new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color(uvHex),
+        emissive: new THREE.Color(uvHex),
+        emissiveIntensity: uvInt,
+        metalness: 0.0,
+        roughness: 0.05,
+        transmission: gm.isPearl ? 0.0 : 0.42,
+        ior: gm.ior || 2.417,
+        flatShading: !gm.isPearl,
+        envMapIntensity: 0.45,
+        clippingPlanes: activeClip,
+        wireframe: this.showWireframe
+      });
+      this.materialCache.set(key, uvMat);
+      return uvMat;
+    }
 
     let mat;
     if (gm.isPearl) {
@@ -274,6 +422,7 @@ class JewelryViewport {
         iridescence: 0.85,
         iridescenceIOR: 1.35,
         envMapIntensity: 1.5,
+        clippingPlanes: activeClip,
         wireframe: this.showWireframe
       });
     } else if (gm.transmission <= 0.05) {
@@ -285,6 +434,7 @@ class JewelryViewport {
         clearcoatRoughness: 0.03,
         flatShading: true,
         envMapIntensity: 1.8,
+        clippingPlanes: activeClip,
         wireframe: this.showWireframe
       });
     } else {
@@ -302,6 +452,7 @@ class JewelryViewport {
         specularColor: new THREE.Color(0xffffff),
         envMapIntensity: 2.35,
         flatShading: true,
+        clippingPlanes: activeClip,
         wireframe: this.showWireframe
       };
       // Three.js r165+ physical chromatic diamond dispersion!
@@ -338,8 +489,13 @@ class JewelryViewport {
       geo.setAttribute('position', new THREE.BufferAttribute(part.positions, 3));
       geo.setAttribute('normal', new THREE.BufferAttribute(part.normals, 3));
 
+      if (this.xrayMode && part.role === 'metal' && window.JewelryForge) {
+        const colors = window.JewelryForge.computeCastabilityVertexColors(part, state);
+        geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      }
+
       let mesh;
-      if (part.role === 'metal' && part.zones && part.innerMaterialId && part.innerMaterialId !== part.materialId) {
+      if (!this.xrayMode && part.role === 'metal' && part.zones && part.innerMaterialId && part.innerMaterialId !== part.materialId) {
         // Two-tone exact seam material splitting (ZERO vertex-color bleeding!)
         const outerIdx = [];
         const innerIdx = [];
@@ -372,9 +528,17 @@ class JewelryViewport {
         mesh = new THREE.Mesh(geo, mat);
       }
 
+      geo.computeBoundingBox();
+      const pc = geo.boundingBox ? geo.boundingBox.getCenter(new THREE.Vector3()) : new THREE.Vector3();
       mesh.name = part.name || ('part_' + i);
-      mesh.userData = { role: part.role, subRole: part.subRole || '' };
-      mesh.castShadow = true;
+      mesh.userData = {
+        role: part.role,
+        subRole: part.subRole || '',
+        materialId: part.materialId,
+        innerMaterialId: part.innerMaterialId || '',
+        partCenter: [pc.x - cx, pc.y - minY, pc.z - cz]
+      };
+      mesh.castShadow = !this.xrayMode;
       mesh.receiveShadow = true;
       this.jewelryGroup.add(mesh);
     }
@@ -382,6 +546,8 @@ class JewelryViewport {
     // Rest jewelry cleanly on showroom stage (y = 0) centered horizontally
     this.jewelryGroup.position.set(-cx, -minY, -cz);
     this.jewelryGroup.updateMatrixWorld(true);
+    this._applyExplodedOffsets();
+    if (this.sectionActive) this.clippingPlane.constant = this.sectionOffset * Math.max(8, stats.sizeMm.x * 0.52);
 
     // Update scale reference overlay (virtual finger / millimeter caliper!)
     this._rebuildScaleGuide(buildResult, cx, minY, cz);
@@ -402,8 +568,32 @@ class JewelryViewport {
     }
   }
 
+  _applyExplodedOffsets() {
+    if (!this.latestBuild) return;
+    const t = Math.max(0, Math.min(1, Number(this.explodedFactor) || 0));
+    const hCenter = (this.latestBuild.stats.bounds.maxY - this.latestBuild.stats.bounds.minY) * 0.5;
+    this.jewelryGroup.children.forEach((mesh) => {
+      if (t <= 0.001) {
+        mesh.position.set(0, 0, 0);
+        return;
+      }
+      const u = mesh.userData || {};
+      const pc = u.partCenter || [0, hCenter, 0];
+      if (u.subRole === 'bridal_band') {
+        mesh.position.set(0, 0, -t * 9.5);
+      } else if (u.role === 'gem' || u.subRole === 'setting') {
+        const dx = pc[0], dy = pc[1] - hCenter * 0.65, dz = pc[2];
+        const len = Math.hypot(dx, dy, dz) || 1;
+        const mag = (u.role === 'gem') ? (t * 11.5) : (t * 4.5);
+        mesh.position.set((dx / len) * mag, (dy / len) * mag + (u.role === 'gem' ? t * 4.5 : t * 1.8), (dz / len) * mag);
+      } else {
+        mesh.position.set(0, 0, 0);
+      }
+    });
+  }
+
   /**
-   * Builds toggleable visual scale reference (translucent ergonomic finger cylinder + mm ruler!).
+   * Builds toggleable visual scale reference (anatomical tapered finger with skin tone + mm caliper!).
    * Strictly visual — completely separate from jewelryGroup so it is NEVER exported!
    */
   _rebuildScaleGuide(buildResult, cx, minY, cz) {
@@ -413,20 +603,38 @@ class JewelryViewport {
       if (ch.material) ch.material.dispose();
     }
     const { state, stats } = buildResult;
-    const hCenter = (stats.bounds.maxY - minY) * 0.5;
 
     if (state.category === 'rings') {
       const rIn = (Number(state.innerDiameter) || 17.2) * 0.5;
-      // Translucent ergonomic finger silhouette passing through the ring bore along Z
-      const fingerGeo = new THREE.CylinderGeometry(rIn * 0.992, rIn * 1.01, 56, 48);
+      // Realistic Lathe anatomical proximal-to-distal tapered finger with subtle knuckle contour
+      const pts = [];
+      const fingerLen = 58;
+      for (let i = 0; i <= 28; i++) {
+        const f = i / 28;
+        const yPos = (f - 0.5) * fingerLen; // rotated onto Z later
+        let rad = rIn * 0.99;
+        if (f < 0.08) rad *= Math.max(0.25, Math.sin((f / 0.08) * Math.PI * 0.5));
+        else if (f > 0.84) rad *= Math.max(0.08, Math.cos(((f - 0.84) / 0.16) * Math.PI * 0.48));
+        else {
+          // Subtle base flare -> seated ring waist -> knuckle flare at f=0.66 -> taper toward tip
+          const knuckle = Math.exp(-Math.pow((f - 0.66) / 0.09, 2)) * 0.065;
+          const baseFlare = Math.exp(-Math.pow((f - 0.16) / 0.14, 2)) * 0.04;
+          rad *= (0.985 + knuckle + baseFlare - Math.max(0, f - 0.68) * 0.18);
+        }
+        pts.push(new THREE.Vector2(Math.max(0.1, rad), yPos));
+      }
+      const fingerGeo = new THREE.LatheGeometry(pts, 44);
       fingerGeo.rotateX(Math.PI / 2);
+      const skinHex = SKIN_TONES[this.skinTone] || SKIN_TONES.medium;
       const fingerMat = new THREE.MeshPhysicalMaterial({
-        color: 0xf1c2a0,
-        roughness: 0.48,
+        color: skinHex,
+        roughness: 0.52,
         metalness: 0.0,
+        clearcoat: 0.08,
+        clearcoatRoughness: 0.6,
         transparent: true,
-        opacity: 0.42,
-        depthWrite: false
+        opacity: 0.72,
+        depthWrite: true
       });
       const finger = new THREE.Mesh(fingerGeo, fingerMat);
       finger.position.set(0, -minY, 0);
@@ -453,6 +661,54 @@ class JewelryViewport {
     const tickGeo = new THREE.BufferGeometry().setFromPoints(pts);
     this.guideGroup.add(new THREE.LineSegments(tickGeo, tickMat));
     this.guideGroup.visible = this.showScaleGuide;
+  }
+
+  setXrayMode(enabled) {
+    this.xrayMode = !!enabled;
+    if (this.latestBuild) this.renderBuild(this.latestBuild, false);
+  }
+
+  setSectionSlice(enabled, offsetNorm) {
+    this.sectionActive = !!enabled;
+    if (offsetNorm != null) this.sectionOffset = Number(offsetNorm);
+    const halfSpan = this.latestBuild ? Math.max(8, this.latestBuild.stats.sizeMm.x * 0.52) : 14;
+    this.clippingPlane.constant = this.sectionOffset * halfSpan;
+    if (this.latestBuild) this.renderBuild(this.latestBuild, false);
+  }
+
+  setExplodedView(factor) {
+    this.explodedFactor = Math.max(0, Math.min(1, Number(factor) || 0));
+    this._applyExplodedOffsets();
+  }
+
+  setGemOpticalMode(mode) {
+    const next = (mode === 'aset' || mode === 'uv365') ? mode : 'standard';
+    if (this.gemOpticalMode === next) return;
+    this.gemOpticalMode = next;
+    if (this.gemOpticalMode === 'uv365') {
+      this.hemiLight.intensity = 0.22;
+      this.keyLight.intensity = 0.45;
+      this.rimLight.intensity = 0.35;
+      this.renderer.toneMappingExposure = 1.0;
+    } else {
+      const t = SHOWROOMS[this.showroom] || SHOWROOMS.pearl;
+      this.hemiLight.intensity = 0.75;
+      this.keyLight.intensity = t.keyInt;
+      this.rimLight.intensity = 1.45;
+      this.renderer.toneMappingExposure = 1.18;
+    }
+    if (this.latestBuild) this.renderBuild(this.latestBuild, false);
+  }
+
+  setFingerSkinTone(tone) {
+    this.skinTone = SKIN_TONES[tone] ? tone : 'medium';
+    if (this.latestBuild) {
+      const { stats, bounds } = { stats: this.latestBuild.stats, bounds: this.latestBuild.stats.bounds };
+      const minY = bounds.minY;
+      const cx = (bounds.minX + bounds.maxX) * 0.5;
+      const cz = (bounds.minZ + bounds.maxZ) * 0.5;
+      this._rebuildScaleGuide(this.latestBuild, cx, minY, cz);
+    }
   }
 
   setShowroom(themeId) {
@@ -536,19 +792,48 @@ class JewelryViewport {
       if (!this.latestBuild) return reject(new Error('No geometry'));
       const scaleMmToMeters = 0.001 * (1 + (Number(options.shrinkagePercent) || 0) / 100);
       const castableOnly = !!options.castableMetalOnly;
+      const finish = this.latestBuild.state ? this.latestBuild.state.finish : 'mirror';
+      const restoreMode = this.xrayMode || this.gemOpticalMode !== 'standard' || this.sectionActive;
+      const prevXray = this.xrayMode;
+      const prevOpt = this.gemOpticalMode;
+      const prevSec = this.sectionActive;
+      if (restoreMode) {
+        this.xrayMode = false;
+        this.gemOpticalMode = 'standard';
+        this.sectionActive = false;
+        this.materialCache.clear();
+      }
 
       const exportRoot = new THREE.Group();
       exportRoot.name = 'StudiosProJewelry';
       this.jewelryGroup.updateMatrixWorld(true);
 
       this.jewelryGroup.children.forEach((mesh) => {
-        if (castableOnly && mesh.userData && mesh.userData.role === 'gem') return;
+        const u = mesh.userData || {};
+        if (castableOnly && u.role === 'gem') return;
         const clone = mesh.clone();
+        if (restoreMode) {
+          if (u.role === 'gem') {
+            clone.material = this._getGemMaterial(u.materialId);
+          } else if (u.innerMaterialId && u.innerMaterialId !== u.materialId && clone.geometry.groups && clone.geometry.groups.length > 1) {
+            clone.material = [this._getMetalMaterial(u.materialId, finish), this._getMetalMaterial(u.innerMaterialId, finish)];
+          } else {
+            clone.material = this._getMetalMaterial(u.materialId, finish);
+          }
+        }
+        // Always export assembled position (ignore transient Exploded View offsets!)
         clone.position.copy(this.jewelryGroup.position).multiplyScalar(scaleMmToMeters);
         clone.scale.setScalar(scaleMmToMeters);
         exportRoot.add(clone);
       });
       exportRoot.updateMatrixWorld(true);
+
+      if (restoreMode) {
+        this.xrayMode = prevXray;
+        this.gemOpticalMode = prevOpt;
+        this.sectionActive = prevSec;
+        this.materialCache.clear();
+      }
 
       const exporter = new GLTFExporter();
       exporter.parse(
@@ -558,6 +843,22 @@ class JewelryViewport {
         { binary: true }
       );
     });
+  }
+
+  /**
+   * Captures a transparent PNG cutout of ONLY the jewelry piece (zero floor/grid) for Hand Try-On compositing!
+   */
+  captureOverlayRenderDataUrl() {
+    const prevFloor = this.floorGroup.visible;
+    const prevGuide = this.guideGroup.visible;
+    this.floorGroup.visible = false;
+    this.guideGroup.visible = false;
+    this.renderer.render(this.scene, this.camera);
+    const dataUrl = this.renderer.domElement.toDataURL('image/png');
+    this.floorGroup.visible = prevFloor;
+    this.guideGroup.visible = prevGuide;
+    this.renderer.render(this.scene, this.camera);
+    return dataUrl;
   }
 
   /**
@@ -625,9 +926,11 @@ class JewelryViewport {
     return new Promise((resolve, reject) => {
       if (typeof MediaRecorder === 'undefined') return reject(new Error('MediaRecorder unsupported'));
       const src = this.renderer.domElement;
+      const aspect = Math.max(0.4, Math.min(2.4, src.width / Math.max(1, src.height)));
+      const targetW = Math.min(1280, src.width);
       const comp = document.createElement('canvas');
-      comp.width = Math.min(1280, src.width);
-      comp.height = Math.min(720, src.height);
+      comp.width = Math.max(2, 2 * Math.round(targetW / 2));
+      comp.height = Math.max(2, 2 * Math.round((comp.width / aspect) / 2));
       const ctx = comp.getContext('2d');
 
       const stream = comp.captureStream(30);
@@ -674,10 +977,16 @@ class JewelryViewport {
         this.camera.lookAt(this.controls.target);
         this.renderer.render(this.scene, this.camera);
 
-        // Composite backdrop + WebGL frame + optional Free watermark
-        ctx.fillStyle = (this.showroom === 'pearl' || this.showroom === 'white') ? '#e8edf5' : '#11141d';
+        // Composite radial showroom backdrop + aspect-locked WebGL frame + optional Free watermark
+        const grad = ctx.createRadialGradient(comp.width * 0.5, comp.height * 0.36, comp.width * 0.05, comp.width * 0.5, comp.height * 0.5, comp.width * 0.72);
+        if (this.showroom === 'dark') { grad.addColorStop(0, '#252834'); grad.addColorStop(1, '#08090d'); }
+        else if (this.showroom === 'royal') { grad.addColorStop(0, '#1d3566'); grad.addColorStop(1, '#071022'); }
+        else if (this.showroom === 'velvet') { grad.addColorStop(0, '#3f3122'); grad.addColorStop(1, '#120d09'); }
+        else if (this.showroom === 'white') { grad.addColorStop(0, '#ffffff'); grad.addColorStop(1, '#eef2f6'); }
+        else { grad.addColorStop(0, '#ffffff'); grad.addColorStop(1, '#cbd5e1'); }
+        ctx.fillStyle = grad;
         ctx.fillRect(0, 0, comp.width, comp.height);
-        ctx.drawImage(src, 0, 0, comp.width, comp.height);
+        ctx.drawImage(src, 0, 0, src.width, src.height, 0, 0, comp.width, comp.height);
         if (!isPro) {
           ctx.font = '700 16px Inter, system-ui, sans-serif';
           ctx.fillStyle = (this.showroom === 'pearl' || this.showroom === 'white') ? 'rgba(15,23,42,0.5)' : 'rgba(255,215,0,0.75)';
@@ -767,6 +1076,14 @@ addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProje
       return `<tr${active}><td>${fr ? a.nameFr : a.nameEn}</td><td>${a.density} g/cm³</td><td>${w} g</td><td>€ ${Math.round(w * a.spotEur).toLocaleString()}</td></tr>`;
     }).join('');
 
+    const bom = window.JewelryForge ? window.JewelryForge.buildSetterBOM(this.latestBuild, window.JewelryEngine) : null;
+    const gemRows = bom && bom.gemBom && bom.gemBom.length > 0
+      ? bom.gemBom.map(g => `<tr><td>${g.cut} (${fr ? g.materialFr : g.materialEn})</td><td>${g.dimMm} mm</td><td>${g.caratEach} ct × ${g.qty} = <strong>${g.totalCt} ctw</strong></td><td>Ø ${g.burrMm} mm</td></tr>`).join('')
+      : '';
+    const splitSummary = bom && bom.alloySummary && bom.alloySummary.length > 0
+      ? bom.alloySummary.map(a => `<tr><td>${fr ? a.nameFr : a.nameEn}</td><td>${a.density} g/cm³</td><td><strong>${a.weightG} g</strong></td><td>${a.volCm3} cm³</td></tr>`).join('')
+      : '';
+
     return `<!DOCTYPE html>
 <html lang="${lang}"><head><meta charset="utf-8"><title>${fr ? 'Fiche Technique Joaillerie' : 'Master Jeweler Spec Sheet'} — Studios-Pro</title>
 <style>body{font-family:Inter,system-ui,sans-serif;color:#0f172a;background:#f8fafc;margin:0;padding:32px}
@@ -775,7 +1092,7 @@ addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProje
 .head h1{margin:0;font-size:22px}.badge{background:#fef9c3;color:#854d0e;border:1px solid #facc15;padding:6px 12px;border-radius:99px;font-weight:700;font-size:12px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:24px}
 .shot{width:100%;border-radius:12px;border:1px solid #e2e8f0}
-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px;margin-bottom:18px}
 th,td{padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:left}th{background:#f1f5f9;font-weight:700}
 .foot{margin-top:24px;font-size:11px;color:#64748b;display:flex;justify-content:space-between}
 @media print{body{padding:0;background:#fff}.sheet{box-shadow:none;border:none}}</style></head><body>
@@ -794,7 +1111,7 @@ th,td{padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:left}th{backgr
         <tr><td>${fr ? 'Diamètre Int. / Ext.' : 'Inner / Outer Ø'}</td><td><strong>Ø ${stats.innerDiamMm} / ${stats.outerDiamMm} mm</strong></td></tr>
         <tr><td>${fr ? 'Encombrement Total' : 'Bounding Box'}</td><td>${stats.sizeMm.x} × ${stats.sizeMm.y} × ${stats.sizeMm.z} mm</td></tr>
         <tr><td>${fr ? 'Largeur / Épaisseur' : 'Band Width / Wall'}</td><td>${state.width} mm / ${state.thickness} mm</td></tr>
-        <tr><td>${fr ? 'Volume Métal Exact' : 'Exact Metal Volume'}</td><td><strong>${stats.metalVolCm3} cm³ (${stats.metalVolMm3} mm³)</strong></td></tr>
+        <tr><td>${fr ? 'Volume Métal Net' : 'Net Metal Volume'}</td><td><strong>${stats.metalVolCm3} cm³ (${stats.metalVolMm3} mm³)</strong></td></tr>
         <tr><td>${fr ? 'Poids Résine / Cire' : 'Castable Wax Weight'}</td><td>${stats.waxWeightG} g (${stats.metalVolCm3} ml)</td></tr>
         <tr><td>${fr ? 'Sertissage & Pierres' : 'Gemstones & Setting'}</td><td>${stats.gemCount > 0 ? `${stats.gemCount}× ${state.stoneType} (${fr ? gemMat.nameFr : gemMat.nameEn}) — <strong>${stats.totalCarats} ctw</strong>` : (fr ? 'Aucune pierre' : 'None')}</td></tr>
         <tr><td>${fr ? 'Retrait Fonte STL' : 'STL Shrinkage Comp.'}</td><td>+${Number(state.shrinkagePercent || 0).toFixed(1)}% · ${state.castableMetalOnly ? (fr ? 'Métal Seul (Fonte)' : 'Castable Metal-Only') : (fr ? 'Assemblage Complet' : 'Full Assembly')}</td></tr>
@@ -802,7 +1119,9 @@ th,td{padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:left}th{backgr
       </table>
     </div>
   </div>
-  <h3>${fr ? 'Tableau de Poids Exact & Estimation Métal par Alliage' : 'Exact Casting Weight & Metal Valuation by Alloy'}</h3>
+  ${splitSummary ? `<h3>${fr ? 'Répartition Bicolore / Multi-Métal Réelle' : 'Exact Multi-Metal Component Weights'}</h3><table><thead><tr><th>${fr ? 'Alliage' : 'Alloy'}</th><th>${fr ? 'Densité' : 'Density'}</th><th>${fr ? 'Poids Net' : 'Net Weight'}</th><th>${fr ? 'Volume Net' : 'Net Volume'}</th></tr></thead><tbody>${splitSummary}</tbody></table>` : ''}
+  ${gemRows ? `<h3>${fr ? 'Nomenclature Sertisseur & Fraises (BOM)' : 'Stone Setter & Drill Burr BOM'}</h3><table><thead><tr><th>${fr ? 'Taille & Gemme' : 'Cut & Gem'}</th><th>${fr ? 'Cotes Exactes' : 'Dimensions'}</th><th>${fr ? 'Carats' : 'Carats'}</th><th>${fr ? 'Fraise Siège Rec.' : 'Rec. Seat Burr'}</th></tr></thead><tbody>${gemRows}</tbody></table>` : ''}
+  <h3>${fr ? 'Tableau Comparatif par Alliage' : 'Alloy Weight Comparison Table'}</h3>
   <table><thead><tr><th>${fr ? 'Alliage' : 'Alloy'}</th><th>${fr ? 'Densité' : 'Density'}</th><th>${fr ? 'Poids Exact' : 'Exact Weight'}</th><th>${fr ? 'Coût Métal Est.' : 'Est. Metal Spot'}</th></tr></thead>
   <tbody>${alloyRows}</tbody></table>
   <div class="foot"><span>${fr ? 'Estimation Totale Atelier' : 'Total Atelier Estimate'}: <strong>€ ${stats.cost.totalEur.toLocaleString()}</strong> (${fr ? 'Métal' : 'Metal'} €${stats.cost.metalEur} + ${fr ? 'Pierres' : 'Gems'} €${stats.cost.gemEur} + ${fr ? 'Main-d’œuvre' : 'Labor'} €${stats.cost.laborEur})</span><span>Watertight Manifold: ${stats.isWatertight ? 'PASS (0 open edges)' : 'CHECK'}</span></div>

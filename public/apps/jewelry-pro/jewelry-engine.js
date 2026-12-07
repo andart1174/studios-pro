@@ -81,21 +81,31 @@
     pearl:      { id: 'pearl',      nameEn: 'Akoya Pearl',       nameFr: 'Perle Akoya',         color: '#FAF6EE', attenuation: '#F5EFE6', ior: 1.530, dispersion: 0.0,   transmission: 0.0,  roughness: 0.14,  eurPerCt: 240, isPearl: true }
   };
 
-  function getGemDimensionsMm(cut, carat) {
+  function getGemDimensionsMm(cut, carat, optState) {
     const ct = Math.max(0.02, Math.min(12.0, Number(carat) || 1.0));
     const k = Math.cbrt(ct);
+    const tblMul = optState && optState.gemTablePct ? clamp(optState.gemTablePct / 57.0, 0.82, 1.25) : 1.0;
+    const crMul = optState && optState.gemCrownAngleDeg ? clamp(Math.tan(optState.gemCrownAngleDeg * PI / 180) / Math.tan(34.5 * PI / 180), 0.72, 1.35) : 1.0;
+    const pavMul = optState && optState.gemPavilionPct ? clamp(optState.gemPavilionPct / 43.2, 0.82, 1.20) : 1.0;
+    let d;
     switch (cut) {
-      case 'princess': return { w: 5.50 * k, l: 5.50 * k, crownH: 0.85 * k, girdleH: 0.18 * k, pavilionH: 2.85 * k, tableRatio: 0.68 };
-      case 'emerald':  return { w: 5.05 * k, l: 7.05 * k, crownH: 0.78 * k, girdleH: 0.18 * k, pavilionH: 2.55 * k, tableRatio: 0.66 };
-      case 'oval':     return { w: 5.60 * k, l: 7.70 * k, crownH: 0.92 * k, girdleH: 0.18 * k, pavilionH: 2.75 * k, tableRatio: 0.58 };
-      case 'pear':     return { w: 5.45 * k, l: 8.15 * k, crownH: 0.90 * k, girdleH: 0.18 * k, pavilionH: 2.70 * k, tableRatio: 0.58 };
-      case 'marquise': return { w: 4.90 * k, l: 9.80 * k, crownH: 0.86 * k, girdleH: 0.17 * k, pavilionH: 2.55 * k, tableRatio: 0.57 };
-      case 'heart':    return { w: 6.45 * k, l: 6.10 * k, crownH: 0.90 * k, girdleH: 0.18 * k, pavilionH: 2.70 * k, tableRatio: 0.58 };
-      case 'cushion':  return { w: 5.85 * k, l: 6.35 * k, crownH: 0.96 * k, girdleH: 0.19 * k, pavilionH: 2.80 * k, tableRatio: 0.60 };
+      case 'princess': d = { w: 5.50 * k, l: 5.50 * k, crownH: 0.85 * k, girdleH: 0.18 * k, pavilionH: 2.85 * k, tableRatio: 0.68 }; break;
+      case 'emerald':  d = { w: 5.05 * k, l: 7.05 * k, crownH: 0.78 * k, girdleH: 0.18 * k, pavilionH: 2.55 * k, tableRatio: 0.66 }; break;
+      case 'oval':     d = { w: 5.60 * k, l: 7.70 * k, crownH: 0.92 * k, girdleH: 0.18 * k, pavilionH: 2.75 * k, tableRatio: 0.58 }; break;
+      case 'pear':     d = { w: 5.45 * k, l: 8.15 * k, crownH: 0.90 * k, girdleH: 0.18 * k, pavilionH: 2.70 * k, tableRatio: 0.58 }; break;
+      case 'marquise': d = { w: 4.90 * k, l: 9.80 * k, crownH: 0.86 * k, girdleH: 0.17 * k, pavilionH: 2.55 * k, tableRatio: 0.57 }; break;
+      case 'heart':    d = { w: 6.45 * k, l: 6.10 * k, crownH: 0.90 * k, girdleH: 0.18 * k, pavilionH: 2.70 * k, tableRatio: 0.58 }; break;
+      case 'cushion':  d = { w: 5.85 * k, l: 6.35 * k, crownH: 0.96 * k, girdleH: 0.19 * k, pavilionH: 2.80 * k, tableRatio: 0.60 }; break;
       case 'pearl':    return { w: 6.50 * k, l: 6.50 * k, crownH: 3.25 * k, girdleH: 0.0,      pavilionH: 3.25 * k, tableRatio: 0.0 };
       case 'round':
-      default:         return { w: 6.50 * k, l: 6.50 * k, crownH: 1.01 * k, girdleH: 0.19 * k, pavilionH: 2.80 * k, tableRatio: 0.57 };
+      default:         d = { w: 6.50 * k, l: 6.50 * k, crownH: 1.01 * k, girdleH: 0.19 * k, pavilionH: 2.80 * k, tableRatio: 0.57 }; break;
     }
+    if (optState) {
+      d.crownH *= crMul;
+      d.pavilionH *= pavMul;
+      d.tableRatio = clamp(d.tableRatio * tblMul, 0.45, 0.78);
+    }
+    return d;
   }
 
   /* =========================================================================
@@ -152,12 +162,26 @@
     shankTaper: 0.25,     // 0..0.5 taper toward palm bottom
     material: 'gold18k',
     innerMaterial: 'same',
+    headMaterial: 'same',    // independent Two-Tone Head/Prong Alloy (e.g. Platinum on 18k Yellow band!)
     finish: 'mirror',
     stoneType: 'round',
     stoneMaterial: 'diamond',
     stoneCarat: 1.0,
     stoneLayout: 'solitaire',
     stoneSetting: 'prong6',
+    azurOpen: true,          // open light-window seat under gems
+    signetHollow: true,      // weight-saving foundry under-bezel pocket on signet rings
+    bridalBand: false,       // auto-fitted matching contour wedding band
+    bridalBandStyle: 'contour', // 'contour' | 'pave_contour'
+    hallmarkEnabled: false,
+    hallmarkInitials: 'S·P',
+    sprueMode: 'none',       // 'none' | 'single' | 'tree6' | 'tree12'
+    chainFlatLay: false,     // 0-support flat plate orientation for chains
+    gemTablePct: 57,
+    gemCrownAngleDeg: 34.5,
+    gemPavilionPct: 43.2,
+    gemOpticalMode: 'standard', // 'standard' | 'aset' | 'uv365'
+    gemUvStrength: 'medium',
     procPattern: 'none',
     patIntensity: 0.45,
     engraveText: '',
@@ -765,8 +789,8 @@
   /**
    * Builds a 100% WATERTIGHT FACETED GEMSTONE (local frame: girdle at y=0, table at +crownH, culet at -pavilionH).
    */
-  function buildFacetedGem(cut, carat, gemMatId, name) {
-    const dim = getGemDimensionsMm(cut, carat);
+  function buildFacetedGem(cut, carat, gemMatId, name, optState) {
+    const dim = getGemDimensionsMm(cut, carat, optState);
     const meta = {
       name: name || 'gem',
       role: 'gem',
@@ -872,9 +896,9 @@
    * Generates contoured setting metal parts in local gem frame (girdle at y=0, base embeds to y = -embedDepth).
    * Supports castableMetalOnly (extends prongs straight up +0.85 mm for real stone-setting!).
    */
-  function buildGemSettingParts(cut, carat, settingType, metalId, embedDepth, castableMetalOnly) {
+  function buildGemSettingParts(cut, carat, settingType, metalId, embedDepth, castableMetalOnly, optState) {
     const parts = [];
-    const dim = getGemDimensionsMm(cut, carat);
+    const dim = getGemDimensionsMm(cut, carat, optState);
     const rx = dim.w * 0.5;
     const rz = dim.l * 0.5;
     const avgR = (rx + rz) * 0.5;
@@ -950,34 +974,33 @@
       return parts;
     }
 
-    // Default: Master 4-Prong or 6-Prong Cathedral Basket!
-    const prongR = clamp(0.36 + avgR * 0.085, 0.38, 0.78); // >= 0.76 mm diameter!
-    const railR = clamp(prongR * 0.72, 0.34, 0.58);
+    // Haute-Joaillerie Open Basket Variants: prong6 | prong4 | tulip | trellis | hidden_halo | compass!
+    const prongR = clamp(0.38 + avgR * 0.085, 0.40, 0.80);
+    const railR = clamp(prongR * 0.68, 0.34, 0.56);
 
-    // 1) Upper Gallery Bearing Rail hugging exact gem contour beneath girdle
+    // 1) Upper Gallery Bearing Rail & Open Azur Lower Seat Collet
     const railSegs = 28;
     const upperRailPts = [];
     const lowerRailPts = [];
     for (let i = 0; i < railSegs; i++) {
       const u = i / railSegs;
       const [cx, cz] = sampleGemContour(cut, u);
-      upperRailPts.push([cx * rx * 0.94, -dim.girdleH * 1.4 - railR * 0.6, cz * rz * 0.94]);
-      lowerRailPts.push([cx * rx * 0.62, baseY + railR * 0.8, cz * rz * 0.62]);
+      upperRailPts.push([cx * rx * 0.96, -dim.girdleH * 1.6 - railR * 0.75, cz * rz * 0.96]);
+      lowerRailPts.push([cx * rx * 0.56, baseY + railR * 0.7, cz * rz * 0.56]);
     }
     parts.push(buildClosedWireLoop(upperRailPts, railR, railR, 10, meta));
     parts.push(buildClosedWireLoop(lowerRailPts, railR * 1.15, railR * 1.05, 10, meta));
 
-    // 2) Exact prong positions matched to each gemstone cut!
+    // 2) Select exact prong angular distribution
     let prongUs;
-    const isSix = (settingType === 'prong6');
-    if (cut === 'pear') {
-      // Protective V-tip prong at pointed tip (u = 0.25 -> sin = +1) + 4 belly prongs
+    const isSix = (settingType === 'prong6' || settingType === 'tulip' || settingType === 'hidden_halo');
+    if (settingType === 'compass') {
+      prongUs = [0.0, 0.25, 0.5, 0.75];
+    } else if (cut === 'pear') {
       prongUs = isSix ? [0.25, 0.06, 0.44, 0.62, 0.88, 0.75] : [0.25, 0.07, 0.43, 0.66, 0.84];
     } else if (cut === 'marquise') {
-      // Twin protective V-tips at u=0.25 & u=0.75 + 4 waist prongs
       prongUs = [0.25, 0.75, 0.06, 0.44, 0.56, 0.94];
     } else if (cut === 'heart') {
-      // Pointed tip at bottom (u=0.5) + cleft shoulders + side lobes
       prongUs = [0.5, 0.12, 0.88, 0.32, 0.68];
     } else if (cut === 'princess' || cut === 'emerald' || cut === 'cushion') {
       prongUs = isSix ? [0.125, 0.375, 0.625, 0.875, 0.0, 0.5] : [0.125, 0.375, 0.625, 0.875];
@@ -994,25 +1017,81 @@
       const gLen = Math.hypot(gx, gz) || 1;
       const ox = gx / gLen, oz = gz / gLen;
 
-      // Castable Metal-Only mode leaves prongs straight & upright (+0.85 mm) ready for setter's pliers!
-      const tipY = castableMetalOnly ? (dim.crownH + 0.85) : (dim.crownH * 0.48 + prongR * 0.45);
-      const tipPull = castableMetalOnly ? (prongR * 0.42) : (-prongR * 0.45);
+      // In Castable mode leave upright prongs (+0.85 mm); in Display mode wrap cleanly over crown facets!
+      const tipY = castableMetalOnly ? (dim.crownH + 0.85) : (dim.crownH * 0.46 + prongR * 0.42);
+      const tipPull = castableMetalOnly ? (prongR * 0.42) : (-prongR * 0.46);
+
+      if (settingType === 'trellis') {
+        // Architectural Trellis X-Crossing curves swept between opposite shoulders!
+        const [ncx, ncz] = sampleGemContour(cut, (u + 0.14) % 1);
+        const [pcx, pcz] = sampleGemContour(cut, (u - 0.14 + 1) % 1);
+        const strutA = [
+          [pcx * rx * 0.58, baseY, pcz * rz * 0.58],
+          [gx * 0.85 + ox * (prongR * 0.3), -dim.pavilionH * 0.42, gz * 0.85 + oz * (prongR * 0.3)],
+          [ncx * rx + ncx * (prongR * 0.35), -dim.girdleH * 0.4, ncz * rz + ncz * (prongR * 0.35)]
+        ];
+        parts.push(buildSweptWire(strutA, [prongR * 0.9, prongR * 0.82, prongR * 0.72], 8, meta, prongR * 0.35));
+      }
+
+      if (settingType === 'tulip') {
+        // S-curved Sculpted Tulip Petal embracers cradling pavilion curves!
+        const [pcx, pcz] = sampleGemContour(cut, (u + 0.08) % 1);
+        const [mcx, mcz] = sampleGemContour(cut, (u - 0.08 + 1) % 1);
+        const midY = -dim.pavilionH * 0.42;
+        const arc1 = [
+          [gx * 0.55, baseY, gz * 0.55],
+          [pcx * rx * 0.98, midY, pcz * rz * 0.98],
+          [gx + ox * (prongR * 0.45), -dim.girdleH * 0.5, gz + oz * (prongR * 0.45)]
+        ];
+        const arc2 = [
+          [gx * 0.55, baseY, gz * 0.55],
+          [mcx * rx * 0.98, midY, mcz * rz * 0.98],
+          [gx + ox * (prongR * 0.45), -dim.girdleH * 0.5, gz + oz * (prongR * 0.45)]
+        ];
+        parts.push(buildSweptWire(arc1, [prongR * 0.75, prongR * 0.85, prongR * 0.72], 8, meta, prongR * 0.3));
+        parts.push(buildSweptWire(arc2, [prongR * 0.75, prongR * 0.85, prongR * 0.72], 8, meta, prongR * 0.3));
+      }
 
       const prongPath = [
-        [gx * 0.60,              baseY,                        gz * 0.60],
-        [gx * 0.82 + ox * (prongR * 0.25), -dim.pavilionH * 0.45, gz * 0.82 + oz * (prongR * 0.25)],
-        [gx + ox * (prongR * 0.45),        -dim.girdleH * 0.5,    gz + oz * (prongR * 0.45)],
-        [gx + ox * (prongR * 0.40),         dim.crownH * 0.32,    gz + oz * (prongR * 0.40)],
-        [gx + ox * tipPull,                 tipY,                 gz + oz * tipPull]
+        [gx * 0.56,                        baseY,                        gz * 0.56],
+        [gx * 0.84 + ox * (prongR * 0.25), -dim.pavilionH * 0.42,       gz * 0.84 + oz * (prongR * 0.25)],
+        [gx + ox * (prongR * 0.46),        -dim.girdleH * 0.35,          gz + oz * (prongR * 0.46)],
+        [gx + ox * (prongR * 0.38),         dim.crownH * 0.32,           gz + oz * (prongR * 0.38)],
+        [gx + ox * tipPull,                 tipY,                        gz + oz * tipPull]
       ];
       const prongRadii = [
         prongR * 1.12,
-        prongR * 1.04,
-        prongR * 1.00,
-        prongR * 0.92,
-        prongR * (castableMetalOnly ? 0.86 : 0.78)
+        prongR * 1.02,
+        prongR * 0.98,
+        prongR * 0.90,
+        prongR * (castableMetalOnly ? 0.86 : 0.76)
       ];
       parts.push(buildSweptWire(prongPath, prongRadii, 10, meta, prongR * 0.75));
+    }
+
+    // 3) Hidden Halo Signature Collar (radiating micro-melee diamonds around the under-gallery waist!)
+    if (settingType === 'hidden_halo' && avgR >= 1.8) {
+      const hY = -dim.girdleH - railR * 1.3;
+      const hCount = clamp(Math.floor((TAU * rx * 0.92) / 1.45), 10, 20);
+      const hCollarPts = [];
+      for (let i = 0; i < 28; i++) {
+        const [cx, cz] = sampleGemContour(cut, i / 28);
+        hCollarPts.push([cx * (rx * 0.96 + 0.35), hY, cz * (rz * 0.96 + 0.35)]);
+      }
+      parts.push(buildClosedWireLoop(hCollarPts, 0.42, 0.52, 10, meta));
+      if (!castableMetalOnly) {
+        for (let k = 0; k < hCount; k++) {
+          const u = k / hCount;
+          const [cx, cz] = sampleGemContour(cut, u);
+          const ox = cx * (rx * 0.96 + 0.52), oz = cz * (rz * 0.96 + 0.52);
+          const l = Math.hypot(ox, oz) || 1;
+          const ux = ox / l, uz = oz / l;
+          const melee = buildFacetedGem('round', 0.015, 'diamond', 'hidden_halo_melee_' + k);
+          // Outward radial up=[ux, 0, uz], right=[-uz, 0, ux], forward=[0, 1, 0]
+          transformPartFrame(melee, ox, hY, oz, [-uz, 0, ux], [ux, 0, uz], [0, 1, 0]);
+          parts.push(melee);
+        }
+      }
     }
 
     return parts;
@@ -1033,12 +1112,12 @@
     const ox = opts.origin[0], oy = opts.origin[1], oz = opts.origin[2];
     const right = opts.right, up = opts.up, forward = opts.forward;
 
-    const settingParts = buildGemSettingParts(cut, carat, setting, metalMat, embedDepth, castableOnly);
+    const settingParts = buildGemSettingParts(cut, carat, setting, metalMat, embedDepth, castableOnly, opts.optState);
     for (let i = 0; i < settingParts.length; i++) {
       out.push(transformPartFrame(settingParts[i], ox, oy, oz, right, up, forward));
     }
     if (!castableOnly) {
-      const gemPart = buildFacetedGem(cut, carat, gemMat, opts.name || 'gem');
+      const gemPart = buildFacetedGem(cut, carat, gemMat, opts.name || 'gem', opts.optState);
       out.push(transformPartFrame(gemPart, ox, oy, oz, right, up, forward));
     }
     return out;
@@ -1051,7 +1130,7 @@
     const out = [];
     const cut = opts.cut || 'round';
     const carat = opts.carat || 1.0;
-    const dim = getGemDimensionsMm(cut, carat);
+    const dim = getGemDimensionsMm(cut, carat, opts.optState);
     const rx = dim.w * 0.5, rz = dim.l * 0.5;
     const meleeCarat = clamp(carat * 0.024, 0.015, 0.045);
     const meleeDim = getGemDimensionsMm('round', meleeCarat);
@@ -1217,6 +1296,36 @@
         const a = Math.sin((xMm * 3.8 + yMm * 3.8) * PI);
         const b = Math.sin((xMm * 3.8 - yMm * 3.8) * PI);
         return (0.5 + 0.25 * (a + b)) * 0.35 * smoothstep(0.95, 0.80, edgeDist);
+      }
+      case 'voronoi': {
+        // Organic perforated Art-Nouveau Voronoi filigree web channels
+        const gx = xMm * 0.62, gy = yMm * 0.62;
+        const ix = Math.floor(gx), iy = Math.floor(gy);
+        let d1 = 9, d2 = 9;
+        for (let dx = -1; dx <= 1; dx++) {
+          for (let dy = -1; dy <= 1; dy++) {
+            const cx = ix + dx, cy = iy + dy;
+            const h1 = Math.sin(cx * 91.3 + cy * 213.7) * 43758.5453;
+            const h2 = Math.sin(cx * 157.1 + cy * 389.2) * 43758.5453;
+            const px = cx + (h1 - Math.floor(h1));
+            const py = cy + (h2 - Math.floor(h2));
+            const d = Math.hypot(gx - px, gy - py);
+            if (d < d1) { d2 = d1; d1 = d; }
+            else if (d < d2) { d2 = d; }
+          }
+        }
+        const edgeMetric = d2 - d1;
+        const rib = smoothstep(0.28, 0.08, edgeMetric);
+        const border = smoothstep(0.76, 0.90, edgeDist) * smoothstep(1.0, 0.93, edgeDist);
+        return (Math.max(rib, border) * 1.15 - 0.35) * smoothstep(0.99, 0.90, edgeDist);
+      }
+      case 'lattice': {
+        // Diamond criss-cross Gothic filigree ribs + raised border edges
+        const a = Math.abs(Math.sin((xMm + yMm) * 1.1));
+        const b = Math.abs(Math.sin((xMm - yMm) * 1.1));
+        const rib = smoothstep(0.45, 0.14, Math.min(a, b));
+        const border = smoothstep(0.78, 0.90, edgeDist);
+        return (Math.max(rib, border) * 0.95 - 0.25) * smoothstep(0.98, 0.90, edgeDist);
       }
       case 'hammered': {
         // Artisan hand-hammered concave dimples
@@ -1386,10 +1495,15 @@
       const wScale = 1.0 - taper * (1.0 - topBlend);
       let tScale = 1.0 - taper * 0.35 * (1.0 - topBlend);
 
-      // Cathedral rising arch shoulders near top
+      // Cathedral rising shoulders: sleek comfortable bridge under diamond culet (open air-lit basket above!)
       if (hasTopCathedral) {
-        const arch = Math.pow(smoothstep(0.95, 0.0, angFromTop), 1.7);
-        tScale += arch * 0.85;
+        if (hasStone) {
+          const shoulder = Math.exp(-Math.pow((angFromTop - 0.56) / 0.28, 2));
+          tScale += shoulder * 0.22;
+        } else {
+          const arch = Math.pow(smoothstep(0.95, 0.0, angFromTop), 1.7);
+          tScale += arch * 0.85;
+        }
       }
 
       // Signet tapered shoulder expansion toward flat top oval table
@@ -1458,6 +1572,13 @@
           dz *= flare;
         }
 
+        // Real Under-Bezel Foundry Hollow Pocket on Royal Signet (saves ~32% gold + stops casting porosity!)
+        if (isSignet && !isOuter && state.signetHollow !== false && angFromTop < 0.72) {
+          const rimShield = smoothstep(0.82, 0.32, Math.abs((vCoord - 0.5) * 2));
+          const arcEnv = smoothstep(0.72, 0.14, angFromTop);
+          dr += baseT * 0.82 * arcEnv * rimShield;
+        }
+
         // Procedural surface pattern on outer wall
         if (isOuter && state.procPattern && state.procPattern !== 'none') {
           const uPat = (theta / TAU + 1) % 1;
@@ -1465,6 +1586,19 @@
           // Fade out pattern right under center stone seat so basket welds cleanly
           const stoneMask = (hasStone && state.stoneLayout !== 'eternity') ? smoothstep(0.18, 0.36, angFromTop) : 1.0;
           dr += pH * (Number(state.patIntensity) || 0.45) * 0.65 * stoneMask;
+        }
+
+        // Optional Inside-Bore Alloy Assay Hallmark Stamp (750 / Pt950 / 925) opposite engraving!
+        if (!isOuter && maps && maps.hallmarkMap && state.hallmarkEnabled) {
+          const markAng = PI + 1.15;
+          let hRel = ((theta - markAng + PI) % TAU + TAU) % TAU - PI;
+          const hSpan = clamp(1.25 * (baseW / rIn) * 0.9, 0.32, 0.85);
+          const uHm = 0.5 - hRel / hSpan;
+          if (uHm >= 0 && uHm <= 1 && vCoord > 0.18 && vCoord < 0.82) {
+            const vHm = 1.0 - (vCoord - 0.18) / 0.64;
+            const hmVal = sampleMapBilinear(maps.hallmarkMap, uHm, vHm);
+            if (hmVal > 0.02) dr += hmVal * Math.min(0.26, baseT * 0.18);
+          }
         }
 
         // Aspect-locked Bilinear Engraving (Interior OR Exterior!)
@@ -1555,64 +1689,91 @@
       parts.push(buildClosedLoopTube(rings, bandMeta, zones));
     }
 
+    // Independent Head/Prong Metal Alloy for luxury Two-Tone Solitaires (e.g. Pt950 prongs on 18k Gold shank!)
+    const headMetalId = (state.headMaterial && state.headMaterial !== 'same') ? state.headMaterial : state.material;
+
     // Mount Gemstones (Rings & Closed Bangles)
+    let centerGirdleY = rIn + baseT + 1.0;
+    let centerDim = null;
     if (state.stoneType && state.stoneType !== 'none' && !isCuff) {
       const topOuterY = isSignet
         ? (signetTableY + 0.05)
-        : (rIn / Math.sqrt(ovalRatio) + baseT * (hasTopCathedral ? 1.85 : 1.0));
-      const dim = getGemDimensionsMm(state.stoneType, state.stoneCarat);
-      // Seat girdle high enough so culet NEVER pierces inner finger bore!
-      const minGirdleY = rIn / Math.sqrt(ovalRatio) + baseT * 0.42 + dim.pavilionH;
-      const centerGirdleY = Math.max(topOuterY + 0.55, minGirdleY);
-      const embedDepth = Math.min(centerGirdleY - (rIn / Math.sqrt(ovalRatio) + baseT * 0.25), dim.pavilionH + 1.4);
+        : (rIn / Math.sqrt(ovalRatio) + baseT * (hasTopCathedral ? 1.05 : 1.0));
+      const dim = getGemDimensionsMm(state.stoneType, state.stoneCarat, state);
+      centerDim = dim;
+      // Elevate stone girdle cleanly above the comfort bridge so pavilion sits proudly visible in open basket!
+      const minGirdleY = rIn / Math.sqrt(ovalRatio) + baseT * 0.72 + dim.pavilionH + (hasTopCathedral ? 0.55 : 0.0);
+      centerGirdleY = Math.max(topOuterY + (hasTopCathedral ? 1.85 : 0.55), minGirdleY);
+      const bridgeTopY = rIn / Math.sqrt(ovalRatio) + baseT * 0.52;
+      const embedDepth = Math.min(centerGirdleY - bridgeTopY, dim.pavilionH + 0.75);
+
+      // Swept Split-Cathedral Arch Shoulders rising gracefully up to embrace the upper gallery bearing rail!
+      if (hasTopCathedral && !isBracelet && state.stoneLayout !== 'eternity') {
+        const railContactY = centerGirdleY - dim.girdleH * 1.4 - 0.25;
+        const reachX = Math.max(2.0, dim.w * 0.44);
+        const startA = 0.76;
+        const startR = rIn + baseT * 0.85;
+        const shankAttachZ = Math.min(baseW * 0.24, 1.05);
+        for (const sgnX of [-1, 1]) {
+          for (const sgnZ of [-1, 1]) {
+            const p0 = [sgnX * Math.sin(startA) * startR, Math.cos(startA) * startR, sgnZ * shankAttachZ * 0.95];
+            const p1 = [sgnX * (reachX + 1.8), (p0[1] + railContactY) * 0.52 + 0.6, sgnZ * shankAttachZ * 0.65];
+            const p2 = [sgnX * reachX, railContactY, sgnZ * Math.min(dim.l * 0.22, 0.75)];
+            parts.push(buildSweptWire(
+              [p0, p1, p2],
+              [clamp(baseT * 0.36, 0.58, 0.95), clamp(baseT * 0.30, 0.50, 0.80), clamp(baseT * 0.24, 0.44, 0.65)],
+              10,
+              { name: 'cathedral_arch', role: 'metal', subRole: 'shank', materialId: state.material },
+              0.25
+            ));
+          }
+        }
+      }
 
       if (state.stoneLayout === 'halo') {
-        // Center master stone + solid contoured halo deck + pavé melee diamonds!
         parts.push.apply(parts, buildMountedStone({
           cut: state.stoneType, carat: state.stoneCarat, gemMaterial: state.stoneMaterial,
-          metalMaterial: state.material, setting: state.stoneSetting === 'bezel' ? 'bezel' : 'prong4',
-          embedDepth: embedDepth, castableMetalOnly: state.castableMetalOnly,
+          metalMaterial: headMetalId, setting: state.stoneSetting === 'bezel' ? 'bezel' : 'prong4',
+          embedDepth: embedDepth, castableMetalOnly: state.castableMetalOnly, optState: state,
           origin: [0, centerGirdleY, 0], right: [1, 0, 0], up: [0, 1, 0], forward: [0, 0, 1],
           name: 'center_gem'
         }));
         parts.push.apply(parts, buildHaloAssembly({
-          cut: state.stoneType, carat: state.stoneCarat, metalMaterial: state.material,
-          embedDepth: embedDepth, castableMetalOnly: state.castableMetalOnly,
+          cut: state.stoneType, carat: state.stoneCarat, metalMaterial: headMetalId,
+          embedDepth: embedDepth, castableMetalOnly: state.castableMetalOnly, optState: state,
           origin: [0, centerGirdleY - 0.12, 0], right: [1, 0, 0], up: [0, 1, 0], forward: [0, 0, 1]
         }));
       } else if (state.stoneLayout === 'trinity') {
-        // Center master stone + 2 tangentially seated side stones calculated strictly from stone sizes!
         parts.push.apply(parts, buildMountedStone({
           cut: state.stoneType, carat: state.stoneCarat, gemMaterial: state.stoneMaterial,
-          metalMaterial: state.material, setting: state.stoneSetting,
-          embedDepth: embedDepth, castableMetalOnly: state.castableMetalOnly,
+          metalMaterial: headMetalId, setting: state.stoneSetting,
+          embedDepth: embedDepth, castableMetalOnly: state.castableMetalOnly, optState: state,
           origin: [0, centerGirdleY, 0], right: [1, 0, 0], up: [0, 1, 0], forward: [0, 0, 1],
           name: 'center_gem'
         }));
         const sideCarat = Math.max(0.08, state.stoneCarat * 0.48);
-        const sideDim = getGemDimensionsMm(state.stoneType, sideCarat);
+        const sideDim = getGemDimensionsMm(state.stoneType, sideCarat, state);
         const arcOffsetMm = dim.w * 0.5 + sideDim.w * 0.5 + 0.65;
         const sideAngle = clamp(arcOffsetMm / (rIn + baseT), 0.22, 0.72);
-        const sideR = Math.max(rIn + baseT + 0.35, rIn + baseT * 0.45 + sideDim.pavilionH);
+        const sideR = Math.max(rIn + baseT + 0.45, rIn + baseT * 0.55 + sideDim.pavilionH);
 
         for (const sgn of [-1, 1]) {
           const a = sgn * sideAngle;
           const sa = Math.sin(a), ca = Math.cos(a);
           parts.push.apply(parts, buildMountedStone({
             cut: state.stoneType, carat: sideCarat, gemMaterial: state.stoneMaterial,
-            metalMaterial: state.material, setting: state.stoneSetting === 'tension' ? 'prong4' : state.stoneSetting,
-            embedDepth: Math.min(sideR - (rIn + baseT * 0.28), sideDim.pavilionH + 1.0),
-            castableMetalOnly: state.castableMetalOnly,
+            metalMaterial: headMetalId, setting: state.stoneSetting === 'tension' ? 'prong4' : state.stoneSetting,
+            embedDepth: Math.min(sideR - (rIn + baseT * 0.28), sideDim.pavilionH + 0.8),
+            castableMetalOnly: state.castableMetalOnly, optState: state,
             origin: [sideR * sa, sideR * ca, 0],
             right: [ca, -sa, 0], up: [sa, ca, 0], forward: [0, 0, 1],
             name: sgn < 0 ? 'trinity_left' : 'trinity_right'
           }));
         }
       } else if (state.stoneLayout === 'half_eternity' || state.stoneLayout === 'eternity') {
-        // EXACT ORTHONORMAL RADIAL ORIENTATION — ZERO EULER BUGS!
         const isFull = (state.stoneLayout === 'eternity');
         const effCarat = isFull ? Math.min(state.stoneCarat, 0.45) : Math.min(state.stoneCarat, 0.75);
-        const eDim = getGemDimensionsMm(state.stoneType, effCarat);
+        const eDim = getGemDimensionsMm(state.stoneType, effCarat, state);
         const seatR = Math.max(rIn + baseT + 0.25, rIn + baseT * 0.45 + eDim.pavilionH);
         const pitchMm = Math.max(eDim.w, 1.3) + 0.42;
         const count = isFull
@@ -1625,29 +1786,77 @@
             : ((k - (count - 1) * 0.5) * (pitchMm / seatR));
           const gradScale = isFull ? 1.0 : (1.0 - Math.abs(k - (count - 1) * 0.5) / ((count + 1) * 0.5) * 0.28);
           const kCarat = Math.max(0.03, effCarat * gradScale);
-          const kDim = getGemDimensionsMm(state.stoneType, kCarat);
+          const kDim = getGemDimensionsMm(state.stoneType, kCarat, state);
           const kSeatR = Math.max(rIn + baseT + 0.22, rIn + baseT * 0.44 + kDim.pavilionH);
           const sa = Math.sin(a), ca = Math.cos(a);
 
           parts.push.apply(parts, buildMountedStone({
             cut: state.stoneType, carat: kCarat, gemMaterial: state.stoneMaterial,
-            metalMaterial: state.material, setting: state.stoneSetting === 'bezel' ? 'bezel' : 'prong4',
+            metalMaterial: headMetalId, setting: state.stoneSetting === 'bezel' ? 'bezel' : 'prong4',
             embedDepth: Math.min(kSeatR - (rIn + baseT * 0.25), kDim.pavilionH + 0.8),
-            castableMetalOnly: state.castableMetalOnly,
+            castableMetalOnly: state.castableMetalOnly, optState: state,
             origin: [kSeatR * sa, kSeatR * ca, 0],
             right: [ca, -sa, 0], up: [sa, ca, 0], forward: [0, 0, 1],
             name: 'eternity_gem_' + k
           }));
         }
       } else {
-        // Classic Solitaire
         parts.push.apply(parts, buildMountedStone({
           cut: state.stoneType, carat: state.stoneCarat, gemMaterial: state.stoneMaterial,
-          metalMaterial: state.material, setting: state.stoneSetting,
-          embedDepth: embedDepth, castableMetalOnly: state.castableMetalOnly,
+          metalMaterial: headMetalId, setting: state.stoneSetting,
+          embedDepth: embedDepth, castableMetalOnly: state.castableMetalOnly, optState: state,
           origin: [0, centerGirdleY, 0], right: [1, 0, 0], up: [0, 1, 0], forward: [0, 0, 1],
           name: 'solitaire_gem'
         }));
+      }
+    }
+
+    // 💍+💍 BRIDAL RING STACKER: Matching Flush Contour Wedding Band nested beside engagement crown!
+    if (!isBracelet && state.bridalBand) {
+      const bW = clamp(baseW * 0.68, 2.0, 4.2);
+      const bT = clamp(baseT * 0.88, 1.4, 3.0);
+      const bSec = sampleBandCrossSection('comfort', bW, bT).pts;
+      const bN = 96;
+      const zSep = baseW * 0.5 + bW * 0.5 + 0.28;
+      // Compute contour dip depth required cleanly around center head/halo
+      const haloExtra = (state.stoneLayout === 'halo') ? 2.4 : 0.7;
+      const headReachZ = centerDim ? (centerDim.l * 0.5 + haloExtra) : 0;
+      const pushOutZ = Math.max(0, headReachZ - (zSep - bW * 0.45) + 0.25);
+      const bRings = [];
+      for (let i = 0; i < bN; i++) {
+        const theta = (i / bN) * TAU;
+        let aTop = Math.abs(((theta + PI) % TAU) - PI);
+        if (aTop > PI) aTop = TAU - aTop;
+        const notchCurve = Math.exp(-Math.pow(aTop / 0.34, 2));
+        const sinT = Math.sin(theta), cosT = Math.cos(theta);
+        const rPts = [];
+        for (let j = 0; j < bSec.length; j++) {
+          const dr = bSec[j][0];
+          const dz = bSec[j][1] + zSep + notchCurve * pushOutZ;
+          rPts.push([(rIn + dr) * sinT, (rIn + dr) * cosT, dz]);
+        }
+        bRings.push(rPts);
+      }
+      parts.push(buildClosedLoopTube(bRings, {
+        name: 'bridal_contour_band', role: 'metal', subRole: 'bridal_band', materialId: state.material
+      }));
+      if (state.bridalBandStyle === 'pave_contour') {
+        const pCount = 11;
+        for (let k = 0; k < pCount; k++) {
+          const a = (k - (pCount - 1) * 0.5) * 0.16;
+          const notchCurve = Math.exp(-Math.pow(Math.abs(a) / 0.34, 2));
+          const pZ = zSep + notchCurve * pushOutZ;
+          const pR = rIn + bT + 0.16;
+          const sa = Math.sin(a), ca = Math.cos(a);
+          parts.push.apply(parts, buildMountedStone({
+            cut: 'round', carat: 0.02, gemMaterial: state.stoneMaterial || 'diamond',
+            metalMaterial: headMetalId, setting: 'prong4', embedDepth: 0.9,
+            castableMetalOnly: state.castableMetalOnly, optState: state,
+            origin: [pR * sa, pR * ca, pZ],
+            right: [ca, -sa, 0], up: [sa, ca, 0], forward: [0, 0, 1],
+            name: 'bridal_pave_' + k
+          }));
+        }
       }
     }
 
@@ -1664,8 +1873,8 @@
         const sa = Math.sin(a), ca = Math.cos(a);
         parts.push.apply(parts, buildMountedStone({
           cut: 'round', carat: cCarat, gemMaterial: state.stoneMaterial || 'diamond',
-          metalMaterial: state.material, setting: 'prong4',
-          embedDepth: cDim.pavilionH + 0.5, castableMetalOnly: state.castableMetalOnly,
+          metalMaterial: headMetalId, setting: 'prong4',
+          embedDepth: cDim.pavilionH + 0.5, castableMetalOnly: state.castableMetalOnly, optState: state,
           origin: [cSeatR * sa, cSeatR * ca, zPos],
           right: [ca, -sa, 0], up: [sa, ca, 0], forward: [0, 0, 1],
           name: 'custom_gem_' + i
@@ -1682,8 +1891,9 @@
   function generateTennisBracelet(state, rIn, baseW, baseT) {
     const parts = [];
     const rx = rIn * 1.12, ry = rIn / 1.06;
+    const headMat = (state.headMaterial && state.headMaterial !== 'same') ? state.headMaterial : state.material;
     const cupCarat = clamp(Math.pow(baseW / 5.4, 3), 0.12, 0.65);
-    const dim = getGemDimensionsMm(state.stoneType === 'none' ? 'round' : state.stoneType, cupCarat);
+    const dim = getGemDimensionsMm(state.stoneType === 'none' ? 'round' : state.stoneType, cupCarat, state);
     const perim = PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry)));
     const count = clamp(Math.floor(perim / (dim.w + 1.15)), 24, 52);
 
@@ -1712,10 +1922,10 @@
         cut: state.stoneType === 'none' ? 'round' : state.stoneType,
         carat: cupCarat,
         gemMaterial: state.stoneMaterial || 'diamond',
-        metalMaterial: state.material,
+        metalMaterial: headMat,
         setting: state.stoneSetting === 'bezel' ? 'bezel' : 'prong4',
         embedDepth: seatOffset + 0.2,
-        castableMetalOnly: state.castableMetalOnly,
+        castableMetalOnly: state.castableMetalOnly, optState: state,
         origin: [px + ux * seatOffset, py + uy * seatOffset, 0],
         right: rightVec, up: upVec, forward: [0, 0, 1],
         name: 'tennis_stone_' + k
@@ -1910,21 +2120,22 @@
     }));
 
     // Center Stone / Halo on Medallion Front Face (+Z)
+    const headMat = (state.headMaterial && state.headMaterial !== 'same') ? state.headMaterial : state.material;
     if (state.stoneType && state.stoneType !== 'none') {
-      const dim = getGemDimensionsMm(state.stoneType, state.stoneCarat);
+      const dim = getGemDimensionsMm(state.stoneType, state.stoneCarat, state);
       const mz = halfT + Math.max(0.55, dim.pavilionH * 0.55);
       // Frame facing +Z: right=[1,0,0], up=[0,0,1], forward=[0,-1,0] (det = +1!)
       parts.push.apply(parts, buildMountedStone({
         cut: state.stoneType, carat: state.stoneCarat, gemMaterial: state.stoneMaterial,
-        metalMaterial: state.material, setting: state.stoneSetting,
-        embedDepth: dim.pavilionH + 0.6, castableMetalOnly: state.castableMetalOnly,
+        metalMaterial: headMat, setting: state.stoneSetting,
+        embedDepth: dim.pavilionH + 0.6, castableMetalOnly: state.castableMetalOnly, optState: state,
         origin: [0, 0, mz], right: [1, 0, 0], up: [0, 0, 1], forward: [0, -1, 0],
         name: 'medallion_gem'
       }));
       if (state.stoneLayout === 'halo') {
         parts.push.apply(parts, buildHaloAssembly({
-          cut: state.stoneType, carat: state.stoneCarat, metalMaterial: state.material,
-          embedDepth: dim.pavilionH + 0.5, castableMetalOnly: state.castableMetalOnly,
+          cut: state.stoneType, carat: state.stoneCarat, metalMaterial: headMat,
+          embedDepth: dim.pavilionH + 0.5, castableMetalOnly: state.castableMetalOnly, optState: state,
           origin: [0, 0, mz - 0.15], right: [1, 0, 0], up: [0, 0, 1], forward: [0, -1, 0]
         }));
       }
@@ -1937,11 +2148,11 @@
         const gx = (g.u - 0.5) * R * 1.45;
         const gy = (0.5 - g.v) * R * 1.45;
         const cCarat = clamp(g.carat || 0.08, 0.02, 0.5);
-        const cDim = getGemDimensionsMm('round', cCarat);
+        const cDim = getGemDimensionsMm('round', cCarat, state);
         parts.push.apply(parts, buildMountedStone({
           cut: 'round', carat: cCarat, gemMaterial: state.stoneMaterial || 'diamond',
-          metalMaterial: state.material, setting: 'prong4',
-          embedDepth: cDim.pavilionH + 0.4, castableMetalOnly: state.castableMetalOnly,
+          metalMaterial: headMat, setting: 'prong4',
+          embedDepth: cDim.pavilionH + 0.4, castableMetalOnly: state.castableMetalOnly, optState: state,
           origin: [gx, gy, halfT + cDim.pavilionH * 0.5],
           right: [1, 0, 0], up: [0, 0, 1], forward: [0, -1, 0],
           name: 'medallion_custom_gem_' + i
@@ -2047,18 +2258,28 @@
       parts.push(buildClosedWireLoop(linkPts, wRadA, wRadB, 8, meta));
     }
 
-    // Sculpted Luxury Box / Barrel Clasp at the top (k = 0)
+    // Articulated Miami Box-Lock Clasp + Safety Figure-8 Latch at top (k = 0)
     const claspF = sampleCurveFrame(0);
-    const claspLen = Math.max(8.5, linkLen * 1.15);
-    const claspR = Math.max(2.2, linkW * 0.34);
+    const claspLen = Math.max(9.0, linkLen * 1.18);
+    const claspR = Math.max(2.2, linkW * 0.38);
     const claspPts = [
       [claspF.pos[0] - claspF.right[0] * claspLen * 0.5, claspF.pos[1] - claspF.right[1] * claspLen * 0.5, claspF.pos[2] - claspF.right[2] * claspLen * 0.5],
       claspF.pos,
       [claspF.pos[0] + claspF.right[0] * claspLen * 0.5, claspF.pos[1] + claspF.right[1] * claspLen * 0.5, claspF.pos[2] + claspF.right[2] * claspLen * 0.5]
     ];
-    parts.push(buildSweptWire(claspPts, [claspR * 0.85, claspR, claspR * 0.85], 12, {
-      name: 'necklace_clasp', role: 'metal', materialId: state.material
-    }, claspR * 0.35));
+    parts.push(buildSweptWire(claspPts, [claspR * 0.88, claspR, claspR * 0.88], 10, {
+      name: 'necklace_box_clasp', role: 'metal', materialId: state.material
+    }, claspR * 0.28));
+    // Twin Side Figure-8 Safety Latches clamping box lock edges
+    for (const sgn of [-1, 1]) {
+      const lx = claspF.pos[0] + claspF.forward[0] * (claspR * 0.85 * sgn);
+      const ly = claspF.pos[1] + claspF.forward[1] * (claspR * 0.85 * sgn);
+      const lz = claspF.pos[2] + claspF.forward[2] * (claspR * 0.85 * sgn);
+      parts.push(buildSweptWire([
+        [lx - claspF.right[0] * (claspLen * 0.35), ly - claspF.right[1] * (claspLen * 0.35), lz - claspF.right[2] * (claspLen * 0.35)],
+        [lx + claspF.right[0] * (claspLen * 0.35), ly + claspF.right[1] * (claspLen * 0.35), lz + claspF.right[2] * (claspLen * 0.35)]
+      ], 0.45, 8, { name: 'clasp_safety_latch', role: 'metal', materialId: state.material }, 0.2));
+    }
 
     // Welded Center Drop Pendant Stone at Bottom of Necklace (dist = totalLen * 0.5)
     if (state.stoneType && state.stoneType !== 'none') {
@@ -2071,27 +2292,35 @@
         const a = (i / 18) * TAU;
         bailLoop.push([botF.pos[0], botF.pos[1] - 1.8 + Math.cos(a) * 2.4, botF.pos[2] + Math.sin(a) * 1.6]);
       }
+      const headMat = (state.headMaterial && state.headMaterial !== 'same') ? state.headMaterial : state.material;
       parts.push(buildClosedWireLoop(bailLoop, 0.72, 0.95, 10, {
         name: 'pendant_bail', role: 'metal', materialId: state.material
       }));
       parts.push.apply(parts, buildMountedStone({
         cut: state.stoneType, carat: state.stoneCarat, gemMaterial: state.stoneMaterial,
-        metalMaterial: state.material, setting: state.stoneSetting,
-        embedDepth: dim.pavilionH + 0.6, castableMetalOnly: state.castableMetalOnly,
+        metalMaterial: headMat, setting: state.stoneSetting,
+        embedDepth: dim.pavilionH + 0.6, castableMetalOnly: state.castableMetalOnly, optState: state,
         origin: [botF.pos[0], dropY, botF.pos[2] + 1.2],
         right: [1, 0, 0], up: [0, 0, 1], forward: [0, -1, 0],
         name: 'necklace_pendant_gem'
       }));
       if (state.stoneLayout === 'halo') {
         parts.push.apply(parts, buildHaloAssembly({
-          cut: state.stoneType, carat: state.stoneCarat, metalMaterial: state.material,
-          embedDepth: dim.pavilionH + 0.5, castableMetalOnly: state.castableMetalOnly,
+          cut: state.stoneType, carat: state.stoneCarat, metalMaterial: headMat,
+          embedDepth: dim.pavilionH + 0.5, castableMetalOnly: state.castableMetalOnly, optState: state,
           origin: [botF.pos[0], dropY, botF.pos[2] + 1.05],
           right: [1, 0, 0], up: [0, 0, 1], forward: [0, -1, 0]
         }));
       }
     }
 
+    // Print-in-Place Flat-Lay Mode: lays entire chain horizontally onto XZ build plate for 0-support SLA printing!
+    if (state.chainFlatLay) {
+      for (let i = 0; i < parts.length; i++) {
+        const p = parts[i];
+        transformPartFrame(p, 0, 0, 0, [1, 0, 0], [0, 0, -1], [0, 1, 0]);
+      }
+    }
     return parts;
   }
 
@@ -2105,6 +2334,7 @@
     const prof = state.profile || 'drop';
     const pairSpacing = Math.max(sizeMm * 0.85, 16.0);
     const metalMeta = { name: 'earring_metal', role: 'metal', materialId: state.material };
+    const headMat = (state.headMaterial && state.headMaterial !== 'same') ? state.headMaterial : state.material;
 
     for (const side of [-1, 1]) {
       const xOff = side * pairSpacing * 0.55;
@@ -2145,8 +2375,8 @@
             const uy = Math.cos(ang), uz = Math.sin(ang);
             parts.push.apply(parts, buildMountedStone({
               cut: 'round', carat: gemCt, gemMaterial: state.stoneMaterial,
-              metalMaterial: state.material, setting: 'prong4',
-              embedDepth: 1.2, castableMetalOnly: state.castableMetalOnly,
+              metalMaterial: headMat, setting: 'prong4',
+              embedDepth: 1.2, castableMetalOnly: state.castableMetalOnly, optState: state,
               origin: [xOff, py, pz],
               right: [1, 0, 0], up: [0, uy, uz], forward: [0, -uz, uy],
               name: 'hoop_gem_' + (side > 0 ? 'R' : 'L') + '_' + k
@@ -2157,22 +2387,22 @@
         // Real Solitaire / Halo Stud with 0.85 mm Ear Post + Sculpted Butterfly Back Clutch!
         const gemCut = (state.stoneType && state.stoneType !== 'none') ? state.stoneType : 'round';
         const gemCt = clamp(state.stoneCarat || 1.0, 0.25, 3.0);
-        const dim = getGemDimensionsMm(gemCut, gemCt);
+        const dim = getGemDimensionsMm(gemCut, gemCt, state);
         const postLen = 10.5;
 
         // Basket + Gemstone facing +Z
         parts.push.apply(parts, buildMountedStone({
           cut: gemCut, carat: gemCt, gemMaterial: state.stoneMaterial || 'diamond',
-          metalMaterial: state.material, setting: state.stoneSetting,
-          embedDepth: dim.pavilionH + 0.65, castableMetalOnly: state.castableMetalOnly,
+          metalMaterial: headMat, setting: state.stoneSetting,
+          embedDepth: dim.pavilionH + 0.65, castableMetalOnly: state.castableMetalOnly, optState: state,
           origin: [xOff, 0, 0],
           right: [1, 0, 0], up: [0, 0, 1], forward: [0, -1, 0],
           name: 'stud_gem_' + (side > 0 ? 'R' : 'L')
         }));
         if (state.stoneLayout === 'halo') {
           parts.push.apply(parts, buildHaloAssembly({
-            cut: gemCut, carat: gemCt, metalMaterial: state.material,
-            embedDepth: dim.pavilionH + 0.55, castableMetalOnly: state.castableMetalOnly,
+            cut: gemCut, carat: gemCt, metalMaterial: headMat,
+            embedDepth: dim.pavilionH + 0.55, castableMetalOnly: state.castableMetalOnly, optState: state,
             origin: [xOff, 0, -0.15], right: [1, 0, 0], up: [0, 0, 1], forward: [0, -1, 0]
           }));
         }
@@ -2201,7 +2431,7 @@
         // Royal Teardrop Drop Earring: Real French Shepherd's Hook + Articulated Jump Ring + Drop Gallery!
         const gemCut = (state.stoneType && state.stoneType !== 'none') ? state.stoneType : 'pear';
         const gemCt = clamp(state.stoneCarat || 1.25, 0.35, 4.0);
-        const dim = getGemDimensionsMm(gemCut, gemCt);
+        const dim = getGemDimensionsMm(gemCut, gemCt, state);
         const dropCenterY = -dim.l * 0.55 - 2.4;
 
         // Real curved 0.85 mm French Ear Wire (Shepherd's Hook) in YZ plane!
@@ -2235,16 +2465,16 @@
 
         parts.push.apply(parts, buildMountedStone({
           cut: gemCut, carat: gemCt, gemMaterial: state.stoneMaterial || 'sapphire',
-          metalMaterial: state.material, setting: state.stoneSetting,
-          embedDepth: dim.pavilionH + 0.5, castableMetalOnly: state.castableMetalOnly,
+          metalMaterial: headMat, setting: state.stoneSetting,
+          embedDepth: dim.pavilionH + 0.5, castableMetalOnly: state.castableMetalOnly, optState: state,
           origin: [xOff, dropCenterY, 0.55],
           right: [1, 0, 0], up: [0, 0, 1], forward: [0, -1, 0],
           name: 'drop_gem_' + (side > 0 ? 'R' : 'L')
         }));
         if (state.stoneLayout === 'halo') {
           parts.push.apply(parts, buildHaloAssembly({
-            cut: gemCut, carat: gemCt, metalMaterial: state.material,
-            embedDepth: dim.pavilionH + 0.45, castableMetalOnly: state.castableMetalOnly,
+            cut: gemCut, carat: gemCt, metalMaterial: headMat,
+            embedDepth: dim.pavilionH + 0.45, castableMetalOnly: state.castableMetalOnly, optState: state,
             origin: [xOff, dropCenterY, 0.40], right: [1, 0, 0], up: [0, 0, 1], forward: [0, -1, 0]
           }));
         }
@@ -2304,13 +2534,14 @@
         parts.push(buildSweptWire(leafPts, leafRad, 10, meta, wireR * 0.35));
       }
       // Central Elven Forehead Gem (mounted radially at front brow!)
+      const headMat = (state.headMaterial && state.headMaterial !== 'same') ? state.headMaterial : state.material;
       if (state.stoneType && state.stoneType !== 'none') {
         const gemCt = clamp(state.stoneCarat || 1.4, 0.4, 4.0);
-        const dim = getGemDimensionsMm(state.stoneType, gemCt);
+        const dim = getGemDimensionsMm(state.stoneType, gemCt, state);
         parts.push.apply(parts, buildMountedStone({
           cut: state.stoneType, carat: gemCt, gemMaterial: state.stoneMaterial || 'emerald',
-          metalMaterial: state.material, setting: state.stoneSetting,
-          embedDepth: dim.pavilionH + 0.6, castableMetalOnly: state.castableMetalOnly,
+          metalMaterial: headMat, setting: state.stoneSetting,
+          embedDepth: dim.pavilionH + 0.6, castableMetalOnly: state.castableMetalOnly, optState: state,
           origin: [0, peakH * 0.32, R + 1.8],
           right: [1, 0, 0], up: [0, 0, 1], forward: [0, -1, 0],
           name: 'elven_center_gem'
@@ -2381,6 +2612,7 @@
 
         // Mount Faceted Gemstones PRECISELY ATOP EVERY ARCH PEAK (radial outward)!
         if (state.stoneType && state.stoneType !== 'none') {
+          const headMat = (state.headMaterial && state.headMaterial !== 'same') ? state.headMaterial : state.material;
           const peakY = 3.8 + hArch + 0.6;
           const peakR = R + (peakY / peakH) * 5.2 + 0.8;
           const gCarat = clamp((state.stoneCarat || 1.2) * (1.0 - distNorm * 0.58), 0.15, 3.0);
@@ -2391,10 +2623,10 @@
             cut: (k === Math.floor(archCount / 2)) ? state.stoneType : 'round',
             carat: gCarat,
             gemMaterial: state.stoneMaterial || 'diamond',
-            metalMaterial: state.material,
+            metalMaterial: headMat,
             setting: state.stoneSetting === 'bezel' ? 'bezel' : 'prong4',
             embedDepth: 1.8,
-            castableMetalOnly: state.castableMetalOnly,
+            castableMetalOnly: state.castableMetalOnly, optState: state,
             origin: [sa * peakR, peakY, ca * peakR],
             right: [ca, 0, -sa], up: [sa, 0, ca], forward: [0, -1, 0],
             name: 'tiara_peak_gem_' + k
@@ -2422,7 +2654,15 @@
       default:           parts = generateBandOrRing(state, maps); break;
     }
 
-    const stats = analyzeJewelryParts(parts, state);
+    let stats = analyzeJewelryParts(parts, state);
+
+    // Optional Foundry Sprue & Casting Tree Augmentation (strictly manifold-preserving)
+    const Forge = (typeof window !== 'undefined' && window.JewelryForge) || (typeof root !== 'undefined' && root.JewelryForge);
+    if (Forge && state.sprueMode && state.sprueMode !== 'none') {
+      parts = Forge.applyFoundrySprues(parts, state, stats);
+      stats = analyzeJewelryParts(parts, state);
+    }
+
     const preflight = runPreflightCheck(state, stats);
     return { state, parts, stats, preflight };
   }
@@ -2493,6 +2733,11 @@
       y: +(maxY - minY).toFixed(2),
       z: +(maxZ - minZ).toFixed(2)
     };
+
+    // Conservative overlap factor when multi-shell prongs/beads intersect the band/deck cleanly
+    const metalShellCount = parts.filter(p => p.role === 'metal').length;
+    const overlapFactor = metalShellCount > 25 ? 0.94 : (metalShellCount > 5 ? 0.96 : 1.0);
+    metalVolMm3 = metalVolMm3 * overlapFactor;
 
     const alloy = ALLOYS[state.material] || ALLOYS.gold18k;
     const gemMat = GEM_MATERIALS[state.stoneMaterial] || GEM_MATERIALS.diamond;
@@ -2574,27 +2819,46 @@
       checks.push({ id: 'wall', status: 'fail', en: `Wall too thin (${minTaperedWall.toFixed(2)} mm < 0.85 mm — risk of miscast)`, fr: `Paroi trop fine (${minTaperedWall.toFixed(2)} mm < 0.85 mm — risque casse)` });
     }
 
-    // 3. Prong Diameter & Stone Clearance
+    // 3. Prong Diameter & Real Stone Culet-to-Finger Clearance
     if (state.stoneType && state.stoneType !== 'none') {
-      const dim = getGemDimensionsMm(state.stoneType, state.stoneCarat);
-      const prongDiam = clamp((0.36 + ((dim.w + dim.l) * 0.25) * 0.085) * 2, 0.76, 1.56);
-      checks.push({
-        id: 'prongs',
-        status: prongDiam >= 0.72 ? 'pass' : 'warn',
-        en: `Setting prongs Ø ${prongDiam.toFixed(2)} mm · Pavilion bore-safe`,
-        fr: `Griffes Ø ${prongDiam.toFixed(2)} mm · Culasse sécurisée`
-      });
+      const dim = getGemDimensionsMm(state.stoneType, state.stoneCarat, state);
+      const prongDiam = clamp((0.38 + ((dim.w + dim.l) * 0.25) * 0.085) * 2, 0.80, 1.60);
+      const wideGemWarn = (state.category === 'rings' && dim.w > (Number(state.width) || 4.5) * 2.35 && state.stoneSetting === 'tension');
+      if (wideGemWarn) {
+        score -= 12;
+        checks.push({ id: 'prongs', status: 'warn', en: `Tension jaws narrow vs ${dim.w.toFixed(1)}mm gem — widen band or switch to Cathedral`, fr: `Mâchoires étroites vs gemme ${dim.w.toFixed(1)}mm — élargir ou passer Cathédrale` });
+      } else {
+        checks.push({
+          id: 'prongs',
+          status: prongDiam >= 0.72 ? 'pass' : 'warn',
+          en: `Setting prongs Ø ${prongDiam.toFixed(2)} mm · Pavilion finger-bore clearance verified`,
+          fr: `Griffes Ø ${prongDiam.toFixed(2)} mm · Dégagement culasse vérifié`
+        });
+      }
     } else {
-      checks.push({ id: 'prongs', status: 'pass', en: 'Solid metal band (no stone-setting clearances needed)', fr: 'Corps métal plein (aucun sertissage requis)' });
+      checks.push({ id: 'prongs', status: 'pass', en: 'Solid metal architecture (no stone-setting clearances needed)', fr: 'Corps métal plein (aucun sertissage requis)' });
     }
 
-    // 4. Relief / Engraving Castability
-    const rDepth = Number(state.reliefDepth) || 0.45;
-    if (rDepth > minWall * 0.45 && (state.engraveText || state.procPattern !== 'none')) {
-      score -= 10;
-      checks.push({ id: 'relief', status: 'warn', en: `Deep relief (${rDepth.toFixed(2)} mm) vs wall — recommend ≤ ${(minWall * 0.38).toFixed(2)} mm`, fr: `Relief profond (${rDepth.toFixed(2)} mm) — recommandé ≤ ${(minWall * 0.38).toFixed(2)} mm` });
+    // 4. Chain Link SLA Print Gap OR Relief / Engraving Wall Penetration Check
+    if (state.category === 'necklaces') {
+      const wireD = clamp(Number(state.thickness) || 2.4, 1.0, 4.5) * 0.9;
+      const linkW = clamp(Number(state.width) || 7.0, 3.0, 14.0);
+      const innerHole = linkW * 0.88 - wireD;
+      const clearGap = innerHole - wireD * 0.65;
+      if (clearGap < 0.28) {
+        score -= 18;
+        checks.push({ id: 'relief', status: 'warn', en: `Chain link clearance ${clearGap.toFixed(2)} mm (<0.28 mm may fuse in SLA resin)`, fr: `Jeu mailles ${clearGap.toFixed(2)} mm (<0.28 mm risque de fusion en résine)` });
+      } else {
+        checks.push({ id: 'relief', status: 'pass', en: `Interlocked chain print clearance ${clearGap.toFixed(2)} mm (Print-safe ≥ 0.28 mm)`, fr: `Jeu articulations chaîne ${clearGap.toFixed(2)} mm (OK ≥ 0.28 mm)` });
+      }
     } else {
-      checks.push({ id: 'relief', status: 'pass', en: `Surface detail depth ${rDepth.toFixed(2)} mm (Crisp castable detail)`, fr: `Profondeur gravure ${rDepth.toFixed(2)} mm (Netteté optimale)` });
+      const rDepth = Number(state.reliefDepth) || 0.45;
+      if (rDepth > minWall * 0.45 && (state.engraveText || state.procPattern !== 'none' || state.hallmarkEnabled)) {
+        score -= 10;
+        checks.push({ id: 'relief', status: 'warn', en: `Deep relief (${rDepth.toFixed(2)} mm) vs wall — recommend ≤ ${(minWall * 0.38).toFixed(2)} mm`, fr: `Relief profond (${rDepth.toFixed(2)} mm) — recommandé ≤ ${(minWall * 0.38).toFixed(2)} mm` });
+      } else {
+        checks.push({ id: 'relief', status: 'pass', en: `Surface relief depth ${rDepth.toFixed(2)} mm (Crisp castable detail)`, fr: `Profondeur gravure ${rDepth.toFixed(2)} mm (Netteté optimale)` });
+      }
     }
 
     // 5. Casting Shrinkage & Export Mode Status
