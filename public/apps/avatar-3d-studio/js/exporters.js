@@ -1587,6 +1587,16 @@ window.AvatarExporters = (function () {
 
       const baseSlot = texSampler ? texSampler.suitSlots[0].slot : registerColor(baseHex, name.replace('zone_', ''));
 
+      // Support per-triangle Paint / AO Crevice Wash overrides stored cleanly on mesh.userData!
+      let triPaintSlots = null;
+      let triPaintMapping = null;
+      if (obj.userData && obj.userData.triPaintSlots && Array.isArray(obj.userData.triPaintPalette) && !obj.userData.finishOverrideHex) {
+        triPaintSlots = obj.userData.triPaintSlots;
+        triPaintMapping = obj.userData.triPaintPalette.map((hx, idx) =>
+          (idx > 0 && hx) ? registerColor(hx, `Paint_${idx}`) : -1
+        );
+      }
+
       // Pre-register facial AMS colors if this is a sculpted head mesh (skip if monochrome Museum Finish active!)
       let faceSlots = null;
       if (isHeadFace && !obj.userData.finishOverrideHex && window.AvatarFaceEngine && typeof window.AvatarFaceEngine.classifyHeadTriangleAMS === 'function') {
@@ -1626,7 +1636,10 @@ window.AvatarExporters = (function () {
         if (v1 === v2 || v2 === v3 || v3 === v1) continue;
 
         let slot = baseSlot;
-        if (faceSlots) {
+        const customPaintIdx = triPaintSlots && t < triPaintSlots.length ? triPaintSlots[t] : 0;
+        if (customPaintIdx > 0 && triPaintMapping && triPaintMapping[customPaintIdx] >= 0) {
+          slot = triPaintMapping[customPaintIdx];
+        } else if (faceSlots) {
           l0.fromBufferAttribute(posAttr, i0);
           l1.fromBufferAttribute(posAttr, i1);
           l2.fromBufferAttribute(posAttr, i2);
@@ -1770,13 +1783,17 @@ window.AvatarExporters = (function () {
     chunks.push(`    <item objectid="2" transform="1 0 0 0 1 0 0 0 1 128 128 0" printable="1"/>\n`);
     chunks.push(`  </build>\n</model>\n`);
 
+    const pbrFinishMode = exportOpts.pbrFinishMode || 'auto';
+    const filType = pbrFinishMode === 'silk' ? 'PLA Silk' : (pbrFinishMode === 'matte' ? 'PLA Matte' : 'PLA');
+    const filProfile = pbrFinishMode === 'silk' ? 'Bambu PLA Silk @BBL X1C'
+      : (pbrFinishMode === 'matte' ? 'Bambu PLA Matte @BBL X1C' : 'Bambu PLA Basic @BBL X1C');
     const projectSettings = JSON.stringify({
       version: '01.09.03.50',
       from: 'User',
       nozzle_diameter: ['0.4'],
       filament_colour: palette.map((s) => s.color),
-      filament_type: palette.map(() => 'PLA'),
-      filament_settings_id: palette.map(() => 'Bambu PLA Basic @BBL X1C')
+      filament_type: palette.map(() => filType),
+      filament_settings_id: palette.map(() => filProfile)
     }, null, 2);
 
     const modelSettingsXml = `<?xml version="1.0" encoding="UTF-8"?>\n` +

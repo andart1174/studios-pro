@@ -87,11 +87,11 @@
   ];
 
   const STUDIO_THEMES = {
-    cyan: { hemiSky: 0xe0f2fe, hemiGnd: 0x1e293b, hemiInt: 0.56, key: 0xfff7ed, keyInt: 1.08, fill: 0xcbe8ff, fillInt: 0.62, rim: 0x38bdf8, rimInt: 0.78, exp: 1.05 },
-    sunset: { hemiSky: 0xffedd5, hemiGnd: 0x291519, hemiInt: 0.60, key: 0xffd7ab, keyInt: 1.14, fill: 0xfecdd3, fillInt: 0.60, rim: 0xf97316, rimInt: 0.85, exp: 1.07 },
-    neon: { hemiSky: 0xe879f9, hemiGnd: 0x1e1b4b, hemiInt: 0.54, key: 0xf0f9ff, keyInt: 1.06, fill: 0xf472b6, fillInt: 0.68, rim: 0x22d3ee, rimInt: 1.02, exp: 1.08 },
-    white: { hemiSky: 0xffffff, hemiGnd: 0xdce4ef, hemiInt: 0.82, key: 0xffffff, keyInt: 1.08, fill: 0xe2e8f0, fillInt: 0.68, rim: 0x94a3b8, rimInt: 0.45, exp: 1.02 },
-    cosmic: { hemiSky: 0xa7f3d0, hemiGnd: 0x06202a, hemiInt: 0.55, key: 0xecfdf5, keyInt: 1.08, fill: 0x34d399, fillInt: 0.62, rim: 0x10b981, rimInt: 0.96, exp: 1.06 }
+    cyan: { hemiSky: 0xe8f4fc, hemiGnd: 0x1e293b, hemiInt: 0.58, key: 0xfff8ef, keyInt: 1.10, fill: 0xe2efff, fillInt: 0.64, rim: 0x93c5fd, rimInt: 0.42, exp: 1.04 },
+    sunset: { hemiSky: 0xffedd5, hemiGnd: 0x291519, hemiInt: 0.60, key: 0xffd7ab, keyInt: 1.14, fill: 0xfecdd3, fillInt: 0.60, rim: 0xf97316, rimInt: 0.68, exp: 1.07 },
+    neon: { hemiSky: 0xe879f9, hemiGnd: 0x1e1b4b, hemiInt: 0.54, key: 0xf0f9ff, keyInt: 1.06, fill: 0xf472b6, fillInt: 0.64, rim: 0x67e8f9, rimInt: 0.58, exp: 1.06 },
+    white: { hemiSky: 0xffffff, hemiGnd: 0xdce4ef, hemiInt: 0.82, key: 0xffffff, keyInt: 1.08, fill: 0xe2e8f0, fillInt: 0.68, rim: 0x94a3b8, rimInt: 0.40, exp: 1.02 },
+    cosmic: { hemiSky: 0xa7f3d0, hemiGnd: 0x06202a, hemiInt: 0.55, key: 0xecfdf5, keyInt: 1.08, fill: 0x34d399, fillInt: 0.58, rim: 0x10b981, rimInt: 0.65, exp: 1.05 }
   };
 
   const FEMININE_MODELS = new Set(['wedding_bride', 'valkyrie_queen', 'kawaii_chibi', 'alien_crystal_oracle']);
@@ -198,6 +198,7 @@
     voiceBars: null,
     blisterCard: false,
     studioTheme: 'cyan',
+    lightAzimuthDeg: 35,
     activeOccasion: null,
     lastFootprintMm: 75,
     viewMode: 'color',
@@ -232,8 +233,22 @@
     dimLockRatio: true,
     scaleXMult: 1.0,
     scaleZMult: 1.0,
-    lastDimsMm: { w: 71, d: 68, h: 150 }
+    lastDimsMm: { w: 71, d: 68, h: 150 },
+    // V12.0 AMS Lab, Z-Slice, PBR Finish & Interactive Sculpt/Paint State
+    layerHeightMm: 0.16,
+    pbrFinishMode: 'auto',
+    zSliceRatio: 1.0,
+    sculptTool: 'orbit',
+    sculptBrushSize: 0.045,
+    sculptSymmetry: true,
+    sculptBrushColor: '#06b6d4',
+    paintBarOpen: false
   };
+
+  let lastAmsAnalysis = null;
+  let amsLabTimer = null;
+  let activeBrushDrag = false;
+  let lastBrushStampMs = 0;
 
   let customCompanionTemplate = null;
   let savedPreUnderCam = null;
@@ -383,6 +398,7 @@
       poseYawDeg: 0,
       reliefDepth: 1.0,
       noseScale: 0.95,
+      faceDetail: 1.0,
       expression: 'neutral',
       artStyle: 'ultra_real',
       equalizeLighting: false,
@@ -665,9 +681,59 @@
       scene.add(transformControls);
     }
 
-    // DIRECT 3D CLICK-TO-PLACE FACE (CUSTOM MODEL) + CLICK-TO-SELECT AVATAR (COUPLE / FAMILY MODE)
+    // DIRECT 3D SCULPT/PAINT BRUSHES + CLICK-TO-PLACE FACE (CUSTOM MODEL) + CLICK-TO-SELECT AVATAR
     let downPt = null;
-    canvas.addEventListener('pointerdown', (e) => { downPt = { x: e.clientX, y: e.clientY }; });
+    const runBrushAtPointer = (e) => {
+      if (state.sculptTool === 'orbit' || !window.AvatarSculptPaint) return false;
+      const rect = canvas.getBoundingClientRect();
+      const ndc = new THREE.Vector2(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      const rc = new THREE.Raycaster();
+      rc.setFromCamera(ndc, camera);
+      const targets = [];
+      avatarRoot.traverse((o) => {
+        if (o.isMesh && o.visible && !o.userData.ignoreExport && !o.userData.isHelper) targets.push(o);
+      });
+      const hits = rc.intersectObjects(targets, false);
+      if (!hits.length) return false;
+      const hit = hits[0];
+      if (state.sculptTool.startsWith('sculpt_')) {
+        return window.AvatarSculptPaint.applySculptStrokeAtHit(hit, state.sculptTool, state.sculptBrushSize, 0.0055, state.sculptSymmetry);
+      }
+      if (state.sculptTool.startsWith('paint_')) {
+        return window.AvatarSculptPaint.applyPaintStrokeAtHit(hit, state.sculptTool, state.sculptBrushColor, state.sculptBrushSize, state.sculptSymmetry) > 0;
+      }
+      return false;
+    };
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.button === 0 && state.sculptTool !== 'orbit' && !pickFaceMode) {
+        if (runBrushAtPointer(e)) {
+          activeBrushDrag = true;
+          controls.enabled = false;
+          downPt = null;
+          return;
+        }
+      }
+      downPt = { x: e.clientX, y: e.clientY };
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!activeBrushDrag) return;
+      const now = performance.now();
+      if (now - lastBrushStampMs < 24) return;
+      lastBrushStampMs = now;
+      runBrushAtPointer(e);
+    });
+    window.addEventListener('pointerup', () => {
+      if (!activeBrushDrag) return;
+      activeBrushDrag = false;
+      controls.enabled = true;
+      scheduleAmsBreakdownUpdate(true);
+      scheduleAmsLabUpdate(true);
+      scheduleUndoPush();
+    });
     canvas.addEventListener('pointerup', (e) => {
       if (!downPt) return;
       const dragDist = Math.hypot(e.clientX - downPt.x, e.clientY - downPt.y);
@@ -3042,6 +3108,9 @@
     const activeAmsHexes = [];
 
     const s0 = slots[0];
+    const pbrMode = state.pbrFinishMode || 'auto';
+    const pbrRough = pbrMode === 'matte' ? 0.78 : (pbrMode === 'silk' ? 0.22 : (pbrMode === 'metallic' ? 0.28 : null));
+    const pbrMetal = pbrMode === 'matte' ? 0.02 : (pbrMode === 'silk' ? 0.42 : (pbrMode === 'metallic' ? 0.68 : null));
     sharedBaseMat.color.set(isSculpt ? sculptColor : s0.colors.base);
     sharedBaseMat.wireframe = isWire;
     sharedPlaqueMat.color.set(isSculpt ? sculptColor : (isMonoFinish ? finishSpec.hex : s0.colors.plaque));
@@ -3160,10 +3229,20 @@
           }
         } else {
           slot.headBundle.headMat.color.set(effSkin);
-          if (isLithoHead && !isSculpt && !isMonoFinish) slot.headBundle.headMat.color.convertSRGBToLinear();
+          if (!isSculpt && !isMonoFinish) slot.headBundle.headMat.color.convertSRGBToLinear();
         }
-        slot.headBundle.headMat.roughness = isSculpt ? 0.45 : (isMonoFinish ? finishSpec.roughness : (isMatchModelMat ? slot.customModelSampleRough : (isLithoHead ? 0.76 : 0.54)));
-        slot.headBundle.headMat.metalness = isSculpt ? 0.06 : (isMonoFinish ? finishSpec.metalness : (isMatchModelMat ? slot.customModelSampleMetal : 0.02));
+        slot.headBundle.headMat.roughness = isSculpt ? 0.46 : (isMonoFinish ? finishSpec.roughness : (isMatchModelMat ? slot.customModelSampleRough : (isLithoHead ? 0.76 : 0.56)));
+        slot.headBundle.headMat.metalness = isSculpt ? 0.05 : (isMonoFinish ? finishSpec.metalness : (isMatchModelMat ? slot.customModelSampleMetal : 0.02));
+        if ('clearcoat' in slot.headBundle.headMat) {
+          slot.headBundle.headMat.clearcoat = (!isSculpt && !isMonoFinish && !isAmsPreview && !isLithoHead && slotTexturedSkin) ? 0.06 : 0.0;
+          slot.headBundle.headMat.clearcoatRoughness = 0.52;
+        }
+        slot.headBundle.headMat.normalMap = (!isMonoFinish && !isAmsPreview && !isMatchModelMat && !isLithoHead)
+          ? (slot.headBundle.faceNormalTexture || null)
+          : null;
+        slot.headBundle.headMat.roughnessMap = (slotTexturedSkin && !isSculpt && !isMonoFinish && !isAmsPreview && !isLithoHead)
+          ? (slot.headBundle.faceRoughTexture || null)
+          : null;
         // V10.0 Interactive 2700K Warm Candlelight Backlit Glow when Lithophane style is active!
         if (slot.headBundle.headMat.emissive) {
           slot.headBundle.headMat.emissive.setHex((isLithoHead && !isSculpt && !isMonoFinish) ? 0xc26d18 : 0x000000);
@@ -3339,6 +3418,9 @@
           if (isMonoFinish && !isBaseOrPlaque) {
             obj.material.roughness = finishSpec.roughness;
             obj.material.metalness = finishSpec.metalness;
+          } else if (!isBaseOrPlaque && !isSculpt && !n.includes('skin') && pbrRough !== null) {
+            obj.material.roughness = pbrRough;
+            obj.material.metalness = pbrMetal;
           } else if (!isBaseOrPlaque && obj.userData.originalMap) {
             obj.material.roughness = 0.52;
             obj.material.metalness = 0.08;
@@ -3366,9 +3448,57 @@
     scheduleAmsBreakdownUpdate();
   }
 
+  function scheduleAmsLabUpdate(immediate = false) {
+    clearTimeout(amsLabTimer);
+    amsLabTimer = setTimeout(refreshAmsLabTelemetry, immediate ? 20 : 220);
+  }
+
+  function refreshAmsLabTelemetry() {
+    if (!avatarRoot || !window.AvatarAmsLab) return null;
+    try {
+      const layerH = state.layerHeightMm || 0.16;
+      const analysis = window.AvatarAmsLab.analyzeAvatarPrintLayers(avatarRoot, state.heightMm || 150, {
+        amsMaxSpools: state.amsMaxSpools || 16,
+        layFlatMedallion: !!state.medallionMode,
+        layerHeightMm: layerH
+      });
+      if (!analysis) return null;
+      lastAmsAnalysis = analysis;
+
+      const hrs = Math.floor(analysis.estMinutes / 60), mins = analysis.estMinutes % 60;
+      const tEl = document.getElementById('hud-print-time');
+      if (tEl) tEl.textContent = hrs > 0 ? `~${hrs}h ${String(mins).padStart(2, '0')}m` : `~${mins} min`;
+
+      const costInfo = window.AvatarAmsLab.computeEtsyCostBreakdown(analysis);
+      const cEl = document.getElementById('hud-print-cost');
+      if (cEl && costInfo) cEl.textContent = `~${costInfo.filCost.toFixed(2)} €`;
+
+      const swEl = document.getElementById('lbl-ams-swaps');
+      if (swEl) swEl.textContent = `🔄 ${analysis.totalSwaps} swaps · ${analysis.totalPurgeGrams}g Purge`;
+
+      const prEl = document.getElementById('lbl-etsy-profit');
+      if (prEl && costInfo) prEl.textContent = `🏷️ $${costInfo.retail.toFixed(0)} · +$${costInfo.profit.toFixed(0)}`;
+
+      const zpEl = document.getElementById('lbl-zero-poop-save');
+      if (zpEl) {
+        const savedG = Math.max(0, Math.round(analysis.totalPurgeGrams * 0.92));
+        zpEl.textContent = state.lang === 'fr'
+          ? `♻️ Kit Zéro-Déchet économise ~${savedG}g de purge !`
+          : `♻️ Zero-Waste Snap-Fit saves ~${savedG}g poop!`;
+      }
+
+      const specCanvas = document.getElementById('zslice-spectrum');
+      if (specCanvas) window.AvatarAmsLab.renderZSwapSpectrum(specCanvas, analysis, state.zSliceRatio ?? 1.0);
+      const zLbl = document.getElementById('zslice-label');
+      if (zLbl && (state.zSliceRatio ?? 1.0) >= 0.999) zLbl.textContent = `${Math.round(state.heightMm || 150)}mm`;
+      return analysis;
+    } catch (_) { return null; }
+  }
+
   function scheduleAmsBreakdownUpdate(immediate = false) {
     clearTimeout(amsBreakdownTimer);
     amsBreakdownTimer = setTimeout(renderAmsSpoolBreakdown, immediate ? 20 : 320);
+    scheduleAmsLabUpdate(immediate);
   }
 
   function renderAmsSpoolBreakdown() {
@@ -3440,6 +3570,7 @@
     const hrs = Math.floor(totalMins / 60), mins = totalMins % 60;
     document.getElementById('hud-print-time').textContent = hrs > 0 ? `~${hrs}h ${String(mins).padStart(2, '0')}m` : `~${mins} min`;
     document.getElementById('hud-print-cost').textContent = `~${(estGrams * 0.022).toFixed(2)} €`;
+    scheduleAmsLabUpdate(false);
 
     const dict = window.AVATAR_I18N[state.lang] || window.AVATAR_I18N.en;
     document.getElementById('print-slicer-tip').textContent = state.medallionMode
@@ -3484,7 +3615,7 @@
     restoreMedallionHeadVerticesForSlot(slot);
     const res = await slot.faceSession.processPhoto(imgElement, slot.headBundle, {
       reliefDepth: slot.reliefDepth, noseScale: slot.noseScale, featherEdge: slot.featherEdge,
-      faceBrightness: slot.faceBrightness, expression: slot.expression,
+      faceBrightness: slot.faceBrightness, faceDetail: slot.faceDetail ?? 1.0, expression: slot.expression,
       artStyle: slot.artStyle || 'ultra_real', equalizeLighting: !!slot.equalizeLighting,
       faceCurvature: slot.customFace.curvature, previewCanvas
     });
@@ -3519,7 +3650,7 @@
       restoreMedallionHeadVerticesForSlot(slot);
       const res = slot.faceSession.applySculptAndTexture(slot.headBundle, {
         reliefDepth: slot.reliefDepth, noseScale: slot.noseScale, featherEdge: slot.featherEdge,
-        faceBrightness: slot.faceBrightness, expression: slot.expression,
+        faceBrightness: slot.faceBrightness, faceDetail: slot.faceDetail ?? 1.0, expression: slot.expression,
         artStyle: slot.artStyle || 'ultra_real', equalizeLighting: !!slot.equalizeLighting,
         faceCurvature: slot.customFace.curvature,
         previewCanvas: document.getElementById('face-preview-canvas')
@@ -3552,6 +3683,13 @@
   }
 
   function closeWebcamModal() {
+    if (window.AvatarSculptPaint && typeof window.AvatarSculptPaint.stopWebcamLiveMirror === 'function') {
+      window.AvatarSculptPaint.stopWebcamLiveMirror();
+    }
+    const mirrorBtn = document.getElementById('btn-webcam-mirror');
+    if (mirrorBtn) mirrorBtn.classList.remove('active');
+    const stEl = document.getElementById('webcam-mirror-status');
+    if (stEl) stEl.textContent = '';
     document.getElementById('webcam-modal').classList.remove('open');
     if (webcamStream) { webcamStream.getTracks().forEach((t) => t.stop()); webcamStream = null; }
   }
@@ -3825,6 +3963,9 @@
     };
     setSl('sl-relief', 'val-relief', slot.reliefDepth, `${Math.round(slot.reliefDepth * 100)}%`);
     setSl('sl-smooth', 'val-smooth', slot.noseScale, `${Math.round(slot.noseScale * 100)}%`);
+    if (document.getElementById('sl-face-detail')) {
+      setSl('sl-face-detail', 'val-face-detail', slot.faceDetail ?? 1.0, `${Math.round((slot.faceDetail ?? 1.0) * 100)}%`);
+    }
     syncHeadFitterSlidersUI();
     setSl('sl-feather', 'val-feather', slot.featherEdge, `${Math.round(slot.featherEdge * 100)}%`);
     setSl('sl-oval-rot', 'val-oval-rot', slot.ovalRotDeg, `${slot.ovalRotDeg}°`);
@@ -3904,6 +4045,20 @@
     if (fillLight) { fillLight.color.setHex(spec.fill); fillLight.intensity = spec.fillInt; }
     if (rimLight) { rimLight.color.setHex(spec.rim); rimLight.intensity = spec.rimInt; }
     if (renderer) renderer.toneMappingExposure = spec.exp;
+    applyStudioLightAzimuth(state.lightAzimuthDeg ?? 35);
+  }
+
+  function applyStudioLightAzimuth(deg = 35) {
+    state.lightAzimuthDeg = deg;
+    if (keyLight) {
+      const rad = (deg * Math.PI) / 180;
+      const r = 4.4;
+      keyLight.position.set(Math.sin(rad) * r, 4.2, Math.cos(rad) * r);
+    }
+    if (fillLight) {
+      const fRad = ((deg + 145) * Math.PI) / 180;
+      fillLight.position.set(Math.sin(fRad) * 3.4, 2.2, Math.cos(fRad) * 3.4);
+    }
   }
 
   async function applyOccasionPreset(preset) {
@@ -4148,7 +4303,7 @@
         style: s.customFace.style, visorFrame: !!s.customFace.visorFrame
       },
       heightScale: s.heightScale, poseYawDeg: s.poseYawDeg,
-      reliefDepth: s.reliefDepth, noseScale: s.noseScale, expression: s.expression,
+      reliefDepth: s.reliefDepth, noseScale: s.noseScale, faceDetail: s.faceDetail ?? 1.0, expression: s.expression,
       artStyle: s.artStyle || 'ultra_real', equalizeLighting: !!s.equalizeLighting,
       headScaleMult: s.headScaleMult, headTilt: s.headTilt,
       headOffsetX: s.headOffsetX || 0, headOffsetY: s.headOffsetY || 0, headOffsetZ: s.headOffsetZ || 0,
@@ -4217,6 +4372,7 @@
         s.poseYawDeg = d.poseYawDeg ?? 0;
         s.reliefDepth = d.reliefDepth ?? 1.0;
         s.noseScale = d.noseScale ?? 0.95;
+        s.faceDetail = d.faceDetail ?? 1.0;
         s.expression = d.expression || 'neutral';
         s.artStyle = d.artStyle || 'ultra_real';
         s.equalizeLighting = !!d.equalizeLighting;
@@ -4971,9 +5127,27 @@
       b.onclick = () => {
         state.viewMode = b.dataset.mode;
         document.querySelectorAll('.mode-pill').forEach((x) => x.classList.toggle('active', x === b));
+        const scBar = document.getElementById('sculpt-tool-bar');
+        if (state.viewMode === 'sculpt') {
+          state.paintBarOpen = true;
+          if (state.sculptTool === 'orbit') setActiveSculptTool('sculpt_inflate');
+        } else if (!state.paintBarOpen) {
+          setActiveSculptTool('orbit');
+        } else {
+          state.paintBarOpen = false;
+          setActiveSculptTool('orbit');
+        }
+        if (scBar) scBar.style.display = (state.viewMode === 'sculpt' || state.paintBarOpen) ? 'flex' : 'none';
         applyColorsAndViewMode();
       };
     });
+
+    function setActiveSculptTool(tool) {
+      state.sculptTool = tool || 'orbit';
+      document.querySelectorAll('[data-sp-tool]').forEach((x) => x.classList.toggle('active', x.dataset.spTool === state.sculptTool));
+      const c = document.getElementById('three-canvas');
+      if (c) c.style.cursor = state.sculptTool === 'orbit' ? '' : 'crosshair';
+    }
     document.querySelectorAll('.tab-btn').forEach((b) => {
       b.onclick = () => {
         const tab = b.dataset.tab;
@@ -5055,7 +5229,7 @@
       if (!slot.faceSession.hasPhoto()) return;
       const res = slot.faceSession.autoFitOval(previewCanvas, slot.headBundle, {
         reliefDepth: slot.reliefDepth, noseScale: slot.noseScale, featherEdge: slot.featherEdge,
-        faceBrightness: slot.faceBrightness, expression: slot.expression,
+        faceBrightness: slot.faceBrightness, faceDetail: slot.faceDetail ?? 1.0, expression: slot.expression,
         artStyle: slot.artStyle || 'ultra_real', equalizeLighting: !!slot.equalizeLighting,
         faceCurvature: slot.customFace.curvature
       });
@@ -5319,6 +5493,11 @@
 
     bindSlider('sl-relief', 'val-relief', (v) => `${Math.round(v * 100)}%`, (v) => { getActiveSlot().reliefDepth = v; resculptActiveSlotLive(); });
     bindSlider('sl-smooth', 'val-smooth', (v) => `${Math.round(v * 100)}%`, (v) => { getActiveSlot().noseScale = v; resculptActiveSlotLive(); });
+    bindSlider('sl-face-detail', 'val-face-detail', (v) => `${Math.round(v * 100)}%`, (v) => { getActiveSlot().faceDetail = v; resculptActiveSlotLive(); });
+    const lightSl = document.getElementById('sl-light-angle');
+    if (lightSl) {
+      lightSl.oninput = () => applyStudioLightAzimuth(parseFloat(lightSl.value) || 0);
+    }
     const onStdHeadFitSlider = () => {
       const s = getActiveSlot();
       if (!s) return;
@@ -5362,7 +5541,7 @@
       const slot = getActiveSlot(); slot.ovalRotDeg = v;
       slot.faceSession.setOvalRotation((v * Math.PI) / 180, previewCanvas, slot.headBundle, {
         reliefDepth: slot.reliefDepth, noseScale: slot.noseScale, featherEdge: slot.featherEdge,
-        faceBrightness: slot.faceBrightness, expression: slot.expression,
+        faceBrightness: slot.faceBrightness, faceDetail: slot.faceDetail ?? 1.0, expression: slot.expression,
         artStyle: slot.artStyle || 'ultra_real', equalizeLighting: !!slot.equalizeLighting,
         faceCurvature: slot.customFace.curvature
       });
@@ -6172,7 +6351,8 @@
         const res = await window.AvatarExporters.export3MF(picked.root, state.heightMm, `avatar-3d-${getExportTag()}-AMS.3mf`, {
           amsMaxSpools: state.amsMaxSpools || 16,
           layFlatMedallion: !!state.medallionMode,
-          thumbnailPngBytes: thumbBytes
+          thumbnailPngBytes: thumbBytes,
+          pbrFinishMode: state.pbrFinishMode || 'auto'
         });
         const extra = state.bobbleheadMode && !state.medallionMode && !state.keychainMode ? ' • 3-Part Bobblehead' : (state.medallionMode ? ' • Flat-Back Ready' : '');
         showToast(`Watertight .3MF ready: ${res.colors} AMS colors • ${res.openEdges} open edges${extra}!`);
@@ -6407,6 +6587,313 @@
           : `📱 AR-ready .GLB saved (${(res.bytes / 1024).toFixed(0)} KB) — ready for AR Viewer!`);
       } catch (err) { showToast('AR export error: ' + err.message); }
     };
+
+    // ==================== V12.0 SCULPT/PAINT, AMS SPOOL RACK, Z-SLICE, AO WASH, TIMELAPSE & LIVE MIRROR ====================
+    document.querySelectorAll('[data-sp-tool]').forEach((b) => {
+      b.onclick = () => setActiveSculptTool(b.dataset.spTool);
+    });
+    const slBrushSz = document.getElementById('sl-brush-size');
+    if (slBrushSz) slBrushSz.oninput = () => { state.sculptBrushSize = parseFloat(slBrushSz.value) || 0.045; };
+    const colBrush = document.getElementById('col-brush-paint');
+    if (colBrush) colBrush.oninput = () => { state.sculptBrushColor = colBrush.value; };
+    const btnSym = document.getElementById('btn-sculpt-sym');
+    if (btnSym) {
+      btnSym.onclick = () => {
+        state.sculptSymmetry = !state.sculptSymmetry;
+        btnSym.classList.toggle('active', state.sculptSymmetry);
+      };
+    }
+    const doClearPaint = () => {
+      if (!window.AvatarAmsLab) return;
+      const n = window.AvatarAmsLab.clearAllPaintOverlays(avatarRoot);
+      scheduleAmsBreakdownUpdate(true);
+      showToast(state.lang === 'fr' ? `🧹 Peinture / Lavis effacé (${n} zones)` : `🧹 Paint / AO overlay cleared (${n} meshes)`);
+    };
+    const btnClrPaint = document.getElementById('btn-clear-paint');
+    if (btnClrPaint) btnClrPaint.onclick = doClearPaint;
+    const btnClrPaintPanel = document.getElementById('btn-clear-paint-panel');
+    if (btnClrPaintPanel) btnClrPaintPanel.onclick = doClearPaint;
+
+    const btnResetSc = document.getElementById('btn-reset-sculpt');
+    if (btnResetSc) {
+      btnResetSc.onclick = () => {
+        if (!window.AvatarSculptPaint) return;
+        window.AvatarSculptPaint.resetMeshSculptStrokes(avatarRoot);
+        resculptActiveSlotLive();
+        showToast(state.lang === 'fr' ? '↺ Retouches sculpture réinitialisées' : '↺ Sculpt brush strokes reset');
+      };
+    }
+    const btnTogglePaint = document.getElementById('btn-toggle-paint-bar');
+    if (btnTogglePaint) {
+      btnTogglePaint.onclick = () => {
+        state.paintBarOpen = !state.paintBarOpen;
+        const bar = document.getElementById('sculpt-tool-bar');
+        if (bar) bar.style.display = state.paintBarOpen ? 'flex' : 'none';
+        if (state.paintBarOpen) setActiveSculptTool('paint_ams');
+        else setActiveSculptTool('orbit');
+      };
+    }
+
+    // Z-Slice Interactive Cross-Section Scrubber
+    const slZSlice = document.getElementById('sl-zslice');
+    if (slZSlice) {
+      slZSlice.oninput = () => {
+        state.zSliceRatio = parseFloat(slZSlice.value) || 1.0;
+        if (window.AvatarAmsLab) {
+          window.AvatarAmsLab.applyZSliceToAvatar(state.zSliceRatio, avatarRoot, scene, renderer, document.getElementById('zslice-label'), state.layerHeightMm, state.heightMm);
+          const sc = document.getElementById('zslice-spectrum');
+          if (sc && lastAmsAnalysis) window.AvatarAmsLab.renderZSwapSpectrum(sc, lastAmsAnalysis, state.zSliceRatio);
+        }
+      };
+    }
+    const btnZReset = document.getElementById('btn-zslice-reset');
+    if (btnZReset) {
+      btnZReset.onclick = () => {
+        state.zSliceRatio = 1.0;
+        if (slZSlice) slZSlice.value = 1.0;
+        if (window.AvatarAmsLab) {
+          window.AvatarAmsLab.applyZSliceToAvatar(1.0, avatarRoot, scene, renderer, document.getElementById('zslice-label'), state.layerHeightMm, state.heightMm);
+          const sc = document.getElementById('zslice-spectrum');
+          if (sc && lastAmsAnalysis) window.AvatarAmsLab.renderZSwapSpectrum(sc, lastAmsAnalysis, 1.0);
+        }
+      };
+    }
+
+    // Crevice AO Wash 1-Clic + PBR Finish + Layer Height + Zero-Poop Shortcut
+    bindSlider('sl-ao-wash', 'val-ao-wash', (v) => `${Math.round(v)}%`, () => {});
+    const btnAoWash = document.getElementById('btn-apply-ao-wash');
+    if (btnAoWash) {
+      btnAoWash.onclick = () => {
+        if (!window.AvatarAmsLab) return;
+        const sens = (parseFloat(document.getElementById('sl-ao-wash')?.value || '44') || 44) / 100;
+        const hex = document.getElementById('col-ao-wash')?.value || '#14171c';
+        const painted = window.AvatarAmsLab.applyCreviceWashToAvatar(avatarRoot, hex, sens);
+        scheduleAmsBreakdownUpdate(true);
+        scheduleUndoPush();
+        showToast(state.lang === 'fr'
+          ? `🌑 Lavis AO Creux appliqué (${painted.toLocaleString()} faces) !`
+          : `🌑 Crevice AO Wash applied (${painted.toLocaleString()} faces)!`);
+      };
+    }
+    const selPbr = document.getElementById('sel-pbr-finish');
+    if (selPbr) {
+      selPbr.onchange = () => {
+        state.pbrFinishMode = selPbr.value || 'auto';
+        applyColorsAndViewMode();
+      };
+    }
+    const selLH = document.getElementById('sel-layer-height');
+    if (selLH) {
+      selLH.onchange = () => {
+        state.layerHeightMm = parseFloat(selLH.value) || 0.16;
+        scheduleAmsLabUpdate(true);
+      };
+    }
+    const btnZeroPoop = document.getElementById('btn-zero-poop-split');
+    if (btnZeroPoop) btnZeroPoop.onclick = () => { document.getElementById('btn-exp-snapfit')?.click(); };
+
+    // Merge Close Colors (Delta E < 12) + Shared Spool Rack Modal
+    const renderSpoolRackGrid = () => {
+      const grid = document.getElementById('spool-rack-grid');
+      if (!grid || !window.AvatarAmsLab) return;
+      window.AvatarAmsLab.loadSpoolRack();
+      const q = (document.getElementById('inp-spool-search')?.value || '').trim().toLowerCase();
+      const all = window.AvatarAmsLab.getAllSpools();
+      const list = q ? all.filter((s) => s.name.toLowerCase().includes(q) || s.type.toLowerCase().includes(q)) : all;
+      grid.innerHTML = '';
+      list.slice(0, 120).forEach((sp) => {
+        const owned = window.AvatarAmsLab.isSpoolOwned(sp.id);
+        const card = document.createElement('div');
+        card.className = 'spool-item' + (owned ? ' owned' : '');
+        card.innerHTML = `
+          <div class="spool-swatch-top"><span class="spool-dot" style="background:${sp.hex}"></span><span>${sp.shortName}</span></div>
+          <div class="spool-meta"><span>${sp.brand} • ${sp.type}</span><span>TD ${sp.td}</span></div>
+          <div class="spool-meta"><button type="button" class="sculpt-mini-btn sp-own-btn">${owned ? '✅ In Rack' : '+ Own'}</button><button type="button" class="sculpt-mini-btn sp-use-btn">Apply</button></div>`;
+        card.querySelector('.sp-own-btn').onclick = (ev) => {
+          ev.stopPropagation();
+          window.AvatarAmsLab.toggleOwnedSpool(sp.id);
+          renderSpoolRackGrid();
+        };
+        card.querySelector('.sp-use-btn').onclick = (ev) => {
+          ev.stopPropagation();
+          const zone = document.getElementById('sel-spool-zone')?.value || 'costume';
+          const slot = getActiveSlot();
+          if (slot && slot.colors) {
+            slot.colors[zone] = sp.hex.toLowerCase();
+            if (zone === 'skin') slot.skinTintActive = true;
+            syncColorInputs();
+            applyColorsAndViewMode();
+            scheduleAmsBreakdownUpdate(true);
+            showToast(`🧵 ${sp.name} → ${zone}`);
+          }
+        };
+        grid.appendChild(card);
+      });
+    };
+
+    const runMatchRack = () => {
+      if (!window.AvatarAmsLab) return;
+      window.AvatarAmsLab.loadSpoolRack();
+      const slot = getActiveSlot();
+      if (!slot) return;
+      const onlyOwned = window.AvatarAmsLab.getOwnedSpools().length > 0;
+      const zones = ['costume', 'secondary', 'accent', 'skin', 'hair', 'base', 'plaque'];
+      zones.forEach((z) => {
+        const hit = window.AvatarAmsLab.findNearestSpool(slot.colors[z], onlyOwned);
+        if (hit && hit.spool) slot.colors[z] = hit.spool.hex.toLowerCase();
+      });
+      slot.skinTintActive = true;
+      syncColorInputs();
+      applyColorsAndViewMode();
+      scheduleAmsBreakdownUpdate(true);
+      showToast(state.lang === 'fr'
+        ? `🎯 Couleurs associées (${onlyOwned ? 'Mes Bobines' : 'Catalogue Bambu/Poly'}) !`
+        : `🎯 Avatar matched to ${onlyOwned ? 'My Spool Rack' : 'Bambu/Poly Catalog'}!`);
+    };
+
+    const btnOpenRack = document.getElementById('btn-open-spool-rack');
+    if (btnOpenRack) btnOpenRack.onclick = () => { renderSpoolRackGrid(); document.getElementById('spool-rack-modal')?.classList.add('open'); };
+    const btnCloseRack = document.getElementById('btn-close-spool-rack');
+    if (btnCloseRack) btnCloseRack.onclick = () => { document.getElementById('spool-rack-modal')?.classList.remove('open'); };
+    const inpSpSearch = document.getElementById('inp-spool-search');
+    if (inpSpSearch) inpSpSearch.oninput = renderSpoolRackGrid;
+    const btnAddSp = document.getElementById('btn-add-custom-spool');
+    if (btnAddSp) {
+      btnAddSp.onclick = () => {
+        if (!window.AvatarAmsLab) return;
+        const name = (document.getElementById('inp-custom-spool-name')?.value || 'Custom PLA').trim();
+        const hex = document.getElementById('col-custom-spool')?.value || '#b15533';
+        window.AvatarAmsLab.addCustomSpool('Custom', name, hex);
+        renderSpoolRackGrid();
+      };
+    }
+    const btnMatchSp = document.getElementById('btn-match-spools');
+    if (btnMatchSp) btnMatchSp.onclick = runMatchRack;
+    const btnRackMatchAll = document.getElementById('btn-rack-match-all');
+    if (btnRackMatchAll) btnRackMatchAll.onclick = runMatchRack;
+
+    const btnMergeDE = document.getElementById('btn-merge-de');
+    if (btnMergeDE) {
+      btnMergeDE.onclick = () => {
+        if (!window.AvatarAmsLab) return;
+        const s = getActiveSlot();
+        if (!s) return;
+        const keys = ['costume', 'secondary', 'accent', 'hair', 'base', 'plaque'];
+        let merged = 0;
+        for (let i = 0; i < keys.length; i++) {
+          for (let j = i + 1; j < keys.length; j++) {
+            const cA = s.colors[keys[i]], cB = s.colors[keys[j]];
+            if (cA && cB && cA !== cB && window.AvatarAmsLab.labDeltaE(cA, cB) < 14) {
+              s.colors[keys[j]] = cA;
+              merged++;
+            }
+          }
+        }
+        syncColorInputs();
+        applyColorsAndViewMode();
+        scheduleAmsBreakdownUpdate(true);
+        showToast(state.lang === 'fr'
+          ? (merged ? `🔗 ${merged} couleur(s) proches fusionnées (ΔE<14) !` : '✅ Palette déjà optimisée (couleurs distinctes)')
+          : (merged ? `🔗 Merged ${merged} close color(s) (ΔE<14)!` : '✅ Colors already well separated!'));
+      };
+    }
+
+    // AMS Layer-by-Layer Construction Time-Lapse Modal (Photo 3 Feature)
+    const openTimelapseUI = () => {
+      const analysis = refreshAmsLabTelemetry();
+      const statsEl = document.getElementById('timelapse-preview-stats');
+      if (statsEl && analysis) {
+        statsEl.innerHTML = state.lang === 'fr'
+          ? `<b>${analysis.layerCount} couches</b> (${analysis.layerH}mm) • <b>${analysis.usedSlots.length} bobines AMS</b> • <b>${analysis.totalSwaps} changements</b> • Durée : <b>7.5s</b>`
+          : `<b>${analysis.layerCount} layers</b> (${analysis.layerH}mm) • <b>${analysis.usedSlots.length} AMS spools</b> • <b>${analysis.totalSwaps} swaps</b> • Duration: <b>7.5s</b>`;
+      }
+      document.getElementById('timelapse-modal')?.classList.add('open');
+    };
+    const btnTlTop = document.getElementById('btn-timelapse');
+    if (btnTlTop) btnTlTop.onclick = openTimelapseUI;
+    const btnTlExp = document.getElementById('btn-exp-timelapse');
+    if (btnTlExp) btnTlExp.onclick = openTimelapseUI;
+
+    const closeTimelapseUI = () => {
+      if (window.AvatarAmsTimelapse) window.AvatarAmsTimelapse.cancelRecording();
+      document.getElementById('timelapse-modal')?.classList.remove('open');
+    };
+    const btnTlX = document.getElementById('btn-close-timelapse');
+    if (btnTlX) btnTlX.onclick = closeTimelapseUI;
+    const btnTlCancel = document.getElementById('btn-tl-cancel');
+    if (btnTlCancel) btnTlCancel.onclick = closeTimelapseUI;
+
+    const runTlAspect = (aspect) => {
+      const analysis = refreshAmsLabTelemetry();
+      if (!analysis || !window.AvatarAmsTimelapse) return;
+      const hideHelpersFn = () => {
+        if (selectionRingMesh) selectionRingMesh.visible = false;
+        if (transformControls) { transformControls.visible = false; transformControls.enabled = false; }
+        if (xrayOverlayGroup) xrayOverlayGroup.visible = false;
+        if (scaleRefGroup) scaleRefGroup.visible = false;
+        const zw = document.getElementById('zslice-widget');
+        if (zw) zw.dataset.wasDisp = zw.style.display;
+      };
+      const restoreHelpersFn = () => {
+        if (xrayOverlayGroup) xrayOverlayGroup.visible = true;
+        if (scaleRefGroup) scaleRefGroup.visible = true;
+        updateSelectionRing();
+        syncCustomGizmo();
+      };
+      window.AvatarAmsTimelapse.startTimelapseRecording(aspect, {
+        renderer, scene, camera, controls, avatarRoot, analysis,
+        lang: state.lang,
+        hideHelpersFn, restoreHelpersFn,
+        progressEl: document.getElementById('timelapse-progress-bar'),
+        statusEl: document.getElementById('timelapse-status-text'),
+        isPro: !!(window.isPremiumUser || window.isStudiosProPremium?.()),
+        onDone: (blob, filename) => {
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url; a.download = filename; a.dataset.bypassed = 'true';
+          document.body.appendChild(a); a.click(); document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1500);
+          document.getElementById('timelapse-modal')?.classList.remove('open');
+          showToast(state.lang === 'fr' ? `🎬 Time-Lapse AMS (${aspect}) téléchargé !` : `🎬 AMS Time-Lapse (${aspect}) downloaded!`);
+        },
+        onError: (msg) => showToast(msg)
+      });
+    };
+    const btnTl9 = document.getElementById('btn-tl-9x16');
+    if (btnTl9) btnTl9.onclick = () => runTlAspect('9:16');
+    const btnTl1 = document.getElementById('btn-tl-1x1');
+    if (btnTl1) btnTl1.onclick = () => runTlAspect('1:1');
+
+    // Webcam Live Facial Mirror Puppeteer (Phase 4)
+    const btnMirrorLive = document.getElementById('btn-webcam-mirror');
+    if (btnMirrorLive) {
+      btnMirrorLive.onclick = () => {
+        if (!window.AvatarSculptPaint) return;
+        const vid = document.getElementById('webcam-video');
+        const stEl = document.getElementById('webcam-mirror-status');
+        if (window.AvatarSculptPaint.isMirrorActive()) {
+          window.AvatarSculptPaint.stopWebcamLiveMirror();
+          btnMirrorLive.classList.remove('active');
+          if (stEl) stEl.textContent = '';
+          return;
+        }
+        btnMirrorLive.classList.add('active');
+        window.AvatarSculptPaint.startWebcamLiveMirror(vid, (pose) => {
+          const s = getActiveSlot();
+          if (!s) return;
+          s.headYaw = pose.yaw;
+          s.headTilt = pose.pitch;
+          s.headRoll = pose.roll;
+          if (pose.expression !== s.expression) {
+            s.expression = pose.expression;
+            resculptActiveSlotLive();
+          } else {
+            updateHeadTransformForSlot(s);
+          }
+          syncHeadFitterSlidersUI();
+        }, (txt) => { if (stEl) stEl.textContent = txt; });
+      };
+    }
   }
 
   window.setAvatarStudioLang = function (nextLang) {
@@ -6430,6 +6917,7 @@
     syncUIForActiveSlot();
     pushUndoSnapshot();
     if (window.lucide) window.lucide.createIcons();
+    window.AvatarStudioReady = true;
   }
 
   window.addEventListener('DOMContentLoaded', init);

@@ -656,7 +656,17 @@ window.AvatarProV9 = (function () {
 
       for (let j = 0; j < segs; j++) {
         const a = (j / segs) * Math.PI * 2;
-        positions.push(cx + Math.cos(a) * rx, cy, cz - Math.sin(a) * rz);
+        const cosA = Math.cos(a), sinA = Math.sin(a);
+        // Sculpted anterior sternocleidomastoid V-contours + suprasternal hollow + gentle cervical curve
+        const isFront = sinA > 0;
+        const scmRidge = isFront
+          ? (Math.exp(-Math.pow((Math.abs(cosA) - 0.56 + t * 0.24) / 0.22, 2)) * Math.sin(t * Math.PI) * 0.0042)
+          : 0;
+        const suprasternal = (isFront && Math.abs(cosA) < 0.35 && t < 0.35)
+          ? (-Math.exp(-Math.pow(cosA / 0.18, 2)) * (1 - t / 0.35) * 0.0045)
+          : 0;
+        const rMod = 1.0 + scmRidge / Math.max(0.02, rx) + suprasternal / Math.max(0.02, rz);
+        positions.push(cx + cosA * rx * rMod, cy, cz - sinA * rz * rMod);
       }
     }
 

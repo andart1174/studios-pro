@@ -1430,6 +1430,24 @@ input[type="range"]::-webkit-slider-thumb {
   box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.45);
   transform: scale(1.14);
 }
+.theme-light-sep {
+  width: 1px;
+  height: 14px;
+  background: rgba(148, 163, 184, 0.25);
+  margin: 0 2px;
+}
+.relight-ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+.relight-ctrl input {
+  width: 54px;
+  accent-color: #fbbf24;
+  cursor: pointer;
+}
 
 /* 5 Studio Photo Backdrop Atmospheres */
 .viewport-stage.theme-cyan {
@@ -2705,6 +2723,207 @@ input[type="range"]::-webkit-slider-thumb {
 .btn-export.export-bundle:hover {
   background: linear-gradient(135deg, rgba(16, 185, 129, 0.34), rgba(14, 165, 233, 0.34));
   border-color: #34d399;
+}
+
+/* ==================== V12.0 Z-SLICE, SCULPT/PAINT BAR, SPOOL RACK & TIMELAPSE ==================== */
+.zslice-widget {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 6px;
+  border-radius: 12px;
+  background: rgba(9, 14, 28, 0.84);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(56, 189, 248, 0.30);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+}
+.zslice-head {
+  font-size: 0.56rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #38bdf8;
+}
+.zslice-track-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 148px;
+}
+.zslice-spectrum {
+  width: 12px;
+  height: 148px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+.zslice-slider {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 14px;
+  height: 148px;
+  accent-color: #38bdf8;
+  cursor: pointer;
+}
+.zslice-label {
+  font-size: 0.58rem;
+  color: #e2e8f0;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.zslice-reset {
+  padding: 2px 5px;
+  border-radius: 5px;
+  font-size: 0.56rem;
+  font-weight: 700;
+  background: rgba(56, 189, 248, 0.16);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  cursor: pointer;
+}
+
+.sculpt-tool-bar {
+  position: absolute;
+  top: 78px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  background: rgba(9, 14, 28, 0.90);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(168, 85, 247, 0.42);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+}
+.sculpt-tools-row, .sculpt-opts-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.sculpt-tool-btn, .sculpt-mini-btn {
+  padding: 4px 8px;
+  border-radius: 7px;
+  font-size: 0.70rem;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.06);
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  cursor: pointer;
+}
+.sculpt-tool-btn.active, .sculpt-mini-btn.active {
+  background: rgba(56, 189, 248, 0.22);
+  color: #38bdf8;
+  border-color: #38bdf8;
+}
+.sculpt-sz-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.68rem;
+  color: #94a3b8;
+  font-weight: 700;
+}
+.sculpt-sz-lbl input { width: 64px; accent-color: #a855f7; }
+
+.btn-timelapse-hud {
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.28), rgba(56, 189, 248, 0.24)) !important;
+  border-color: rgba(168, 85, 247, 0.5) !important;
+  color: #f3e8ff !important;
+}
+
+.ams-telemetry-bar, .zero-poop-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.68rem;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  color: #cbd5e1;
+}
+.zero-poop-banner {
+  background: rgba(16, 185, 129, 0.10);
+  border-color: rgba(52, 211, 153, 0.34);
+  color: #a7f3d0;
+}
+.etsy-profit-pill { color: #34d399; font-weight: 700; }
+
+.spool-modal-box { max-width: 660px !important; width: 92vw !important; }
+.spool-toolbar, .spool-add-row { display: flex; gap: 6px; align-items: center; }
+.spool-rack-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  gap: 7px;
+  max-height: 310px;
+  overflow-y: auto;
+  padding: 4px 2px;
+}
+.spool-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  cursor: pointer;
+}
+.spool-item.owned {
+  border-color: rgba(16, 185, 129, 0.65);
+  background: rgba(16, 185, 129, 0.12);
+}
+.spool-swatch-top { display: flex; align-items: center; gap: 6px; font-size: 0.72rem; font-weight: 700; color: #f8fafc; }
+.spool-dot { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; border: 1px solid rgba(255,255,255,0.4); }
+.spool-meta { display: flex; justify-content: space-between; font-size: 0.62rem; color: #94a3b8; }
+
+.timelapse-modal-box { max-width: 520px !important; width: 92vw !important; }
+.tl-desc { font-size: 0.78rem; color: #cbd5e1; line-height: 1.45; margin: 0; }
+.tl-stats-pill {
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(14, 165, 233, 0.10);
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  color: #e2e8f0;
+  font-size: 0.78rem;
+  text-align: center;
+}
+.tl-aspect-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tl-aspect-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: left;
+  padding: 11px 12px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  color: #f8fafc;
+  cursor: pointer;
+}
+.tl-aspect-btn.tl-reels { border-color: rgba(16, 185, 129, 0.55); background: rgba(16, 185, 129, 0.12); }
+.tl-aspect-btn:hover { border-color: #38bdf8; }
+.tl-aspect-btn span { font-size: 0.68rem; color: #94a3b8; }
+.tl-progress-track { width: 100%; height: 6px; border-radius: 99px; background: rgba(255,255,255,0.1); overflow: hidden; }
+.tl-progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #38bdf8, #a855f7); transition: width 0.08s linear; }
+.tl-status-text { font-size: 0.72rem; color: #38bdf8; text-align: center; min-height: 16px; }
+.mini-select {
+  padding: 4px 7px;
+  border-radius: 7px;
+  background: #0f172a;
+  color: #e2e8f0;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  font-size: 0.72rem;
 }
 
 .hud-btn.active-xray {

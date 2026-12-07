@@ -223,6 +223,11 @@
             <button class="studio-theme-dot" data-theme="neon" title="Cyber Neon" style="background:linear-gradient(135deg,#ec4899,#4f46e5);"></button>
             <button class="studio-theme-dot" data-theme="white" title="Pure White Photo Studio" style="background:linear-gradient(135deg,#ffffff,#cbd5e1);"></button>
             <button class="studio-theme-dot" data-theme="cosmic" title="Cosmic Emerald" style="background:linear-gradient(135deg,#10b981,#071923);"></button>
+            <div class="theme-light-sep" aria-hidden="true"></div>
+            <label class="relight-ctrl" title="Studio Light Azimuth (Relighting 360°)">
+              <span>💡</span>
+              <input id="sl-light-angle" type="range" min="-180" max="180" step="5" value="35" />
+            </label>
           </div>
           <div class="hud-pill" style="font-size:0.71rem;color:#94a3b8;">
             <span data-i18n="hudNavHint">🖱️ Rotate • Scroll Zoom • Click Avatar</span>
@@ -320,6 +325,36 @@
         <button id="vp-swap-btn" class="vp-swap-btn" title="Swap Left & Right">⇄</button>
       </div>
 
+      <!-- V12.0 RIGHT-EDGE INTERACTIVE Z-SLICE SCRUBBER + Z-SWAP SPECTRUM (From MultiColor 3MF Painter) -->
+      <div id="zslice-widget" class="zslice-widget" title="Drag to inspect internal magnet / NFC / layer slices">
+        <div class="zslice-head">Z-SLICE</div>
+        <div class="zslice-track-wrap">
+          <canvas id="zslice-spectrum" width="18" height="148" title="Per-Layer AMS Color Spectrum"></canvas>
+          <input id="sl-zslice" class="zslice-slider" type="range" min="0.02" max="1.0" step="0.01" value="1.0" orient="vertical" />
+        </div>
+        <span id="zslice-label" class="zslice-label">150mm</span>
+        <button id="btn-zslice-reset" class="zslice-reset" type="button" title="Reset Full Height">100%</button>
+      </div>
+
+      <!-- V12.0 FLOATING INTERACTIVE 3D SCULPT & DIRECT AMS / OSL PAINT PALETTE -->
+      <div id="sculpt-tool-bar" class="sculpt-tool-bar" style="display:none;">
+        <div class="sculpt-tools-row">
+          <button type="button" class="sculpt-tool-btn active" data-sp-tool="orbit" title="Orbit View">🖱️ <span data-i18n="spOrbit">Orbit</span></button>
+          <button type="button" class="sculpt-tool-btn" data-sp-tool="sculpt_inflate" title="Inflate / Volume Brush">🟢 <span data-i18n="spInflate">Inflate</span></button>
+          <button type="button" class="sculpt-tool-btn" data-sp-tool="sculpt_smooth" title="Smooth Mesh Brush">🔵 <span data-i18n="spSmooth">Smooth</span></button>
+          <button type="button" class="sculpt-tool-btn" data-sp-tool="sculpt_pinch" title="Pinch Contour Brush">🟣 <span data-i18n="spPinch">Pinch</span></button>
+          <button type="button" class="sculpt-tool-btn" data-sp-tool="paint_ams" title="Paint AMS Color Directly on 3D Model">🖌️ <span data-i18n="spPaint">Paint</span></button>
+          <button type="button" class="sculpt-tool-btn" data-sp-tool="paint_osl" title="OSL Neon Glow Brush (Visors / Magic)">✨ <span data-i18n="spOsl">Halo OSL</span></button>
+        </div>
+        <div class="sculpt-opts-row">
+          <input id="col-brush-paint" type="color" value="#06b6d4" title="Brush Filament Color" />
+          <label class="sculpt-sz-lbl">R <input id="sl-brush-size" type="range" min="0.018" max="0.12" step="0.004" value="0.045" /></label>
+          <button id="btn-sculpt-sym" type="button" class="sculpt-mini-btn active" title="Symmetry Mirror X">↔ X</button>
+          <button id="btn-clear-paint" type="button" class="sculpt-mini-btn" title="Clear Surface Paint / AO">🧹</button>
+          <button id="btn-reset-sculpt" type="button" class="sculpt-mini-btn" title="Reset Sculpt Strokes">↺</button>
+        </div>
+      </div>
+
       <div class="viewport-hud-bottom">
         <button id="btn-cam-face" class="hud-btn">
           <i data-lucide="scan-face" style="width:14px;height:14px;"></i>
@@ -364,6 +399,10 @@
         <button id="btn-record-360" class="hud-btn">
           <i data-lucide="video" style="width:14px;height:14px;"></i>
           <span data-i18n="btnRecord360">Video 360°</span>
+        </button>
+        <button id="btn-timelapse" class="hud-btn btn-timelapse-hud" title="AMS Layer-by-Layer Construction Time-Lapse Video">
+          <i data-lucide="clapperboard" style="width:14px;height:14px;"></i>
+          <span data-i18n="btnTimelapse">Time-Lapse</span>
         </button>
       </div>
     </section>
@@ -626,6 +665,14 @@
               <span id="val-smooth" class="control-val">95%</span>
             </div>
             <input id="sl-smooth" type="range" min="0.45" max="1.35" step="0.05" value="0.95" />
+          </div>
+
+          <div class="control-group">
+            <div class="control-row">
+              <span class="control-label" data-i18n="lblFaceDetail">Photo Skin Micro-Relief</span>
+              <span id="val-face-detail" class="control-val">100%</span>
+            </div>
+            <input id="sl-face-detail" type="range" min="0" max="1.5" step="0.05" value="1.0" />
           </div>
 
           <div id="std-head-scale-group" class="control-group">
@@ -913,6 +960,42 @@
             <button type="button" class="side-btn active" data-ams-cap="16">16 (Max)</button>
           </div>
           <div id="ams-spool-breakdown" class="ams-spool-breakdown"></div>
+          <div class="demo-row" style="margin-top:6px;">
+            <button id="btn-open-spool-rack" class="btn-sub" type="button" data-i18n="btnMySpools">🧵 My Spools</button>
+            <button id="btn-match-spools" class="btn-sub" type="button" data-i18n="btnMatchSpools">🎯 Match Rack</button>
+            <button id="btn-merge-de" class="btn-sub" type="button" data-i18n="btnMergeDE">🔗 Merge ΔE</button>
+          </div>
+          <div class="control-group" style="margin-top:6px;">
+            <div class="control-row">
+              <span class="control-label" data-i18n="lblPbrPreset">Filament PBR Finish</span>
+              <select id="sel-pbr-finish" class="mini-select">
+                <option value="auto">✨ PBR Auto</option>
+                <option value="matte">🪨 Matte PLA</option>
+                <option value="silk">🌟 Silk PLA</option>
+                <option value="metallic">⚔️ Metallic</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- V12.0 1-CLICK FIGURINE CREVICE AO WASH + DIRECT PAINT BRUSH -->
+        <div class="panel-card">
+          <div class="card-header">
+            <div class="card-title"><i data-lucide="contrast"></i> <span data-i18n="lblAoWashTitle">Lavis AO Creux 1-Clic</span></div>
+            <button id="btn-clear-paint-panel" class="btn-mini-reset" type="button" data-i18n="btnVoiceClear">Clear</button>
+          </div>
+          <div class="control-group">
+            <div class="control-row">
+              <span class="control-label" data-i18n="lblAoWashDepth">Crevice Depth Sensitivity</span>
+              <span id="val-ao-wash" class="control-val">44%</span>
+            </div>
+            <input id="sl-ao-wash" type="range" min="15" max="80" step="1" value="44" />
+          </div>
+          <div class="photo-btn-row">
+            <input id="col-ao-wash" type="color" value="#14171c" title="Crevice Wash Filament" style="width:34px;height:30px;padding:1px;border-radius:7px;" />
+            <button id="btn-apply-ao-wash" class="btn-sub" type="button" style="flex:1;" data-i18n="btnApplyAoWash">🌑 Apply Crevice AO Wash</button>
+            <button id="btn-toggle-paint-bar" class="btn-sub" type="button" title="Paint directly on figurine" data-i18n="btnDirectPaint">🖌️ Paint</button>
+          </div>
         </div>
 
         <div class="panel-card">
@@ -1269,16 +1352,31 @@
         </div>
 
         <div class="panel-card print-assist-card">
-          <div class="card-title"><i data-lucide="gauge"></i> <span data-i18n="lblPrintAssist">Smart Bambu Print Assistant</span></div>
+          <div class="card-header">
+            <div class="card-title"><i data-lucide="gauge"></i> <span data-i18n="lblPrintAssist">Smart Bambu Print Assistant</span></div>
+            <select id="sel-layer-height" class="mini-select" title="Slicer Layer Height">
+              <option value="0.12">0.12mm Fine</option>
+              <option value="0.16" selected>0.16mm Optimal</option>
+              <option value="0.20">0.20mm Fast</option>
+            </select>
+          </div>
           <div class="assist-metrics">
             <div class="assist-box">
               <span data-i18n="lblEstTime">Est. Time (A1/P1S)</span>
               <strong id="hud-print-time">~3h 40m</strong>
             </div>
             <div class="assist-box">
-              <span data-i18n="lblEstCost">Est. PLA Cost</span>
+              <span data-i18n="lblEstCost">Est. PLA + Purge</span>
               <strong id="hud-print-cost">~1.35 €</strong>
             </div>
+          </div>
+          <div id="ams-telemetry-bar" class="ams-telemetry-bar">
+            <span id="lbl-ams-swaps">🔄 — AMS Swaps · —g Purge</span>
+            <span id="lbl-etsy-profit" class="etsy-profit-pill">🏷️ Retail — · Net +—</span>
+          </div>
+          <div id="zero-poop-banner" class="zero-poop-banner">
+            <span id="lbl-zero-poop-save">♻️ Zero-Waste Snap-Fit saves ~0g poop!</span>
+            <button id="btn-zero-poop-split" class="btn-autofit-bed" type="button" data-i18n="btnZeroPoop">⚡ Zero-Poop</button>
           </div>
           <div id="bed-fit-bar" class="bed-fit-bar">
             <span id="bed-fit-text" data-i18n="bedFitsMini">✅ Fits A1 Mini (180mm) & A1/P1S/X1C (256mm)</span>
@@ -1352,6 +1450,14 @@
               <i data-lucide="briefcase" style="width:18px;height:18px;"></i>
             </button>
 
+            <button id="btn-exp-timelapse" class="btn-export export-timelapse">
+              <div>
+                <div data-i18n="expTimelapseTitle">AMS Construction Time-Lapse (.WEBM)</div>
+                <small data-i18n="expTimelapseSub">9:16 TikTok/Reels & 1:1 Etsy layer-build with active spools</small>
+              </div>
+              <i data-lucide="clapperboard" style="width:18px;height:18px;"></i>
+            </button>
+
             <button id="btn-send-peinture" class="btn-export export-peinture">
               <div>
                 <div data-i18n="btnOpenPeinture">Open in Peinture 3MF</div>
@@ -1399,8 +1505,10 @@
       </div>
       <div class="photo-btn-row">
         <button id="btn-webcam-capture" class="btn-primary-export" style="justify-content:center;" data-i18n="webcamCapture">Capture 3D Face</button>
+        <button id="btn-webcam-mirror" class="btn-sub" type="button" data-i18n="btnWebcamMirror">🎭 Live Mirror</button>
         <button id="btn-webcam-cancel" class="btn-sub" data-i18n="webcamCancel">Cancel</button>
       </div>
+      <div id="webcam-mirror-status" style="font-size:0.72rem;color:#38bdf8;text-align:center;min-height:16px;"></div>
     </div>
   </div>
 
@@ -1421,6 +1529,62 @@
     </div>
   </div>
 
+  <!-- V12.0 MY SPOOL RACK MODAL (Synced with MultiColor 3MF Painter via studios_pro_my_spool_rack_v1) -->
+  <div id="spool-rack-modal" class="modal-backdrop">
+    <div class="modal-box spool-modal-box">
+      <div class="card-header">
+        <div class="card-title"><i data-lucide="disc"></i> <span data-i18n="spoolRackTitle">Mes Bobines AMS (Synchronisé Atelier)</span></div>
+        <button id="btn-close-spool-rack" class="dim-close-btn" type="button">✕</button>
+      </div>
+      <div class="spool-toolbar">
+        <input id="inp-spool-search" class="text-input" type="search" placeholder="Search Bambu, Polymaker, Sunlu, Matte, Silk..." style="flex:1;" />
+        <select id="sel-spool-zone" class="mini-select" title="Assign clicked spool to Zone">
+          <option value="costume">Costume</option>
+          <option value="secondary">Armor / Cape</option>
+          <option value="accent">Accents</option>
+          <option value="skin">Skin / Face</option>
+          <option value="hair">Hair / Beard</option>
+          <option value="base">Pedestal</option>
+          <option value="plaque">Plaque</option>
+        </select>
+        <button id="btn-rack-match-all" class="btn-sub" type="button" data-i18n="btnMatchSpools">🎯 Match Rack</button>
+      </div>
+      <div id="spool-rack-grid" class="spool-rack-grid"></div>
+      <div class="spool-add-row">
+        <input id="inp-custom-spool-name" class="text-input" type="text" placeholder="Custom spool name (e.g. Terracotta)" style="flex:1;" />
+        <input id="col-custom-spool" type="color" value="#b15533" style="width:36px;height:30px;padding:1px;border-radius:6px;" />
+        <button id="btn-add-custom-spool" class="btn-sub" type="button">+ Add Spool</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- V12.0 AMS LAYER-BY-LAYER TIME-LAPSE MODAL (Exact Photo 3 Construction Experience) -->
+  <div id="timelapse-modal" class="modal-backdrop">
+    <div class="modal-box timelapse-modal-box">
+      <div class="card-header">
+        <div class="card-title" style="font-size:1.05rem;">🎬 <span data-i18n="tlTitle">Time-Lapse Construction AMS & Bobines</span></div>
+        <button id="btn-close-timelapse" class="dim-close-btn" type="button">✕</button>
+      </div>
+      <p class="tl-desc" data-i18n="tlDesc">
+        Générez une vidéo cinématique couche par couche montrant vos bobines AMS actives qui s'illuminent à chaque couche, chronologie Z verticale, compteur de purges & rotation 360° !
+      </p>
+      <div id="timelapse-preview-stats" class="tl-stats-pill">221 couches (0.16mm) • 4 bobines AMS • Durée : 7.5s</div>
+      <div class="tl-aspect-grid">
+        <button id="btn-tl-9x16" class="tl-aspect-btn tl-reels" type="button">
+          <strong>📱 9:16 Reels / TikTok</strong>
+          <span>720×1280 Vertical HD (.WEBM)</span>
+        </button>
+        <button id="btn-tl-1x1" class="tl-aspect-btn" type="button">
+          <strong>🛍️ 1:1 Etsy / MakerWorld</strong>
+          <span>960×960 Carré HD (.WEBM)</span>
+        </button>
+      </div>
+      <div class="tl-progress-track"><div id="timelapse-progress-bar" class="tl-progress-fill"></div></div>
+      <div id="timelapse-status-text" class="tl-status-text"></div>
+      <button id="btn-tl-cancel" class="btn-sub" type="button" style="width:100%;justify-content:center;" data-i18n="tlClose">Fermer</button>
+    </div>
+  </div>
+
   <div id="toast" class="toast"></div>
 
   <script src="../ar-viewer/ar-bridge.js"></script>
@@ -1431,6 +1595,9 @@
   <script src="js/studio-pro-v9.js"></script>
   <script src="js/companions-library.js"></script>
   <script src="js/exporters.js"></script>
+  <script src="js/ams-lab.js"></script>
+  <script src="js/ams-timelapse.js"></script>
+  <script src="js/sculpt-paint.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

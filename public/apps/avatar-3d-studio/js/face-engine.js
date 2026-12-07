@@ -218,24 +218,28 @@ window.AvatarFaceEngine = (function () {
     return 'skin';
   }
 
-  async function tryLoadMediaPipe() {
+  async function tryLoadMediaPipe(timeoutMs = 2800) {
     if (mediaPipeTried) return mediaPipeLandmarker;
     mediaPipeTried = true;
     if (location.protocol === 'file:') return null;
     try {
-      const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm');
-      const fileset = await vision.FilesetResolver.forVisionTasks(
-        'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
-      );
-      mediaPipeLandmarker = await vision.FaceLandmarker.createFromOptions(fileset, {
-        baseOptions: {
-          modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
-          delegate: 'GPU'
-        },
-        runningMode: 'IMAGE',
-        numFaces: 1
-      });
-      return mediaPipeLandmarker;
+      const loadTask = (async () => {
+        const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm');
+        const fileset = await vision.FilesetResolver.forVisionTasks(
+          'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
+        );
+        mediaPipeLandmarker = await vision.FaceLandmarker.createFromOptions(fileset, {
+          baseOptions: {
+            modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
+            delegate: 'GPU'
+          },
+          runningMode: 'IMAGE',
+          numFaces: 1
+        });
+        return mediaPipeLandmarker;
+      })();
+      const timer = new Promise((resolve) => setTimeout(() => resolve(null), timeoutMs));
+      return await Promise.race([loadTask, timer]);
     } catch (_) {
       return null;
     }
@@ -244,76 +248,147 @@ window.AvatarFaceEngine = (function () {
   function generateDemoPortrait(type = 'male') {
     const c = document.createElement('canvas');
     c.width = 512; c.height = 512;
+    if (c.dataset) c.dataset.isDemo = 'true';
     const ctx = c.getContext('2d');
     const palettes = {
       male: {
-        skin: '#e4b28e', hi: '#efc4a4', blush: 'rgba(205, 118, 96, 0.14)',
-        noseShade: 'rgba(155, 102, 74, 0.22)', eye: '#2f5a8c', lip: '#b66962', lipLo: '#c97c74', brow: '#342219'
+        skin: '#d69d76', mid: '#c68a63', hi: '#eab896', shade: 'rgba(116, 66, 44, 0.22)',
+        blush: 'rgba(186, 98, 78, 0.15)', eye: '#2b598a', irisHi: '#5a94cf',
+        lip: '#a85b56', lipLo: '#be7068', brow: '#2b1d15'
       },
       female: {
-        skin: '#ecc0a1', hi: '#f6d2b8', blush: 'rgba(224, 126, 128, 0.20)',
-        noseShade: 'rgba(168, 114, 92, 0.18)', eye: '#2d7a66', lip: '#c85f70', lipLo: '#d97686', brow: '#462a20'
+        skin: '#e2b290', mid: '#d19e7c', hi: '#f4cfb3', shade: 'rgba(136, 82, 64, 0.18)',
+        blush: 'rgba(214, 112, 116, 0.20)', eye: '#2a7b66', irisHi: '#56b59c',
+        lip: '#be5668', lipLo: '#d47082', brow: '#3e251c'
       },
       stylized: {
-        skin: '#e8bc99', hi: '#f4ceaf', blush: 'rgba(218, 125, 102, 0.16)',
-        noseShade: 'rgba(160, 106, 80, 0.18)', eye: '#0891b2', lip: '#c46c66', lipLo: '#d6827c', brow: '#263b7a'
+        skin: '#deb08d', mid: '#cc9b77', hi: '#f1caa8', shade: 'rgba(128, 76, 56, 0.20)',
+        blush: 'rgba(206, 110, 88, 0.16)', eye: '#0891b2', irisHi: '#38bdf8',
+        lip: '#b8625c', lipLo: '#cf7b74', brow: '#223368'
       }
     };
     const p = palettes[type] || palettes.male;
-    // Fill entire canvas with seamless skin tone (ZERO dark oval halo seam on cheeks or jaw!)
     ctx.fillStyle = p.skin;
     ctx.fillRect(0, 0, 512, 512);
-    // Subtle studio center-face softbox lift
-    const hiGrad = ctx.createRadialGradient(256, 238, 18, 256, 252, 165);
-    hiGrad.addColorStop(0, p.hi);
-    hiGrad.addColorStop(0.65, p.skin);
-    hiGrad.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = hiGrad;
+
+    // Three-quarter sculpted studio shading envelope (forehead, cheekbones, jawline depth)
+    const jawShade = ctx.createRadialGradient(256, 250, 110, 256, 275, 255);
+    jawShade.addColorStop(0, 'rgba(0,0,0,0)');
+    jawShade.addColorStop(0.65, p.mid);
+    jawShade.addColorStop(1, p.skin);
+    ctx.globalAlpha = 0.42;
+    ctx.fillStyle = jawShade;
     ctx.fillRect(0, 0, 512, 512);
+    ctx.globalAlpha = 1;
 
-    // Gentle cheek warmth (natural portrait depth)
+    // Studio softbox highlights (forehead crest + nose bridge + cheekbones + chin)
+    const hiSpots = [
+      [256, 148, 85, 0.48],
+      [256, 255, 26, 0.36],
+      [256, 405, 42, 0.26]
+    ];
+    for (const [hx, hy, hr, ha] of hiSpots) {
+      const hg = ctx.createRadialGradient(hx, hy, 2, hx, hy, hr);
+      hg.addColorStop(0, p.hi); hg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.globalAlpha = ha; ctx.fillStyle = hg;
+      ctx.beginPath(); ctx.arc(hx, hy, hr, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Orbital socket depth & soft temple-cheek contour
     for (const sx of [-1, 1]) {
-      const bg = ctx.createRadialGradient(256 + sx * 82, 294, 4, 256 + sx * 82, 294, 52);
-      bg.addColorStop(0, p.blush); bg.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(256 + sx * 82, 294, 52, 0, Math.PI * 2); ctx.fill();
+      const orb = ctx.createRadialGradient(256 + sx * 66, 232, 8, 256 + sx * 66, 234, 46);
+      orb.addColorStop(0, p.shade); orb.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = orb; ctx.beginPath(); ctx.arc(256 + sx * 66, 234, 46, 0, Math.PI * 2); ctx.fill();
+
+      const ch = ctx.createRadialGradient(256 + sx * 84, 286, 4, 256 + sx * 84, 286, 48);
+      ch.addColorStop(0, p.blush); ch.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = ch; ctx.beginPath(); ctx.arc(256 + sx * 84, 286, 48, 0, Math.PI * 2); ctx.fill();
+
+      // Soft diffused malar-nasolabial volumetric contour (zero harsh vector lines!)
+      const nl = ctx.createRadialGradient(256 + sx * 36, 330, 3, 256 + sx * 38, 336, 26);
+      nl.addColorStop(0, 'rgba(120, 72, 52, 0.11)'); nl.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = nl; ctx.beginPath(); ctx.arc(256 + sx * 38, 334, 26, 0, Math.PI * 2); ctx.fill();
     }
 
-    // Subtle anatomical nose bridge & nostril soft shadow
-    const nGrad = ctx.createRadialGradient(256, 305, 4, 256, 305, 34);
-    nGrad.addColorStop(0, p.noseShade); nGrad.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = nGrad; ctx.beginPath(); ctx.ellipse(256, 306, 24, 14, 0, 0, Math.PI * 2); ctx.fill();
+    // Nasal bridge + underside shadow + realistic nostril creases
+    const nGrad = ctx.createRadialGradient(256, 306, 4, 256, 308, 30);
+    nGrad.addColorStop(0, p.shade); nGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = nGrad; ctx.beginPath(); ctx.ellipse(256, 308, 22, 12, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(72, 38, 26, 0.34)';
+    ctx.beginPath(); ctx.ellipse(244, 310, 5.5, 3.2, -0.25, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(268, 310, 5.5, 3.2, 0.25, 0, Math.PI * 2); ctx.fill();
 
-    // Sculpted eyebrows
-    ctx.strokeStyle = p.brow; ctx.lineWidth = type === 'female' ? 7.5 : 11.5; ctx.lineCap = 'round';
-    for (const sx of [-1, 1]) {
-      ctx.beginPath(); ctx.moveTo(256 + sx * 32, 200);
-      ctx.quadraticCurveTo(256 + sx * 72, type === 'female' ? 182 : 188, 256 + sx * 108, 200); ctx.stroke();
+    // Subtle organic skin micro-texture grain
+    ctx.fillStyle = 'rgba(130, 82, 58, 0.035)';
+    for (let k = 0; k < 240; k++) {
+      const gx = 100 + ((k * 73) % 312);
+      const gy = 105 + ((k * 137) % 300);
+      ctx.fillRect(gx, gy, 1.5, 1.5);
     }
 
-    // Expressive eyes with upper lash line, iris depth & crisp studio catchlight
+    // Sculpted layered eyebrows (feathered hair strokes instead of flat tube)
+    ctx.strokeStyle = p.brow; ctx.lineCap = 'round';
+    for (const sx of [-1, 1]) {
+      ctx.lineWidth = type === 'female' ? 6.5 : 9.5;
+      ctx.globalAlpha = 0.72;
+      ctx.beginPath(); ctx.moveTo(256 + sx * 32, 199);
+      ctx.quadraticCurveTo(256 + sx * 72, type === 'female' ? 181 : 187, 256 + sx * 108, 199); ctx.stroke();
+      ctx.lineWidth = 1.6; ctx.globalAlpha = 0.85;
+      for (let h = 0; h < 11; h++) {
+        const u = h / 10;
+        const bx = 256 + sx * (33 + u * 74);
+        const by = 199 - (type === 'female' ? 17 : 12) * Math.sin(u * Math.PI);
+        ctx.beginPath(); ctx.moveTo(bx, by + 3); ctx.lineTo(bx + sx * 4, by - 4); ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    // Lifelike Multi-Ring Iris, Eyelid Crease & Corneal Specular Catchlight
     for (const sx of [-1, 1]) {
       const ex = 256 + sx * 68, ey = 232;
-      const eH = type === 'female' ? 15.5 : 13.5;
-      ctx.fillStyle = '#fbfdff';
-      ctx.beginPath(); ctx.ellipse(ex, ey, 24, eH, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = p.eye;
+      const eH = type === 'female' ? 15.0 : 13.0;
+      ctx.strokeStyle = p.shade; ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.ellipse(ex, ey - 5, 26, eH * 0.85, 0, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+
+      ctx.fillStyle = '#f5f8fc';
+      ctx.beginPath(); ctx.ellipse(ex, ey, 23.5, eH, 0, 0, Math.PI * 2); ctx.fill();
+
+      // Tear caruncle + subtle scleral edge shadow
+      ctx.fillStyle = 'rgba(205, 130, 120, 0.35)';
+      ctx.beginPath(); ctx.arc(ex - sx * 19, ey + 1, 3.8, 0, Math.PI * 2); ctx.fill();
+
+      const iGrad = ctx.createRadialGradient(ex - 2, ey + 2, 3, ex, ey, 11.5);
+      iGrad.addColorStop(0, p.irisHi);
+      iGrad.addColorStop(0.68, p.eye);
+      iGrad.addColorStop(1, '#111827');
+      ctx.fillStyle = iGrad;
       ctx.beginPath(); ctx.arc(ex, ey, 11.5, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#0f172a';
-      ctx.beginPath(); ctx.arc(ex, ey, 5.6, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = '#090d16';
+      ctx.beginPath(); ctx.arc(ex, ey, 5.2, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#ffffff';
-      ctx.beginPath(); ctx.arc(ex + 3.4, ey - 3.4, 2.8, 0, Math.PI * 2); ctx.fill();
-      // Upper lash contour
-      ctx.strokeStyle = p.brow; ctx.lineWidth = type === 'female' ? 3.2 : 2.6;
-      ctx.beginPath(); ctx.ellipse(ex, ey, 24.5, eH, 0, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke();
+      ctx.beginPath(); ctx.arc(ex + 3.6, ey - 3.6, 2.7, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.55;
+      ctx.beginPath(); ctx.arc(ex - 3.2, ey + 3.2, 1.3, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+
+      ctx.strokeStyle = p.brow; ctx.lineWidth = type === 'female' ? 3.2 : 2.8;
+      ctx.beginPath(); ctx.ellipse(ex, ey, 24, eH, 0, Math.PI * 1.10, Math.PI * 1.90); ctx.stroke();
     }
 
-    // Natural two-tone sculpted lips (upper bow + softer lower fullness)
+    // Two-tone sculpted lips + soft chin shadow underneath
     ctx.fillStyle = p.lip;
-    ctx.beginPath(); ctx.moveTo(212, 359); ctx.quadraticCurveTo(234, 345, 256, 353);
-    ctx.quadraticCurveTo(278, 345, 300, 359); ctx.quadraticCurveTo(256, 366, 212, 359); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(212, 359); ctx.quadraticCurveTo(234, 344, 256, 352);
+    ctx.quadraticCurveTo(278, 344, 300, 359); ctx.quadraticCurveTo(256, 366, 212, 359); ctx.fill();
     ctx.fillStyle = p.lipLo;
     ctx.beginPath(); ctx.moveTo(214, 360); ctx.quadraticCurveTo(256, 386, 298, 360);
     ctx.quadraticCurveTo(256, 366, 214, 360); ctx.fill();
+    ctx.strokeStyle = 'rgba(92, 38, 36, 0.35)'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(214, 359.5); ctx.quadraticCurveTo(256, 365, 298, 359.5); ctx.stroke();
+    const chinShade = ctx.createRadialGradient(256, 387, 3, 256, 387, 24);
+    chinShade.addColorStop(0, p.shade); chinShade.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = chinShade; ctx.beginPath(); ctx.ellipse(256, 387, 22, 8, 0, 0, Math.PI * 2); ctx.fill();
     return c;
   }
 
@@ -423,6 +498,34 @@ window.AvatarFaceEngine = (function () {
       }
     }
 
+    function buildSculptedEarGeometry(sideSign) {
+      // Closed pole-welded anatomical pinna (helix ridge, concha bowl, antihelix, lobe -> 0 open edges!)
+      const g = new THREE.SphereGeometry(1, 24, 18);
+      const pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const nx = pos.getX(i), ny = pos.getY(i), nz = pos.getZ(i);
+        const rRad = Math.hypot(ny * 0.85, nz * 1.05);
+        // Sculpted lateral relief on outer ear face (nx * sideSign > 0)
+        const isOuter = (nx * sideSign) > -0.15;
+        let xOff = nx * 0.011;
+        let yOff = ny * 0.030;
+        let zOff = nz * 0.019;
+        // Narrow upper pinna flare & fuller soft earlobe below
+        if (ny > 0) zOff *= (1.0 + 0.16 * Math.sin(ny * Math.PI * 0.8));
+        else zOff *= (1.0 - 0.28 * (-ny));
+        // Pin ear curve slightly toward skull behind, flare outer helix edge forward
+        const bowl = isOuter ? (Math.exp(-Math.pow((rRad - 0.18) / 0.28, 2)) * -0.0052) : 0;
+        const helix = isOuter ? (Math.exp(-Math.pow((rRad - 0.78) / 0.16, 2)) * 0.0038) : 0;
+        const tragus = (isOuter && nz > 0.25 && ny < 0.12 && ny > -0.35) ? 0.0032 : 0;
+        xOff += sideSign * (bowl + helix + tragus);
+        // Gently cup backwards toward cranium on anterior side
+        xOff -= sideSign * nz * 0.0035;
+        pos.setXYZ(i, xOff, yOff, zOff);
+      }
+      g.computeVertexNormals();
+      return g;
+    }
+
     function createHeadGroup() {
       const group = new THREE.Group();
       group.name = 'avatar_head_group';
@@ -442,7 +545,14 @@ window.AvatarFaceEngine = (function () {
       }
       geo.computeVertexNormals();
 
-      const headMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(extractedColors.skin), roughness: 0.54, metalness: 0.02 });
+      const headMat = new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color(extractedColors.skin),
+        roughness: 0.60,
+        metalness: 0.02,
+        clearcoat: 0.06,
+        clearcoatRoughness: 0.52,
+        normalScale: new THREE.Vector2(0.34, 0.34)
+      });
       const headMesh = new THREE.Mesh(geo, headMat);
       headMesh.name = 'zone_head_face'; headMesh.castShadow = true; headMesh.receiveShadow = true;
       group.add(headMesh);
@@ -469,11 +579,11 @@ window.AvatarFaceEngine = (function () {
       facePatchGroup.add(visorFrameMesh);
       group.add(facePatchGroup);
 
-      const earGeo = new THREE.SphereGeometry(0.026, 18, 14);
-      earGeo.scale(0.42, 1.12, 0.68);
-      const earMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(extractedColors.skin).convertSRGBToLinear(), roughness: 0.54, metalness: 0.02 });
-      const earL = new THREE.Mesh(earGeo, earMat); earL.position.set(-0.125, -0.012, -0.022); earL.rotation.set(0, -0.18, -0.08); earL.name = 'zone_skin_ear_l';
-      const earR = new THREE.Mesh(earGeo, earMat); earR.position.set(0.125, -0.012, -0.022); earR.rotation.set(0, 0.18, 0.08); earR.name = 'zone_skin_ear_r';
+      const earMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(extractedColors.skin).convertSRGBToLinear(), roughness: 0.56, metalness: 0.02 });
+      const earL = new THREE.Mesh(buildSculptedEarGeometry(-1), earMat);
+      earL.position.set(-0.123, -0.012, -0.020); earL.rotation.set(0.04, -0.22, -0.06); earL.name = 'zone_skin_ear_l';
+      const earR = new THREE.Mesh(buildSculptedEarGeometry(1), earMat);
+      earR.position.set(0.123, -0.012, -0.020); earR.rotation.set(0.04, 0.22, 0.06); earR.name = 'zone_skin_ear_r';
       group.add(earL, earR);
 
       const plug = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.046, 0.11, 24), earMat);
@@ -482,7 +592,8 @@ window.AvatarFaceEngine = (function () {
 
       const bundle = {
         group, headMesh, facePatchGroup, facePatchMesh, visorFrameMesh, visorMat,
-        headMat, earMat, earL, earR, plug, faceTexture: null, amsTexture: null
+        headMat, earMat, earL, earR, plug,
+        faceTexture: null, faceNormalTexture: null, faceRoughTexture: null, amsTexture: null
       };
       updateFacePatchGeometry(bundle, lastFaceCurvature);
       return bundle;
@@ -589,7 +700,8 @@ window.AvatarFaceEngine = (function () {
 
     async function processPhoto(imageSource, headBundle, options = {}) {
       sourceImage = imageSource;
-      const lm = await tryLoadMediaPipe();
+      const isDemo = !!(options.skipLandmarker || (imageSource && imageSource.dataset && imageSource.dataset.isDemo === 'true'));
+      const lm = isDemo ? null : await tryLoadMediaPipe();
       landmarks = null;
       if (lm) {
         try {
@@ -608,6 +720,7 @@ window.AvatarFaceEngine = (function () {
         noseScale = 1.0,
         featherEdge = 0.14,
         faceBrightness = 0.94,
+        faceDetail = 1.0,
         expression = 'neutral',
         artStyle = 'ultra_real',
         equalizeLighting = false,
@@ -715,17 +828,51 @@ window.AvatarFaceEngine = (function () {
         : (sugBeard !== 'none' ? 'short_fade' : (extractedColors.lip && lipRGB[0] - lipRGB[1] > 48 ? 'bob_chic' : 'wavy_medium'));
       lastStyleSuggestion = { hairStyle: sugHair, beardStyle: sugBeard };
 
-      // 2. Bake Zero-Seam 360° Front-Hemisphere Spherical Atlas (1024x512):
-      //    Radial Perimeter Skin Equalization + Soft Cheek/Jaw Feathering -> ZERO "pasted oval mask" seam!
+      // 2. Bake Zero-Seam 360° Front-Hemisphere Spherical Atlas (1024x512) + Photo Normal & Roughness Maps!
+      const rawLuma512 = new Float32Array(WORK_SIZE * WORK_SIZE);
+      const blurLuma512 = new Float32Array(WORK_SIZE * WORK_SIZE);
+      for (let i = 0, p = 0; i < rawLuma512.length; i++, p += 4) {
+        rawLuma512[i] = (rawData[p] * 0.299 + rawData[p + 1] * 0.587 + rawData[p + 2] * 0.114) / 255;
+      }
+      // Fast 5x5 local illumination baseline to isolate pure crisp facial creases & pores
+      for (let y = 0; y < WORK_SIZE; y++) {
+        for (let x = 0; x < WORK_SIZE; x++) {
+          let sum = 0, cnt = 0;
+          for (let dy = -4; dy <= 4; dy += 2) {
+            const yy = Math.max(0, Math.min(WORK_SIZE - 1, y + dy));
+            for (let dx = -4; dx <= 4; dx += 2) {
+              const xx = Math.max(0, Math.min(WORK_SIZE - 1, x + dx));
+              sum += rawLuma512[yy * WORK_SIZE + xx];
+              cnt++;
+            }
+          }
+          blurLuma512[y * WORK_SIZE + x] = sum / cnt;
+        }
+      }
+
       const texCanvas = document.createElement('canvas');
       texCanvas.width = ATLAS_W; texCanvas.height = ATLAS_H;
       const tctx = texCanvas.getContext('2d');
       const atlasImg = tctx.createImageData(ATLAS_W, ATLAS_H);
       const ad = atlasImg.data;
 
+      const NORM_W = 512, NORM_H = 256;
+      const normCanvas = document.createElement('canvas');
+      normCanvas.width = NORM_W; normCanvas.height = NORM_H;
+      const nctx = normCanvas.getContext('2d');
+      const normImg = nctx.createImageData(NORM_W, NORM_H);
+      const nd = normImg.data;
+
+      const roughCanvas = document.createElement('canvas');
+      roughCanvas.width = NORM_W; roughCanvas.height = NORM_H;
+      const rctx = roughCanvas.getContext('2d');
+      const roughImg = rctx.createImageData(NORM_W, NORM_H);
+      const rd = roughImg.data;
+
       // Stay strictly inside rad <= 0.94 so dark photo backgrounds NEVER bleed into the cheek/jaw edge!
       const innerR = Math.max(0.52, 0.84 - featherEdge * 0.80);
       const outerR = Math.min(0.95, Math.max(innerR + 0.16, 0.93));
+      const detailStrength = Math.max(0, Math.min(1.8, faceDetail));
 
       // Precompute sin/cos tables for ultra-fast ~4ms bake!
       const cosPhi = new Float32Array(ATLAS_W), sinPhi = new Float32Array(ATLAS_W);
@@ -801,9 +948,58 @@ window.AvatarFaceEngine = (function () {
         }
       }
       tctx.putImageData(atlasImg, 0, 0);
+
+      // Bake matching 512x256 Tangent-Space Photo Normal Map + Realistic Specular Roughness Map
+      for (let ty = 0; ty < NORM_H; ty++) {
+        const theta = ((ty + 0.5) / NORM_H) * Math.PI;
+        const sinT = Math.sin(theta), ny = Math.cos(theta);
+        const vFace = 0.5 - (ny * 0.172 + 0.006) / 0.305;
+        const sy = Math.max(1, Math.min(WORK_SIZE - 2, Math.round(vFace * (WORK_SIZE - 1))));
+        const eyNorm = (vFace - 0.50) / 0.46;
+        for (let tx = 0; tx < NORM_W; tx++) {
+          const phi = ((tx + 0.5) / NORM_W) * Math.PI * 2;
+          const nz = Math.sin(phi) * sinT;
+          const p = (ty * NORM_W + tx) * 4;
+          nd[p] = 128; nd[p + 1] = 128; nd[p + 2] = 255; nd[p + 3] = 255;
+          rd[p] = 154; rd[p + 1] = 154; rd[p + 2] = 154; rd[p + 3] = 255;
+          if (nz <= 0.06) continue;
+          const nx = -Math.cos(phi) * sinT;
+          const uFace = 0.5 + (nx * 0.135) / 0.240;
+          if (uFace <= 0.03 || uFace >= 0.97 || vFace <= 0.03 || vFace >= 0.97) continue;
+          const rad = Math.hypot((uFace - 0.50) / 0.45, eyNorm);
+          const alpha = (1.0 - smoothstep(innerR, outerR, rad)) * smoothstep(0.06, 0.42, nz);
+          if (alpha <= 0.04) continue;
+
+          const sx = Math.max(1, Math.min(WORK_SIZE - 2, Math.round(uFace * (WORK_SIZE - 1))));
+          const gx = (rawLuma512[sy * WORK_SIZE + (sx + 1)] - rawLuma512[sy * WORK_SIZE + (sx - 1)]) * detailStrength;
+          const gy = (rawLuma512[(sy + 1) * WORK_SIZE + sx] - rawLuma512[(sy - 1) * WORK_SIZE + sx]) * detailStrength;
+          // Subtle dermal micro-pore grain inside cheeks & forehead
+          const pore = Math.sin(uFace * 210) * Math.cos(vFace * 240) * 0.035 * detailStrength;
+          nd[p] = Math.max(24, Math.min(232, Math.round(128 - (gx * 240 + pore * 38) * alpha)));
+          nd[p + 1] = Math.max(24, Math.min(232, Math.round(128 + (gy * 240 + pore * 38) * alpha)));
+          nd[p + 2] = 255;
+
+          // Anatomical specular roughness (wet cornea 0.18, satin lips 0.34, matte skin 0.62, matte brow 0.78)
+          let rVal = 156;
+          const eyeDistL = Math.hypot((uFace - 0.365) / 0.055, (vFace - 0.453) / 0.032);
+          const eyeDistR = Math.hypot((uFace - 0.635) / 0.055, (vFace - 0.453) / 0.032);
+          const lipDist = Math.hypot((uFace - 0.50) / 0.095, (vFace - 0.708) / 0.045);
+          const browDist = Math.min(
+            Math.hypot((uFace - 0.365) / 0.085, (vFace - 0.375) / 0.025),
+            Math.hypot((uFace - 0.635) / 0.085, (vFace - 0.375) / 0.025)
+          );
+          if (Math.min(eyeDistL, eyeDistR) < 0.85) rVal = 46;
+          else if (lipDist < 0.92) rVal = 92;
+          else if (browDist < 0.88) rVal = 204;
+          const mixR = Math.round(rVal * alpha + 154 * (1 - alpha));
+          rd[p] = mixR; rd[p + 1] = mixR; rd[p + 2] = mixR;
+        }
+      }
+      nctx.putImageData(normImg, 0, 0);
+      rctx.putImageData(roughImg, 0, 0);
       if (previewCanvas) drawOverlay(previewCanvas);
 
-      // 3. Apply 3D Anatomical Morph + Live 3D Expression + Art Style (incl. Photo Lithophane!)
+      // 3. Apply 3D Anatomical Morph + Live 3D Expression + Photo Micro-Sculpt Detail + Lithophane!
       const ovalRatio = (oval.rx / (oval.ry || 0.36)) / 0.78;
       const effectiveMorph = {
         ...currentMorph,
@@ -820,21 +1016,35 @@ window.AvatarFaceEngine = (function () {
       for (let i = 0; i < pos.count; i++) {
         const bnx = baseUnitDirs[i * 3], bny = baseUnitDirs[i * 3 + 1], bnz = baseUnitDirs[i * 3 + 2];
         let [x, y, z] = evalAnatomicalHead(bnx, bny, bnz, effectiveMorph, morphStrength);
-        // True Photo-Luminance 3D Lithophane Relief (darker photo zones = thicker wall -> glows photo-real when backlit!)
-        if (isLitho && bnz > 0.08) {
+        if (bnz > 0.08) {
           const uFace = 0.5 + (bnx * 0.135) / 0.240;
           const vFace = 0.5 - (bny * 0.172 + 0.006) / 0.305;
           if (uFace > 0.03 && uFace < 0.97 && vFace > 0.03 && vFace < 0.97) {
             const sx = Math.max(0, Math.min(WORK_SIZE - 1, Math.round(uFace * (WORK_SIZE - 1))));
             const sy = Math.max(0, Math.min(WORK_SIZE - 1, Math.round(vFace * (WORK_SIZE - 1))));
-            const si = (sy * WORK_SIZE + sx) * 4;
-            const luma = (rawData[si] * 0.299 + rawData[si + 1] * 0.587 + rawData[si + 2] * 0.114) / 255;
             const fade = smoothstep(0.08, 0.36, bnz) * (1.0 - smoothstep(0.75, 1.0, Math.hypot((uFace - 0.5) / 0.45, (vFace - 0.5) / 0.46)));
-            // Modulate relief depth cleanly (+0.022 for dark hair/eyes/lips, -0.006 for bright highlights)
-            z += ((1.0 - luma) * 0.026 - 0.005) * morphStrength * fade;
+            if (isLitho) {
+              // True Photo-Luminance 3D Lithophane Relief (darker photo zones = thicker wall -> glows photo-real when backlit!)
+              const luma = rawLuma512[sy * WORK_SIZE + sx];
+              z += ((1.0 - luma) * 0.026 - 0.005) * morphStrength * fade;
+            } else if (detailStrength > 0.01) {
+              // Real Photo High-Pass Facial Crease Sculpting (smooth organic definition!)
+              const hiPass = rawLuma512[sy * WORK_SIZE + sx] - blurLuma512[sy * WORK_SIZE + sx];
+              z += Math.max(-0.0024, Math.min(0.0024, -hiPass * 0.014)) * detailStrength * morphStrength * fade;
+            }
           }
         }
         pos.setXYZ(i, x, y, z);
+      }
+      // Snapshot clean algorithmic base BEFORE applying any interactive Phase-4 Sculpt brush strokes!
+      if (!geo.userData._baseHeadPos || geo.userData._baseHeadPos.length !== pos.array.length) {
+        geo.userData._baseHeadPos = new Float32Array(pos.array);
+      } else {
+        geo.userData._baseHeadPos.set(pos.array);
+      }
+      if (geo.userData._sculptDelta && geo.userData._sculptDelta.length === pos.array.length) {
+        const dArr = geo.userData._sculptDelta;
+        for (let i = 0; i < pos.array.length; i++) pos.array[i] += dArr[i];
       }
       pos.needsUpdate = true;
       geo.computeVertexNormals();
@@ -884,14 +1094,24 @@ window.AvatarFaceEngine = (function () {
 
       const tex = new THREE.CanvasTexture(texCanvas);
       tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4; tex.needsUpdate = true;
+      const normTex = new THREE.CanvasTexture(normCanvas);
+      normTex.anisotropy = 4; normTex.needsUpdate = true;
+      const roughTex = new THREE.CanvasTexture(roughCanvas);
+      roughTex.anisotropy = 4; roughTex.needsUpdate = true;
       const amsTex = new THREE.CanvasTexture(amsCanvas);
       amsTex.encoding = THREE.sRGBEncoding; amsTex.anisotropy = 4; amsTex.needsUpdate = true;
 
       if (headBundle.faceTexture) headBundle.faceTexture.dispose();
+      if (headBundle.faceNormalTexture) headBundle.faceNormalTexture.dispose();
+      if (headBundle.faceRoughTexture) headBundle.faceRoughTexture.dispose();
       if (headBundle.amsTexture) headBundle.amsTexture.dispose();
       headBundle.faceTexture = tex;
+      headBundle.faceNormalTexture = normTex;
+      headBundle.faceRoughTexture = roughTex;
       headBundle.amsTexture = amsTex;
       headBundle.headMat.map = tex;
+      headBundle.headMat.normalMap = normTex;
+      headBundle.headMat.roughnessMap = roughTex;
       headBundle.headMat.color.set('#ffffff');
       headBundle.headMat.needsUpdate = true;
       headBundle.earMat.color.set(extractedColors.skin).convertSRGBToLinear();
@@ -1014,5 +1234,8 @@ window.AvatarFaceEngine = (function () {
     }, { passive: false });
   }
 
-  return { EXPRESSIONS, ART_STYLES, createSession, generateDemoPortrait, classifyHeadTriangleAMS, attachInteractiveOvalController };
+  return {
+    EXPRESSIONS, ART_STYLES, createSession, generateDemoPortrait, classifyHeadTriangleAMS,
+    attachInteractiveOvalController, getMediaPipeLandmarker: tryLoadMediaPipe
+  };
 })();
