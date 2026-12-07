@@ -426,14 +426,14 @@ window.AvatarFaceEngine = (function () {
       group.add(facePatchGroup);
 
       const earGeo = new THREE.SphereGeometry(0.026, 18, 14);
-      earGeo.scale(0.32, 1.05, 0.62);
-      const earMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(extractedColors.skin), roughness: 0.54, metalness: 0.02 });
-      const earL = new THREE.Mesh(earGeo, earMat); earL.position.set(-0.124, -0.010, -0.020); earL.rotation.set(0, -0.18, -0.08); earL.name = 'zone_skin_ear_l';
-      const earR = new THREE.Mesh(earGeo, earMat); earR.position.set(0.124, -0.010, -0.020); earR.rotation.set(0, 0.18, 0.08); earR.name = 'zone_skin_ear_r';
+      earGeo.scale(0.42, 1.12, 0.68);
+      const earMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(extractedColors.skin).convertSRGBToLinear(), roughness: 0.54, metalness: 0.02 });
+      const earL = new THREE.Mesh(earGeo, earMat); earL.position.set(-0.125, -0.012, -0.022); earL.rotation.set(0, -0.18, -0.08); earL.name = 'zone_skin_ear_l';
+      const earR = new THREE.Mesh(earGeo, earMat); earR.position.set(0.125, -0.012, -0.022); earR.rotation.set(0, 0.18, 0.08); earR.name = 'zone_skin_ear_r';
       group.add(earL, earR);
 
-      const plug = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.058, 0.14, 24), earMat);
-      plug.position.set(0, -0.155, -0.018); plug.name = 'zone_skin_plug';
+      const plug = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.046, 0.11, 24), earMat);
+      plug.position.set(0, -0.140, -0.018); plug.name = 'zone_skin_plug';
       group.add(plug);
 
       const bundle = {
@@ -705,7 +705,7 @@ window.AvatarFaceEngine = (function () {
           const exNorm = (uFace - 0.50) / 0.45;
           const rad = Math.hypot(exNorm, eyNorm);
           const ovalAlpha = 1.0 - smoothstep(innerR, innerR + spanR, rad);
-          const hemiFade = smoothstep(0.05, 0.30, nz);
+          const hemiFade = smoothstep(0.03, 0.34, nz);
           const alpha = ovalAlpha * hemiFade;
 
           if (alpha <= 0.002) {
@@ -815,7 +815,7 @@ window.AvatarFaceEngine = (function () {
       headBundle.headMat.map = tex;
       headBundle.headMat.color.set('#ffffff');
       headBundle.headMat.needsUpdate = true;
-      headBundle.earMat.color.set(extractedColors.skin);
+      headBundle.earMat.color.set(extractedColors.skin).convertSRGBToLinear();
 
       return { detected: !!landmarks, landmarksCount: landmarks ? landmarks.length : 0, colors: { ...extractedColors }, oval: { ...oval } };
     }

@@ -220,6 +220,7 @@
   let toastTimer = null;
   let resculptQueued = false;
   let customGizmoMode = 'off';
+  let headGizmoMode = 'off';
   let pickFaceMode = false;
   let compareOrigActive = false;
   let customRecessQueued = false;
@@ -272,6 +273,10 @@
     bodyGroup.name = `Body_Group_${index}`;
     scalePivot.add(bodyGroup);
 
+    const neckGroup = new THREE.Group();
+    neckGroup.name = `Neck_Group_${index}`;
+    scalePivot.add(neckGroup);
+
     const headSocketGroup = new THREE.Group();
     headSocketGroup.name = `Head_Socket_${index}`;
     scalePivot.add(headSocketGroup);
@@ -294,6 +299,7 @@
       slotRoot,
       scalePivot,
       bodyGroup,
+      neckGroup,
       headSocketGroup,
       badgeGroup,
       faceSession,
@@ -302,6 +308,8 @@
       beardGroup: null,
       accGroup: null,
       customHairGLB: null,
+      neckMat: new THREE.MeshStandardMaterial({ color: new THREE.Color('#e8b490').convertSRGBToLinear(), roughness: 0.54, metalness: 0.02 }),
+      neckAnchor: { x: 0, yBot: 1.46, yTop: 1.60, z: 0, baseR: 0.048 },
       hairMat: new THREE.MeshStandardMaterial({ color: '#2c1e16', roughness: 0.44, metalness: 0.05 }),
       beardMat: new THREE.MeshStandardMaterial({ color: '#2c1e16', roughness: 0.50, metalness: 0.04 }),
       accMainMat: new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.34, metalness: 0.36 }),
@@ -319,8 +327,18 @@
       artStyle: 'ultra_real',
       equalizeLighting: false,
       baseHeadRotX: 0,
+      baseHeadRotZ: 0,
       headScaleMult: 1.0,
       headTilt: 0,
+      headOffsetX: 0,
+      headOffsetY: 0,
+      headOffsetZ: 0,
+      headScaleX: 1.0,
+      headScaleY: 1.0,
+      headYaw: 0,
+      headRoll: 0,
+      neckThickness: 1.0,
+      headPreset: 'auto',
       featherEdge: 0.14,
       ovalRotDeg: 0,
       faceBrightness: 0.94,
@@ -511,23 +529,61 @@
       transformControls.addEventListener('objectChange', () => {
         if (isSyncingFromGizmo) return;
         const slot = getActiveSlot();
-        if (!slot || !slot.isCustomModel || !slot.customFace.enabled || !transformControls.object) return;
-        const cf = slot.customFace;
-        const obj = slot.headSocketGroup;
-        cf.x = Math.max(-0.80, Math.min(0.80, obj.position.x));
-        cf.y = Math.max(0.05, Math.min(1.90, obj.position.y));
-        cf.z = Math.max(-0.80, Math.min(0.80, obj.position.z));
-        const eul = new THREE.Euler().setFromQuaternion(obj.quaternion, 'YXZ');
-        cf.yaw = Math.max(-180, Math.min(180, Math.round((eul.y * 180) / Math.PI)));
-        cf.pitch = Math.max(-55, Math.min(55, Math.round((eul.x * 180) / Math.PI)));
-        cf.roll = Math.max(-45, Math.min(45, Math.round((eul.z * 180) / Math.PI)));
-        const avgSc = Math.max(0.25, Math.min(2.60, (obj.scale.x + obj.scale.y) * 0.5));
-        cf.scale = Number(avgSc.toFixed(2));
-        cf.scaleX = Number(Math.max(0.60, Math.min(1.60, obj.scale.x / avgSc)).toFixed(2));
-        cf.scaleY = Number(Math.max(0.60, Math.min(1.60, obj.scale.y / avgSc)).toFixed(2));
-        syncCustomFaceSlidersUI();
-        scheduleCustomFaceRecess(slot);
-        updateHudStats();
+        if (!slot || !transformControls.object) return;
+        if (slot.isCustomModel && slot.customFace.enabled) {
+          const cf = slot.customFace;
+          const obj = slot.headSocketGroup;
+          cf.x = Math.max(-0.80, Math.min(0.80, obj.position.x));
+          cf.y = Math.max(0.05, Math.min(1.90, obj.position.y));
+          cf.z = Math.max(-0.80, Math.min(0.80, obj.position.z));
+          const eul = new THREE.Euler().setFromQuaternion(obj.quaternion, 'YXZ');
+          cf.yaw = Math.max(-180, Math.min(180, Math.round((eul.y * 180) / Math.PI)));
+          cf.pitch = Math.max(-55, Math.min(55, Math.round((eul.x * 180) / Math.PI)));
+          cf.roll = Math.max(-45, Math.min(45, Math.round((eul.z * 180) / Math.PI)));
+          const avgSc = Math.max(0.25, Math.min(2.60, (obj.scale.x + obj.scale.y) * 0.5));
+          cf.scale = Number(avgSc.toFixed(2));
+          cf.scaleX = Number(Math.max(0.60, Math.min(1.60, obj.scale.x / avgSc)).toFixed(2));
+          cf.scaleY = Number(Math.max(0.60, Math.min(1.60, obj.scale.y / avgSc)).toFixed(2));
+          syncCustomFaceSlidersUI();
+          scheduleCustomFaceRecess(slot);
+          updateHudStats();
+        } else if (!slot.isCustomModel && !state.medallionMode && slot.spec && headGizmoMode !== 'off') {
+          const [hx, hy, hz] = slot.spec.headPos;
+          const artMult = slot.artStyle === 'chibi_pop' ? 1.14 : (slot.artStyle === 'caricature' ? 1.08 : 1.0);
+          const bobbleLift = (state.bobbleheadMode && !state.keychainMode) ? 0.082 : 0;
+          const baseSc = Math.max(0.1, (slot.spec.headScale || 1.0) * artMult);
+          const obj = slot.headSocketGroup;
+
+          slot.headOffsetX = Number(Math.max(-0.12, Math.min(0.12, obj.position.x - hx)).toFixed(3));
+          slot.headOffsetY = Number(Math.max(-0.12, Math.min(0.10, obj.position.y - hy - bobbleLift)).toFixed(3));
+          slot.headOffsetZ = Number(Math.max(-0.12, Math.min(0.12, obj.position.z - hz)).toFixed(3));
+
+          const eul = new THREE.Euler().setFromQuaternion(obj.quaternion, 'YXZ');
+          const specRxDeg = ((slot.spec.headRotX || 0) * 180) / Math.PI;
+          slot.headTilt = Math.max(-22, Math.min(22, Math.round((eul.x * 180) / Math.PI - specRxDeg)));
+          slot.headYaw = Math.max(-38, Math.min(38, Math.round((eul.y * 180) / Math.PI)));
+          slot.headRoll = Math.max(-22, Math.min(22, Math.round((eul.z * 180) / Math.PI)));
+          slot.baseHeadRotX = (slot.spec.headRotX || 0) + (slot.headTilt * Math.PI) / 180;
+          slot.baseHeadRotZ = (slot.headRoll * Math.PI) / 180;
+
+          slot.headScaleMult = Number(Math.max(0.65, Math.min(1.60, obj.scale.z / baseSc)).toFixed(2));
+          const effSc = Math.max(0.05, baseSc * slot.headScaleMult);
+          slot.headScaleX = Number(Math.max(0.80, Math.min(1.25, obj.scale.x / effSc)).toFixed(2));
+          slot.headScaleY = Number(Math.max(0.80, Math.min(1.25, obj.scale.y / effSc)).toFixed(2));
+          slot.headPreset = 'custom';
+
+          isSyncingFromGizmo = true;
+          try {
+            obj.position.set(hx + slot.headOffsetX, hy + slot.headOffsetY + bobbleLift, hz + slot.headOffsetZ);
+          } finally {
+            isSyncingFromGizmo = false;
+          }
+
+          updateDynamicNeckForSlot(slot);
+          if (state.keychainMode && slot.index === 0) repositionKeychainBail();
+          syncHeadFitterSlidersUI();
+          updateHudStats();
+        }
       });
       scene.add(transformControls);
     }
@@ -647,7 +703,7 @@
           const s = slots[i];
           if (s && s.headSocketGroup && !s.isCustomModel) {
             s.headSocketGroup.rotation.x = s.baseHeadRotX || 0;
-            s.headSocketGroup.rotation.z = 0;
+            s.headSocketGroup.rotation.z = s.baseHeadRotZ || 0;
           }
         }
       } else {
@@ -657,7 +713,7 @@
           const s = slots[i];
           if (s && s.headSocketGroup && !s.isCustomModel) {
             s.headSocketGroup.rotation.x = (s.baseHeadRotX || 0) + oscX;
-            s.headSocketGroup.rotation.z = oscZ;
+            s.headSocketGroup.rotation.z = (s.baseHeadRotZ || 0) + oscZ;
           }
         }
       }
@@ -762,8 +818,20 @@
     slot.customModelName = '';
     slot.customModelRaw = null;
     slot.customFace.enabled = false;
+    slot.headOffsetX = 0;
+    slot.headOffsetY = 0;
+    slot.headOffsetZ = 0;
+    slot.headScaleMult = 1.0;
+    slot.headScaleX = 1.0;
+    slot.headScaleY = 1.0;
+    slot.headTilt = 0;
+    slot.headYaw = 0;
+    slot.headRoll = 0;
+    slot.neckThickness = 1.0;
+    slot.headPreset = 'auto';
     setPickFaceMode(false);
     clearGroup(slot.bodyGroup);
+    clearGroup(slot.neckGroup, true);
 
     let gltf = null;
     try {
@@ -798,6 +866,42 @@
       }
     });
     slot.bodyGroup.add(root);
+
+    // Extract exact anatomical collar anchor from built-in GLB zone_skin mesh for Dynamic Anatomical Neck!
+    root.updateMatrixWorld(true);
+    let skinAnchorBox = null;
+    root.traverse((obj) => {
+      if (obj.isMesh && (obj.name || '').toLowerCase().includes('skin')) {
+        const b = new THREE.Box3().setFromObject(obj);
+        if (!b.isEmpty()) {
+          if (!skinAnchorBox) skinAnchorBox = b;
+          else skinAnchorBox.union(b);
+        }
+      }
+    });
+    if (skinAnchorBox) {
+      const sc = new THREE.Vector3();
+      skinAnchorBox.getCenter(sc);
+      const halfW = (skinAnchorBox.max.x - skinAnchorBox.min.x) * 0.5;
+      slot.neckAnchor = {
+        x: sc.x,
+        yBot: skinAnchorBox.min.y,
+        yTop: skinAnchorBox.max.y,
+        z: sc.z,
+        baseR: typeof spec.neckRadius === 'number'
+          ? spec.neckRadius
+          : Math.max(0.038, Math.min(0.098, halfW * 0.78))
+      };
+    } else {
+      const [hx, hy, hz] = spec.headPos || [0, 1.65, 0];
+      slot.neckAnchor = {
+        x: hx,
+        yBot: hy - 0.16,
+        yTop: hy - 0.04,
+        z: hz - 0.015,
+        baseR: typeof spec.neckRadius === 'number' ? spec.neckRadius : 0.048
+      };
+    }
 
     const keepSkin = slot.faceSession.hasPhoto() && spec.id !== 'imperial_bust';
     const preservedSkin = slot.skinTintActive
@@ -868,23 +972,37 @@
     syncCustomGizmo();
   }
 
+  function setHeadGizmoMode(mode) {
+    headGizmoMode = mode || 'off';
+    document.querySelectorAll('.head-gizmo-row [data-head-gizmo]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.headGizmo === headGizmoMode);
+    });
+    syncCustomGizmo();
+  }
+
   function syncCustomGizmo() {
     if (!transformControls) return;
     const slot = getActiveSlot();
-    const canShow = !!(
+    const canShowCustom = !!(
       slot && slot.isCustomModel && slot.customFace.enabled &&
       !state.medallionMode && !compareOrigActive && !recordState.active &&
       customGizmoMode !== 'off'
     );
-    if (!canShow) {
+    const canShowStdHead = !!(
+      slot && !slot.isCustomModel && slot.spec &&
+      !state.medallionMode && !recordState.active &&
+      headGizmoMode !== 'off'
+    );
+    if (!canShowCustom && !canShowStdHead) {
       transformControls.detach();
       transformControls.visible = false;
       transformControls.enabled = false;
       return;
     }
+    const activeMode = canShowCustom ? customGizmoMode : headGizmoMode;
     isSyncingFromGizmo = true;
     try {
-      transformControls.setMode(customGizmoMode);
+      transformControls.setMode(activeMode);
       transformControls.setSpace('local');
       if (transformControls.object !== slot.headSocketGroup) {
         transformControls.attach(slot.headSocketGroup);
@@ -1494,6 +1612,8 @@
       const autoStandUp = ext === 'stl' && rawSize.z > rawSize.y * 1.22;
 
       clearGroup(slot.bodyGroup);
+      clearGroup(slot.neckGroup, true);
+      if (slot.neckGroup) slot.neckGroup.visible = false;
       slot.bodyGroup.add(parsedRoot);
       slot.customModelRaw = parsedRoot;
       slot.isCustomModel = true;
@@ -1894,6 +2014,7 @@
         s.scalePivot.position.set(0, 0, 0);
         s.bodyGroup.visible = false;
         s.badgeGroup.visible = false;
+        if (s.neckGroup) { s.neckGroup.visible = false; clearGroup(s.neckGroup, true); }
         if (!show) return;
 
         // Hide neck plug & ears cleanly inside coin so ONLY crisp sculpted face + hair emerge!
@@ -2206,6 +2327,77 @@
     if (undoStack.length > 0) scheduleUndoPush();
   }
 
+  function updateDynamicNeckForSlot(slot) {
+    if (!slot || !slot.neckGroup) return;
+    clearGroup(slot.neckGroup, true);
+
+    const canDynamic = !!(
+      !slot.isCustomModel &&
+      !state.medallionMode &&
+      !state.bobbleheadMode &&
+      slot.spec &&
+      slot.headSocketGroup &&
+      slot.headSocketGroup.visible &&
+      window.AvatarProV9 &&
+      typeof window.AvatarProV9.buildDynamicAnatomicalNeck === 'function'
+    );
+
+    // Hide rigid static GLB zone_skin & plug cylinder whenever Dynamic Neck, Bobblehead, or Medallion is active!
+    if (!slot.isCustomModel && slot.bodyGroup) {
+      const showStaticSkin = !canDynamic && !state.bobbleheadMode && !state.medallionMode;
+      slot.bodyGroup.traverse((obj) => {
+        if (obj.isMesh && (obj.name || '').toLowerCase().includes('skin')) {
+          obj.visible = showStaticSkin;
+        }
+      });
+    }
+    if (slot.headBundle && slot.headBundle.plug) {
+      slot.headBundle.plug.visible = !slot.isCustomModel && !canDynamic && !state.medallionMode && !state.bobbleheadMode;
+    }
+
+    if (!canDynamic) {
+      slot.neckGroup.visible = false;
+      return;
+    }
+
+    const a = slot.neckAnchor || {
+      x: (slot.spec.headPos && slot.spec.headPos[0]) || 0,
+      yBot: ((slot.spec.headPos && slot.spec.headPos[1]) || 1.64) - 0.16,
+      yTop: ((slot.spec.headPos && slot.spec.headPos[1]) || 1.64) - 0.04,
+      z: ((slot.spec.headPos && slot.spec.headPos[2]) || 0) - 0.015,
+      baseR: typeof slot.spec.neckRadius === 'number' ? slot.spec.neckRadius : 0.048
+    };
+
+    // Transform anatomical skull-base socket (0, -0.082, -0.022) through live head scale + rotation + position!
+    const skullAttach = new THREE.Vector3(0, -0.082, -0.022)
+      .multiply(slot.headSocketGroup.scale)
+      .applyQuaternion(slot.headSocketGroup.quaternion)
+      .add(slot.headSocketGroup.position);
+
+    const neckMesh = window.AvatarProV9.buildDynamicAnatomicalNeck({
+      baseX: a.x,
+      baseY: a.yBot - 0.008,
+      baseZ: a.z,
+      topX: skullAttach.x,
+      topY: skullAttach.y,
+      topZ: skullAttach.z,
+      baseRadius: a.baseR,
+      thicknessMult: slot.neckThickness || 1.0
+    }, slot.neckMat);
+
+    if (slot.artStyle === 'lowpoly_crystal' && typeof window.AvatarProV9.applyCrystalLowPolyToGeometry === 'function') {
+      window.AvatarProV9.applyCrystalLowPolyToGeometry(neckMesh.geometry, 0.022);
+    }
+
+    const finishSpec = MUSEUM_FINISHES.find((f) => f.id === state.museumFinish) || MUSEUM_FINISHES[0];
+    const isMonoFinish = state.viewMode !== 'sculpt' && !!finishSpec.hex;
+    neckMesh.userData.finishOverrideHex = isMonoFinish ? finishSpec.hex : null;
+    neckMesh.userData.amsColor = isMonoFinish ? finishSpec.hex : (slot.artStyle === 'lithophane' ? '#f6f1e3' : slot.colors.skin);
+
+    slot.neckGroup.add(neckMesh);
+    slot.neckGroup.visible = true;
+  }
+
   function updateHeadTransformForSlot(slot) {
     if (!slot || !slot.spec || !slot.headSocketGroup) return;
     if (state.medallionMode && lastMedallionMetrics) {
@@ -2217,7 +2409,9 @@
       slot.headSocketGroup.scale.set(anchor.scale * ms, anchor.scale * ms, relZ);
       slot.headSocketGroup.rotation.set(slot.headTilt * 0.01745, 0, 0);
       slot.baseHeadRotX = slot.headSocketGroup.rotation.x;
+      slot.baseHeadRotZ = 0;
       applyMedallionHeadClamp(slot, lastMedallionMetrics);
+      updateDynamicNeckForSlot(slot);
       return;
     }
     if (slot.isCustomModel) {
@@ -2233,21 +2427,41 @@
           ((cf.roll || 0) * Math.PI) / 180
         );
         slot.baseHeadRotX = slot.headSocketGroup.rotation.x;
+        slot.baseHeadRotZ = slot.headSocketGroup.rotation.z;
       } finally {
         isSyncingFromGizmo = false;
       }
+      updateDynamicNeckForSlot(slot);
       return;
     }
-    slot.headSocketGroup.rotation.order = 'XYZ';
     const [hx, hy, hz] = slot.spec.headPos;
     const artMult = slot.artStyle === 'chibi_pop' ? 1.14 : (slot.artStyle === 'caricature' ? 1.08 : 1.0);
     const bobbleLift = (state.bobbleheadMode && !state.keychainMode) ? 0.082 : 0;
-    const finalScale = (slot.spec.headScale || 1.0) * slot.headScaleMult * artMult;
-    slot.headSocketGroup.position.set(hx, hy + bobbleLift, hz);
-    slot.headSocketGroup.scale.setScalar(finalScale);
-    const baseRx = (slot.spec.headRotX || 0) + slot.headTilt * 0.01745;
-    slot.baseHeadRotX = baseRx;
-    slot.headSocketGroup.rotation.set(baseRx, 0, 0);
+    const finalScale = (slot.spec.headScale || 1.0) * (slot.headScaleMult || 1.0) * artMult;
+    const sx = slot.headScaleX || 1.0;
+    const sy = slot.headScaleY || 1.0;
+    const deg = Math.PI / 180;
+    const baseRx = (slot.spec.headRotX || 0) + (slot.headTilt || 0) * deg;
+    const baseRy = (slot.headYaw || 0) * deg;
+    const baseRz = (slot.headRoll || 0) * deg;
+
+    isSyncingFromGizmo = true;
+    try {
+      slot.headSocketGroup.rotation.order = 'YXZ';
+      slot.headSocketGroup.position.set(
+        hx + (slot.headOffsetX || 0),
+        hy + (slot.headOffsetY || 0) + bobbleLift,
+        hz + (slot.headOffsetZ || 0)
+      );
+      slot.headSocketGroup.scale.set(finalScale * sx, finalScale * sy, finalScale);
+      slot.headSocketGroup.rotation.set(baseRx, baseRy, baseRz);
+      slot.baseHeadRotX = baseRx;
+      slot.baseHeadRotZ = baseRz;
+    } finally {
+      isSyncingFromGizmo = false;
+    }
+    updateDynamicNeckForSlot(slot);
+    if (state.keychainMode && slot.index === 0) repositionKeychainBail();
   }
 
   // ==========================================================================
@@ -2341,6 +2555,7 @@
       slot.badgeMat.color.set(isSculpt ? sculptColor : (isMonoFinish ? finishSpec.hex : slot.colors.accent));
       slot.badgeMat.wireframe = isWire;
 
+      let slotTexturedSkin = false;
       if (slot.headBundle) {
         const isStatueHead = slot.modelId === 'imperial_bust';
         const isLithoHead = slot.artStyle === 'lithophane';
@@ -2349,6 +2564,7 @@
         if (!isSculpt && !isMonoFinish && !isStatueHead && !isMatchModelMat && !isLithoHead) {
           headMap = isAmsPreview ? (slot.headBundle.amsTexture || slot.headBundle.faceTexture) : slot.headBundle.faceTexture;
         }
+        slotTexturedSkin = !!headMap;
         const effSkin = isSculpt ? sculptColor : (isMonoFinish ? finishSpec.hex : (isLithoHead ? '#f6f1e3' : (isMatchModelMat ? slot.customModelSampleColor : slot.colors.skin)));
         slot.headBundle.headMat.map = headMap;
         if (headMap) {
@@ -2373,10 +2589,29 @@
           slot.headBundle.visorMat.wireframe = isWire;
         }
 
+        // Fix Three.js r128 sRGB -> Linear gamma mismatch so untextured ears & dynamic neck match the sRGB face texture 1:1!
         slot.headBundle.earMat.color.set(effSkin);
+        if (slotTexturedSkin) slot.headBundle.earMat.color.convertSRGBToLinear();
         slot.headBundle.earMat.roughness = slot.headBundle.headMat.roughness;
         slot.headBundle.earMat.metalness = slot.headBundle.headMat.metalness;
         slot.headBundle.earMat.wireframe = isWire;
+
+        if (slot.neckMat) {
+          slot.neckMat.color.set(effSkin);
+          if (slotTexturedSkin) slot.neckMat.color.convertSRGBToLinear();
+          slot.neckMat.roughness = slot.headBundle.headMat.roughness;
+          slot.neckMat.metalness = slot.headBundle.headMat.metalness;
+          slot.neckMat.wireframe = isWire;
+          slot.neckMat.needsUpdate = true;
+        }
+        if (slot.neckGroup) {
+          slot.neckGroup.traverse((obj) => {
+            if (!obj.isMesh) return;
+            obj.castShadow = true; obj.receiveShadow = true;
+            obj.userData.finishOverrideHex = isMonoFinish ? finishSpec.hex : null;
+            obj.userData.amsColor = effSkin;
+          });
+        }
 
         slot.headBundle.group.traverse((obj) => {
           if (!obj.isMesh) return;
@@ -2508,6 +2743,9 @@
             }
           }
           obj.material.color.set(isSculpt ? sculptColor : (bakedTintInMap ? '#ffffff' : hex));
+          if (!obj.userData.originalMap && n.includes('skin') && !isSculpt && !isMonoFinish && slotTexturedSkin) {
+            obj.material.color.convertSRGBToLinear();
+          }
           if (isMonoFinish && !isBaseOrPlaque) {
             obj.material.roughness = finishSpec.roughness;
             obj.material.metalness = finishSpec.metalness;
@@ -2870,20 +3108,70 @@
     setSl('sl-cf-recess', 'val-cf-recess', cf.recess, `${Math.round(cf.recess * 100)}%`);
   }
 
+  function syncHeadFitterSlidersUI() {
+    const slot = getActiveSlot();
+    if (!slot) return;
+    const setSl = (id, valId, v, txt) => {
+      const el = document.getElementById(id);
+      const vEl = document.getElementById(valId);
+      if (el) el.value = v;
+      if (vEl) vEl.textContent = txt;
+    };
+    setSl('sl-head-scale', 'val-head-scale', slot.headScaleMult || 1.0, `${Math.round((slot.headScaleMult || 1.0) * 100)}%`);
+    setSl('sl-head-tilt', 'val-head-tilt', slot.headTilt || 0, `${slot.headTilt || 0}°`);
+    setSl('sl-head-y', 'val-head-y', slot.headOffsetY || 0, `${(slot.headOffsetY || 0) >= 0 ? '+' : ''}${Math.round((slot.headOffsetY || 0) * 1000)}`);
+    setSl('sl-head-x', 'val-head-x', slot.headOffsetX || 0, `${(slot.headOffsetX || 0) >= 0 ? '+' : ''}${Math.round((slot.headOffsetX || 0) * 1000)}`);
+    setSl('sl-head-z', 'val-head-z', slot.headOffsetZ || 0, `${(slot.headOffsetZ || 0) >= 0 ? '+' : ''}${Math.round((slot.headOffsetZ || 0) * 1000)}`);
+    setSl('sl-head-sx', 'val-head-sx', slot.headScaleX || 1.0, `${Math.round((slot.headScaleX || 1.0) * 100)}%`);
+    setSl('sl-head-sy', 'val-head-sy', slot.headScaleY || 1.0, `${Math.round((slot.headScaleY || 1.0) * 100)}%`);
+    setSl('sl-neck-thick', 'val-neck-thick', slot.neckThickness || 1.0, `${Math.round((slot.neckThickness || 1.0) * 100)}%`);
+    setSl('sl-head-yaw', 'val-head-yaw', slot.headYaw || 0, `${slot.headYaw || 0}°`);
+    setSl('sl-head-roll', 'val-head-roll', slot.headRoll || 0, `${slot.headRoll || 0}°`);
+
+    document.querySelectorAll('.head-preset-row [data-head-preset]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.headPreset === (slot.headPreset || 'auto'));
+    });
+    document.querySelectorAll('.head-gizmo-row [data-head-gizmo]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.headGizmo === headGizmoMode);
+    });
+  }
+
+  function applyHeadProportionPreset(presetId) {
+    const slot = getActiveSlot();
+    if (!slot || slot.isCustomModel || state.medallionMode) return;
+    const presets = {
+      museum: { headScaleMult: 0.88, headScaleX: 1.0, headScaleY: 1.0, headOffsetX: 0, headOffsetY: -0.018, headOffsetZ: 0.004, headTilt: 0, headYaw: 0, headRoll: 0, neckThickness: 0.92 },
+      heroic: { headScaleMult: 0.96, headScaleX: 1.0, headScaleY: 1.0, headOffsetX: 0, headOffsetY: -0.004, headOffsetZ: 0, headTilt: -2, headYaw: 0, headRoll: 0, neckThickness: 1.06 },
+      chibi:  { headScaleMult: 1.34, headScaleX: 1.04, headScaleY: 0.98, headOffsetX: 0, headOffsetY: -0.042, headOffsetZ: 0.008, headTilt: 0, headYaw: 0, headRoll: 0, neckThickness: 1.08 },
+      auto:   { headScaleMult: 1.0, headScaleX: 1.0, headScaleY: 1.0, headOffsetX: 0, headOffsetY: 0, headOffsetZ: 0, headTilt: 0, headYaw: 0, headRoll: 0, neckThickness: 1.0 }
+    };
+    const p = presets[presetId] || presets.auto;
+    Object.assign(slot, p);
+    slot.headPreset = presets[presetId] ? presetId : 'auto';
+    updateHeadTransformForSlot(slot);
+    syncHeadFitterSlidersUI();
+    updateHudStats();
+    scheduleUndoPush();
+  }
+
   function syncCustomModelPanelUI() {
     const slot = getActiveSlot();
     const panel = document.getElementById('custom-model-panel');
     const faceCtrls = document.getElementById('custom-face-controls');
     const stdScale = document.getElementById('std-head-scale-group');
     const stdTilt = document.getElementById('std-head-tilt-group');
+    const headFitter = document.getElementById('head-fitter-card');
     if (!panel || !slot) return;
 
     const showCustom = !!(slot.isCustomModel && !state.medallionMode);
+    const showStdFitter = !slot.isCustomModel && !state.medallionMode;
     panel.style.display = showCustom ? 'flex' : 'none';
     if (stdScale) stdScale.style.display = showCustom ? 'none' : 'flex';
     if (stdTilt) stdTilt.style.display = showCustom ? 'none' : 'flex';
+    if (headFitter) headFitter.style.display = showStdFitter ? 'flex' : 'none';
     if (!showCustom) {
       setPickFaceMode(false);
+      syncHeadFitterSlidersUI();
       syncCustomGizmo();
       return;
     }
@@ -2940,8 +3228,7 @@
     };
     setSl('sl-relief', 'val-relief', slot.reliefDepth, `${Math.round(slot.reliefDepth * 100)}%`);
     setSl('sl-smooth', 'val-smooth', slot.noseScale, `${Math.round(slot.noseScale * 100)}%`);
-    setSl('sl-head-scale', 'val-head-scale', slot.headScaleMult, `${Math.round(slot.headScaleMult * 100)}%`);
-    setSl('sl-head-tilt', 'val-head-tilt', slot.headTilt, `${slot.headTilt}°`);
+    syncHeadFitterSlidersUI();
     setSl('sl-feather', 'val-feather', slot.featherEdge, `${Math.round(slot.featherEdge * 100)}%`);
     setSl('sl-oval-rot', 'val-oval-rot', slot.ovalRotDeg, `${slot.ovalRotDeg}°`);
     setSl('sl-face-bright', 'val-face-bright', slot.faceBrightness, `${Math.round(slot.faceBrightness * 100)}%`);
@@ -3260,7 +3547,12 @@
       heightScale: s.heightScale, poseYawDeg: s.poseYawDeg,
       reliefDepth: s.reliefDepth, noseScale: s.noseScale, expression: s.expression,
       artStyle: s.artStyle || 'ultra_real', equalizeLighting: !!s.equalizeLighting,
-      headScaleMult: s.headScaleMult, headTilt: s.headTilt, featherEdge: s.featherEdge,
+      headScaleMult: s.headScaleMult, headTilt: s.headTilt,
+      headOffsetX: s.headOffsetX || 0, headOffsetY: s.headOffsetY || 0, headOffsetZ: s.headOffsetZ || 0,
+      headScaleX: s.headScaleX || 1.0, headScaleY: s.headScaleY || 1.0,
+      headYaw: s.headYaw || 0, headRoll: s.headRoll || 0,
+      neckThickness: s.neckThickness || 1.0, headPreset: s.headPreset || 'auto',
+      featherEdge: s.featherEdge,
       ovalRotDeg: s.ovalRotDeg, faceBrightness: s.faceBrightness,
       hairStyle: s.hairStyle, hairScale: s.hairScale, hairY: s.hairY, hairZ: s.hairZ || 0,
       beardStyle: s.beardStyle, beardScale: s.beardScale || 1.0, beardY: s.beardY || 0, beardZ: s.beardZ || 0,
@@ -3326,6 +3618,15 @@
         s.equalizeLighting = !!d.equalizeLighting;
         s.headScaleMult = d.headScaleMult ?? 1.0;
         s.headTilt = d.headTilt ?? 0;
+        s.headOffsetX = d.headOffsetX ?? 0;
+        s.headOffsetY = d.headOffsetY ?? 0;
+        s.headOffsetZ = d.headOffsetZ ?? 0;
+        s.headScaleX = d.headScaleX ?? 1.0;
+        s.headScaleY = d.headScaleY ?? 1.0;
+        s.headYaw = d.headYaw ?? 0;
+        s.headRoll = d.headRoll ?? 0;
+        s.neckThickness = d.neckThickness ?? 1.0;
+        s.headPreset = d.headPreset || 'auto';
         s.featherEdge = d.featherEdge ?? 0.14;
         s.ovalRotDeg = d.ovalRotDeg ?? 0;
         s.faceBrightness = d.faceBrightness ?? 0.94;
@@ -4318,8 +4619,44 @@
 
     bindSlider('sl-relief', 'val-relief', (v) => `${Math.round(v * 100)}%`, (v) => { getActiveSlot().reliefDepth = v; resculptActiveSlotLive(); });
     bindSlider('sl-smooth', 'val-smooth', (v) => `${Math.round(v * 100)}%`, (v) => { getActiveSlot().noseScale = v; resculptActiveSlotLive(); });
-    bindSlider('sl-head-scale', 'val-head-scale', (v) => `${Math.round(v * 100)}%`, (v) => { const s = getActiveSlot(); s.headScaleMult = v; updateHeadTransformForSlot(s); updateHudStats(); });
-    bindSlider('sl-head-tilt', 'val-head-tilt', (v) => `${v}°`, (v) => { const s = getActiveSlot(); s.headTilt = v; updateHeadTransformForSlot(s); });
+    const onStdHeadFitSlider = () => {
+      const s = getActiveSlot();
+      if (!s) return;
+      s.headPreset = 'custom';
+      document.querySelectorAll('.head-preset-row [data-head-preset]').forEach((b) => b.classList.remove('active'));
+      updateHeadTransformForSlot(s);
+      updateHudStats();
+      scheduleUndoPush();
+    };
+    bindSlider('sl-head-scale', 'val-head-scale', (v) => `${Math.round(v * 100)}%`, (v) => { getActiveSlot().headScaleMult = v; onStdHeadFitSlider(); });
+    bindSlider('sl-head-tilt', 'val-head-tilt', (v) => `${v}°`, (v) => { getActiveSlot().headTilt = v; onStdHeadFitSlider(); });
+    bindSlider('sl-head-y', 'val-head-y', (v) => `${v >= 0 ? '+' : ''}${Math.round(v * 1000)}`, (v) => { getActiveSlot().headOffsetY = v; onStdHeadFitSlider(); });
+    bindSlider('sl-head-x', 'val-head-x', (v) => `${v >= 0 ? '+' : ''}${Math.round(v * 1000)}`, (v) => { getActiveSlot().headOffsetX = v; onStdHeadFitSlider(); });
+    bindSlider('sl-head-z', 'val-head-z', (v) => `${v >= 0 ? '+' : ''}${Math.round(v * 1000)}`, (v) => { getActiveSlot().headOffsetZ = v; onStdHeadFitSlider(); });
+    bindSlider('sl-head-sx', 'val-head-sx', (v) => `${Math.round(v * 100)}%`, (v) => { getActiveSlot().headScaleX = v; onStdHeadFitSlider(); });
+    bindSlider('sl-head-sy', 'val-head-sy', (v) => `${Math.round(v * 100)}%`, (v) => { getActiveSlot().headScaleY = v; onStdHeadFitSlider(); });
+    bindSlider('sl-neck-thick', 'val-neck-thick', (v) => `${Math.round(v * 100)}%`, (v) => { getActiveSlot().neckThickness = v; onStdHeadFitSlider(); });
+    bindSlider('sl-head-yaw', 'val-head-yaw', (v) => `${v}°`, (v) => { getActiveSlot().headYaw = v; onStdHeadFitSlider(); });
+    bindSlider('sl-head-roll', 'val-head-roll', (v) => `${v}°`, (v) => { getActiveSlot().headRoll = v; onStdHeadFitSlider(); });
+
+    const btnResetHeadFit = document.getElementById('btn-reset-head-fit');
+    if (btnResetHeadFit) {
+      btnResetHeadFit.onclick = () => {
+        setHeadGizmoMode('off');
+        applyHeadProportionPreset('auto');
+        showToast(state.lang === 'fr' ? '✨ Tête & Cou réinitialisés !' : '✨ Head & Neck fit reset!');
+      };
+    }
+    document.querySelectorAll('.head-preset-row [data-head-preset]').forEach((b) => {
+      b.onclick = () => {
+        applyHeadProportionPreset(b.dataset.headPreset);
+      };
+    });
+    document.querySelectorAll('.head-gizmo-row [data-head-gizmo]').forEach((b) => {
+      b.onclick = () => {
+        setHeadGizmoMode(b.dataset.headGizmo);
+      };
+    });
     bindSlider('sl-feather', 'val-feather', (v) => `${Math.round(v * 100)}%`, (v) => { getActiveSlot().featherEdge = v; resculptActiveSlotLive(); });
     bindSlider('sl-oval-rot', 'val-oval-rot', (v) => `${v}°`, (v) => {
       const slot = getActiveSlot(); slot.ovalRotDeg = v;

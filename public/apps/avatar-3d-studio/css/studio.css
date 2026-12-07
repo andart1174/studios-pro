@@ -2056,6 +2056,22 @@ input[type="range"]::-webkit-slider-thumb {
 }
 
 /* Mobile Navigation Bar (hidden on Desktop, shown <= 960px) */
+.head-fitter-card {
+  border-color: rgba(16, 185, 129, 0.34);
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.07), rgba(15, 23, 42, 0.58));
+}
+
+.head-preset-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+
+.head-preset-row .side-btn {
+  font-size: 0.67rem;
+  padding: 6px 3px;
+}
+
 .mobile-nav-bar {
   display: none;
 }

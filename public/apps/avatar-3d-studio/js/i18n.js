@@ -229,7 +229,21 @@ window.AVATAR_I18N = {
     mob3DView: '3D Studio',
     mobCustomize: 'Edit & Export',
     tipBobblehead: 'Bobblehead Tip: Exports 3 ready parts (Body + Hollow Head + 3D Spring). Glue/snap spring cleanly — or use a Ø12mm metal spring!',
-    tipKeychain: 'Keychain Tip: 55mm height (~11g PLA, ~35 min), 0.12mm Fine, sturdy Ø5mm keyring loop ready!'
+    tipKeychain: 'Keychain Tip: 55mm height (~11g PLA, ~35 min), 0.12mm Fine, sturdy Ø5mm keyring loop ready!',
+    lblHeadFitterTitle: 'Head & Neck Precision Fitter',
+    hpMuseum: '🏛️ Museum',
+    hpHeroic: '🦸 Heroic',
+    hpChibi: '🧸 Chibi',
+    hpAuto: '✨ Auto',
+    lblHeadGizmo: '3D Head Gizmo (Drag directly in 3D!)',
+    lblHeadPosY: '↕ Head Height / Neck Length (Y)',
+    lblHeadPosX: '↔ Head Left ↔ Right (X)',
+    lblHeadPosZ: '↹ Head Forward ↔ Back (Z)',
+    lblHeadWidth: 'Head Width (X)',
+    lblHeadHeight: 'Head Length / Height (Y)',
+    lblNeckThick: '🦴 Anatomical Neck Thickness',
+    lblHeadYaw: '👀 Turn Head Left ↔ Right (Yaw)',
+    lblHeadRoll: '💫 Cute Side Tilt (Roll)'
   },
   fr: {
     subtitle: 'Photo → Figurine & Diorama 3D Personnalisés',
@@ -458,6 +472,20 @@ window.AVATAR_I18N = {
     mob3DView: 'Studio 3D',
     mobCustomize: 'Éditer & Export',
     tipBobblehead: 'Conseil Bobblehead : Exporte 3 pièces prêtes (Corps + Tête Creuse + Ressort 3D). Clips/colle — ou ressort métal Ø12mm !',
-    tipKeychain: 'Conseil Porte-Clé : 55mm (~11g PLA, ~35 min), 0.12mm Fin, anneau solide Ø5mm intégré !'
+    tipKeychain: 'Conseil Porte-Clé : 55mm (~11g PLA, ~35 min), 0.12mm Fin, anneau solide Ø5mm intégré !',
+    lblHeadFitterTitle: 'Réglage Précis Tête & Cou',
+    hpMuseum: '🏛️ Musée',
+    hpHeroic: '🦸 Héroïque',
+    hpChibi: '🧸 Chibi',
+    hpAuto: '✨ Auto',
+    lblHeadGizmo: 'Gizmo 3D Tête (Glissez direct en 3D !)',
+    lblHeadPosY: '↕ Hauteur Tête / Longueur Cou (Y)',
+    lblHeadPosX: '↔ Tête Gauche ↔ Droite (X)',
+    lblHeadPosZ: '↹ Tête Avant ↔ Arrière (Z)',
+    lblHeadWidth: 'Largeur Tête (X)',
+    lblHeadHeight: 'Hauteur Crâne (Y)',
+    lblNeckThick: '🦴 Épaisseur du Cou Anatomique',
+    lblHeadYaw: '👀 Tourner Tête Gauche ↔ Droite (Yaw)',
+    lblHeadRoll: '💫 Inclinaison Latérale (Roll)'
   }
 };

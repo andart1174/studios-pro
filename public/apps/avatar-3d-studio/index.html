@@ -542,18 +542,115 @@
 
           <div id="std-head-scale-group" class="control-group">
             <div class="control-row">
-              <span class="control-label" data-i18n="lblHeadScale">Head Scale (Real ↔ Chibi)</span>
+              <span class="control-label" data-i18n="lblHeadScale">Head Size (Real ↔ Chibi)</span>
               <span id="val-head-scale" class="control-val">100%</span>
             </div>
-            <input id="sl-head-scale" type="range" min="0.78" max="1.45" step="0.02" value="1.0" />
+            <input id="sl-head-scale" type="range" min="0.65" max="1.60" step="0.02" value="1.0" />
           </div>
 
           <div id="std-head-tilt-group" class="control-group">
             <div class="control-row">
-              <span class="control-label" data-i18n="lblHeadTilt">Head Tilt</span>
+              <span class="control-label" data-i18n="lblHeadTilt">Head Tilt (Up ↔ Down)</span>
               <span id="val-head-tilt" class="control-val">0°</span>
             </div>
-            <input id="sl-head-tilt" type="range" min="-18" max="18" step="1" value="0" />
+            <input id="sl-head-tilt" type="range" min="-22" max="22" step="1" value="0" />
+          </div>
+        </div>
+
+        <!-- V9.1 HEAD & NECK PRECISION FITTER (Position X/Y/Z, Width/Height, Pose Yaw/Roll, Dynamic Neck & 3D Gizmo!) -->
+        <div id="head-fitter-card" class="panel-card head-fitter-card">
+          <div class="card-header">
+            <div class="card-title">
+              <i data-lucide="move-3d"></i>
+              <span data-i18n="lblHeadFitterTitle">Head & Neck Precision Fitter</span>
+            </div>
+            <button id="btn-reset-head-fit" class="btn-mini-reset" type="button" data-i18n="btnResetGroom">Reset</button>
+          </div>
+
+          <!-- 4 1-Click Proportion Presets -->
+          <div class="head-preset-row">
+            <button type="button" class="side-btn" data-head-preset="museum" data-i18n="hpMuseum">🏛️ Museum</button>
+            <button type="button" class="side-btn" data-head-preset="heroic" data-i18n="hpHeroic">🦸 Heroic</button>
+            <button type="button" class="side-btn" data-head-preset="chibi" data-i18n="hpChibi">🧸 Chibi</button>
+            <button type="button" class="side-btn active" data-head-preset="auto" data-i18n="hpAuto">✨ Auto</button>
+          </div>
+
+          <!-- 3D Interactive Viewport Gizmo DIRECTLY on Head! -->
+          <div class="control-group">
+            <span class="control-label" data-i18n="lblHeadGizmo">3D Head Gizmo (Drag directly in 3D!)</span>
+            <div class="gizmo-row head-gizmo-row">
+              <button class="side-btn active" data-head-gizmo="off" type="button" data-i18n="gizmoOff">Off</button>
+              <button class="side-btn" data-head-gizmo="translate" type="button" data-i18n="gizmoMove">✥ Move</button>
+              <button class="side-btn" data-head-gizmo="rotate" type="button" data-i18n="gizmoRotate">↻ Rotate</button>
+              <button class="side-btn" data-head-gizmo="scale" type="button" data-i18n="gizmoScale">⤢ Scale</button>
+            </div>
+          </div>
+
+          <!-- Position X / Y / Z (Neck Length & Centering) -->
+          <div class="control-group">
+            <div class="control-row">
+              <span class="control-label" data-i18n="lblHeadPosY">↕ Head Height / Neck Length (Y)</span>
+              <span id="val-head-y" class="control-val">0</span>
+            </div>
+            <input id="sl-head-y" type="range" min="-0.12" max="0.10" step="0.002" value="0" />
+          </div>
+
+          <div class="control-group">
+            <div class="control-row">
+              <span class="control-label" data-i18n="lblHeadPosX">↔ Head Left ↔ Right (X)</span>
+              <span id="val-head-x" class="control-val">0</span>
+            </div>
+            <input id="sl-head-x" type="range" min="-0.12" max="0.12" step="0.002" value="0" />
+          </div>
+
+          <div class="control-group">
+            <div class="control-row">
+              <span class="control-label" data-i18n="lblHeadPosZ">↹ Head Forward ↔ Back (Z)</span>
+              <span id="val-head-z" class="control-val">0</span>
+            </div>
+            <input id="sl-head-z" type="range" min="-0.12" max="0.12" step="0.002" value="0" />
+          </div>
+
+          <!-- Width / Height / Neck Thickness -->
+          <div class="control-group">
+            <div class="control-row">
+              <span class="control-label" data-i18n="lblHeadWidth">Head Width (X)</span>
+              <span id="val-head-sx" class="control-val">100%</span>
+            </div>
+            <input id="sl-head-sx" type="range" min="0.80" max="1.25" step="0.01" value="1.0" />
+          </div>
+
+          <div class="control-group">
+            <div class="control-row">
+              <span class="control-label" data-i18n="lblHeadHeight">Head Length / Height (Y)</span>
+              <span id="val-head-sy" class="control-val">100%</span>
+            </div>
+            <input id="sl-head-sy" type="range" min="0.80" max="1.25" step="0.01" value="1.0" />
+          </div>
+
+          <div class="control-group">
+            <div class="control-row">
+              <span class="control-label" data-i18n="lblNeckThick">🦴 Anatomical Neck Thickness</span>
+              <span id="val-neck-thick" class="control-val">100%</span>
+            </div>
+            <input id="sl-neck-thick" type="range" min="0.60" max="1.35" step="0.02" value="1.0" />
+          </div>
+
+          <!-- Natural Pose: Look Left/Right (Yaw) & Side Tilt (Roll) -->
+          <div class="control-group">
+            <div class="control-row">
+              <span class="control-label" data-i18n="lblHeadYaw">👀 Turn Head Left ↔ Right (Yaw)</span>
+              <span id="val-head-yaw" class="control-val">0°</span>
+            </div>
+            <input id="sl-head-yaw" type="range" min="-38" max="38" step="1" value="0" />
+          </div>
+
+          <div class="control-group">
+            <div class="control-row">
+              <span class="control-label" data-i18n="lblHeadRoll">💫 Cute Side Tilt (Roll)</span>
+              <span id="val-head-roll" class="control-val">0°</span>
+            </div>
+            <input id="sl-head-roll" type="range" min="-22" max="22" step="1" value="0" />
           </div>
         </div>
 

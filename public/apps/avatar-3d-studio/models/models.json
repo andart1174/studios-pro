@@ -478,11 +478,12 @@
     "badge": "WEDDING PRO",
     "headPos": [
       0,
-      1.677,
-      0.054
+      1.633,
+      0.066
     ],
     "headScale": 0.9,
     "headRotX": 0,
+    "neckRadius": 0.041,
     "hasHelmet": false,
     "defaultHair": "wedding_bun",
     "defaultAccessory": "bridal_tiara",
@@ -517,11 +518,12 @@
     "badge": "WEDDING PRO",
     "headPos": [
       0,
-      1.702,
-      0.003
+      1.659,
+      0.015
     ],
     "headScale": 0.91,
     "headRotX": 0,
+    "neckRadius": 0.046,
     "hasHelmet": false,
     "defaultHair": "slick_back",
     "defaultAccessory": "none",
@@ -556,11 +558,12 @@
     "badge": "GIFT HIT",
     "headPos": [
       0,
-      1.695,
-      -0.142
+      1.657,
+      -0.13
     ],
     "headScale": 0.91,
     "headRotX": 0,
+    "neckRadius": 0.047,
     "hasHelmet": false,
     "defaultHair": "short_fade",
     "defaultAccessory": "chef_toque",
@@ -595,11 +598,12 @@
     "badge": "PRO GIFT",
     "headPos": [
       0,
-      1.703,
-      -0.05
+      1.665,
+      -0.038
     ],
     "headScale": 0.91,
     "headRotX": 0,
+    "neckRadius": 0.047,
     "hasHelmet": false,
     "defaultHair": "short_fade",
     "defaultAccessory": "round_retro",
@@ -634,11 +638,12 @@
     "badge": "ULTRA REAL",
     "headPos": [
       0,
-      1.716,
-      -0.04
+      1.678,
+      -0.03
     ],
     "headScale": 0.91,
     "headRotX": 0,
+    "neckRadius": 0.05,
     "hasHelmet": false,
     "defaultHair": "ponytail",
     "defaultAccessory": "none",
@@ -673,11 +678,12 @@
     "badge": "ULTRA REAL",
     "headPos": [
       0,
-      1.716,
-      0.018
+      1.676,
+      0.028
     ],
     "headScale": 0.91,
     "headRotX": 0,
+    "neckRadius": 0.048,
     "hasHelmet": false,
     "defaultHair": "wavy_medium",
     "defaultAccessory": "none",
@@ -712,11 +718,12 @@
     "badge": "FANTASY",
     "headPos": [
       0,
-      1.717,
-      0.217
+      1.681,
+      0.229
     ],
     "headScale": 0.9,
     "headRotX": 0,
+    "neckRadius": 0.046,
     "hasHelmet": false,
     "defaultHair": "long_straight",
     "defaultAccessory": "none",
@@ -751,11 +758,12 @@
     "badge": "STEAMPUNK",
     "headPos": [
       0,
-      1.706,
-      0.126
+      1.674,
+      0.136
     ],
     "headScale": 0.91,
     "headRotX": 0,
+    "neckRadius": 0.048,
     "hasHelmet": false,
     "defaultHair": "spiky_hero",
     "defaultAccessory": "sunglasses_aviator",
@@ -790,11 +798,12 @@
     "badge": "CHAMPION",
     "headPos": [
       0,
-      1.698,
-      -0.075
+      1.658,
+      -0.065
     ],
     "headScale": 0.92,
     "headRotX": 0,
+    "neckRadius": 0.052,
     "hasHelmet": false,
     "defaultHair": "short_fade",
     "defaultAccessory": "none",
@@ -829,11 +838,12 @@
     "badge": "CHIBI PRO",
     "headPos": [
       0,
-      1.299,
-      0.068
+      1.26,
+      0.08
     ],
     "headScale": 1.38,
     "headRotX": 0,
+    "neckRadius": 0.062,
     "hasHelmet": false,
     "defaultHair": "twin_braids",
     "defaultAccessory": "heart_glasses",
@@ -868,11 +878,12 @@
     "badge": "ULTRA REAL",
     "headPos": [
       0,
-      1.716,
-      0.037
+      1.678,
+      0.047
     ],
     "headScale": 0.91,
     "headRotX": 0,
+    "neckRadius": 0.048,
     "hasHelmet": false,
     "defaultHair": "spiky_hero",
     "defaultAccessory": "none",
@@ -907,11 +918,12 @@
     "badge": "WESTERN",
     "headPos": [
       0,
-      1.716,
-      -0.008
+      1.676,
+      0.004
     ],
     "headScale": 0.91,
     "headRotX": 0,
+    "neckRadius": 0.048,
     "hasHelmet": false,
     "defaultHair": "short_fade",
     "defaultAccessory": "none",

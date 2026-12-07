@@ -603,6 +603,91 @@ window.AvatarProV9 = (function () {
   }
 
   // =========================================================================
+  // 4B. DYNAMIC WATERTIGHT ANATOMICAL NECK BRIDGE (0 Open Edges Guaranteed!)
+  //     Smoothly connects collar base -> live skull underside at any X/Y/Z/Scale!
+  // =========================================================================
+  function buildDynamicAnatomicalNeck(opts, mat) {
+    const {
+      baseX = 0, baseY = 1.46, baseZ = 0,
+      topX = 0, topY = 1.60, topZ = 0,
+      baseRadius = 0.048, thicknessMult = 1.0,
+      segs = 28, rings = 10
+    } = opts || {};
+
+    const safeTopY = Math.max(baseY + 0.036, topY);
+    const r0 = Math.max(0.022, baseRadius * Math.max(0.55, Math.min(1.45, thicknessMult)));
+    const positions = [];
+    const indices = [];
+
+    // Bottom closed pole center
+    positions.push(baseX, baseY, baseZ);
+
+    for (let k = 0; k <= rings; k++) {
+      const t = k / rings;
+      // Smooth S-curve center path (rises straight from collar, bends organically toward skull!)
+      const s = t * t * (3 - 2 * t);
+      const cx = baseX + (topX - baseX) * s;
+      const cy = baseY + (safeTopY - baseY) * t;
+      const cz = baseZ + (topZ - baseZ) * s;
+
+      // Natural anatomical taper: gentle shoulder flare at base -> slim waist mid-neck -> smooth skull seat
+      let profile;
+      if (t < 0.25) {
+        const lt = t / 0.25;
+        profile = 1.12 - 0.18 * lt; // 1.12 -> 0.94
+      } else if (t < 0.85) {
+        const lt = (t - 0.25) / 0.60;
+        profile = 0.94 - 0.04 * Math.sin(lt * Math.PI); // subtle waist 0.90 -> 0.94
+      } else {
+        const lt = (t - 0.85) / 0.15;
+        profile = 0.94 - 0.30 * lt; // tuck cleanly inside skull base
+      }
+      const rx = r0 * profile;
+      const rz = r0 * profile * 1.04; // slight anatomical front-back oval
+
+      for (let j = 0; j < segs; j++) {
+        const a = (j / segs) * Math.PI * 2;
+        positions.push(cx + Math.cos(a) * rx, cy, cz - Math.sin(a) * rz);
+      }
+    }
+
+    // Top closed pole center (tucked inside skull)
+    const topCenterIdx = positions.length / 3;
+    positions.push(topX, safeTopY + 0.010, topZ);
+
+    // Bottom cap (outward normal -Y)
+    for (let j = 0; j < segs; j++) {
+      const jn = (j + 1) % segs;
+      indices.push(0, 1 + jn, 1 + j);
+    }
+    // Side wall quads
+    for (let k = 0; k < rings; k++) {
+      const rA = 1 + k * segs;
+      const rB = 1 + (k + 1) * segs;
+      for (let j = 0; j < segs; j++) {
+        const jn = (j + 1) % segs;
+        indices.push(rA + j, rA + jn, rB + jn, rA + j, rB + jn, rB + j);
+      }
+    }
+    // Top cap (outward normal +Y)
+    const lastRing = 1 + rings * segs;
+    for (let j = 0; j < segs; j++) {
+      const jn = (j + 1) % segs;
+      indices.push(lastRing + j, lastRing + jn, topCenterIdx);
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.name = 'zone_skin_dynamic_neck';
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  // =========================================================================
   // 5. WATER-TIGHT LOW-POLY DIAMOND / CRYSTAL FACET TRANSFORM
   // =========================================================================
   function applyCrystalLowPolyToGeometry(geo, gridQuantum = 0.022) {
@@ -692,7 +777,7 @@ window.AvatarProV9 = (function () {
 
     // 1. Body + Pedestal Assembly + Neck Spring Bosses
     const bodyPart = new THREE.Group();
-    _cloneVisibleMeshesToGroup(avatarRoot, bodyPart, (o) => !headSet.has(o) && !o.userData.isBobbleSpringPreview);
+    _cloneVisibleMeshesToGroup(avatarRoot, bodyPart, (o) => !headSet.has(o) && !o.userData.isBobbleSpringPreview && !(o.name || '').includes('dynamic_neck'));
     for (let i = 0; i < activeSquadCount; i++) {
       const s = slots[i];
       if (!s || !s.headSocketGroup || !s.headSocketGroup.visible) continue;
@@ -770,7 +855,7 @@ window.AvatarProV9 = (function () {
 
     // Island 1: Body + Pedestal with top alignment peg
     const bodyGrp = new THREE.Group();
-    _cloneVisibleMeshesToGroup(avatarRoot, bodyGrp, (o) => !headSet.has(o) && !o.userData.isBobbleSpringPreview);
+    _cloneVisibleMeshesToGroup(avatarRoot, bodyGrp, (o) => !headSet.has(o) && !o.userData.isBobbleSpringPreview && !(o.name || '').includes('dynamic_neck'));
     for (let i = 0; i < activeSquadCount; i++) {
       const s = slots[i];
       if (!s || !s.headSocketGroup || !s.headSocketGroup.visible) continue;
@@ -955,6 +1040,7 @@ window.AvatarProV9 = (function () {
     buildBobbleSpringGroup,
     buildWatertightAnnularCollar,
     buildKeychainCrownBail,
+    buildDynamicAnatomicalNeck,
     applyCrystalLowPolyToGeometry,
     restoreCrystalLowPolyFromGeometry,
     buildBobbleheadPlateGroup,
