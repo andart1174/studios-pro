@@ -951,11 +951,120 @@ window.AvatarProV9 = (function () {
   }
 
   // =========================================================================
-  // 8. V10.0 WORLD-FIRST: PRINTABILITY X-RAY OVERHANG HEAT-MAP & STABILITY AUDIT
-  //    Colors every triangle by real overhang angle (<45° Green, 45-60° Amber, >60° Red)
-  //    + computes Print Score (0-100) & Center-of-Gravity stability!
+  // 8. V11.0 PRO AUDIT 3D ENGINE (3 MODES: SMART REAL-COLOR OVERHANGS,
+  //    AMS REAL FILAMENT AUDIT WITH SPOOL ISOLATION, AND FULL X-RAY HEAT-MAP)
+  //    + CENTER-OF-GRAVITY PLUMB-LINE & 3D TREE-SUPPORT PREVIEW PILLARS!
   // =========================================================================
-  function buildPrintabilityXRayOverlay(avatarRoot, heightMm = 150, layFlatMedallion = false) {
+  function _buildCogStabilityIndicator(cgX, cgY, cgZ, bedMin, stable, span) {
+    const g = new THREE.Group();
+    g.name = 'audit_cog_indicator';
+    g.userData.ignoreExport = true;
+    g.userData.isHelper = true;
+    const colHex = stable ? 0x10b981 : 0xef4444;
+    const h = Math.max(0.15, cgY - bedMin);
+
+    // Glowing CoG center orb inside model mass
+    const orb = new THREE.Mesh(
+      new THREE.SphereGeometry(Math.max(0.022, span * 0.015), 16, 12),
+      new THREE.MeshBasicMaterial({ color: colHex, transparent: true, opacity: 0.9, depthTest: false })
+    );
+    orb.position.set(cgX, cgY, cgZ);
+    orb.renderOrder = 25;
+    orb.userData.ignoreExport = true; orb.userData.isHelper = true;
+    g.add(orb);
+
+    // Vertical laser plumb-line down to build plate
+    const lineGeo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(cgX, cgY, cgZ),
+      new THREE.Vector3(cgX, bedMin + 0.006, cgZ)
+    ]);
+    const lineMat = new THREE.LineBasicMaterial({ color: colHex, transparent: true, opacity: 0.85, depthTest: false });
+    const plumb = new THREE.Line(lineGeo, lineMat);
+    plumb.renderOrder = 24;
+    plumb.userData.ignoreExport = true; plumb.userData.isHelper = true;
+    g.add(plumb);
+
+    // Stability target ring right on the build plate (y = bedMin + 0.006)
+    const rIn = Math.max(0.045, span * 0.032);
+    const rOut = rIn + Math.max(0.016, span * 0.011);
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(rIn, rOut, 36),
+      new THREE.MeshBasicMaterial({ color: colHex, side: THREE.DoubleSide, transparent: true, opacity: 0.92, depthTest: false })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(cgX, bedMin + 0.008, cgZ);
+    ring.renderOrder = 24;
+    ring.userData.ignoreExport = true; ring.userData.isHelper = true;
+    g.add(ring);
+
+    // Inner dot on bed
+    const dot = new THREE.Mesh(
+      new THREE.CircleGeometry(rIn * 0.42, 20),
+      new THREE.MeshBasicMaterial({ color: colHex, side: THREE.DoubleSide, transparent: true, opacity: 0.92, depthTest: false })
+    );
+    dot.rotation.x = -Math.PI / 2;
+    dot.position.set(cgX, bedMin + 0.009, cgZ);
+    dot.renderOrder = 25;
+    dot.userData.ignoreExport = true; dot.userData.isHelper = true;
+    g.add(dot);
+
+    return g;
+  }
+
+  function _buildTreeSupportPreview(critClusters, bedMin, span) {
+    const g = new THREE.Group();
+    g.name = 'audit_support_preview';
+    g.userData.ignoreExport = true;
+    g.userData.isHelper = true;
+    if (!critClusters || !critClusters.length) return g;
+
+    const supMat = new THREE.MeshStandardMaterial({
+      color: 0xf43f5e,
+      emissive: 0xe11d48,
+      emissiveIntensity: 0.35,
+      transparent: true,
+      opacity: 0.36,
+      roughness: 0.45,
+      metalness: 0.1,
+      depthWrite: false
+    });
+    const tipMat = new THREE.MeshBasicMaterial({
+      color: 0xfca5a5,
+      transparent: true,
+      opacity: 0.85
+    });
+
+    for (const pt of critClusters) {
+      const h = pt.y - bedMin;
+      if (h < span * 0.08) continue;
+      // Gently flared organic tree-support pillar from bed up to critical overhang point
+      const rTop = Math.max(0.009, span * 0.0065);
+      const rBot = Math.max(0.024, span * 0.017);
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, 10), supMat);
+      col.position.set(pt.x, bedMin + h * 0.5, pt.z);
+      col.userData.ignoreExport = true; col.userData.isHelper = true;
+      g.add(col);
+
+      const foot = new THREE.Mesh(new THREE.CylinderGeometry(rBot * 1.4, rBot * 1.6, 0.008, 12), supMat);
+      foot.position.set(pt.x, bedMin + 0.004, pt.z);
+      foot.userData.ignoreExport = true; foot.userData.isHelper = true;
+      g.add(foot);
+
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(rTop * 1.45, 10, 8), tipMat);
+      tip.position.set(pt.x, pt.y, pt.z);
+      tip.userData.ignoreExport = true; tip.userData.isHelper = true;
+      g.add(tip);
+    }
+    return g;
+  }
+
+  function buildPrintabilityXRayOverlay(avatarRoot, heightMm = 150, layFlatMedallion = false, opts = {}) {
+    const mode = (opts && opts.mode) || 'smart'; // 'smart' | 'ams' | 'full'
+    const showSupports = opts && opts.showSupports !== undefined ? !!opts.showSupports : true;
+    const amsMaxSpools = (opts && opts.amsMaxSpools) || 16;
+    const isolateColor = (opts && opts.isolateColor) ? String(opts.isolateColor).toUpperCase() : null;
+    const estGramsTotal = Math.max(8, (opts && opts.estGrams) || 55);
+
     return _withZeroYaw(avatarRoot, () => {
       const overlay = new THREE.Group();
       overlay.name = 'print_xray_overlay';
@@ -977,7 +1086,7 @@ window.AvatarProV9 = (function () {
       });
 
       if (!meshes.length || box.isEmpty()) {
-        return { group: overlay, score: 100, safePct: 100, warnPct: 0, critPct: 0, stable: true };
+        return { group: overlay, score: 100, safePct: 100, warnPct: 0, critPct: 0, stable: true, mode, supportCount: 0, amsStats: [], swapsEst: 0 };
       }
 
       const upDir = layFlatMedallion ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0);
@@ -988,23 +1097,35 @@ window.AvatarProV9 = (function () {
       const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
       const ab = new THREE.Vector3(), ac = new THREE.Vector3(), fn = new THREE.Vector3();
       let safeArea = 0, warnArea = 0, critArea = 0;
-      let comX = 0, comZ = 0, totalArea = 0;
+      let comX = 0, comY = 0, comZ = 0, totalArea = 0;
       let baseMinX = Infinity, baseMaxX = -Infinity, baseMinZ = Infinity, baseMaxZ = -Infinity;
 
-      // Vivid sRGB -> Linear overhang palette so heat-map colors read crystal-clear under sRGBEncoding!
+      // Collect representative critical overhang anchor points for Tree Support preview
+      const critBuckets = new Map();
+      const bucketCell = Math.max(0.085, span * 0.068);
+
       const cSafe = new THREE.Color('#10b981').convertSRGBToLinear();
       const cWarn = new THREE.Color('#f59e0b').convertSRGBToLinear();
       const cCrit = new THREE.Color('#ef4444').convertSRGBToLinear();
 
-      const xrayMat = new THREE.MeshStandardMaterial({
+      // Mode 1 ('smart') paints ONLY warning/critical overhangs ON TOP of the real model colors!
+      // Mode 3 ('full') paints the full classic Green/Amber/Red overhang heat-map!
+      const isSmart = mode === 'smart';
+      const isFull = mode === 'full';
+      const isAms = mode === 'ams';
+
+      const smartPos = [];
+      const smartCol = [];
+
+      const fullXrayMat = isFull ? new THREE.MeshStandardMaterial({
         vertexColors: true,
-        roughness: 0.68,
+        roughness: 0.64,
         metalness: 0.02,
-        envMapIntensity: 0.32,
+        envMapIntensity: 0.34,
         polygonOffset: true,
         polygonOffsetFactor: -2,
         polygonOffsetUnits: -2
-      });
+      }) : null;
 
       for (const m of meshes) {
         const srcGeo = m.geometry;
@@ -1012,8 +1133,8 @@ window.AvatarProV9 = (function () {
         const idx = srcGeo.index;
         const matW = m.matrixWorld;
         const triCount = idx ? Math.floor(idx.count / 3) : Math.floor(pos.count / 3);
-        const outPos = new Float32Array(triCount * 9);
-        const outCol = new Float32Array(triCount * 9);
+        const outPos = isFull ? new Float32Array(triCount * 9) : null;
+        const outCol = isFull ? new Float32Array(triCount * 9) : null;
 
         for (let t = 0; t < triCount; t++) {
           const i0 = idx ? idx.getX(t * 3) : t * 3;
@@ -1042,42 +1163,99 @@ window.AvatarProV9 = (function () {
             if (cz > baseMaxZ) baseMaxZ = cz;
           }
           comX += cx * area;
+          comY += cy * area;
           comZ += cz * area;
           totalArea += area;
 
-          const downDot = -fn.dot(upDir); // > 0 means downward-facing overhang!
-          let cr = cSafe.r, cg = cSafe.g, cb = cSafe.b; // Vivid Emerald Green (Safe < 45°)
+          const downDot = -fn.dot(upDir);
+          let cr = cSafe.r, cg = cSafe.g, cb = cSafe.b;
+          let tier = 0; // 0 safe, 1 warn, 2 crit
           if (hCoord > bedMin + bedTol && downDot > 0.707) {
             if (downDot > 0.866) {
-              // > 60° Critical Overhang -> Vivid Coral Red
               cr = cCrit.r; cg = cCrit.g; cb = cCrit.b;
               critArea += area;
+              tier = 2;
+              if (!layFlatMedallion && area > 1e-6) {
+                const bx = Math.round(cx / bucketCell);
+                const bz = Math.round(cz / bucketCell);
+                const key = `${bx},${bz}`;
+                const prev = critBuckets.get(key);
+                if (!prev || cy < prev.y) {
+                  critBuckets.set(key, { x: cx, y: cy, z: cz, area: (prev ? prev.area : 0) + area });
+                } else {
+                  prev.area += area;
+                }
+              }
             } else {
-              // 45°–60° Mild Overhang -> Vivid Amber Gold
               cr = cWarn.r; cg = cWarn.g; cb = cWarn.b;
               warnArea += area;
+              tier = 1;
             }
           } else {
             safeArea += area;
           }
 
-          const o9 = t * 9;
-          outPos[o9] = a.x; outPos[o9 + 1] = a.y; outPos[o9 + 2] = a.z;
-          outPos[o9 + 3] = b.x; outPos[o9 + 4] = b.y; outPos[o9 + 5] = b.z;
-          outPos[o9 + 6] = c.x; outPos[o9 + 7] = c.y; outPos[o9 + 8] = c.z;
-          outCol[o9] = cr; outCol[o9 + 1] = cg; outCol[o9 + 2] = cb;
-          outCol[o9 + 3] = cr; outCol[o9 + 4] = cg; outCol[o9 + 5] = cb;
-          outCol[o9 + 6] = cr; outCol[o9 + 7] = cg; outCol[o9 + 8] = cb;
+          if (isSmart && tier >= 1) {
+            // Slight normal offset prevents Z-fighting while leaving 100% of safe real model colors untouched!
+            const eps = 0.0022;
+            const nx = fn.x * eps, ny = fn.y * eps, nz = fn.z * eps;
+            smartPos.push(
+              a.x + nx, a.y + ny, a.z + nz,
+              b.x + nx, b.y + ny, b.z + nz,
+              c.x + nx, c.y + ny, c.z + nz
+            );
+            smartCol.push(cr, cg, cb, cr, cg, cb, cr, cg, cb);
+          }
+
+          if (isFull) {
+            const o9 = t * 9;
+            outPos[o9] = a.x; outPos[o9 + 1] = a.y; outPos[o9 + 2] = a.z;
+            outPos[o9 + 3] = b.x; outPos[o9 + 4] = b.y; outPos[o9 + 5] = b.z;
+            outPos[o9 + 6] = c.x; outPos[o9 + 7] = c.y; outPos[o9 + 8] = c.z;
+            outCol[o9] = cr; outCol[o9 + 1] = cg; outCol[o9 + 2] = cb;
+            outCol[o9 + 3] = cr; outCol[o9 + 4] = cg; outCol[o9 + 5] = cb;
+            outCol[o9 + 6] = cr; outCol[o9 + 7] = cg; outCol[o9 + 8] = cb;
+          }
         }
 
-        const xGeo = new THREE.BufferGeometry();
-        xGeo.setAttribute('position', new THREE.BufferAttribute(outPos, 3));
-        xGeo.setAttribute('color', new THREE.BufferAttribute(outCol, 3));
-        xGeo.computeVertexNormals();
-        const xm = new THREE.Mesh(xGeo, xrayMat);
-        xm.userData.ignoreExport = true;
-        xm.userData.isHelper = true;
-        overlay.add(xm);
+        if (isFull) {
+          const xGeo = new THREE.BufferGeometry();
+          xGeo.setAttribute('position', new THREE.BufferAttribute(outPos, 3));
+          xGeo.setAttribute('color', new THREE.BufferAttribute(outCol, 3));
+          xGeo.computeVertexNormals();
+          const xm = new THREE.Mesh(xGeo, fullXrayMat);
+          xm.userData.ignoreExport = true; xm.userData.isHelper = true;
+          overlay.add(xm);
+        }
+      }
+
+      if (isSmart && smartPos.length > 0) {
+        const sGeo = new THREE.BufferGeometry();
+        sGeo.setAttribute('position', new THREE.Float32BufferAttribute(smartPos, 3));
+        sGeo.setAttribute('color', new THREE.Float32BufferAttribute(smartCol, 3));
+        sGeo.computeVertexNormals();
+        const sMat = new THREE.MeshBasicMaterial({
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.88,
+          side: THREE.DoubleSide,
+          polygonOffset: true,
+          polygonOffsetFactor: -3,
+          polygonOffsetUnits: -3
+        });
+        const sm = new THREE.Mesh(sGeo, sMat);
+        sm.name = 'smart_overhang_highlights';
+        sm.userData.ignoreExport = true; sm.userData.isHelper = true;
+        overlay.add(sm);
+      }
+
+      // Compute top spatial Tree-Support anchor clusters
+      const critClusters = [...critBuckets.values()]
+        .sort((p1, p2) => p2.area - p1.area)
+        .slice(0, 8);
+
+      if (isSmart && showSupports && !layFlatMedallion && critClusters.length > 0) {
+        overlay.add(_buildTreeSupportPreview(critClusters, bedMin, span));
       }
 
       const denom = Math.max(1e-8, safeArea + warnArea + critArea);
@@ -1086,23 +1264,745 @@ window.AvatarProV9 = (function () {
       const warnPct = Math.max(0, 100 - safePct - critPct);
 
       let stable = true;
+      const cgX = totalArea > 1e-8 ? comX / totalArea : (box.min.x + box.max.x) * 0.5;
+      const cgY = totalArea > 1e-8 ? comY / totalArea : (box.min.y + box.max.y) * 0.5;
+      const cgZ = totalArea > 1e-8 ? comZ / totalArea : (box.min.z + box.max.z) * 0.5;
       if (!layFlatMedallion && totalArea > 1e-8 && Number.isFinite(baseMinX)) {
-        const cgX = comX / totalArea;
-        const cgZ = comZ / totalArea;
         const padX = (baseMaxX - baseMinX) * 0.12;
         const padZ = (baseMaxZ - baseMinZ) * 0.12;
         stable = cgX >= (baseMinX + padX) && cgX <= (baseMaxX - padX) && cgZ >= (baseMinZ + padZ) && cgZ <= (baseMaxZ - padZ);
       }
+
+      if (!layFlatMedallion && (isSmart || isFull)) {
+        overlay.add(_buildCogStabilityIndicator(cgX, cgY, cgZ, bedMin, stable, span));
+      }
+
+      // Mode 2 ('ams'): Real Model Filament Color Audit + Interactive Spool Isolation Overlay!
+      let amsStats = [];
+      let swapsEst = 0;
+      if (isAms && window.AvatarExporters && typeof window.AvatarExporters.collectWeldedMeshesAndColors === 'function') {
+        try {
+          const collected = window.AvatarExporters.collectWeldedMeshesAndColors(avatarRoot, heightMm, {
+            amsMaxSpools,
+            layFlatMedallion
+          });
+          const rawStats = collected.slotStats || [];
+          amsStats = rawStats.map((st) => ({
+            slot: st.slot,
+            color: (st.color || '#CCCCCC').toUpperCase(),
+            name: st.name || `AMS #${st.slot}`,
+            pct: st.pct,
+            grams: Math.max(1, Math.round((estGramsTotal * st.pct) / 100)),
+            tris: st.tris
+          }));
+          // Realistic Bambu AMS swap count estimate from layer transitions
+          const layerCount = Math.max(40, Math.round(heightMm / 0.16));
+          swapsEst = amsStats.length <= 1 ? 0 : Math.round(layerCount * Math.min(2.6, (amsStats.length - 1) * 0.42));
+
+          // If user clicked a specific real spool color to inspect, visually isolate THAT color on the 3D model!
+          if (isolateColor && collected.vertices && collected.triangles && collected.palette) {
+            const targetIdx = collected.palette.findIndex((p) => (p.color || '').toUpperCase() === isolateColor);
+            if (targetIdx >= 0) {
+              const sz = new THREE.Vector3();
+              box.getSize(sz);
+              const invScale = (sz.y || 1.8) / Math.max(1, heightMm);
+              const cx0 = (box.min.x + box.max.x) * 0.5;
+              const cz0 = (box.min.z + box.max.z) * 0.5;
+              const hiPos = [];
+              const dimPos = [];
+              const verts = collected.vertices;
+              const tris = collected.triangles;
+              const toWorld = (v) => {
+                // Exporter outputs Z-Up (mm) -> convert cleanly back to Y-Up viewport coordinates!
+                if (layFlatMedallion) {
+                  return [v[0] * invScale + cx0, v[1] * invScale + (box.min.y + box.max.y) * 0.5, v[2] * invScale + box.min.z];
+                }
+                return [v[0] * invScale + cx0, v[2] * invScale + box.min.y, -v[1] * invScale + cz0];
+              };
+              for (let i = 0; i < tris.length; i++) {
+                const tr = tris[i];
+                const p0 = toWorld(verts[tr.v1]);
+                const p1 = toWorld(verts[tr.v2]);
+                const p2 = toWorld(verts[tr.v3]);
+                if (tr.slot === targetIdx) {
+                  hiPos.push(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], p2[0], p2[1], p2[2]);
+                } else {
+                  dimPos.push(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], p2[0], p2[1], p2[2]);
+                }
+              }
+              if (dimPos.length > 0) {
+                const dGeo = new THREE.BufferGeometry();
+                dGeo.setAttribute('position', new THREE.Float32BufferAttribute(dimPos, 3));
+                dGeo.computeVertexNormals();
+                const dMat = new THREE.MeshStandardMaterial({
+                  color: 0x0f172a,
+                  transparent: true,
+                  opacity: 0.78,
+                  roughness: 0.85,
+                  metalness: 0.05,
+                  polygonOffset: true,
+                  polygonOffsetFactor: -1,
+                  polygonOffsetUnits: -1
+                });
+                const dm = new THREE.Mesh(dGeo, dMat);
+                dm.userData.ignoreExport = true; dm.userData.isHelper = true;
+                overlay.add(dm);
+              }
+              if (hiPos.length > 0) {
+                const hGeo = new THREE.BufferGeometry();
+                hGeo.setAttribute('position', new THREE.Float32BufferAttribute(hiPos, 3));
+                hGeo.computeVertexNormals();
+                const hCol = new THREE.Color(isolateColor).convertSRGBToLinear();
+                const hMat = new THREE.MeshStandardMaterial({
+                  color: hCol,
+                  emissive: hCol,
+                  emissiveIntensity: 0.42,
+                  roughness: 0.35,
+                  metalness: 0.1,
+                  polygonOffset: true,
+                  polygonOffsetFactor: -3,
+                  polygonOffsetUnits: -3
+                });
+                const hm = new THREE.Mesh(hGeo, hMat);
+                hm.userData.ignoreExport = true; hm.userData.isHelper = true;
+                overlay.add(hm);
+              }
+            }
+          }
+        } catch (err) {
+          console.warn('AMS Audit fallback:', err);
+        }
+      }
+
       const score = Math.max(58, Math.min(100, Math.round(100 - critPct * 1.4 - warnPct * 0.35 - (stable ? 0 : 12))));
-      return { group: overlay, score, safePct, warnPct, critPct, stable };
+      return {
+        group: overlay,
+        score,
+        safePct,
+        warnPct,
+        critPct,
+        stable,
+        mode,
+        supportCount: critClusters.length,
+        amsStats,
+        swapsEst
+      };
     });
   }
 
   // =========================================================================
-  // 9. V10.0 WORLD-FIRST: 1:1 REAL-WORLD PHYSICAL SCALE COMPARATOR
-  //    Places a millimeter-accurate Soda Can (115mm) or €1 Coin (23.25mm) beside the avatar!
+  // 9. V11.0 3D ARCHITECTURAL CAD RULER + LIVE DIMENSIONS + PHOTOREALISTIC
+  //    1:1 REAL-WORLD SCALE COMPARATOR (330ml Aluminum Can, €1 Coin, 6.1" Phone, Bank Card!)
   // =========================================================================
-  function buildRealWorldScaleComparator(avatarRoot, heightMm = 150, isCompactMode = false) {
+  function _createDimBadgeSprite(text, accentHex = '#38bdf8', bgHex = 'rgba(7, 13, 28, 0.90)') {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 76;
+    const ctx = c.getContext('2d');
+    const r = 20;
+    ctx.beginPath();
+    ctx.moveTo(r + 6, 8);
+    ctx.lineTo(250 - r, 8);
+    ctx.quadraticCurveTo(250, 8, 250, 8 + r);
+    ctx.lineTo(250, 68 - r);
+    ctx.quadraticCurveTo(250, 68, 250 - r, 68);
+    ctx.lineTo(r + 6, 68);
+    ctx.quadraticCurveTo(6, 68, 6, 68 - r);
+    ctx.lineTo(6, 8 + r);
+    ctx.quadraticCurveTo(6, 8, r + 6, 8);
+    ctx.closePath();
+    ctx.fillStyle = bgHex;
+    ctx.fill();
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = accentHex;
+    ctx.stroke();
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '800 32px Outfit, Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 128, 40);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+    const sp = new THREE.Sprite(mat);
+    sp.renderOrder = 30;
+    sp.userData.ignoreExport = true;
+    sp.userData.isHelper = true;
+    return sp;
+  }
+
+  function _createRulerFaceTexture(maxRulerMm) {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 1024;
+    const ctx = c.getContext('2d');
+
+    // Brushed satin anodized-aluminum steel ruler body
+    const bg = ctx.createLinearGradient(0, 0, 256, 0);
+    bg.addColorStop(0, '#1e293b');
+    bg.addColorStop(0.18, '#334155');
+    bg.addColorStop(0.55, '#1e293b');
+    bg.addColorStop(0.88, '#0f172a');
+    bg.addColorStop(1, '#38bdf8');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 256, 1024);
+
+    // Subtle vertical brushed-metal grain lines
+    ctx.fillStyle = 'rgba(255,255,255,0.035)';
+    for (let x = 8; x < 246; x += 6) ctx.fillRect(x, 0, 2, 1024);
+
+    // Crisp mm/cm ticks along the right edge (facing the figurine!)
+    const stepMm = maxRulerMm > 180 ? 2 : 1;
+    for (let mm = 0; mm <= maxRulerMm; mm += stepMm) {
+      const y = 1024 - (mm / maxRulerMm) * 1024;
+      const isMajor50 = mm % 50 === 0;
+      const isCm = mm % 10 === 0;
+      const isHalfCm = mm % 5 === 0;
+      let tickW = 28;
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.55)';
+      let tickH = 2;
+      if (isMajor50) {
+        tickW = 108; tickH = 5; ctx.fillStyle = '#38bdf8';
+      } else if (isCm) {
+        tickW = 74; tickH = 3.5; ctx.fillStyle = '#e2e8f0';
+      } else if (isHalfCm) {
+        tickW = 48; tickH = 2.5; ctx.fillStyle = '#94a3b8';
+      }
+      ctx.fillRect(256 - tickW, y - tickH * 0.5, tickW, tickH);
+
+      if (isCm && (maxRulerMm <= 120 || mm % 20 === 0 || isMajor50)) {
+        const yClamped = Math.max(24, Math.min(1002, y));
+        ctx.fillStyle = isMajor50 ? '#38bdf8' : '#f1f5f9';
+        ctx.font = isMajor50 ? '800 30px Outfit, Inter, sans-serif' : '700 22px Inter, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`${mm}`, 256 - tickW - 10, yClamped);
+      }
+    }
+
+    // Vertical unit stamp ("mm")
+    ctx.fillStyle = '#7dd3fc';
+    ctx.font = '800 24px Outfit, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('mm', 16, 36);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  function build3DRulerAndDimensions(box, heightMm = 150, scaleObjOnRight = false) {
+    const grp = new THREE.Group();
+    grp.name = 'cad_ruler_dimensions';
+    grp.userData.ignoreExport = true;
+    grp.userData.isHelper = true;
+    if (!box || box.isEmpty()) return grp;
+
+    const sz = new THREE.Vector3();
+    box.getSize(sz);
+    const targetH = Math.max(25, heightMm || 150);
+    const unitsPerMm = (sz.y || 1.8) / targetH;
+    const wMm = Math.round(sz.x / unitsPerMm);
+    const dMm = Math.round(sz.z / unitsPerMm);
+    const hMm = Math.round(targetH);
+
+    // 1. Graduated 3D Vertical Aluminum Ruler standing cleanly to the LEFT of the figurine!
+    const maxRulerMm = Math.ceil((hMm + 10) / 10) * 10;
+    const rulerH = maxRulerMm * unitsPerMm;
+    const rulerW = Math.max(0.11, Math.min(0.24, sz.y * 0.088));
+    const rulerT = Math.max(0.016, rulerW * 0.14);
+    const rulerGap = Math.max(0.13, sz.x * 0.16);
+    const rulerX = box.min.x - rulerGap - rulerW * 0.5;
+    const rulerZ = (box.min.z + box.max.z) * 0.5;
+
+    const metalSideMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.72, roughness: 0.32 });
+    const faceTex = _createRulerFaceTexture(maxRulerMm);
+    const faceMat = new THREE.MeshStandardMaterial({ map: faceTex, metalness: 0.35, roughness: 0.38 });
+    const rulerMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(rulerW, rulerH, rulerT),
+      [metalSideMat, metalSideMat, metalSideMat, metalSideMat, faceMat, faceMat]
+    );
+    rulerMesh.position.set(rulerX, box.min.y + rulerH * 0.5, rulerZ);
+    rulerMesh.userData.ignoreExport = true; rulerMesh.userData.isHelper = true;
+    grp.add(rulerMesh);
+
+    // Sturdy ruler base foot resting flat on the build plate
+    const footMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(rulerW * 1.25, 0.014, rulerW * 0.62),
+      new THREE.MeshStandardMaterial({ color: 0x0ea5e9, metalness: 0.65, roughness: 0.28 })
+    );
+    footMesh.position.set(rulerX, box.min.y + 0.007, rulerZ);
+    footMesh.userData.ignoreExport = true; footMesh.userData.isHelper = true;
+    grp.add(footMesh);
+
+    // Glowing cyan laser height-reading hairline from ruler right edge to figurine crown
+    const addLine = (pts, hex, opacity = 0.88) => {
+      const g = new THREE.BufferGeometry().setFromPoints(pts.map((p) => new THREE.Vector3(...p)));
+      const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: hex, transparent: true, opacity }));
+      l.userData.ignoreExport = true; l.userData.isHelper = true;
+      grp.add(l);
+      return l;
+    };
+
+    const tickX = rulerX + rulerW * 0.5;
+    addLine([[tickX, box.max.y, rulerZ], [box.max.x + 0.04, box.max.y, rulerZ]], 0x38bdf8, 0.72);
+    addLine([[tickX, box.min.y + 0.004, rulerZ], [box.min.x, box.min.y + 0.004, rulerZ]], 0x38bdf8, 0.55);
+
+    const badgeScaleW = Math.max(0.32, Math.min(0.56, sz.y * 0.25));
+    const badgeScaleH = badgeScaleW * (76 / 256);
+
+    // Height Badge (H) placed right next to the upper ruler mark so it ALWAYS stays 100% inside the viewport!
+    const hSprite = _createDimBadgeSprite(`H: ${hMm} mm`, '#38bdf8');
+    hSprite.scale.set(badgeScaleW, badgeScaleH, 1);
+    hSprite.position.set(rulerX - rulerW * 0.25, box.max.y - badgeScaleH * 0.35, rulerZ + 0.08);
+    grp.add(hSprite);
+
+    // 2. Front Width CAD Dimension Line (W) right in front of the base
+    const yFloor = box.min.y + 0.014;
+    const zFront = box.max.z + Math.max(0.11, sz.z * 0.16);
+    const cap = Math.max(0.032, sz.y * 0.022);
+    addLine([[box.min.x, yFloor, zFront], [box.max.x, yFloor, zFront]], 0x34d399, 0.92);
+    addLine([[box.min.x, yFloor, box.max.z], [box.min.x, yFloor, zFront + cap]], 0x34d399, 0.65);
+    addLine([[box.max.x, yFloor, box.max.z], [box.max.x, yFloor, zFront + cap]], 0x34d399, 0.65);
+
+    const wSprite = _createDimBadgeSprite(`W: ${wMm} mm`, '#34d399');
+    wSprite.scale.set(badgeScaleW * 0.94, badgeScaleH * 0.94, 1);
+    wSprite.position.set((box.min.x + box.max.x) * 0.5, yFloor + badgeScaleH * 0.95, zFront + 0.06);
+    grp.add(wSprite);
+
+    // 3. Side Depth CAD Dimension Line (D) along the clear side of the base
+    const depthSide = scaleObjOnRight ? -1 : 1;
+    const xDepth = depthSide > 0
+      ? (box.max.x + Math.max(0.10, sz.x * 0.14))
+      : (box.min.x - Math.max(0.06, rulerGap * 0.45));
+    addLine([[xDepth, yFloor, box.min.z], [xDepth, yFloor, box.max.z]], 0xf59e0b, 0.88);
+    addLine([[depthSide > 0 ? box.max.x : box.min.x, yFloor, box.min.z], [xDepth + depthSide * cap, yFloor, box.min.z]], 0xf59e0b, 0.62);
+    addLine([[depthSide > 0 ? box.max.x : box.min.x, yFloor, box.max.z], [xDepth + depthSide * cap, yFloor, box.max.z]], 0xf59e0b, 0.62);
+
+    const dSprite = _createDimBadgeSprite(`D: ${dMm} mm`, '#f59e0b');
+    dSprite.scale.set(badgeScaleW * 0.88, badgeScaleH * 0.88, 1);
+    dSprite.position.set(xDepth + depthSide * (badgeScaleW * 0.35), yFloor + badgeScaleH * 0.62, (box.min.z + box.max.z) * 0.5);
+    grp.add(dSprite);
+
+    return grp;
+  }
+
+  function _createSodaCanLabelTexture() {
+    const c = document.createElement('canvas');
+    c.width = 1024; c.height = 512;
+    const ctx = c.getContext('2d');
+
+    // Deep metallic ruby-crimson soda gradient
+    const grad = ctx.createLinearGradient(0, 0, 0, 512);
+    grad.addColorStop(0, '#7f1d1d');
+    grad.addColorStop(0.12, '#dc2626');
+    grad.addColorStop(0.50, '#b91c1c');
+    grad.addColorStop(0.88, '#991b1b');
+    grad.addColorStop(1, '#450a0a');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1024, 512);
+
+    // Sleek silver-white metallic wave ribbon wrapping 360°
+    ctx.beginPath();
+    ctx.moveTo(0, 290);
+    ctx.bezierCurveTo(240, 210, 420, 370, 680, 250);
+    ctx.bezierCurveTo(840, 190, 960, 260, 1024, 290);
+    ctx.lineTo(1024, 345);
+    ctx.bezierCurveTo(950, 325, 830, 255, 675, 315);
+    ctx.bezierCurveTo(420, 425, 240, 265, 0, 345);
+    ctx.closePath();
+    const ribGrad = ctx.createLinearGradient(0, 200, 0, 380);
+    ribGrad.addColorStop(0, '#f8fafc');
+    ribGrad.addColorStop(0.5, '#cbd5e1');
+    ribGrad.addColorStop(1, '#ffffff');
+    ctx.fillStyle = ribGrad;
+    ctx.fill();
+
+    // Subtle brushed silver top & bottom trim bands
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(0, 0, 1024, 16);
+    ctx.fillRect(0, 496, 1024, 16);
+
+    // Front classic bold script/brand logo
+    ctx.save();
+    ctx.translate(256, 205);
+    ctx.rotate(-0.08);
+    ctx.shadowColor = 'rgba(0,0,0,0.45)';
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'italic 900 58px Outfit, Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('STUDIOS', 0, 0);
+    ctx.font = '800 32px Outfit, Inter, sans-serif';
+    ctx.fillStyle = '#fde68a';
+    ctx.fillText('COLA • 330 ml', 0, 44);
+    ctx.restore();
+
+    // Crisp specs pill on front bottom
+    ctx.fillStyle = 'rgba(0,0,0,0.32)';
+    ctx.fillRect(156, 412, 200, 44);
+    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(156, 412, 200, 44);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 22px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('330 ml  •  115 mm', 256, 441);
+
+    // Realistic nutrition box & barcode on back half of can
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.fillRect(720, 320, 140, 96);
+    ctx.fillStyle = '#0f172a';
+    for (let x = 732; x < 848; x += 6) {
+      const bw = ((x * 7) % 3 === 0) ? 4 : 2;
+      ctx.fillRect(x, 332, bw, 68);
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.font = '600 18px Inter, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('SCALE 1:1 REAL REF', 680, 155);
+    ctx.fillText('Ø 66 mm × H 115 mm', 680, 185);
+    ctx.fillText('ALUMINUM CAN 330ml', 680, 215);
+
+    // Subtle specular condensation micro-droplets for photorealistic feel
+    for (let i = 0; i < 65; i++) {
+      const dx = (i * 173 + 41) % 1024;
+      const dy = 28 + ((i * 97 + 19) % 456);
+      const dr = 2.0 + (i % 4) * 1.3;
+      ctx.beginPath();
+      ctx.arc(dx, dy, dr, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(dx - dr * 0.3, dy - dr * 0.3, dr * 0.35, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.48)';
+      ctx.fill();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  function _buildPhotorealisticSodaCan(unitsPerMm) {
+    // True European/Global 330ml standard can: Ø 66mm × H 115mm
+    const g = new THREE.Group();
+    g.name = 'scale_ref_soda_can_hd';
+    const R = 33 * unitsPerMm;
+    const H = 115 * unitsPerMm;
+
+    const alumMat = new THREE.MeshStandardMaterial({
+      color: 0xe2e8f0,
+      metalness: 0.88,
+      roughness: 0.22
+    });
+    const darkAlumMat = new THREE.MeshStandardMaterial({
+      color: 0x94a3b8,
+      metalness: 0.90,
+      roughness: 0.28
+    });
+    const labelTex = _createSodaCanLabelTexture();
+    const labelMat = new THREE.MeshStandardMaterial({
+      map: labelTex,
+      metalness: 0.42,
+      roughness: 0.24
+    });
+
+    // 1. Lower concave aluminum base & tapered bottom chime (LatheGeometry)
+    const botPts = [
+      new THREE.Vector2(0.0001, H * 0.032),
+      new THREE.Vector2(R * 0.60, H * 0.025),
+      new THREE.Vector2(R * 0.78, 0.0),
+      new THREE.Vector2(R * 0.83, 0.0),
+      new THREE.Vector2(R * 0.96, H * 0.055),
+      new THREE.Vector2(R * 1.00, H * 0.088)
+    ];
+    const botMesh = new THREE.Mesh(new THREE.LatheGeometry(botPts, 48), alumMat);
+    botMesh.castShadow = true; botMesh.receiveShadow = true;
+    g.add(botMesh);
+
+    // 2. Cylindrical metallic printed label sleeve (from y = 8.8% to 84.5% of can height)
+    const bodyY0 = H * 0.086;
+    const bodyY1 = H * 0.848;
+    const bodyCyl = new THREE.Mesh(new THREE.CylinderGeometry(R, R, bodyY1 - bodyY0, 48, 1, true), labelMat);
+    bodyCyl.position.y = (bodyY0 + bodyY1) * 0.5;
+    bodyCyl.rotation.y = -Math.PI * 0.5; // Face "STUDIOS COLA • 330 ml" hero front logo straight toward viewer!
+    bodyCyl.castShadow = true; bodyCyl.receiveShadow = true;
+    g.add(bodyCyl);
+
+    // 3. Tapered aluminum shoulder, rolled top chime lip & recessed lid (LatheGeometry)
+    const topPts = [
+      new THREE.Vector2(R * 1.00, bodyY1 - H * 0.004),
+      new THREE.Vector2(R * 0.97, H * 0.895),
+      new THREE.Vector2(R * 0.85, H * 0.955),
+      new THREE.Vector2(R * 0.82, H * 0.985),
+      new THREE.Vector2(R * 0.855, H * 0.996),
+      new THREE.Vector2(R * 0.835, H * 1.000),
+      new THREE.Vector2(R * 0.785, H * 0.996),
+      new THREE.Vector2(R * 0.765, H * 0.968),
+      new THREE.Vector2(0.0001, H * 0.965)
+    ];
+    const topMesh = new THREE.Mesh(new THREE.LatheGeometry(topPts, 48), alumMat);
+    topMesh.castShadow = true; topMesh.receiveShadow = true;
+    g.add(topMesh);
+
+    // 4. Recessed scored drink oval + central aluminum rivet + 3D Pull-Tab with finger cutout!
+    const lidY = H * 0.967;
+    const scoreRing = new THREE.Mesh(
+      new THREE.TorusGeometry(R * 0.24, R * 0.015, 8, 24),
+      darkAlumMat
+    );
+    scoreRing.rotation.x = Math.PI / 2;
+    scoreRing.scale.set(0.82, 1.15, 1);
+    scoreRing.position.set(0, lidY + H * 0.003, R * 0.26);
+    g.add(scoreRing);
+
+    const rivet = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.068, R * 0.075, H * 0.018, 16), alumMat);
+    rivet.position.set(0, lidY + H * 0.008, 0);
+    g.add(rivet);
+
+    // 3D Sculpted Pull-Tab shape with finger-hole cutout
+    const tabShape = new THREE.Shape();
+    const tw = R * 0.20, tl = R * 0.56;
+    tabShape.absellipse(0, 0, tw, tl * 0.52, 0, Math.PI * 2, false, 0);
+    const hole = new THREE.Path();
+    hole.absellipse(0, -tl * 0.16, tw * 0.58, tl * 0.22, 0, Math.PI * 2, true, 0);
+    tabShape.holes.push(hole);
+    const tabGeo = new THREE.ExtrudeGeometry(tabShape, { depth: H * 0.010, bevelEnabled: true, bevelThickness: H * 0.002, bevelSize: R * 0.008, bevelSegments: 2 });
+    tabGeo.rotateX(Math.PI / 2);
+    const tabMesh = new THREE.Mesh(tabGeo, alumMat);
+    tabMesh.position.set(0, lidY + H * 0.017, -R * 0.14);
+    tabMesh.rotation.x = 0.06; // subtle real pull-tab lift!
+    g.add(tabMesh);
+
+    g.traverse((o) => { o.userData.ignoreExport = true; o.userData.isHelper = true; });
+    return { group: g, halfW: R, height: H };
+  }
+
+  function _buildPhotorealisticEuroCoin(unitsPerMm) {
+    // True €1 Bi-Metallic Coin: Ø 23.25mm × 2.33mm thick
+    const g = new THREE.Group();
+    g.name = 'scale_ref_euro_coin_hd';
+    const R = (23.25 * 0.5) * unitsPerMm;
+    const T = 2.33 * unitsPerMm;
+
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d');
+    // Outer Nordic-Gold brass ring
+    const gRing = ctx.createRadialGradient(256, 256, 150, 256, 256, 256);
+    gRing.addColorStop(0, '#c89932');
+    gRing.addColorStop(0.7, '#e4be5c');
+    gRing.addColorStop(1, '#9d7420');
+    ctx.fillStyle = gRing;
+    ctx.fillRect(0, 0, 512, 512);
+    // Inner Cupronickel silver core
+    const gCore = ctx.createRadialGradient(220, 210, 20, 256, 256, 174);
+    gCore.addColorStop(0, '#f8fafc');
+    gCore.addColorStop(0.7, '#cbd5e1');
+    gCore.addColorStop(1, '#94a3b8');
+    ctx.beginPath();
+    ctx.arc(256, 256, 174, 0, Math.PI * 2);
+    ctx.fillStyle = gCore;
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#78716c';
+    ctx.stroke();
+    // 12 European stars on outer gold ring
+    ctx.fillStyle = '#fef3c7';
+    ctx.font = 'bold 26px serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      ctx.fillText('★', 256 + Math.cos(a) * 212, 256 + Math.sin(a) * 212);
+    }
+    // Bold embossed "1 EURO"
+    ctx.fillStyle = '#475569';
+    ctx.font = '900 185px Outfit, Georgia, serif';
+    ctx.fillText('1', 258, 232);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillText('1', 254, 228);
+    ctx.fillStyle = '#334155';
+    ctx.font = '800 44px Outfit, Inter, sans-serif';
+    ctx.fillText('EURO', 256, 338);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    const faceMat = new THREE.MeshStandardMaterial({ map: tex, metalness: 0.78, roughness: 0.25 });
+    const edgeMat = new THREE.MeshStandardMaterial({ color: 0xd4a644, metalness: 0.88, roughness: 0.24 });
+
+    const coin = new THREE.Mesh(new THREE.CylinderGeometry(R, R, T, 48), [edgeMat, faceMat, faceMat]);
+    coin.rotation.x = Math.PI / 2;
+    coin.position.y = R + T * 0.25;
+    coin.castShadow = true; coin.receiveShadow = true;
+    g.add(coin);
+
+    // Tiny subtle clear acrylic stand notch so the coin stands neatly upright
+    const stand = new THREE.Mesh(
+      new THREE.BoxGeometry(R * 1.1, T * 0.5, T * 2.4),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.35, roughness: 0.15, metalness: 0.1 })
+    );
+    stand.position.y = T * 0.25;
+    g.add(stand);
+
+    g.traverse((o) => { o.userData.ignoreExport = true; o.userData.isHelper = true; });
+    return { group: g, halfW: R, height: R * 2 };
+  }
+
+  function _buildPhotorealisticSmartphone(unitsPerMm) {
+    // True 6.1" modern smartphone: 71.5mm × 146.7mm × 7.8mm
+    const g = new THREE.Group();
+    g.name = 'scale_ref_smartphone_hd';
+    const W = 71.5 * unitsPerMm;
+    const H = 146.7 * unitsPerMm;
+    const D = 7.8 * unitsPerMm;
+    const r = 9.5 * unitsPerMm;
+
+    const roundRect = (w, h, rad) => {
+      const sh = new THREE.Shape();
+      const hw = w / 2, hh = h / 2;
+      sh.moveTo(-hw + rad, -hh);
+      sh.lineTo(hw - rad, -hh);
+      sh.quadraticCurveTo(hw, -hh, hw, -hh + rad);
+      sh.lineTo(hw, hh - rad);
+      sh.quadraticCurveTo(hw, hh, hw - rad, hh);
+      sh.lineTo(-hw + rad, hh);
+      sh.quadraticCurveTo(-hw, hh, -hw, hh - rad);
+      sh.lineTo(-hw, -hh + rad);
+      sh.quadraticCurveTo(-hw, -hh, -hw + rad, -hh);
+      return sh;
+    };
+
+    const bodyGeo = new THREE.ExtrudeGeometry(roundRect(W, H, r), { depth: D, bevelEnabled: true, bevelThickness: D * 0.12, bevelSize: D * 0.10, bevelSegments: 3 });
+    bodyGeo.center();
+    const titaniumMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.88, roughness: 0.26 });
+    const body = new THREE.Mesh(bodyGeo, titaniumMat);
+    body.position.y = H * 0.5 + D * 0.12;
+    body.castShadow = true; body.receiveShadow = true;
+    g.add(body);
+
+    // Crisp OLED Screen Texture (Wallpaper + 12:00 Clock + Dynamic Island)
+    const sc = document.createElement('canvas');
+    sc.width = 360; sc.height = 740;
+    const ctx = sc.getContext('2d');
+    const sg = ctx.createLinearGradient(0, 0, 360, 740);
+    sg.addColorStop(0, '#0f172a');
+    sg.addColorStop(0.35, '#1e3a8a');
+    sg.addColorStop(0.68, '#0284c7');
+    sg.addColorStop(1, '#0f172a');
+    ctx.fillStyle = sg;
+    ctx.fillRect(0, 0, 360, 740);
+    // Abstract glowing orb on wallpaper
+    const orb = ctx.createRadialGradient(210, 440, 10, 180, 440, 210);
+    orb.addColorStop(0, 'rgba(56,189,248,0.65)');
+    orb.addColorStop(0.55, 'rgba(139,92,246,0.35)');
+    orb.addColorStop(1, 'rgba(15,23,42,0)');
+    ctx.fillStyle = orb;
+    ctx.fillRect(0, 0, 360, 740);
+    // Dynamic Island pill
+    ctx.fillStyle = '#020617';
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(128, 22, 104, 28, 14) : ctx.fillRect(128, 22, 104, 28);
+    ctx.fill();
+    // Lockscreen time & real dimension caption
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.font = '800 84px Outfit, Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('12:00', 180, 165);
+    ctx.fillStyle = 'rgba(224,242,254,0.88)';
+    ctx.font = '600 22px Inter, sans-serif';
+    ctx.fillText('Smartphone 6.1"', 180, 210);
+    ctx.fillText('147 × 71.5 mm', 180, 240);
+    // Home bar
+    ctx.fillStyle = 'rgba(255,255,255,0.72)';
+    ctx.fillRect(118, 712, 124, 7);
+
+    const screenTex = new THREE.CanvasTexture(sc);
+    screenTex.encoding = THREE.sRGBEncoding;
+    const screen = new THREE.Mesh(
+      new THREE.PlaneGeometry(W * 0.90, H * 0.93),
+      new THREE.MeshStandardMaterial({ map: screenTex, roughness: 0.08, metalness: 0.14 })
+    );
+    screen.position.set(0, body.position.y, D * 0.63);
+    g.add(screen);
+
+    // Subtle back camera island bump
+    const camBump = new THREE.Mesh(
+      new THREE.BoxGeometry(W * 0.36, W * 0.36, D * 0.25),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.72, roughness: 0.25 })
+    );
+    camBump.position.set(-W * 0.24, body.position.y + H * 0.29, -D * 0.62);
+    g.add(camBump);
+
+    g.traverse((o) => { o.userData.ignoreExport = true; o.userData.isHelper = true; });
+    return { group: g, halfW: W * 0.5, height: H };
+  }
+
+  function _buildPhotorealisticBankCard(unitsPerMm) {
+    // True ISO/IEC 7810 ID-1 Bank Card: 85.6mm × 54.0mm × 0.85mm (vertical or landscape standing!)
+    const g = new THREE.Group();
+    g.name = 'scale_ref_bank_card_hd';
+    const W = 85.6 * unitsPerMm;
+    const H = 54.0 * unitsPerMm;
+    const D = 1.1 * unitsPerMm;
+
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 324;
+    const ctx = c.getContext('2d');
+    const cg = ctx.createLinearGradient(0, 0, 512, 324);
+    cg.addColorStop(0, '#0f172a');
+    cg.addColorStop(0.55, '#1e3a5f');
+    cg.addColorStop(1, '#020617');
+    ctx.fillStyle = cg;
+    ctx.fillRect(0, 0, 512, 324);
+    // Subtle gold diagonal stripe
+    ctx.strokeStyle = 'rgba(234, 179, 8, 0.32)';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(0, 260); ctx.lineTo(512, 95); ctx.stroke();
+    // Gold EMV Chip
+    ctx.fillStyle = '#eab308';
+    ctx.fillRect(46, 118, 72, 54);
+    ctx.strokeStyle = '#854d0e'; ctx.lineWidth = 2;
+    ctx.strokeRect(46, 118, 72, 54);
+    ctx.beginPath(); ctx.moveTo(46, 145); ctx.lineTo(118, 145); ctx.moveTo(82, 118); ctx.lineTo(82, 172); ctx.stroke();
+    // Card text
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '800 26px Outfit, Inter, sans-serif';
+    ctx.fillText('STUDIOS-PRO', 46, 62);
+    ctx.fillStyle = '#facc15';
+    ctx.font = '700 18px Inter, sans-serif';
+    ctx.fillText('PLATINUM • 1:1', 330, 60);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '600 28px monospace';
+    ctx.fillText('4000  1234  5678  9010', 46, 232);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 18px Inter, sans-serif';
+    ctx.fillText('85.6 × 54.0 mm', 46, 282);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    const faceMat = new THREE.MeshStandardMaterial({ map: tex, metalness: 0.45, roughness: 0.28 });
+    const edgeMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.35 });
+
+    const card = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), [edgeMat, edgeMat, edgeMat, edgeMat, faceMat, edgeMat]);
+    card.position.y = H * 0.5;
+    card.castShadow = true; card.receiveShadow = true;
+    g.add(card);
+
+    g.traverse((o) => { o.userData.ignoreExport = true; o.userData.isHelper = true; });
+    return { group: g, halfW: W * 0.5, height: H };
+  }
+
+  function buildRealWorldScaleComparator(avatarRoot, heightMm = 150, isCompactModeOrOpts = false) {
+    const opts = (typeof isCompactModeOrOpts === 'object' && isCompactModeOrOpts !== null)
+      ? isCompactModeOrOpts
+      : { objectType: (isCompactModeOrOpts || heightMm <= 72) ? 'coin' : 'can', showRuler: true };
+    const objectType = opts.objectType || 'can';
+    const showRuler = opts.showRuler !== false;
+
     return _withZeroYaw(avatarRoot, () => {
       const grp = new THREE.Group();
       grp.name = 'real_world_scale_ref';
@@ -1126,45 +2026,47 @@ window.AvatarProV9 = (function () {
       box.getSize(sz);
       const targetH = Math.max(25, heightMm || 150);
       const unitsPerMm = (sz.y || 1.8) / targetH;
-      const refMat = new THREE.MeshStandardMaterial({
-        color: 0x38bdf8,
-        transparent: true,
-        opacity: 0.28,
-        roughness: 0.25,
-        metalness: 0.45,
-        depthWrite: false
-      });
-      const wireMat = new THREE.LineBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.78 });
-
-      const addGhostPart = (geo, px, py, pz, rx = 0) => {
-        const mesh = new THREE.Mesh(geo, refMat);
-        mesh.position.set(px, py, pz);
-        if (rx) mesh.rotation.x = rx;
-        mesh.userData.ignoreExport = true; mesh.userData.isHelper = true;
-        const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 22), wireMat);
-        edges.position.copy(mesh.position);
-        edges.rotation.copy(mesh.rotation);
-        edges.userData.ignoreExport = true; edges.userData.isHelper = true;
-        grp.add(mesh, edges);
-      };
+      const zCenter = (box.min.z + box.max.z) * 0.5;
 
       let label = '';
-      if (isCompactMode || targetH <= 72) {
-        // €1 Coin (Ø 23.25mm × 2.33mm) standing beside Keychain / Medallion!
-        const coinR = (23.25 * 0.5) * unitsPerMm;
-        const coinT = 2.33 * unitsPerMm;
-        const xOff = box.max.x + coinR + Math.max(0.08, 8 * unitsPerMm);
-        addGhostPart(new THREE.CylinderGeometry(coinR, coinR, coinT, 32), xOff, box.min.y + coinR, 0, Math.PI / 2);
-        label = '🪙 1€ Coin (23.25 mm)';
-      } else {
-        // Standard 330ml Soda Can (Ø 66mm × 115mm tall) standing flat on build plate!
-        const canR = (66 * 0.5) * unitsPerMm;
-        const canH = 115 * unitsPerMm;
-        const xOff = box.max.x + canR + Math.max(0.14, 14 * unitsPerMm);
-        const bodyH = canH * 0.86;
-        addGhostPart(new THREE.CylinderGeometry(canR, canR, bodyH, 28), xOff, box.min.y + bodyH * 0.5, 0);
-        addGhostPart(new THREE.CylinderGeometry(canR * 0.82, canR, canH * 0.14, 28), xOff, box.min.y + bodyH + canH * 0.07, 0);
+      let hasRightObj = false;
+
+      if (objectType === 'can') {
+        const built = _buildPhotorealisticSodaCan(unitsPerMm);
+        const xOff = box.max.x + built.halfW + Math.max(0.14, 16 * unitsPerMm);
+        built.group.position.set(xOff, box.min.y, zCenter);
+        grp.add(built.group);
         label = '🥫 330ml Can (115 mm)';
+        hasRightObj = true;
+      } else if (objectType === 'coin') {
+        const built = _buildPhotorealisticEuroCoin(unitsPerMm);
+        const xOff = box.max.x + built.halfW + Math.max(0.10, 12 * unitsPerMm);
+        built.group.position.set(xOff, box.min.y, zCenter);
+        grp.add(built.group);
+        label = '🪙 1€ Coin (23.25 mm)';
+        hasRightObj = true;
+      } else if (objectType === 'phone') {
+        const built = _buildPhotorealisticSmartphone(unitsPerMm);
+        const xOff = box.max.x + built.halfW + Math.max(0.14, 16 * unitsPerMm);
+        built.group.position.set(xOff, box.min.y, zCenter);
+        built.group.rotation.y = -0.14;
+        grp.add(built.group);
+        label = '📱 Phone 6.1" (147 mm)';
+        hasRightObj = true;
+      } else if (objectType === 'card') {
+        const built = _buildPhotorealisticBankCard(unitsPerMm);
+        const xOff = box.max.x + built.halfW + Math.max(0.14, 14 * unitsPerMm);
+        built.group.position.set(xOff, box.min.y, zCenter);
+        built.group.rotation.y = -0.16;
+        grp.add(built.group);
+        label = '💳 Bank Card (85.6 mm)';
+        hasRightObj = true;
+      } else if (showRuler) {
+        label = `📏 3D Ruler (${Math.round(targetH)} mm)`;
+      }
+
+      if (showRuler) {
+        grp.add(build3DRulerAndDimensions(box, targetH, hasRightObj));
       }
 
       return { group: grp, label };
@@ -1447,6 +2349,7 @@ window.AvatarProV9 = (function () {
     buildBobbleheadPlateGroup,
     buildSnapFitZeroWastePlateGroup,
     buildPrintabilityXRayOverlay,
+    build3DRulerAndDimensions,
     buildRealWorldScaleComparator,
     exportSellerMarketingKit,
     exportProCreatorBundle

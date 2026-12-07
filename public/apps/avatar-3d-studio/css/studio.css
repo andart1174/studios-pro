@@ -2235,7 +2235,222 @@ input[type="range"]::-webkit-slider-thumb {
   }
 }
 
-/* ================= V10.0 PRINTABILITY X-RAY, 1:1 SCALE & POSE DIRECTOR ================= */
+/* ================= V10–V11 AUDIT 3D PRO v2, DIMENSION STUDIO, 3D RULER & 24 HD COMPANIONS ================= */
+.hud-stat-clickable {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 2px 6px;
+  margin: -2px -4px;
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+  font-family: inherit;
+  transition: 0.16s ease;
+}
+
+.hud-stat-clickable:hover,
+.hud-stat-clickable.active {
+  background: rgba(14, 165, 233, 0.20);
+  border-color: rgba(56, 189, 248, 0.55);
+}
+
+.hud-edit-badge {
+  font-size: 0.62rem;
+  opacity: 0.85;
+  margin-left: 2px;
+}
+
+/* Floating Dimension Studio Popover */
+.dim-studio-popover {
+  position: absolute;
+  top: 66px;
+  left: 16px;
+  z-index: 28;
+  width: 268px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  background: rgba(7, 12, 24, 0.94);
+  border: 1px solid rgba(56, 189, 248, 0.52);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.58);
+  backdrop-filter: blur(14px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dim-pop-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dim-pop-title {
+  font-family: 'Outfit', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #f0f9ff;
+}
+
+.dim-pop-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dim-lock-btn,
+.dim-close-btn {
+  border: 1px solid rgba(148, 163, 184, 0.30);
+  background: rgba(15, 23, 42, 0.85);
+  color: #cbd5e1;
+  border-radius: 7px;
+  padding: 2px 7px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.14s;
+}
+
+.dim-lock-btn.active {
+  background: rgba(14, 165, 233, 0.25);
+  border-color: #38bdf8;
+  color: #e0f2fe;
+}
+
+.dim-lock-btn:not(.active) {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: #f59e0b;
+  color: #fde68a;
+}
+
+.dim-close-btn:hover {
+  border-color: #f87171;
+  color: #fecaca;
+}
+
+.dim-inputs-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.dim-field {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  background: rgba(15, 23, 42, 0.90);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 8px;
+  padding: 4px 5px;
+}
+
+.dim-field:focus-within {
+  border-color: #38bdf8;
+}
+
+.dim-axis-tag {
+  font-family: 'Outfit', sans-serif;
+  font-size: 0.66rem;
+  font-weight: 900;
+  width: 15px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.dim-axis-tag.dim-w { color: #34d399; }
+.dim-axis-tag.dim-d { color: #fbbf24; }
+.dim-axis-tag.dim-h { color: #38bdf8; }
+
+.dim-field input {
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  color: #fff;
+  font-family: 'Outfit', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 800;
+  outline: none;
+  text-align: right;
+  -moz-appearance: textfield;
+}
+
+.dim-field input::-webkit-outer-spin-button,
+.dim-field input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.dim-field small {
+  font-size: 0.58rem;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.dim-slider-wrap {
+  padding: 2px 0;
+}
+
+.dim-presets-row {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+
+.dim-preset-btn {
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(15, 23, 42, 0.80);
+  color: #cbd5e1;
+  border-radius: 7px;
+  padding: 4px 2px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.14s;
+}
+
+.dim-preset-btn:hover {
+  border-color: #38bdf8;
+  color: #fff;
+}
+
+.dim-preset-btn.active {
+  background: rgba(14, 165, 233, 0.28);
+  border-color: #38bdf8;
+  color: #fff;
+}
+
+.dim-pop-footer {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+}
+
+.dim-foot-btn {
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.85);
+  color: #cbd5e1;
+  border-radius: 8px;
+  padding: 5px 9px;
+  font-size: 0.69rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.14s;
+}
+
+.dim-foot-btn.active {
+  background: rgba(14, 165, 233, 0.24);
+  border-color: #38bdf8;
+  color: #e0f2fe;
+}
+
+.dim-foot-btn:hover {
+  border-color: #38bdf8;
+  color: #fff;
+}
+
+/* Upgraded Interactive Audit 3D Pro v2 Floating Bar */
 .print-xray-banner {
   position: absolute;
   top: 66px;
@@ -2243,19 +2458,137 @@ input[type="range"]::-webkit-slider-thumb {
   transform: translateX(-50%);
   z-index: 26;
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: rgba(7, 11, 22, 0.90);
+  gap: 6px;
+  padding: 7px 11px;
+  border-radius: 16px;
+  background: rgba(7, 11, 22, 0.93);
   border: 1px solid rgba(16, 185, 129, 0.55);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
-  backdrop-filter: blur(12px);
-  font-size: 0.72rem;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(14px);
+  font-size: 0.71rem;
   font-weight: 700;
   color: #e2e8f0;
+  max-width: calc(100% - 28px);
+  pointer-events: auto;
+}
+
+.xray-top-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.xray-mode-tabs {
+  display: inline-flex;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 999px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.xray-tab-btn {
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.14s;
   white-space: nowrap;
-  pointer-events: none;
+}
+
+.xray-tab-btn:hover {
+  color: #fff;
+}
+
+.xray-tab-btn.active {
+  background: linear-gradient(135deg, #0284c7, #10b981);
+  color: #fff;
+}
+
+.xray-mini-btn {
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.82);
+  color: #cbd5e1;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.14s;
+  white-space: nowrap;
+}
+
+.xray-mini-btn:hover,
+.xray-mini-btn.active {
+  border-color: #38bdf8;
+  background: rgba(14, 165, 233, 0.24);
+  color: #f0f9ff;
+}
+
+.xray-mini-btn.xray-close:hover {
+  border-color: #f87171;
+  color: #fecaca;
+}
+
+.xray-detail-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.68rem;
+  color: #cbd5e1;
+}
+
+.xray-ams-swatches {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.xray-swatch-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.88);
+  color: #e2e8f0;
+  font-size: 0.66rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.14s;
+}
+
+.xray-swatch-pill:hover {
+  border-color: #38bdf8;
+  transform: translateY(-1px);
+}
+
+.xray-swatch-pill.active {
+  border-color: #facc15;
+  background: rgba(234, 179, 8, 0.22);
+  color: #fef9c3;
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.30);
+}
+
+.xray-swatch-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.65);
+  flex-shrink: 0;
 }
 
 .xray-score-pill {
@@ -2265,7 +2598,7 @@ input[type="range"]::-webkit-slider-thumb {
   color: #fff;
   font-family: 'Outfit', sans-serif;
   font-weight: 800;
-  font-size: 0.74rem;
+  font-size: 0.72rem;
 }
 
 .xray-score-pill.warn {
@@ -2286,20 +2619,76 @@ input[type="range"]::-webkit-slider-thumb {
   border-color: rgba(239, 68, 68, 0.45);
 }
 
+/* Interactive 1:1 Scale & 3D Ruler Switcher Bar — docked cleanly top-right below theme dots (zero bottom HUD overlap!) */
 .scale-ref-badge {
   position: absolute;
-  bottom: 72px;
+  top: 62px;
   right: 16px;
-  z-index: 22;
-  padding: 5px 11px;
+  z-index: 23;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 8px;
   border-radius: 999px;
-  background: rgba(14, 165, 233, 0.18);
+  background: rgba(7, 12, 24, 0.92);
   border: 1px solid rgba(56, 189, 248, 0.55);
-  color: #bae6fd;
-  font-size: 0.72rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
+  backdrop-filter: blur(12px);
+  pointer-events: auto;
+  flex-wrap: wrap;
+  max-width: calc(100% - 32px);
+}
+
+.scale-obj-btn {
+  border: 1px solid transparent;
+  background: rgba(15, 23, 42, 0.72);
+  color: #cbd5e1;
+  border-radius: 999px;
+  padding: 3px 8px;
+  font-size: 0.68rem;
   font-weight: 700;
-  backdrop-filter: blur(10px);
-  pointer-events: none;
+  cursor: pointer;
+  transition: 0.14s;
+  white-space: nowrap;
+}
+
+.scale-obj-btn:hover {
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #fff;
+}
+
+.scale-obj-btn.active {
+  background: rgba(14, 165, 233, 0.30);
+  border-color: #38bdf8;
+  color: #f0f9ff;
+}
+
+.scale-obj-btn.scale-dim-btn {
+  background: rgba(16, 185, 129, 0.20);
+  border-color: rgba(52, 211, 153, 0.42);
+  color: #a7f3d0;
+}
+
+.scale-divider {
+  width: 1px;
+  height: 16px;
+  background: rgba(148, 163, 184, 0.24);
+  margin: 0 2px;
+}
+
+/* 24 HD Companions Category Tabs & Scrollable Grid */
+.companion-cat-tabs {
+  margin-bottom: 4px;
+}
+
+.companion-scroll-grid {
+  max-height: 205px;
+  overflow-y: auto;
+  padding-right: 3px;
+}
+
+.companion-side-row {
+  grid-template-columns: repeat(4, 1fr) !important;
 }
 
 .pose-director-row {
@@ -2322,4 +2711,16 @@ input[type="range"]::-webkit-slider-thumb {
   background: linear-gradient(135deg, rgba(16, 185, 129, 0.32), rgba(5, 150, 105, 0.32));
   border-color: #34d399;
   color: #ecfdf5;
+}
+
+/* Keep bottom toolbar super sleek (max 2 compact rows on desktop!) */
+.viewport-hud-bottom {
+  padding: 5px 9px;
+  gap: 4px;
+  max-width: calc(100% - 20px);
+}
+
+.viewport-hud-bottom .hud-btn {
+  padding: 5px 8px;
+  font-size: 0.69rem;
 }

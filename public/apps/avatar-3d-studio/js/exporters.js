@@ -1257,7 +1257,10 @@ window.AvatarExporters = (function () {
     return g;
   }
 
-  function buildSidekickProps(propId, side, squadCount, squadSpacing, customNumber, baseMat, accentMat, secondaryMat, textMat) {
+  function buildSidekickProps(propId, side, squadCount, squadSpacing, customNumber, baseMat, accentMat, secondaryMat, textMat, opts = {}) {
+    if (typeof window !== 'undefined' && window.AvatarCompanions && typeof window.AvatarCompanions.buildSidekickProps === 'function') {
+      return window.AvatarCompanions.buildSidekickProps(propId, side, squadCount, squadSpacing, customNumber, baseMat, accentMat, secondaryMat, textMat, opts);
+    }
     const group = new THREE.Group();
     group.name = `sidekick_props_wrapper`;
     if (!propId || propId === 'none') return group;
@@ -2132,8 +2135,9 @@ if(gl){
     computePhysicalSocketSpec,
     PEDESTAL_THEMES,
     HALO_ARCHES,
-    SIDEKICK_PROPS,
+    SIDEKICK_PROPS: (typeof window !== 'undefined' && window.AvatarCompanions && window.AvatarCompanions.COMPANION_CATALOG) ? window.AvatarCompanions.COMPANION_CATALOG : SIDEKICK_PROPS,
     withZeroedRootYaw,
+    collectWeldedMeshesAndColors,
     build3DTextPlate,
     buildVoiceWaveBars,
     buildCollectorMedallion,

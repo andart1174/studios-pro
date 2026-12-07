@@ -173,6 +173,13 @@
     haloArch: 'none',
     sidekickProp: 'none',
     sidekickSide: 'right',
+    sidekickCategory: 'all',
+    sidekickColorMode: 'natural',
+    sidekickScale: 1.0,
+    sidekickRotDeg: 0,
+    sidekickDist: 0,
+    sidekickSecondProp: 'trophy_cup',
+    customCompanionName: '',
     propNumber: '#1',
     cakeTopper: false,
     medallionMode: false,
@@ -212,10 +219,24 @@
     qrCodeText: '',
     ghostMirror: false,
     ghostOpacity: 0.42,
-    // V10.0 World-First Studio Tools
+    // V10.0–V11.0 World-First Studio Tools
     printXray: false,
-    scaleRef: false
+    auditMode: 'smart',
+    auditShowSupports: true,
+    auditIsolateColor: null,
+    auditUnderView: false,
+    scaleRef: false,
+    scaleObject: 'can',
+    showRuler: true,
+    dimStudioOpen: false,
+    dimLockRatio: true,
+    scaleXMult: 1.0,
+    scaleZMult: 1.0,
+    lastDimsMm: { w: 71, d: 68, h: 150 }
   };
+
+  let customCompanionTemplate = null;
+  let savedPreUnderCam = null;
 
   let scene, camera, renderer, controls, transformControls;
   let hemiLight, keyLight, fillLight, rimLight, lithoBacklight;
@@ -261,7 +282,7 @@
       group.remove(ch);
       if (disposeGeo || disposeMatsAndTex) {
         ch.traverse((o) => {
-          if (o.isMesh) {
+          if (o.isMesh || o.isLine || o.isSprite) {
             if (disposeGeo && o.geometry) o.geometry.dispose();
             if (disposeMatsAndTex) {
               if (o.userData && o.userData.amsQuantized && o.userData.amsQuantized.texture) {
@@ -270,6 +291,7 @@
               const mats = Array.isArray(o.material) ? o.material : [o.material];
               for (const m of mats) {
                 if (m && m !== sharedBaseMat && m !== sharedPlaqueMat && m !== sharedAccentMat && m !== textPlateMat) {
+                  if (o.userData && o.userData.isHelper && m.map && m.map.dispose) m.map.dispose();
                   if (m.dispose) m.dispose();
                 }
               }
@@ -541,13 +563,13 @@
     xrayOverlayGroup.name = 'XRay_Overlay_Group';
     xrayOverlayGroup.userData.ignoreExport = true;
     xrayOverlayGroup.userData.isHelper = true;
-    avatarRoot.add(xrayOverlayGroup);
+    scene.add(xrayOverlayGroup);
 
     scaleRefGroup = new THREE.Group();
     scaleRefGroup.name = 'Scale_Ref_Group';
     scaleRefGroup.userData.ignoreExport = true;
     scaleRefGroup.userData.isHelper = true;
-    avatarRoot.add(scaleRefGroup);
+    scene.add(scaleRefGroup);
 
     // Glowing cyan floor ring marking the currently selected figurine in Couple / Family Mode (NOT exported!)
     selectionRingMesh = new THREE.Mesh(
@@ -736,6 +758,10 @@
     const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(plateSize, 0.004, plateSize));
     const border = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.5 }));
     border.position.y = 0.002; g.add(border);
+    // V11.0 Bambu A1 Mini (180×180mm) inner reference boundary inside the 256×256mm P1S/X1C bed!
+    const miniEdges = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.80, 0.004, 1.80));
+    const miniBorder = new THREE.LineSegments(miniEdges, new THREE.LineBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.42 }));
+    miniBorder.position.y = 0.003; g.add(miniBorder);
     return g;
   }
 
@@ -778,6 +804,10 @@
     if (selectionRingMesh && selectionRingMesh.visible) {
       const pulse = 1.0 + 0.045 * Math.sin(performance.now() * 0.005);
       selectionRingMesh.scale.set(pulse, pulse, 1);
+    }
+    if (avatarRoot) {
+      if (xrayOverlayGroup) xrayOverlayGroup.rotation.y = avatarRoot.rotation.y;
+      if (scaleRefGroup) scaleRefGroup.rotation.y = avatarRoot.rotation.y;
     }
     controls.update();
     renderer.render(scene, camera);
@@ -2146,10 +2176,13 @@
     }
 
     // 2. SOLO (1) / COUPLE (2) / FAMILY (3) DIORAMA CAST LAYOUT (+ KEYCHAIN & BOBBLEHEAD MODES!)
+    if (avatarRoot) avatarRoot.scale.set(state.scaleXMult || 1.0, 1.0, state.scaleZMult || 1.0);
     const isKeychain = !!state.keychainMode;
     const isBobblehead = !!state.bobbleheadMode && !isKeychain;
     const hasSidekick = !isKeychain && !!(state.sidekickProp && state.sidekickProp !== 'none');
-    const extraWidthFactor = hasSidekick ? (state.sidekickSide === 'both' ? 0.62 : 0.36) : 0;
+    const isDualSide = state.sidekickSide === 'both' || state.sidekickSide === 'dual';
+    const compWidthBoost = Math.max(0, (state.sidekickScale || 1.0) - 1.0) * 0.22 + Math.max(0, state.sidekickDist || 0) * 0.95;
+    const extraWidthFactor = hasSidekick ? ((isDualSide ? 0.64 : 0.38) + compWidthBoost) : 0;
     const isSoloCustom = state.squadCount === 1 && !!(s0 && s0.isCustomModel);
     const useSharedThematicPedestal = !isKeychain && (
       state.squadCount >= 2 || state.pedestalTheme !== 'classic' || state.cakeTopper ||
@@ -2353,11 +2386,19 @@
       }
     }
 
-    // 3B. 3D SIDEKICK COMPANION / PROP STANDING BESIDE THE AVATAR ON THE PEDESTAL!
+    // 3B. 3D SIDEKICK COMPANION / PROP STANDING BESIDE THE AVATAR ON THE PEDESTAL (24 HD + CUSTOM GLB!)
     if (hasSidekick) {
       const sidekickGrp = window.AvatarExporters.buildSidekickProps(
         state.sidekickProp, state.sidekickSide, effSquadCount, state.squadSpacing, state.propNumber,
-        sharedBaseMat, sharedAccentMat, slots[0].accSecondaryMat, textPlateMat
+        sharedBaseMat, sharedAccentMat, slots[0].accSecondaryMat, textPlateMat,
+        {
+          colorMode: state.sidekickColorMode || 'natural',
+          scale: state.sidekickScale || 1.0,
+          rotDeg: state.sidekickRotDeg || 0,
+          distOffset: state.sidekickDist || 0,
+          secondPropId: state.sidekickSecondProp || 'trophy_cup',
+          customCloneFn: cloneCustomCompanionTemplate
+        }
       );
       if (pedLift > 0) sidekickGrp.position.y += pedLift;
       sceneExtrasGroup.add(sidekickGrp);
@@ -2472,9 +2513,93 @@
   }
 
   // ==========================================================================
-  // V10.0 WORLD-FIRST TOOLS: PRINTABILITY X-RAY, 1:1 SCALE COMPARATOR,
-  // 2700K BACKLIT LITHOPHANE GLOW & SMART COUPLE/FAMILY POSE DIRECTOR
+  // V11.0 PRO AUDIT 3D v2, 3D CAD RULER, DIMENSION STUDIO & CUSTOM COMPANION GLB
   // ==========================================================================
+  function cloneCustomCompanionTemplate() {
+    if (!customCompanionTemplate) return null;
+    const clone = customCompanionTemplate.clone(true);
+    clone.traverse((o) => {
+      if (o.isMesh && o.material) {
+        o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone();
+        o.userData.isCustomCompanionMesh = true;
+      }
+    });
+    return clone;
+  }
+
+  function loadCustomCompanionFile(file) {
+    if (!file) return;
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    const url = URL.createObjectURL(file);
+    const finishLoaded = (rawObj) => {
+      URL.revokeObjectURL(url);
+      if (!rawObj) return;
+      const wrap = new THREE.Group();
+      wrap.name = 'custom_companion_glb';
+      rawObj.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(rawObj);
+      if (box.isEmpty()) {
+        showToast(state.lang === 'fr' ? 'Fichier 3D vide.' : 'Empty 3D model file.');
+        return;
+      }
+      const sz = new THREE.Vector3(), cen = new THREE.Vector3();
+      box.getSize(sz); box.getCenter(cen);
+      const targetH = 0.56;
+      const sc = targetH / Math.max(1e-4, sz.y);
+      rawObj.scale.multiplyScalar(sc);
+      rawObj.updateMatrixWorld(true);
+      const box2 = new THREE.Box3().setFromObject(rawObj);
+      const cen2 = new THREE.Vector3(); box2.getCenter(cen2);
+      rawObj.position.set(-cen2.x, -box2.min.y, -cen2.z);
+      rawObj.traverse((o) => {
+        if (!o.isMesh) return;
+        o.castShadow = true; o.receiveShadow = true;
+        o.userData.isCustomCompanionMesh = true;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach((m) => {
+          if (!m) return;
+          if (m.map && m.map.encoding !== undefined) m.map.encoding = THREE.sRGBEncoding;
+          m.userData.origMap = m.map || null;
+          m.userData.origColor = m.color ? ('#' + m.color.getHexString()) : '#cbd5e1';
+          m.userData.origRough = typeof m.roughness === 'number' ? m.roughness : 0.45;
+          m.userData.origMetal = typeof m.metalness === 'number' ? m.metalness : 0.12;
+        });
+        o.userData.amsColor = (mats[0] && mats[0].userData.origColor) || '#cbd5e1';
+      });
+      wrap.add(rawObj);
+      customCompanionTemplate = wrap;
+      state.customCompanionName = file.name.replace(/\.[^.]+$/, '').slice(0, 18);
+      state.sidekickProp = 'custom_glb';
+      if (state.medallionMode || state.keychainMode) {
+        state.medallionMode = false; state.keychainMode = false;
+        state.heightMm = state.savedBodyHeightMm || 150;
+        const cm = document.getElementById('chk-medallion'); if (cm) cm.checked = false;
+        const kc = document.getElementById('chk-keychain'); if (kc) kc.checked = false;
+        syncHeightSliderUI(); updateSquadBarsUI();
+      }
+      renderSidekickChips();
+      updateSceneLayout();
+      frameCameraForCurrentMode();
+      scheduleUndoPush();
+      showToast(state.lang === 'fr'
+        ? `📦 Compagnon "${state.customCompanionName}" posé sur le socle !`
+        : `📦 Companion "${state.customCompanionName}" placed on pedestal!`);
+    };
+
+    if (ext === 'stl' && typeof THREE.STLLoader === 'function') {
+      new THREE.STLLoader().load(url, (geo) => {
+        geo.computeVertexNormals();
+        const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.42, metalness: 0.14 }));
+        m.rotation.x = -Math.PI / 2;
+        finishLoaded(m);
+      }, undefined, () => { URL.revokeObjectURL(url); showToast('Error loading .STL'); });
+    } else if (ext === 'obj' && typeof THREE.OBJLoader === 'function') {
+      new THREE.OBJLoader().load(url, (obj) => finishLoaded(obj), undefined, () => { URL.revokeObjectURL(url); showToast('Error loading .OBJ'); });
+    } else {
+      gltfLoader.load(url, (gltf) => finishLoaded(gltf.scene), undefined, () => { URL.revokeObjectURL(url); showToast('Error loading .GLB'); });
+    }
+  }
+
   function refreshPrintXRayOverlay() {
     if (!xrayOverlayGroup) return;
     clearGroup(xrayOverlayGroup, true, true);
@@ -2483,25 +2608,104 @@
     if (btn) btn.classList.toggle('active-xray', !!state.printXray);
     if (!state.printXray || !window.AvatarProV9 || typeof window.AvatarProV9.buildPrintabilityXRayOverlay !== 'function') {
       if (banner) banner.style.display = 'none';
+      if (state.auditUnderView) {
+        state.auditUnderView = false;
+        if (savedPreUnderCam) {
+          camera.position.copy(savedPreUnderCam.pos);
+          controls.target.copy(savedPreUnderCam.tgt);
+          controls.update();
+          savedPreUnderCam = null;
+        }
+      }
       return;
     }
-    const res = window.AvatarProV9.buildPrintabilityXRayOverlay(avatarRoot, state.heightMm || 150, !!state.medallionMode);
+
+    const mode = state.auditMode || 'smart';
+    const res = window.AvatarProV9.buildPrintabilityXRayOverlay(avatarRoot, state.heightMm || 150, !!state.medallionMode, {
+      mode,
+      showSupports: !!state.auditShowSupports,
+      amsMaxSpools: state.amsMaxSpools || 16,
+      isolateColor: mode === 'ams' ? state.auditIsolateColor : null,
+      estGrams: lastEstGrams || 55
+    });
     xrayOverlayGroup.add(res.group);
+    if (avatarRoot) xrayOverlayGroup.rotation.y = avatarRoot.rotation.y;
+
     if (banner) {
       banner.style.display = 'inline-flex';
+      banner.querySelectorAll('.xray-tab-btn[data-audit-mode]').forEach((tb) => {
+        tb.classList.toggle('active', tb.dataset.auditMode === mode);
+      });
+      const supBtn = document.getElementById('btn-audit-supports');
+      if (supBtn) {
+        supBtn.style.display = mode === 'smart' ? 'inline-flex' : 'none';
+        supBtn.classList.toggle('active', !!state.auditShowSupports);
+      }
+      const underBtn = document.getElementById('btn-audit-underview');
+      if (underBtn) underBtn.classList.toggle('active', !!state.auditUnderView);
+
       const scoreEl = document.getElementById('xray-score-pill');
       const legEl = document.getElementById('xray-legend-text');
       const stabEl = document.getElementById('xray-stable-pill');
+      const amsEl = document.getElementById('xray-ams-swatches');
+      const isFr = state.lang === 'fr';
+
       if (scoreEl) {
         scoreEl.textContent = `${res.score}/100`;
         scoreEl.classList.toggle('warn', res.score < 85);
       }
-      if (legEl) legEl.textContent = `🟢 ${res.safePct}% • 🟡 ${res.warnPct}% • 🔴 ${res.critPct}%`;
       if (stabEl) {
         stabEl.classList.toggle('unstable', !res.stable);
         stabEl.textContent = res.stable
-          ? (state.lang === 'fr' ? '✅ Stable' : '✅ Stable')
-          : (state.lang === 'fr' ? '⚠️ Centre décalé' : '⚠️ Check Balance');
+          ? '✅ Stable'
+          : (isFr ? '⚠️ Équilibre' : '⚠️ Check Balance');
+      }
+
+      if (mode === 'ams') {
+        const rawStats = res.amsStats || [];
+        const stats = rawStats.filter((sp, idx) => sp.pct >= 1 || idx < 4).slice(0, 8);
+        if (legEl) {
+          legEl.style.display = 'inline';
+          legEl.textContent = isFr
+            ? `${stats.length} bobines principales • ~${res.swapsEst} changements AMS (cliquez une couleur) :`
+            : `${stats.length} main filaments • ~${res.swapsEst} AMS swaps (click any color to isolate):`;
+        }
+        if (amsEl) {
+          amsEl.style.display = 'flex';
+          amsEl.innerHTML = '';
+          const allBtn = document.createElement('button');
+          allBtn.type = 'button';
+          allBtn.className = 'xray-swatch-pill' + (!state.auditIsolateColor ? ' active' : '');
+          allBtn.textContent = isFr ? 'Toutes' : 'All';
+          allBtn.onclick = () => { state.auditIsolateColor = null; refreshPrintXRayOverlay(); };
+          amsEl.appendChild(allBtn);
+          for (const sp of stats) {
+            const pill = document.createElement('button');
+            pill.type = 'button';
+            const hex = (sp.color || '#CCCCCC').toUpperCase();
+            pill.className = 'xray-swatch-pill' + (state.auditIsolateColor === hex ? ' active' : '');
+            pill.title = `${sp.name} (${hex})`;
+            const dot = document.createElement('span');
+            dot.className = 'xray-swatch-dot';
+            dot.style.background = hex;
+            const txt = document.createElement('span');
+            txt.textContent = `${sp.pct}% (~${sp.grams}g)`;
+            pill.append(dot, txt);
+            pill.onclick = () => {
+              state.auditIsolateColor = (state.auditIsolateColor === hex) ? null : hex;
+              refreshPrintXRayOverlay();
+            };
+            amsEl.appendChild(pill);
+          }
+        }
+      } else {
+        if (amsEl) amsEl.style.display = 'none';
+        if (legEl) {
+          legEl.style.display = 'inline';
+          legEl.textContent = isFr
+            ? `🟢 ${res.safePct}% OK (<45°) • 🟡 ${res.warnPct}% (45–60°) • 🔴 ${res.critPct}% Supports (>60°)`
+            : `🟢 ${res.safePct}% OK (<45°) • 🟡 ${res.warnPct}% (45–60°) • 🔴 ${res.critPct}% Needs Support (>60°)`;
+        }
       }
     }
   }
@@ -2511,18 +2715,104 @@
     clearGroup(scaleRefGroup, true, true);
     const badge = document.getElementById('scale-ref-badge');
     const btn = document.getElementById('btn-scale-ref');
+    const isActive = !!(state.scaleRef || state.dimStudioOpen);
     if (btn) btn.classList.toggle('active', !!state.scaleRef);
-    if (!state.scaleRef || !window.AvatarProV9 || typeof window.AvatarProV9.buildRealWorldScaleComparator !== 'function') {
+    if (!isActive || !window.AvatarProV9 || typeof window.AvatarProV9.buildRealWorldScaleComparator !== 'function') {
       if (badge) badge.style.display = 'none';
       return;
     }
     const compact = !!(state.medallionMode || state.keychainMode);
-    const res = window.AvatarProV9.buildRealWorldScaleComparator(avatarRoot, state.heightMm || 150, compact);
+    let objType = state.scaleObject || 'can';
+    if (!state.scaleRef && state.dimStudioOpen) objType = 'none';
+    else if (compact && objType === 'can' && !state._userPickedScaleObj) objType = 'coin';
+
+    const res = window.AvatarProV9.buildRealWorldScaleComparator(avatarRoot, state.heightMm || 150, {
+      objectType: objType,
+      showRuler: !!state.showRuler
+    });
     scaleRefGroup.add(res.group);
+    if (avatarRoot) scaleRefGroup.rotation.y = avatarRoot.rotation.y;
     if (badge) {
-      badge.textContent = res.label || '';
-      badge.style.display = res.label ? 'block' : 'none';
+      badge.style.display = state.scaleRef ? 'inline-flex' : 'none';
+      const rBtn = document.getElementById('btn-ruler-toggle');
+      if (rBtn) rBtn.classList.toggle('active', !!state.showRuler);
+      badge.querySelectorAll('.scale-obj-btn[data-scale-obj]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.scaleObj === objType);
+      });
     }
+  }
+
+  function syncDimensionStudioUI() {
+    const pop = document.getElementById('dim-studio-popover');
+    const hudBtn = document.getElementById('hud-dims-trigger');
+    const botBtn = document.getElementById('btn-dim-hud');
+    if (pop) pop.style.display = state.dimStudioOpen ? 'flex' : 'none';
+    if (hudBtn) hudBtn.classList.toggle('active', !!state.dimStudioOpen);
+    if (botBtn) botBtn.classList.toggle('active', !!state.dimStudioOpen);
+
+    const dims = state.lastDimsMm || { w: 71, d: 68, h: Math.round(state.heightMm || 150) };
+    const activeEl = document.activeElement;
+    const setNum = (id, v) => {
+      const el = document.getElementById(id);
+      if (el && el !== activeEl) el.value = Math.round(v);
+    };
+    setNum('inp-dim-w', dims.w);
+    setNum('inp-dim-d', dims.d);
+    setNum('inp-dim-h', dims.h);
+    const sl = document.getElementById('sl-dim-height');
+    if (sl) sl.value = Math.round(state.heightMm || 150);
+
+    const lockBtn = document.getElementById('btn-dim-lock');
+    if (lockBtn) {
+      lockBtn.classList.toggle('active', !!state.dimLockRatio);
+      lockBtn.textContent = state.dimLockRatio ? '🔒' : '🔓';
+    }
+    const rulBtn = document.getElementById('btn-dim-toggle-ruler');
+    if (rulBtn) rulBtn.classList.toggle('active', !!(state.showRuler && (state.scaleRef || state.dimStudioOpen)));
+
+    document.querySelectorAll('.dim-preset-btn[data-dim-preset]').forEach((b) => {
+      b.classList.toggle('active', Math.abs(parseInt(b.dataset.dimPreset, 10) - Math.round(state.heightMm || 150)) <= 2);
+    });
+  }
+
+  function toggleDimensionStudio(forceVal) {
+    state.dimStudioOpen = forceVal !== undefined ? !!forceVal : !state.dimStudioOpen;
+    if (state.dimStudioOpen) {
+      state.showRuler = true;
+      camera.position.z = Math.max(camera.position.z, state.medallionMode ? 1.48 : (state.squadCount >= 2 ? 4.85 : 3.65));
+      controls.update();
+    }
+    syncDimensionStudioUI();
+    refreshScaleComparator();
+  }
+
+  function applyDimensionEdit(axis, rawMm) {
+    const val = parseFloat(rawMm);
+    if (!Number.isFinite(val) || val < 15) return;
+    const dims = state.lastDimsMm || { w: 71, d: 68, h: state.heightMm || 150 };
+    if (axis === 'h') {
+      state.heightMm = Math.max(35, Math.min(250, Math.round(val)));
+      if (!state.medallionMode && !state.keychainMode) state.savedBodyHeightMm = state.heightMm;
+    } else if (state.dimLockRatio) {
+      const curAxis = axis === 'w' ? Math.max(10, dims.w) : Math.max(10, dims.d);
+      const nextH = Math.round((val / curAxis) * (state.heightMm || 150));
+      state.heightMm = Math.max(35, Math.min(250, nextH));
+      if (!state.medallionMode && !state.keychainMode) state.savedBodyHeightMm = state.heightMm;
+    } else {
+      if (axis === 'w') {
+        const baseW = Math.max(10, dims.w / (state.scaleXMult || 1.0));
+        state.scaleXMult = Number(Math.max(0.60, Math.min(1.60, val / baseW)).toFixed(3));
+      } else if (axis === 'd') {
+        const baseD = Math.max(10, dims.d / (state.scaleZMult || 1.0));
+        state.scaleZMult = Number(Math.max(0.60, Math.min(1.60, val / baseD)).toFixed(3));
+      }
+      if (avatarRoot) avatarRoot.scale.set(state.scaleXMult || 1.0, 1.0, state.scaleZMult || 1.0);
+    }
+    syncHeightSliderUI();
+    updateHudStats();
+    refreshScaleComparator();
+    if (state.printXray) refreshPrintXRayOverlay();
+    scheduleUndoPush();
   }
 
   function updateLithophaneBacklight() {
@@ -2766,6 +3056,34 @@
     sceneExtrasGroup.traverse((obj) => {
       if (!obj.isMesh) return;
       obj.userData.finishOverrideHex = null;
+      // Preserve natural photorealistic colors on v11 HD Companions & Imported .GLB/.STL Companions!
+      if (obj.userData.isCustomCompanionMesh) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach((m) => {
+          if (!m) return;
+          const om = m.userData.origMap || null;
+          m.map = (isSculpt || isMonoFinish) ? null : om;
+          m.color.set(isSculpt ? sculptColor : (isMonoFinish ? finishSpec.hex : (om ? '#ffffff' : (m.userData.origColor || '#cbd5e1'))));
+          m.roughness = isMonoFinish ? finishSpec.roughness : (typeof m.userData.origRough === 'number' ? m.userData.origRough : 0.45);
+          m.metalness = isMonoFinish ? finishSpec.metalness : (typeof m.userData.origMetal === 'number' ? m.userData.origMetal : 0.12);
+          m.wireframe = isWire;
+          m.needsUpdate = true;
+        });
+        obj.userData.finishOverrideHex = isMonoFinish ? finishSpec.hex : null;
+        obj.userData.amsColor = isMonoFinish ? finishSpec.hex : (obj.userData.amsColor || '#cbd5e1');
+        return;
+      }
+      if (obj.userData.isCompanionMesh && obj.material && obj.material.userData && obj.material.userData.isCompanionNaturalMat) {
+        const natHex = obj.userData.naturalColor || '#cbd5e1';
+        obj.material.color.set(isSculpt ? sculptColor : (isMonoFinish ? finishSpec.hex : natHex));
+        if (!isSculpt && !isMonoFinish) obj.material.color.convertSRGBToLinear();
+        obj.material.roughness = isMonoFinish ? finishSpec.roughness : (obj.userData.naturalRoughness ?? 0.46);
+        obj.material.metalness = isMonoFinish ? finishSpec.metalness : (obj.userData.naturalMetalness ?? 0.08);
+        obj.material.wireframe = isWire;
+        obj.userData.finishOverrideHex = isMonoFinish ? finishSpec.hex : null;
+        obj.userData.amsColor = isMonoFinish ? finishSpec.hex : natHex;
+        return;
+      }
       const n = (obj.name || '').toLowerCase();
       if (n.includes('plaque_text')) obj.userData.amsColor = '#ffffff';
       else if (n.includes('plaque')) obj.userData.amsColor = isMonoFinish ? finishSpec.hex : s0.colors.plaque;
@@ -3110,9 +3428,11 @@
     const estGrams = Math.max(state.medallionMode ? 7 : (state.keychainMode ? 9 : 14), Math.round(approxVolCm3 * 0.36));
     lastEstGrams = estGrams;
 
+    state.lastDimsMm = { w: wMm, d: dMm, h: hMm };
     document.getElementById('hud-dims').textContent = `${wMm} × ${dMm} × ${hMm} mm`;
     document.getElementById('hud-weight').textContent = `~${estGrams} g PLA`;
     document.getElementById('hud-tris').textContent = Math.round(tris).toLocaleString();
+    syncDimensionStudioUI();
 
     const finishSpec = MUSEUM_FINISHES.find((f) => f.id === state.museumFinish);
     const amsOverhead = (finishSpec && finishSpec.hex) || state.medallionMode || state.amsMaxSpools === 1 ? 1.0 : 1.28;
@@ -3804,12 +4124,12 @@
   function serializeStateSnapshot(includePhotos = false) {
     const gKeys = [
       'squadCount', 'activeSlot', 'squadSpacing', 'pedestalTheme', 'haloArch',
-      'sidekickProp', 'sidekickSide', 'propNumber', 'cakeTopper',
+      'sidekickProp', 'sidekickSide', 'sidekickColorMode', 'sidekickScale', 'sidekickRotDeg', 'sidekickDist', 'sidekickSecondProp', 'propNumber', 'cakeTopper',
       'medallionMode', 'medallionShape', 'medallionCouple', 'medallionScale',
       'medallionY', 'medallionRelief', 'medallionThickMm', 'medallionRing',
       'medallionRingSize', 'medallionShowPlaque', 'medallionDeskStand',
       'medallionMagnet', 'medallionBackText', 'blisterCard', 'studioTheme',
-      'museumFinish', 'heightMm', 'savedBodyHeightMm', 'plaqueText', 'plaqueIcon',
+      'museumFinish', 'heightMm', 'savedBodyHeightMm', 'scaleXMult', 'scaleZMult', 'dimLockRatio', 'scaleObject', 'showRuler', 'plaqueText', 'plaqueIcon',
       'backPlaqueText', 'blisterSub', 'voiceBars', 'customModelPedestal',
       'amsMaxSpools', 'bobbleheadMode', 'keychainMode', 'nfcPocket', 'qrCodeText'
     ];
@@ -3993,6 +4313,7 @@
       document.querySelectorAll('.side-btn[data-med-couple]').forEach((b) => b.classList.toggle('active', b.dataset.medCouple === state.medallionCouple));
 
       syncHeightSliderUI();
+      syncDimensionStudioUI();
       applyStudioTheme(state.studioTheme || 'cyan');
       renderMedallionShapeChips();
       renderMagnetChips();
@@ -4102,6 +4423,8 @@
     renderHairChips();
     updateHudStats();
     refreshPrintXRayOverlay();
+    refreshScaleComparator();
+    syncDimensionStudioUI();
   }
 
   function renderArtStyleChips() {
@@ -4263,10 +4586,44 @@
 
   function renderSidekickChips() {
     const wrap = document.getElementById('sidekick-chips');
-    if (!wrap || !window.AvatarExporters.SIDEKICK_PROPS) return;
+    const catWrap = document.getElementById('companion-cat-tabs');
+    const catalog = (window.AvatarCompanions && window.AvatarCompanions.COMPANION_CATALOG)
+      || window.AvatarExporters.SIDEKICK_PROPS;
+    if (!wrap || !catalog) return;
+
+    // 1. Category Filter Tabs (All 24 / Pets / Sport / Gifts / Sci-Fi / Pro)
+    if (catWrap && window.AvatarCompanions && window.AvatarCompanions.COMPANION_CATEGORIES) {
+      catWrap.innerHTML = '';
+      for (const c of window.AvatarCompanions.COMPANION_CATEGORIES) {
+        const tb = document.createElement('button');
+        tb.type = 'button';
+        tb.className = 'cat-tab' + ((state.sidekickCategory || 'all') === c.id ? ' active' : '');
+        tb.textContent = c.label[state.lang] || c.label.en;
+        tb.onclick = () => {
+          state.sidekickCategory = c.id;
+          renderSidekickChips();
+        };
+        catWrap.appendChild(tb);
+      }
+    }
+
+    // 2. Companion Cards filtered by category (+ Custom Imported GLB if loaded!)
+    const activeCat = state.sidekickCategory || 'all';
     wrap.innerHTML = '';
-    for (const sp of window.AvatarExporters.SIDEKICK_PROPS) {
+    const items = catalog.filter((sp) => sp.id === 'none' || activeCat === 'all' || sp.cat === activeCat);
+    if (customCompanionTemplate) {
+      items.splice(1, 0, {
+        id: 'custom_glb',
+        cat: 'all',
+        label: {
+          en: `📦 ${state.customCompanionName || 'Custom 3D'}`,
+          fr: `📦 ${state.customCompanionName || 'Objet 3D'}`
+        }
+      });
+    }
+    for (const sp of items) {
       const b = document.createElement('button');
+      b.type = 'button';
       b.className = 'chip-btn' + (state.sidekickProp === sp.id ? ' active' : '');
       b.textContent = sp.label[state.lang] || sp.label.en;
       b.onclick = () => {
@@ -4288,11 +4645,50 @@
       };
       wrap.appendChild(b);
     }
+
+    // 3. Secondary Companion dropdown (for 2× Different placement!)
+    const sel2 = document.getElementById('sel-sidekick-second');
+    if (sel2) {
+      sel2.innerHTML = '';
+      for (const sp of catalog) {
+        if (sp.id === 'none') continue;
+        const opt = document.createElement('option');
+        opt.value = sp.id;
+        opt.textContent = sp.label[state.lang] || sp.label.en;
+        sel2.appendChild(opt);
+      }
+      if (customCompanionTemplate) {
+        const opt = document.createElement('option');
+        opt.value = 'custom_glb';
+        opt.textContent = `📦 ${state.customCompanionName || 'Custom 3D'}`;
+        sel2.appendChild(opt);
+      }
+      sel2.value = state.sidekickSecondProp || 'trophy_cup';
+    }
+
     const optsWrap = document.getElementById('sidekick-options-wrap');
     const numWrap = document.getElementById('prop-num-wrap');
+    const secWrap = document.getElementById('sidekick-second-wrap');
     if (optsWrap) optsWrap.style.display = state.sidekickProp !== 'none' ? 'flex' : 'none';
-    if (numWrap) numWrap.style.display = state.sidekickProp === 'giant_number' ? 'flex' : 'none';
+    if (numWrap) numWrap.style.display = (state.sidekickProp === 'giant_number' || (state.sidekickSide === 'dual' && state.sidekickSecondProp === 'giant_number')) ? 'flex' : 'none';
+    if (secWrap) secWrap.style.display = state.sidekickSide === 'dual' ? 'flex' : 'none';
     document.querySelectorAll('.side-btn[data-side]').forEach((sb) => sb.classList.toggle('active', sb.dataset.side === state.sidekickSide));
+    document.querySelectorAll('.side-btn[data-comp-color]').forEach((cb) => cb.classList.toggle('active', cb.dataset.compColor === (state.sidekickColorMode || 'natural')));
+
+    const slSc = document.getElementById('sl-comp-scale');
+    const vSc = document.getElementById('val-comp-scale');
+    if (slSc) slSc.value = state.sidekickScale || 1.0;
+    if (vSc) vSc.textContent = `${Math.round((state.sidekickScale || 1.0) * 100)}%`;
+
+    const slRt = document.getElementById('sl-comp-rot');
+    const vRt = document.getElementById('val-comp-rot');
+    if (slRt) slRt.value = state.sidekickRotDeg || 0;
+    if (vRt) vRt.textContent = `${state.sidekickRotDeg || 0}°`;
+
+    const slDs = document.getElementById('sl-comp-dist');
+    const vDs = document.getElementById('val-comp-dist');
+    if (slDs) slDs.value = state.sidekickDist || 0;
+    if (vDs) vDs.textContent = `${(state.sidekickDist || 0) >= 0 ? '+' : ''}${Math.round((state.sidekickDist || 0) * 100)}`;
   }
 
   function renderExpressionChips() {
@@ -5006,7 +5402,8 @@
       state.heightMm = v;
       if (!state.medallionMode && !state.keychainMode) state.savedBodyHeightMm = v;
       updateHudStats();
-      if (state.scaleRef) refreshScaleComparator();
+      if (state.scaleRef || state.dimStudioOpen) refreshScaleComparator();
+      if (state.printXray) refreshPrintXRayOverlay();
       if ((state.medallionMode && state.medallionMagnet !== 'none') || state.nfcPocket) {
         clearTimeout(heightPocketTimer);
         heightPocketTimer = setTimeout(() => updateSceneLayout(), 120);
@@ -5277,19 +5674,51 @@
       d.onclick = () => { applyStudioTheme(d.dataset.theme); scheduleUndoPush(); };
     });
 
-    // SIDEKICK POSITION (LEFT / RIGHT / BOTH) & GIANT 3D NUMBER
+    // SIDEKICK POSITION (LEFT / RIGHT / BOTH / 2× DIFF), NATURAL COLORS, TRANSFORMS & CUSTOM GLB IMPORT
     document.querySelectorAll('.side-btn[data-side]').forEach((sb) => {
       sb.onclick = () => {
         state.sidekickSide = sb.dataset.side;
-        document.querySelectorAll('.side-btn[data-side]').forEach((x) => x.classList.toggle('active', x === sb));
+        renderSidekickChips();
         updateSceneLayout();
         frameCameraForCurrentMode();
         scheduleUndoPush();
       };
     });
+    document.querySelectorAll('.side-btn[data-comp-color]').forEach((cb) => {
+      cb.onclick = () => {
+        state.sidekickColorMode = cb.dataset.compColor;
+        renderSidekickChips();
+        updateSceneLayout();
+        scheduleUndoPush();
+      };
+    });
+    const selComp2 = document.getElementById('sel-sidekick-second');
+    if (selComp2) {
+      selComp2.onchange = (e) => {
+        state.sidekickSecondProp = e.target.value;
+        renderSidekickChips();
+        updateSceneLayout();
+        scheduleUndoPush();
+      };
+    }
+    bindSlider('sl-comp-scale', 'val-comp-scale', (v) => `${Math.round(v * 100)}%`, (v) => { state.sidekickScale = v; updateSceneLayout(); });
+    bindSlider('sl-comp-rot', 'val-comp-rot', (v) => `${Math.round(v)}°`, (v) => { state.sidekickRotDeg = Math.round(v); updateSceneLayout(); });
+    bindSlider('sl-comp-dist', 'val-comp-dist', (v) => `${v >= 0 ? '+' : ''}${Math.round(v * 100)}`, (v) => { state.sidekickDist = v; updateSceneLayout(); });
+    const compFileInput = document.getElementById('companion-glb-input');
+    const btnImpComp = document.getElementById('btn-import-companion');
+    if (btnImpComp && compFileInput) {
+      btnImpComp.onclick = () => compFileInput.click();
+      compFileInput.onchange = (e) => {
+        if (e.target.files && e.target.files[0]) loadCustomCompanionFile(e.target.files[0]);
+        compFileInput.value = '';
+      };
+    }
     document.getElementById('inp-prop-number').oninput = (e) => {
       state.propNumber = e.target.value.toUpperCase() || '#1';
-      if (state.sidekickProp === 'giant_number') { updateSceneLayout(); scheduleUndoPush(); }
+      if (state.sidekickProp === 'giant_number' || (state.sidekickSide === 'dual' && state.sidekickSecondProp === 'giant_number')) {
+        updateSceneLayout();
+        scheduleUndoPush();
+      }
     };
 
     // 🎙️ 3D VOICEPRINT SOUNDWAVE CONTROLS (100% LOCAL WEB AUDIO!)
@@ -5356,6 +5785,8 @@
       if (!state.medallionMode) state.savedBodyHeightMm = safeH;
       syncHeightSliderUI();
       updateHudStats();
+      refreshScaleComparator();
+      if (state.printXray) refreshPrintXRayOverlay();
       showToast(state.lang === 'fr' ? `⚡ Ajusté à ${safeH} mm pour rentrer sur plateau Bambu 256mm !` : `⚡ Auto-fitted to ${safeH}mm height to fit Bambu 256mm plate!`);
     };
 
@@ -5425,25 +5856,163 @@
     if (btnXray) {
       btnXray.onclick = () => {
         state.printXray = !state.printXray;
+        if (state.printXray) {
+          state.auditIsolateColor = null;
+          // Frame slightly wider & higher target so the floating Audit bar sits cleanly above the head!
+          if (!state.medallionMode) {
+            camera.position.z = Math.max(camera.position.z, state.squadCount >= 2 ? 4.85 : 3.95);
+            controls.target.y = Math.max(controls.target.y, 1.02);
+            controls.update();
+          }
+        }
         refreshPrintXRayOverlay();
         showToast(state.printXray
-          ? (state.lang === 'fr' ? '🔍 Audit Print 3D activé (🟢 <45° Sans support • 🟡 45-60° • 🔴 >60°) !' : '🔍 Printability X-Ray ON (🟢 <45° Zero Supports • 🟡 45–60° • 🔴 >60°)!')
-          : (state.lang === 'fr' ? 'Audit Print 3D masqué' : 'Printability X-Ray OFF'));
+          ? (state.lang === 'fr' ? '🔍 Audit 3D Pro activé — couleurs réelles conservées + zones supports & bobines AMS !' : '🔍 Audit 3D Pro ON — real colors preserved + overhangs & AMS filament audit!')
+          : (state.lang === 'fr' ? 'Audit 3D masqué' : 'Audit 3D OFF'));
       };
     }
+    // Audit 3D Pro v2 Floating Bar Controls (Smart Real Colors | AMS Real Filaments | Full X-Ray + Pillars + Under-View)
+    document.querySelectorAll('.xray-tab-btn[data-audit-mode]').forEach((tb) => {
+      tb.onclick = () => {
+        state.auditMode = tb.dataset.auditMode || 'smart';
+        state.auditIsolateColor = null;
+        refreshPrintXRayOverlay();
+      };
+    });
+    const btnAudSup = document.getElementById('btn-audit-supports');
+    if (btnAudSup) {
+      btnAudSup.onclick = () => {
+        state.auditShowSupports = !state.auditShowSupports;
+        refreshPrintXRayOverlay();
+      };
+    }
+    const btnAudUnder = document.getElementById('btn-audit-underview');
+    if (btnAudUnder) {
+      btnAudUnder.onclick = () => {
+        state.auditUnderView = !state.auditUnderView;
+        if (state.auditUnderView) {
+          savedPreUnderCam = { pos: camera.position.clone(), tgt: controls.target.clone() };
+          controls.maxPolarAngle = Math.PI * 0.78;
+          camera.position.set(0.35, 0.28, 2.75);
+          controls.target.set(0, 1.05, 0);
+          controls.update();
+        } else {
+          controls.maxPolarAngle = Math.PI * 0.52;
+          if (savedPreUnderCam) {
+            camera.position.copy(savedPreUnderCam.pos);
+            controls.target.copy(savedPreUnderCam.tgt);
+            controls.update();
+            savedPreUnderCam = null;
+          } else {
+            frameCameraForCurrentMode();
+          }
+        }
+        btnAudUnder.classList.toggle('active', !!state.auditUnderView);
+      };
+    }
+    const btnAudClose = document.getElementById('btn-audit-close');
+    if (btnAudClose) {
+      btnAudClose.onclick = () => {
+        state.printXray = false;
+        controls.maxPolarAngle = Math.PI * 0.52;
+        refreshPrintXRayOverlay();
+      };
+    }
+
+    // 1:1 Photorealistic Scale Comparator + 3D Architectural Ruler + Floating Dimension Studio!
     const btnScaleRef = document.getElementById('btn-scale-ref');
     if (btnScaleRef) {
       btnScaleRef.onclick = () => {
         state.scaleRef = !state.scaleRef;
+        if (state.scaleRef) state.showRuler = true;
         refreshScaleComparator();
+        syncDimensionStudioUI();
         if (state.scaleRef) {
-          // Pull camera slightly back so the 1:1 Soda Can / Coin beside wide Couple figurines stays 100% in frame!
-          camera.position.z = Math.max(camera.position.z, state.medallionMode ? 1.48 : (state.squadCount >= 2 ? 4.95 : 3.85));
+          camera.position.z = Math.max(camera.position.z, state.medallionMode ? 1.65 : (state.squadCount >= 2 ? 5.35 : 4.45));
+          controls.target.y = state.medallionMode ? 0.35 : 0.86;
           controls.update();
         }
         showToast(state.scaleRef
-          ? (state.lang === 'fr' ? '📏 Référence physique 1:1 activée à côté de la figurine !' : '📏 1:1 Real-World Scale Reference shown beside figurine!')
+          ? (state.lang === 'fr' ? '📏 Règle 3D + Objet réel 1:1 activés à côté du modèle !' : '📏 3D CAD Ruler + 1:1 Photorealistic Reference ON!')
           : (state.lang === 'fr' ? 'Référence 1:1 masquée' : '1:1 Scale Reference hidden'));
+      };
+    }
+    const btnRulerTog = document.getElementById('btn-ruler-toggle');
+    if (btnRulerTog) {
+      btnRulerTog.onclick = () => {
+        state.showRuler = !state.showRuler;
+        refreshScaleComparator();
+        syncDimensionStudioUI();
+      };
+    }
+    document.querySelectorAll('.scale-obj-btn[data-scale-obj]').forEach((sb) => {
+      sb.onclick = () => {
+        state.scaleObject = sb.dataset.scaleObj || 'can';
+        state._userPickedScaleObj = true;
+        state.scaleRef = true;
+        refreshScaleComparator();
+      };
+    });
+
+    // Dimension Studio Popover Triggers & Live W/D/H mm Controls
+    const hudDimsBtn = document.getElementById('hud-dims-trigger');
+    if (hudDimsBtn) hudDimsBtn.onclick = () => toggleDimensionStudio();
+    const btnDimHud = document.getElementById('btn-dim-hud');
+    if (btnDimHud) btnDimHud.onclick = () => toggleDimensionStudio();
+    const btnOpenDimFromScale = document.getElementById('btn-open-dim-studio');
+    if (btnOpenDimFromScale) btnOpenDimFromScale.onclick = () => toggleDimensionStudio(true);
+    const btnDimClose = document.getElementById('btn-dim-close');
+    if (btnDimClose) btnDimClose.onclick = () => toggleDimensionStudio(false);
+    const btnDimLock = document.getElementById('btn-dim-lock');
+    if (btnDimLock) {
+      btnDimLock.onclick = () => {
+        state.dimLockRatio = !state.dimLockRatio;
+        if (state.dimLockRatio) {
+          state.scaleXMult = 1.0;
+          state.scaleZMult = 1.0;
+          if (avatarRoot) avatarRoot.scale.set(1, 1, 1);
+          updateHudStats();
+          refreshScaleComparator();
+        }
+        syncDimensionStudioUI();
+        scheduleUndoPush();
+      };
+    }
+    const inpDimW = document.getElementById('inp-dim-w');
+    const inpDimD = document.getElementById('inp-dim-d');
+    const inpDimH = document.getElementById('inp-dim-h');
+    if (inpDimW) inpDimW.onchange = (e) => applyDimensionEdit('w', e.target.value);
+    if (inpDimD) inpDimD.onchange = (e) => applyDimensionEdit('d', e.target.value);
+    if (inpDimH) inpDimH.onchange = (e) => applyDimensionEdit('h', e.target.value);
+    const slDimH = document.getElementById('sl-dim-height');
+    if (slDimH) {
+      slDimH.oninput = (e) => applyDimensionEdit('h', e.target.value);
+    }
+    document.querySelectorAll('.dim-preset-btn[data-dim-preset]').forEach((pb) => {
+      pb.onclick = () => applyDimensionEdit('h', parseInt(pb.dataset.dimPreset, 10));
+    });
+    const btnDimRuler = document.getElementById('btn-dim-toggle-ruler');
+    if (btnDimRuler) {
+      btnDimRuler.onclick = () => {
+        state.showRuler = !state.showRuler;
+        refreshScaleComparator();
+        syncDimensionStudioUI();
+      };
+    }
+    const btnDimReset = document.getElementById('btn-dim-reset');
+    if (btnDimReset) {
+      btnDimReset.onclick = () => {
+        state.heightMm = state.medallionMode ? 55 : (state.keychainMode ? 55 : 150);
+        if (!state.medallionMode && !state.keychainMode) state.savedBodyHeightMm = 150;
+        state.scaleXMult = 1.0;
+        state.scaleZMult = 1.0;
+        state.dimLockRatio = true;
+        if (avatarRoot) avatarRoot.scale.set(1, 1, 1);
+        syncHeightSliderUI();
+        updateHudStats();
+        refreshScaleComparator();
+        if (state.printXray) refreshPrintXRayOverlay();
+        scheduleUndoPush();
       };
     }
     document.getElementById('btn-reset-cam').onclick = frameCameraForCurrentMode;

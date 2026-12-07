@@ -200,10 +200,10 @@
 
       <div class="viewport-hud-top">
         <div class="hud-pill">
-          <div class="hud-stat">
-            <span class="hud-stat-label" data-i18n="hudDims">Dimensions</span>
+          <button id="hud-dims-trigger" class="hud-stat hud-stat-clickable" type="button" title="Click to resize model & toggle 3D Ruler" data-i18n-title="tipHudDims">
+            <span class="hud-stat-label"><span data-i18n="hudDims">Dimensions</span> <span class="hud-edit-badge">✏️</span></span>
             <span id="hud-dims" class="hud-stat-val">75 × 65 × 150 mm</span>
-          </div>
+          </button>
           <div class="hud-divider"></div>
           <div class="hud-stat">
             <span class="hud-stat-label" data-i18n="hudWeight">Est. Filament</span>
@@ -230,15 +230,81 @@
         </div>
       </div>
 
-      <!-- V10.0 FLOATING PRINTABILITY X-RAY HEAT-MAP & STABILITY BANNER (Visible when Print Check is ON!) -->
-      <div id="print-xray-banner" class="print-xray-banner" style="display:none;">
-        <span id="xray-score-pill" class="xray-score-pill">98/100</span>
-        <span id="xray-legend-text" class="xray-legend-text">🟢 88% • 🟡 9% • 🔴 3%</span>
-        <span id="xray-stable-pill" class="xray-stable-pill">✅ Stable</span>
+      <!-- V11.0 FLOATING DIMENSION STUDIO POPOVER (Click Dimensions HUD or Size button to open!) -->
+      <div id="dim-studio-popover" class="dim-studio-popover" style="display:none;">
+        <div class="dim-pop-header">
+          <span class="dim-pop-title">📏 <span data-i18n="dimStudioTitle">Dimension Studio (mm)</span></span>
+          <div class="dim-pop-head-actions">
+            <button id="btn-dim-lock" class="dim-lock-btn active" type="button" title="Lock Proportions" data-i18n-title="tipDimLock">🔒</button>
+            <button id="btn-dim-close" class="dim-close-btn" type="button">✕</button>
+          </div>
+        </div>
+        <div class="dim-inputs-grid">
+          <label class="dim-field">
+            <span class="dim-axis-tag dim-w">W</span>
+            <input id="inp-dim-w" type="number" min="20" max="255" step="1" value="71" />
+            <small>mm</small>
+          </label>
+          <label class="dim-field">
+            <span class="dim-axis-tag dim-d">D</span>
+            <input id="inp-dim-d" type="number" min="20" max="255" step="1" value="68" />
+            <small>mm</small>
+          </label>
+          <label class="dim-field">
+            <span class="dim-axis-tag dim-h">H</span>
+            <input id="inp-dim-h" type="number" min="35" max="250" step="1" value="150" />
+            <small>mm</small>
+          </label>
+        </div>
+        <div class="dim-slider-wrap">
+          <input id="sl-dim-height" type="range" min="35" max="250" step="1" value="150" />
+        </div>
+        <div class="dim-presets-row">
+          <button type="button" class="dim-preset-btn" data-dim-preset="55">55</button>
+          <button type="button" class="dim-preset-btn" data-dim-preset="85">85</button>
+          <button type="button" class="dim-preset-btn" data-dim-preset="120">120</button>
+          <button type="button" class="dim-preset-btn active" data-dim-preset="150">150</button>
+          <button type="button" class="dim-preset-btn" data-dim-preset="200">200</button>
+          <button type="button" class="dim-preset-btn" data-dim-preset="245">245</button>
+        </div>
+        <div class="dim-pop-footer">
+          <button id="btn-dim-toggle-ruler" class="dim-foot-btn active" type="button">📏 <span data-i18n="btnToggleRuler">3D Ruler</span></button>
+          <button id="btn-dim-reset" class="dim-foot-btn" type="button">↺ <span data-i18n="btnResetGroom">Reset</span></button>
+        </div>
       </div>
 
-      <!-- V10.0 FLOATING 1:1 REAL-WORLD SCALE COMPARATOR BADGE -->
-      <div id="scale-ref-badge" class="scale-ref-badge" style="display:none;">🥫 330ml Can (115 mm)</div>
+      <!-- V11.0 INTERACTIVE AUDIT 3D PRO v2 FLOATING BAR (Smart Real Colors | Real AMS Filaments | Full X-Ray) -->
+      <div id="print-xray-banner" class="print-xray-banner" style="display:none;">
+        <div class="xray-top-row">
+          <div class="xray-mode-tabs">
+            <button type="button" class="xray-tab-btn active" data-audit-mode="smart" data-i18n="auditModeSmart">🎯 Supports</button>
+            <button type="button" class="xray-tab-btn" data-audit-mode="ams" data-i18n="auditModeAms">🎨 Real Colors</button>
+            <button type="button" class="xray-tab-btn" data-audit-mode="full" data-i18n="auditModeFull">☢️ X-Ray</button>
+          </div>
+          <span id="xray-score-pill" class="xray-score-pill">92/100</span>
+          <span id="xray-stable-pill" class="xray-stable-pill">✅ Stable</span>
+          <button id="btn-audit-supports" class="xray-mini-btn active" type="button" title="Toggle 3D Tree Support Preview" data-i18n-title="tipAuditPillars">🌲</button>
+          <button id="btn-audit-underview" class="xray-mini-btn" type="button" title="Inspect Underside Overhangs" data-i18n-title="tipAuditUnder">⬆️ <span data-i18n="btnAuditUnder">Under</span></button>
+          <button id="btn-audit-close" class="xray-mini-btn xray-close" type="button">✕</button>
+        </div>
+        <div id="xray-detail-row" class="xray-detail-row">
+          <span id="xray-legend-text" class="xray-legend-text">🟢 92% OK (&lt;45°) • 🟡 3% • 🔴 5% Support</span>
+          <div id="xray-ams-swatches" class="xray-ams-swatches" style="display:none;"></div>
+        </div>
+      </div>
+
+      <!-- V11.0 INTERACTIVE 1:1 REAL-WORLD SCALE & 3D RULER SWITCHER -->
+      <div id="scale-ref-badge" class="scale-ref-badge" style="display:none;">
+        <button id="btn-ruler-toggle" class="scale-obj-btn active" type="button" title="Toggle 3D Ruler & Dimensions">📏 <span data-i18n="btnRulerShort">Ruler</span></button>
+        <div class="scale-divider"></div>
+        <button type="button" class="scale-obj-btn active" data-scale-obj="can">🥫 330ml</button>
+        <button type="button" class="scale-obj-btn" data-scale-obj="phone">📱 Phone</button>
+        <button type="button" class="scale-obj-btn" data-scale-obj="coin">🪙 1€</button>
+        <button type="button" class="scale-obj-btn" data-scale-obj="card">💳 Card</button>
+        <button type="button" class="scale-obj-btn" data-scale-obj="none" title="Ruler Only">∅</button>
+        <div class="scale-divider"></div>
+        <button id="btn-open-dim-studio" class="scale-obj-btn scale-dim-btn" type="button">⚙️ <span data-i18n="btnSizeShort">Size</span></button>
+      </div>
 
       <!-- FLOATING BOBBLEHEAD TAP TEST PILL (Visible ONLY when Bobblehead Mode is ON!) -->
       <button id="btn-tap-bobblehead" class="btn-tap-bobblehead" type="button" style="display:none;">
@@ -283,9 +349,13 @@
           <i data-lucide="scan-search" style="width:14px;height:14px;"></i>
           <span data-i18n="btnPrintXray">Print Check</span>
         </button>
-        <button id="btn-scale-ref" class="hud-btn" title="Show 1:1 Real-World Scale Reference (330ml Can / 1€ Coin)" data-i18n-title="tipScaleRef">
+        <button id="btn-scale-ref" class="hud-btn" title="Show 3D Ruler + 1:1 Real-World Scale Reference (330ml Can / Phone / 1€ Coin)" data-i18n-title="tipScaleRef">
           <i data-lucide="ruler" style="width:14px;height:14px;"></i>
           <span data-i18n="btnScaleRef">1:1 Scale</span>
+        </button>
+        <button id="btn-dim-hud" class="hud-btn" title="Resize Model Exact Dimensions (mm)" data-i18n-title="tipDimHud">
+          <i data-lucide="maximize-2" style="width:14px;height:14px;"></i>
+          <span data-i18n="btnDimHud">Size (mm)</span>
         </button>
         <button id="btn-snapshot" class="hud-btn">
           <i data-lucide="camera" style="width:14px;height:14px;"></i>
@@ -920,16 +990,60 @@
           </div>
         </div>
 
-        <!-- CARD 2: 7 3D SIDEKICK COMPANIONS & PROPS BESIDE AVATAR -->
+        <!-- CARD 2: 24 HD 3D SIDEKICK COMPANIONS & PROPS + CUSTOM GLB IMPORT -->
         <div class="panel-card">
-          <div class="card-title"><i data-lucide="paw-print"></i> <span data-i18n="lblSidekickProp">3D Sidekick Companion / Prop (Beside Avatar)</span></div>
-          <div id="sidekick-chips" class="chip-grid"></div>
+          <div class="card-header">
+            <div class="card-title"><i data-lucide="paw-print"></i> <span data-i18n="lblSidekickProp">24 HD 3D Companions & Props</span></div>
+            <span class="mini-tag">24 HD</span>
+          </div>
+          <div id="companion-cat-tabs" class="cat-tabs companion-cat-tabs"></div>
+          <div id="sidekick-chips" class="chip-grid companion-scroll-grid"></div>
 
-          <div id="sidekick-options-wrap" style="display:none;flex-direction:column;gap:8px;margin-top:4px;">
-            <div class="side-row">
+          <input id="companion-glb-input" type="file" accept=".glb,.gltf,.stl,.obj" hidden />
+          <button id="btn-import-companion" class="btn-sub" type="button" style="width:100%;border-style:dashed;margin-top:6px;" data-i18n="btnImportCompanion">
+            + Import Custom Companion (.GLB / .STL)
+          </button>
+
+          <div id="sidekick-options-wrap" style="display:none;flex-direction:column;gap:8px;margin-top:6px;">
+            <div class="photo-btn-row">
+              <button id="btn-comp-col-natural" class="side-btn active" type="button" data-comp-color="natural" data-i18n="compColNatural">🎨 Natural Colors</button>
+              <button id="btn-comp-col-ams" class="side-btn" type="button" data-comp-color="ams" data-i18n="compColAms">🖨️ Match Avatar</button>
+            </div>
+
+            <div class="side-row companion-side-row">
               <button id="btn-side-left" class="side-btn" data-side="left" data-i18n="sideLeft">Left</button>
               <button id="btn-side-right" class="side-btn active" data-side="right" data-i18n="sideRight">Right</button>
-              <button id="btn-side-both" class="side-btn" data-side="both" data-i18n="sideBoth">Both Sides</button>
+              <button id="btn-side-both" class="side-btn" data-side="both" data-i18n="sideBoth">Both</button>
+              <button id="btn-side-dual" class="side-btn" data-side="dual" data-i18n="sideDual">2× Diff</button>
+            </div>
+
+            <div id="sidekick-second-wrap" class="control-group" style="display:none;">
+              <span class="control-label" data-i18n="lblSecondCompanion">Left Side Companion (2nd Object)</span>
+              <select id="sel-sidekick-second" class="text-input"></select>
+            </div>
+
+            <div class="control-group">
+              <div class="control-row">
+                <span class="control-label" data-i18n="lblCompScale">Companion Size</span>
+                <span id="val-comp-scale" class="control-val">100%</span>
+              </div>
+              <input id="sl-comp-scale" type="range" min="0.60" max="1.45" step="0.05" value="1.0" />
+            </div>
+
+            <div class="control-group">
+              <div class="control-row">
+                <span class="control-label" data-i18n="lblCompRot">Companion Turn Angle</span>
+                <span id="val-comp-rot" class="control-val">0°</span>
+              </div>
+              <input id="sl-comp-rot" type="range" min="-180" max="180" step="5" value="0" />
+            </div>
+
+            <div class="control-group">
+              <div class="control-row">
+                <span class="control-label" data-i18n="lblCompDist">Distance from Avatar</span>
+                <span id="val-comp-dist" class="control-val">0</span>
+              </div>
+              <input id="sl-comp-dist" type="range" min="-0.12" max="0.18" step="0.01" value="0" />
             </div>
 
             <div id="prop-num-wrap" class="control-group" style="display:none;">
@@ -1315,6 +1429,7 @@
   <script src="js/hair-library.js"></script>
   <script src="js/face-engine.js"></script>
   <script src="js/studio-pro-v9.js"></script>
+  <script src="js/companions-library.js"></script>
   <script src="js/exporters.js"></script>
   <script src="js/app.js"></script>
 </body>
