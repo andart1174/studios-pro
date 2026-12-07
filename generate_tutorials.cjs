@@ -4,30 +4,31 @@ const path = require('path');
 const tutorials = [
   {
     id: 'avatar-3d-studio',
-    titleEn: 'Avatar 3D Studio — Photo to 3D Figurine, Cake Topper & Medallion | Studios-Pro',
-    titleFr: 'Avatar 3D Studio — Photo vers Figurine 3D, Cake Topper & Médaillon | Studios-Pro',
-    descEn: 'Turn any portrait photo into a watertight 3D printable figurine, couple or family diorama, cake topper, or flat-back medallion coin with Bambu AMS 3MF, STL, GLB, HTML & AR.',
-    descFr: 'Transformez une photo en figurine 3D étanche, diorama couple ou famille, cake topper ou médaillon à dos plat avec export 3MF Bambu AMS, STL, GLB, HTML & AR.',
-    h1En: 'Avatar 3D Studio: Photo to Custom 3D Printable Figurine & Medallion',
-    h1Fr: 'Avatar 3D Studio : Photo vers Figurine 3D & Médaillon Personnalisé',
+    titleEn: 'Avatar 3D Studio v12 — Photo to 3D Figurine, Z-SLICE & AMS | Studios-Pro',
+    titleFr: 'Avatar 3D Studio v12 — Photo en Figurine 3D, Z-SLICE & AMS | Studios-Pro',
+    descEn: 'Turn any portrait photo into a watertight 3D printable figurine, diorama, cake topper, or medallion with 24 ultra-real models, Z-SLICE & Time-Lapse AMS .WEBM.',
+    descFr: 'Transformez une photo en figurine 3D étanche, diorama, cake topper ou médaillon avec 24 modèles ultra-réalistes, coupe Z-SLICE et vidéo Time-Lapse AMS .WEBM.',
+    h1En: 'Avatar 3D Studio v12: Photo to Custom 3D Figurine & Bambu AMS',
+    h1Fr: 'Avatar 3D Studio v12 : Photo vers Figurine 3D & Bambu AMS',
     tag: 'Avatar 3D',
+    ogImage: 'https://studios-pro.com/og_avatar_3d_studio.jpg',
     cardH2En: 'Photo to 3D Figurine, Cake Topper & Medallion',
     cardH2Fr: 'Photo vers Figurine 3D, Cake Topper & Médaillon',
-    cardPEn: 'Sculpt real faces onto 12 collector bodies with customizable hair, beards, 8 accessories, and 1-click Peinture 3MF & AR preview.',
-    cardPFr: 'Sculptez de vrais visages sur 12 corps collector avec coiffures, barbes, 8 accessoires réglables et transfert 1-clic Peinture 3MF & AR.',
+    cardPEn: '24 ultra-real bodies, Live Camera/AI sculpting, 4 AO ink washes, Z-SLICE inspection & 9:16 Time-Lapse .WEBM.',
+    cardPFr: '24 corps ultra-réalistes, sculpture Caméra/IA, 4 lavis AO, inspecteur Z-SLICE et Time-Lapse AMS .WEBM 9:16.',
     ref: 'avatar',
     sections: [
       {
-        h2En: '100% Local 3D Face Sculpting, 12 Bodies & Custom Hair/Beard/Accessories',
-        h2Fr: 'Sculpture Faciale 3D 100 % Locale, 12 Corps & Coiffures/Barbes/Accessoires',
-        pEn: 'Upload a front-facing photo (processed 100% locally in your browser — never uploaded to any cloud) and fine-tune the interactive green face oval. Choose from 12 watertight collector bodies, 9 hairstyles, 6 anatomical beards, and 8 multi-material accessories (Wayfarer glasses, Aviator shades, tactical visor, crown, pro headset, cap, fedora, laurel wreath) with dedicated Color, Size, Up/Down, Forward/Back, and Tilt sliders.',
-        pFr: 'Importez une photo de face (traitée à 100 % localement dans votre navigateur — zéro cloud) et ajustez l\'ovale vert interactif. Choisissez parmi 12 corps étanches, 9 coiffures, 6 barbes anatomiques et 8 accessoires détaillés (lunettes, aviateur, visière, couronne, casque gaming, casquette, fedora, lauriers) avec réglages indépendants de couleur, taille, hauteur, profondeur et inclinaison.'
+        h2En: '24 Ultra-Real Models, Live AI Sculpting, Relighting & 4 AO Ink Washes',
+        h2Fr: '24 Modèles Ultra-Réels, Sculpture IA, Ré-Éclairage & 4 Lavis AO',
+        pEn: 'Upload any portrait (processed 100% locally in your browser — zero cloud uploads) and sculpt across 24 ultra-real collector bodies, hairstyles, anatomical beards, and 8 multi-material accessories with independent Color, Size, Move, and Tilt controls. Tune skin warmth with Studio Relighting and 4 Ambient Occlusion ink washes (Clean Silk, Warm Studio, Charcoal Wash, Bronze Sculpt).' ,
+        pFr: 'Importez une photo de face (traitée à 100 % localement — zéro cloud) et personnalisez parmi 24 modèles ultra-réalistes, coiffures, barbes et 8 accessoires avec réglages indépendants. Sublimez le rendu avec le ré-éclairage Studio et les 4 lavis d\'occlusion ambiante AO.'
       },
       {
-        h2En: 'Couple/Family Dioramas, Cake Toppers, Flat-Back Medallions & 1-Click 3MF/AR',
-        h2Fr: 'Dioramas Couple/Famille, Cake Toppers, Médaillons & Transfert 3MF/AR',
-        pEn: 'Build Solo, Couple, or Family dioramas on 9 pedestals, switch to Wedding/Birthday Cake Topper Mode with twin tapered stakes, or craft 7-shape flat-back Medallion Coins (with Split-Heart couple puzzles, neodymium fridge magnet sockets, and local 3D Voiceprint soundwaves). Export watertight 0-open-edge Bambu AMS 3MF, STL, GLB, standalone offline 3D HTML, or send directly into Multi-Color 3MF Painter and real-scale WebAR.',
-        pFr: 'Composez des dioramas Solo, Couple ou Famille sur 9 socles, activez le mode Cake Topper Mariage/Anniversaire avec 2 pics ou créez des Médaillons 7 formes à dos 100 % plat (Cœur Puzzle duo, logement aimant frigo et onde vocale 3D locale). Exportez en 3MF Bambu AMS étanche (0 arête ouverte), STL, GLB, HTML 3D hors-ligne ou transférez en 1 clic vers Peinture 3MF et WebAR.'
+        h2En: 'Z-SLICE Inspection, Time-Lapse AMS (.WEBM) & 1-Click 3MF/AR',
+        h2Fr: 'Coupe Z-SLICE, Time-Lapse AMS (.WEBM) & Transfert 1-Clic 3MF/AR',
+        pEn: 'Slide the vertical Z-SLICE cross-section handle to inspect every millimeter layer height, record cinematic 9:16 Reels/TikTok or 1:1 Etsy Time-Lapse Construction AMS videos with animated active spools, and export watertight 0-open-edge Bambu AMS 3MF, STL, GLB, offline HTML, or open directly in Multi-Color 3MF Painter & 1:1 WebAR.',
+        pFr: 'Glissez le curseur vertical Z-SLICE pour inspecter chaque couche au millimètre, enregistrez des vidéos Time-Lapse Construction AMS en 9:16 Reels/TikTok ou 1:1 Etsy avec bobines actives animées, et exportez en 3MF Bambu AMS étanche (0 arête ouverte), STL, GLB, HTML ou vers Peinture 3MF & WebAR.'
       }
     ]
   },
@@ -40,6 +41,7 @@ const tutorials = [
     h1En: 'How to Turn Any Photo into a 3D Printed Figurine',
     h1Fr: 'Comment Transformer une Photo en Figurine Imprimée en 3D',
     tag: '3D Print Guide',
+    ogImage: 'https://studios-pro.com/og_avatar_3d_studio.jpg',
     cardH2En: 'Turn a Selfie into a 3D Printed Figurine',
     cardH2Fr: 'Transformer un Selfie en Figurine 3D Imprimée',
     cardPEn: 'Complete beginner-to-pro guide covering photo framing, 3MF color sync, Bambu Studio layer height, and tree supports.',
@@ -69,6 +71,7 @@ const tutorials = [
     h1En: 'How to Design a 2D & 3D House Floor Plan Online for Free',
     h1Fr: 'Comment Dessiner un Plan de Maison 2D & 3D Gratuit en Ligne',
     tag: 'Architecture 3D',
+    ogImage: 'https://studios-pro.com/og_design_pro_studio.jpg',
     cardH2En: 'Design 2D & 3D House Floor Plans Online',
     cardH2Fr: 'Dessiner des Plans de Maison 2D & 3D en Ligne',
     cardPEn: 'Draft walls, doors, windows, and furniture in Architect Pro 1 & 2 with instant 3D visualization and zero installation.',
@@ -98,6 +101,7 @@ const tutorials = [
     h1En: 'Create Custom 3D Wedding Cake Toppers & Portrait Medallions',
     h1Fr: 'Créer un Cake Topper Mariage 3D & Médaillon Portrait',
     tag: '3D Gifts',
+    ogImage: 'https://studios-pro.com/og_avatar_3d_studio.jpg',
     cardH2En: '3D Wedding Cake Toppers & Split-Heart Coins',
     cardH2Fr: 'Cake Toppers Mariage 3D & Médaillons Cœur',
     cardPEn: 'Use 1-click Wedding presets, twin cake stakes, 7 flat-back medallion shapes, neodymium magnet pockets, and 3D voiceprints.',
@@ -245,6 +249,7 @@ const tutorials = [
     h1En: 'Instant WebAR 3D Model Projection on iOS & Android',
     h1Fr: 'Projection de Modèles 3D en WebAR sur iOS et Android',
     tag: 'AR Viewer',
+    ogImage: 'https://studios-pro.com/og_ar_viewer.jpg',
     cardH2En: 'Project 3D Models in Augmented Reality',
     cardH2Fr: 'Projetez vos Modèles 3D en Réalité Augmentée',
     cardPEn: 'Convert STL/OBJ/GLB client-side and scan a QR code to place your 3D creations on any real table or wall.',
@@ -274,6 +279,7 @@ const tutorials = [
     h1En: 'Universal 3D Converter & Procedural Generators in PolyMorph 3D',
     h1Fr: 'Convertisseur 3D Universel & Générateurs Procéduraux PolyMorph 3D',
     tag: 'PolyMorph 3D',
+    ogImage: 'https://studios-pro.com/og_polymorph_3d.jpg',
     cardH2En: 'Watch Movements, Cryptex, Flexi & 3D Converter',
     cardH2Fr: 'Horlogerie, Cryptex, Flexi & Convertisseur 3D',
     cardPEn: 'Convert 3D formats and build tourbillons, puzzle boxes, RPG dungeon tiles, papercraft nets, and Voronoi vases.',
@@ -303,6 +309,7 @@ const tutorials = [
     h1En: 'Convert 2D Photos into 3D Bas-Relief STL & 4D Animated GLB',
     h1Fr: 'Transformer une Photo 2D en Bas-Relief 3D STL & GLB 4D Animé',
     tag: 'New 3D 4D',
+    ogImage: 'https://studios-pro.com/og_new3d4d.jpg',
     cardH2En: 'Photo to 3D Bas-Relief, Coins & 4D GLB',
     cardH2Fr: 'Photo en Bas-Relief 3D, Médailles & GLB 4D',
     cardPEn: 'Sculpt smooth anti-spike portrait reliefs, lithophanes, and full-color 60 FPS 4D animations locally on your GPU.',
@@ -557,30 +564,31 @@ const tutorials = [
   },
   {
     id: 'design-pro-studio',
-    titleEn: 'Design Pro Studio — Vector Graphics, CAD Layouts & Mockups | Studios-Pro',
-    titleFr: 'Design Pro Studio — Graphisme Vectoriel, Plans & Maquettes | Studios-Pro',
-    descEn: 'Create clean vector graphics, technical layouts, diagrams, and precision SVG/PNG/DXF assets directly in your web browser.',
-    descFr: 'Créez des graphismes vectoriels nets, schémas techniques, maquettes et exports SVG/PNG/DXF de précision directement dans le navigateur.',
-    h1En: 'Precision Vector Design & Technical Layouts in Design Pro Studio',
-    h1Fr: 'Design Vectoriel de Précision & Schémas dans Design Pro Studio',
-    tag: 'Design Pro',
-    cardH2En: 'Create Precision Vector Graphics & Layouts',
-    cardH2Fr: 'Créez des Graphismes Vectoriels & Maquettes',
-    cardPEn: 'Design crisp vector illustrations, technical layouts, and export scale-accurate SVG, PNG, and CAD assets.',
-    cardPFr: 'Concevez des illustrations vectorielles et schémas précis et exportez en SVG, PNG et formats CAO.',
+    titleEn: 'Design Pro Studio v4 — 2D Floor Plan CAD & 3D PBR Interiors | Studios-Pro',
+    titleFr: 'Design Pro Studio v4 — Plan CAO 2D & Intérieurs 3D PBR | Studios-Pro',
+    descEn: 'Draw 2D CAD floor plans and design split-screen 3D PBR interiors with smart doors/windows, live sun shadows, BOM m² quotes, GLB/STL & 1:1 WebAR.',
+    descFr: 'Tracez des plans CAO 2D et aménagez des intérieurs 3D PBR en écran scindé avec portes/fenêtres, soleil temps réel, devis m², GLB/STL & WebAR 1:1.',
+    h1En: '2D Floor Plan CAD & 3D PBR Interior Architecture in Design Pro v4',
+    h1Fr: 'Plan CAO 2D & Architecture Intérieure 3D PBR dans Design Pro v4',
+    tag: 'Design Pro v4',
+    ogImage: 'https://studios-pro.com/og_design_pro_studio.jpg',
+    cardH2En: 'Split-Screen 2D Floor Plans & 3D PBR Interiors',
+    cardH2Fr: 'Plans CAO 2D & Intérieurs 3D PBR en Écran Scindé',
+    cardPEn: 'Snap walls in 2D CAD, customize 3D PBR furniture and daylighting live, estimate BOM m², and project rooms in 1:1 WebAR.',
+    cardPFr: 'Tracez vos murs en 2D, personnalisez mobilier et éclairage PBR 3D en direct, calculez le devis m² et projetez en WebAR 1:1.',
     ref: 'desp',
     sections: [
       {
-        h2En: 'Snapped Vector Canvas & Layer Controls',
-        h2Fr: 'Toile Vectorielle Magnétique & Gestion des Calques',
-        pEn: 'Design Pro Studio gives you a responsive vector workspace with precision snapping, alignment guides, boolean shapes, typography, and structured layers for signage, UI mockups, and technical diagrams.',
-        pFr: 'Design Pro Studio offre un espace vectoriel réactif avec magnétisme, guides d\'alignement, formes géométriques, typographie et gestion des calques pour signalétique, maquettes UI et schémas.'
+        h2En: 'Synchronized 2D CAD Floor Planning & Photorealistic 3D PBR Viewport',
+        h2Fr: 'Plan CAO 2D Synchronisé & Vue 3D PBR Photoréaliste en Direct',
+        pEn: 'Draw rectangle or custom multi-room floor plans in cm/m or in/ft with magnetic grid snapping, ergonomic clearance rings, collision-free auto-arrangement, and instant smart doors and windows. Every 2D wall, parquet finish, luminaire, and sofa updates live in the 3D PBR viewport with day/night sun shadows and 1st-person walkthrough mode.',
+        pFr: 'Dessinez des pièces rectangulaires ou sur mesure en cm/m ou pouces/pieds avec magnétisme, zones d\'ergonomie, réaménagement sans collision et portes/fenêtres intelligentes. Chaque mur, parquet, luminaire et meuble s\'actualise en temps réel dans la vue 3D PBR avec mode jour/nuit et visite à la 1ère personne.'
       },
       {
-        h2En: 'Export Universal SVG, Transparent PNG & Laser Assets',
-        h2Fr: 'Export Universel SVG, PNG Transparent & Laser',
-        pEn: 'Export crisp transparent PNGs for web publishing or clean vector SVG paths ready for laser engraving, vinyl plotters, and CAD workflows.',
-        pFr: 'Exportez des PNG transparents haute définition pour le web ou des tracés vectoriels SVG propres prêts pour la gravure laser, les traceurs vinyle et la CAO.'
+        h2En: 'Live m² Cost Quoting, GLB/STL/SVG Export & 1:1 Room WebAR',
+        h2Fr: 'Devis Surface m² Temps Réel, Export GLB/STL/SVG & WebAR 1:1',
+        pEn: 'Inspect instant area, perimeter, wall surface, and Bill of Materials estimates inside the Precision Inspector. Export 2D vector blueprints (SVG/PDF), full-color 3D interiors (GLB/STL), or launch any room directly into 1:1 mobile WebAR.',
+        pFr: 'Consultez instantanément surface m², périmètre, murs et devis estimatif dans l\'inspecteur de précision. Exportez vos plans vectoriels 2D (SVG/PDF), maquettes 3D couleur (GLB/STL) ou lancez votre pièce en WebAR 1:1 sur téléphone.'
       }
     ]
   },
@@ -680,6 +688,7 @@ const tutorials = [
     h1En: 'Online AutoCAD DXF Blueprint Viewer & Vector Inspector',
     h1Fr: 'Visualiseur de Plans AutoCAD DXF & Inspecteur Vectoriel',
     tag: 'DFX Studio',
+    ogImage: 'https://studios-pro.com/og_vector_cnc.jpg',
     cardH2En: 'Open DXF Blueprints & Inspect CAD Layers',
     cardH2Fr: 'Ouvrez vos Plans DXF & Inspectez les Calques',
     cardPEn: 'Load AutoCAD DXF drawings, toggle CAD layers, verify laser cut paths, and export clean SVG or HTML.',
@@ -709,6 +718,7 @@ const tutorials = [
     h1En: 'Generate AI Depth Maps for CNC Carving and 3D Printing',
     h1Fr: 'Générer des Cartes de Profondeur IA pour Gravure CNC & 3D',
     tag: 'Depth Maps',
+    ogImage: 'https://studios-pro.com/og_new3d4d.jpg',
     cardH2En: 'Generate AI Depth Maps & CNC Reliefs',
     cardH2Fr: 'Générez des Cartes de Profondeur & Reliefs CNC',
     cardPEn: 'Convert flat photos into 16-bit grayscale heightmaps and watertight 3D relief STL files.',
@@ -796,6 +806,7 @@ const tutorials = [
     h1En: 'Interactive Custom Jewelry Design & 3D Print CAD',
     h1Fr: 'CAO de Conception de Bijoux 3D Personnalisés',
     tag: 'Jewelry Maker',
+    ogImage: 'https://studios-pro.com/og_jewelry_maker_pro.jpg',
     cardH2En: 'Design Custom 3D Printable Rings',
     cardH2Fr: 'Concevez des Bagues & Alliances 3D',
     cardPEn: 'Customize ring sizes (US/EU/UK), stone mounts, engravings, and export watertight STL for resin casting.',
@@ -941,6 +952,7 @@ const tutorials = [
     h1En: 'Free AI Image to 3D Model Generator — Convert Photo to STL',
     h1Fr: 'Générateur Photo vers Modèle 3D IA Gratuit — Photo en STL',
     tag: 'Photo to 3D',
+    ogImage: 'https://studios-pro.com/og_new3d4d.jpg',
     cardH2En: 'Turn Any Photo into a 3D Printable Model',
     cardH2Fr: 'Transformez une Photo en Modèle 3D Imprimable',
     cardPEn: 'Convert 2D photos into watertight 3D relief STL, OBJ, and animated GLB models directly in your browser.',
@@ -999,6 +1011,7 @@ const tutorials = [
     h1En: 'Free Online DXF Viewer — Open AutoCAD Files Without AutoCAD',
     h1Fr: 'Visualiseur DXF Gratuit en Ligne — Alternative à AutoCAD',
     tag: 'DFX Studio',
+    ogImage: 'https://studios-pro.com/og_vector_cnc.jpg',
     cardH2En: 'Open AutoCAD DXF Files Free in Browser',
     cardH2Fr: 'Ouvrez des Fichiers AutoCAD DXF Gratuitement',
     cardPEn: 'View DXF blueprints with layer toggles, zoom, measurement, and clean SVG export.',
@@ -1025,59 +1038,222 @@ const tutorials = [
 const manualGuides = [
   {
     id: 'how-to-do-filament-painting-without-hueforge',
+    titleEn: 'How to Do Filament Painting Without HueForge (Free Guide) | Studios-Pro',
+    titleFr: 'Faire du Filament Painting sans HueForge (Guide Gratuit) | Studios-Pro',
+    descEn: 'Step-by-step workflow to turn any photo into photorealistic multi-color filament paintings & CMYW lithophanes with Kubelka-Munk TD & Bambu AMS 3MF — free in Chrome.',
+    descFr: 'Guide pas à pas pour transformer une photo en tableau de filament multi-couleur et lithophanie CMYW avec optique Kubelka-Munk TD & 3MF Bambu AMS gratuit en ligne.',
+    h1En: 'How to Do 3D Filament Painting Without HueForge (Free Guide)',
+    h1Fr: 'Comment Faire de la Peinture de Filament 3D Sans HueForge (Guide Gratuit)',
     tag: 'Filament Art',
+    ogImage: 'https://studios-pro.com/og_filament_painting_studio.jpg',
     cardH2En: 'How to Do Filament Painting Without HueForge',
     cardH2Fr: 'Faire du Filament Painting sans HueForge (Guide Gratuit)',
     cardPEn: 'Step-by-step guide to Kubelka-Munk TD calibration, My Spool Rack, CMYW lithophanes, and Bambu AMS 3MF swaps.',
-    cardPFr: 'Guide étape par étape : calibration TD Kubelka-Munk, Mon Rack, lithophanies CMYW et 3MF auto-swap Bambu AMS.'
+    cardPFr: 'Guide étape par étape : calibration TD Kubelka-Munk, Mon Rack, lithophanies CMYW et 3MF auto-swap Bambu AMS.',
+    ref: 'filament-painting-studio',
+    sections: [
+      {
+        h2En: '1. Optical Blending & Free Smartphone Camera TD Calibration',
+        h2Fr: '1. Mélange Optique & Auto-Calibrateur Caméra TD Gratuit',
+        pEn: 'Filament painting stacks thin semi-translucent layers (0.04mm–0.08mm) over a 0.16mm base so colors blend optically via Kubelka-Munk & Beer-Lambert Transmission Distance (TD). Pick from 266+ verified commercial spools (Bambu Lab, Polymaker, Sunlu, eSUN, Prusament, Hatchbox), import .hfp profiles into My Spool Rack, or calibrate any filament spool using only your smartphone camera — no external hardware needed.' ,
+        pFr: 'La peinture de filament superpose de fines couches semi-translucides (0,04 mm à 0,08 mm) sur une base de 0,16 mm pour fusionner les teintes par optique Kubelka-Munk & Beer-Lambert (TD). Choisissez parmi 266+ bobines vérifiées, importez vos profils .hfp dans Mon Rack ou mesurez la distance TD avec votre smartphone sans matériel externe.'
+      },
+      {
+        h2En: '2. ΔE2000 Fidelity Heatmap, Interlocking Murals & Native Auto-Swap 3MF',
+        h2Fr: '2. Carte de Fidélité ΔE2000, Fresques Emboîtables & 3MF Auto-Swap Natif',
+        pEn: 'Run the off-thread CIEDE2000 Auto-Solve Stack using only spools you own, check gamut accuracy with the ΔE2000 Heatmap, switch to CMYW 4-spool backlit lithophanes, or slice giant posters into interlocking dovetail tiles. Click Export 3MF for DEFLATE-compressed Bambu Studio & OrcaSlicer files with embedded layer swaps and M600 pauses.',
+        pFr: 'Lancez le solveur CIEDE2000 avec uniquement vos bobines disponibles, vérifiez la précision couleur sur la carte ΔE2000, passez en lithophanie couleur CMYW ou découpez en fresques emboîtables à queues d\'aronde, puis exportez en 3MF natif avec hauteurs de changement AMS / M600 intégrées.'
+      }
+    ]
   },
   {
     id: 'how-to-convert-2d-image-to-3d-model-online',
+    titleEn: 'How to Convert 2D Image to 3D Model Online Free | Studios-Pro',
+    titleFr: 'Convertir une Image 2D en Modèle 3D en Ligne Gratuit | Studios-Pro',
+    descEn: 'Transform flat PNG, JPG photos, sketches, and logos into watertight 3D printable STL bas-reliefs, OBJ meshes, and 4D GLB models directly in your browser.',
+    descFr: 'Transformez vos images PNG, JPG, croquis et logos en bas-reliefs STL étanches, maillages OBJ et modèles GLB 4D directement dans le navigateur sans installation.',
+    h1En: 'How to Convert a 2D Image to a 3D Model Online Free',
+    h1Fr: 'Comment Convertir une Image 2D en Modèle 3D Gratuitement',
     tag: '2D to 3D Guide',
+    ogImage: 'https://studios-pro.com/og_new3d4d.jpg',
     cardH2En: 'How to Convert a 2D Image to a 3D Model Online',
     cardH2Fr: 'Convertir une Image 2D en Modèle 3D en Ligne',
     cardPEn: 'Complete tutorial with an embedded live converter to turn PNG, JPG, and sketches into 3D STL/OBJ meshes.',
-    cardPFr: 'Tutoriel complet avec outil intégré pour transformer PNG, JPG et dessins en maillages 3D STL/OBJ.'
+    cardPFr: 'Tutoriel complet avec outil intégré pour transformer PNG, JPG et dessins en maillages 3D STL/OBJ.',
+    ref: 'n3d',
+    embedRef: 'n3d',
+    embedTitleEn: 'Interactive Online 2D Image to 3D Model Converter',
+    embedTitleFr: 'Convertisseur Interactif Image 2D vers Modèle 3D',
+    sections: [
+      {
+        h2En: 'Step 1: Upload Any Photo, Logo, or Sketch Locally',
+        h2Fr: 'Étape 1 : Importer une Photo, Logo ou Croquis Localement',
+        pEn: 'Drop a JPG, PNG, SVG, or WebP file directly into the embedded converter below. Zero files leave your device — multi-scale luminance relief & anti-spike Gaussian filtering execute instantly on your GPU.',
+        pFr: 'Déposez une image JPG, PNG, SVG ou WebP dans l\'outil interactif ci-dessous. Vos fichiers restent 100 % sur votre appareil et le bas-relief multi-échelle sans pics est calculé en temps réel sur votre GPU.'
+      },
+      {
+        h2En: 'Step 2: Tune Relief Depth & Export Watertight STL / 3MF / 4D GLB',
+        h2Fr: 'Étape 2 : Régler la Profondeur & Exporter en STL / 3MF / GLB 4D',
+        pEn: 'Adjust millimeter depth, protective border bevels, and smoothing, then download watertight STL/OBJ meshes ready for Bambu Studio, Cura, and CNC routers — or animate into 60 FPS 4D GLB holograms and WebAR.',
+        pFr: 'Ajustez la profondeur en millimètres, les bordures biseautées et le lissage, puis exportez en STL/OBJ étanche pour l\'impression 3D et la CNC — ou en hologramme GLB 4D 60 FPS et WebAR.'
+      }
+    ]
   },
   {
     id: 'how-to-open-dxf-file-on-mac-without-autocad',
+    titleEn: 'How to Open DXF Files on Mac Without AutoCAD | Studios-Pro',
+    titleFr: 'Ouvrir un Fichier DXF sur Mac sans AutoCAD Gratuit | Studios-Pro',
+    descEn: 'Open, inspect layers, heal contours, and export AutoCAD .DXF blueprints directly in macOS Safari or Chrome with zero software download or cost.',
+    descFr: 'Ouvrez, inspectez les calques, réparez les contours et exportez vos plans AutoCAD .DXF directement dans Safari ou Chrome sur Mac sans AutoCAD.',
+    h1En: 'How to Open DXF Files on Mac Without AutoCAD',
+    h1Fr: 'Comment Ouvrir un Fichier DXF sur Mac Sans AutoCAD',
     tag: 'macOS CAD',
+    ogImage: 'https://studios-pro.com/og_vector_cnc.jpg',
     cardH2En: 'How to Open DXF Files on Mac Without AutoCAD',
     cardH2Fr: 'Ouvrir un Fichier DXF sur Mac sans AutoCAD',
     cardPEn: 'View AutoCAD DXF drawings instantly in Safari or Chrome on macOS with our interactive browser DXF widget.',
-    cardPFr: 'Ouvrez vos dessins DXF AutoCAD instantanément dans Safari ou Chrome sur macOS sans installer de logiciel.'
+    cardPFr: 'Ouvrez vos dessins DXF AutoCAD instantanément dans Safari ou Chrome sur macOS sans installer de logiciel.',
+    ref: 'dfx',
+    embedRef: 'dfx',
+    embedTitleEn: 'Interactive Browser DXF CAD Viewer for macOS',
+    embedTitleFr: 'Visualiseur CAO DXF Interactif pour macOS',
+    sections: [
+      {
+        h2En: 'Instant macOS CAD Viewing in Safari, Chrome & Firefox',
+        h2Fr: 'Ouverture CAO Instantanée dans Safari & Chrome sur macOS',
+        pEn: 'Drag any .DXF blueprint from Finder straight into Studios-Pro DFX Studio below. Inspect AutoCAD polylines, arcs, dimensions, and named layers in milliseconds without installing multi-gigabyte desktop software.',
+        pFr: 'Glissez n\'importe quel fichier .DXF depuis le Finder dans DFX Studio ci-dessous pour inspecter polylignes, arcs, cotes et calques AutoCAD en quelques millisecondes sans installer AutoCAD.'
+      },
+      {
+        h2En: 'Repair Open Contours, Recolor Layers & Export SVG / G-Code',
+        h2Fr: 'Réparer les Contours, Recolorer les Calques & Exporter SVG / G-Code',
+        pEn: 'Use CAD Doctor OVERKILL & contour healing tools, apply laser kerf offsets, recolor cut/engrave layers, and export clean SVG or GRBL G-Code while all CAD data remains 100% local on your Mac.',
+        pFr: 'Utilisez les outils OVERKILL et réparation de contours, appliquez la compensation kerf laser, recolorez vos calques et exportez en SVG ou G-Code GRBL avec confidentialité 100 % locale sur Mac.'
+      }
+    ]
   },
   {
     id: 'how-to-view-stl-files-on-ipad-online',
+    titleEn: 'How to View STL Files on iPad & iPhone Online Free | Studios-Pro',
+    titleFr: 'Visualiser des Fichiers STL sur iPad & iPhone en Ligne | Studios-Pro',
+    descEn: 'Open, touch-orbit, measure in millimeters, and slice 3D printing STL & 3MF models right inside iOS Safari on iPad and iPhone — no app download required.',
+    descFr: 'Ouvrez, manipulez au doigt, mesurez en millimètres et coupez vos fichiers STL et 3MF directement dans Safari sur iPad et iPhone sans application.',
+    h1En: 'How to View STL Files on iPad & iPhone Online',
+    h1Fr: 'Comment Visualiser des Fichiers STL sur iPad et iPhone',
     tag: 'iPad & iOS',
+    ogImage: 'https://studios-pro.com/og_ar_viewer.jpg',
     cardH2En: 'How to View STL Files on iPad & iPhone Online',
     cardH2Fr: 'Visualiser des Fichiers STL sur iPad et iPhone',
     cardPEn: 'Inspect 3D printing STL models right inside iOS Safari with touch controls and zero App Store bloat.',
-    cardPFr: 'Inspectez vos modèles 3D STL dans iOS Safari avec contrôles tactiles et sans installer d\'application.'
+    cardPFr: 'Inspectez vos modèles 3D STL dans iOS Safari avec contrôles tactiles et sans installer d\'application.',
+    ref: 's3dviewer',
+    embedRef: 's3dviewer',
+    embedTitleEn: 'Interactive Touch STL Viewer for iPad & iPhone',
+    embedTitleFr: 'Visualiseur STL Tactile pour iPad et iPhone',
+    sections: [
+      {
+        h2En: 'Touch-Ready WebGL Inspection Directly From Apple Files & iCloud',
+        h2Fr: 'Inspection WebGL Tactile Directement Depuis Apple Fichiers & iCloud',
+        pEn: 'Tap the interactive viewer below on iPad or iPhone to pick .STL, .3MF, .OBJ, or .GLB models directly from iCloud Drive or Downloads. Swipe to orbit, pinch to zoom, and verify printer bed dimensions right next to your Bambu Lab or Prusa printer.',
+        pFr: 'Touchez le visualiseur ci-dessous sur iPad ou iPhone pour charger vos fichiers .STL, .3MF, .OBJ ou .GLB depuis iCloud Drive ou Téléchargements, puis mesurez et vérifiez le volume d\'impression.'
+      },
+      {
+        h2En: '1-Click Apple QuickLook AR Projection on Any Table',
+        h2Fr: 'Projection RA Apple QuickLook en 1 Clic à Échelle Réelle',
+        pEn: 'Need to verify real physical size on your desk? Send your loaded model straight to Studios-Pro AR Viewer to inspect it in native iOS QuickLook Augmented Reality with millimeter accuracy.',
+        pFr: 'Besoin de valider la taille réelle sur votre bureau ? Envoyez le modèle en un clic vers AR Viewer pour l\'afficher en Réalité Augmentée native iOS QuickLook à l\'échelle exacte.'
+      }
+    ]
   },
   {
     id: '3d-4d-studio',
+    titleEn: 'High-Fidelity 3D & 4D Models in Your Browser | Studios-Pro',
+    titleFr: 'Générer des Modèles 3D et 4D Haute Fidélité en Ligne | Studios-Pro',
+    descEn: 'Discover browser-based WebGL 3D & 4D sculpting, Studio Pro HDRI lighting, lithophanes, Voronoi cells, and STL/OBJ/GLB exports for 3D printing & CNC.',
+    descFr: 'Découvrez la modélisation WebGL 3D et 4D, l\'éclairage HDRI, les lithophanies, structures Voronoi et exports STL/OBJ/GLB pour l\'impression 3D et la CNC.',
+    h1En: 'Generating High-Fidelity 3D and 4D Models Directly in Your Browser',
+    h1Fr: 'Générer des Modèles 3D et 4D Haute Fidélité dans le Navigateur',
     tag: '3D / 4D Guide',
+    ogImage: 'https://studios-pro.com/og_new3d4d.jpg',
     cardH2En: 'High-Fidelity 3D & 4D Models in Your Browser',
     cardH2Fr: 'Modèles 3D et 4D Haute Fidélité dans le Navigateur',
     cardPEn: 'Discover browser-based WebGL 3D & 4D sculpting, lighting refraction, and rapid exports for 3D printing & CNC.',
-    cardPFr: 'Découvrez la modélisation WebGL 3D & 4D et les exportations rapides pour impression 3D et CNC.'
+    cardPFr: 'Découvrez la modélisation WebGL 3D & 4D et les exportations rapides pour impression 3D et CNC.',
+    ref: 'spro',
+    sections: [
+      {
+        h2En: 'Real-Time 3D & 4D Studio Generation Without Heavy Desktop Suites',
+        h2Fr: 'Génération 3D & 4D Temps Réel Sans Logiciel Lourd',
+        pEn: 'Access 20+ procedural styles, lithophanes, Voronoi bio-cells, neon shaders, and live HDRI Key/Fill/Back lighting rigs right inside Chrome, Safari, or Edge without installs.',
+        pFr: 'Accédez à plus de 20 styles procéduraux, lithophanies, cellules Voronoi, shaders néon et éclairages HDRI directement dans Chrome, Safari ou Edge sans installation.'
+      },
+      {
+        h2En: 'Watertight STL, Colored OBJ, 4D GLB & WebAR Export',
+        h2Fr: 'Export Étanche STL, OBJ Coloré, GLB 4D & WebAR',
+        pEn: 'Inspect live polygon counts, slice dimensions to exact millimeters, and download production-ready STL, OBJ, or GLB files optimized for 3D printers, CNC mills, and AR previews.',
+        pFr: 'Vérifiez les polygones en direct, ajustez les cotes au millimètre et téléchargez des fichiers STL, OBJ ou GLB optimisés pour imprimantes 3D, fraiseuses CNC et aperçus AR.'
+      }
+    ]
   },
   {
     id: 'aura-ai',
+    titleEn: 'Aura AI Studio — Browser AI Web App & UI Generator | Studios-Pro',
+    titleFr: 'Aura AI Studio — Générateur Web & Interfaces IA en Ligne | Studios-Pro',
+    descEn: 'Turn natural-language prompts into live interactive web layouts, responsive prototypes, and clean downloadable HTML/React code directly in your browser.',
+    descFr: 'Transformez vos descriptions en langage naturel en interfaces web réactives, prototypes interactifs et code HTML/React téléchargeable dans le navigateur.',
+    h1En: 'AI Web App & UI Prototype Generation in Aura AI Studio',
+    h1Fr: 'Génération d\'Interfaces Web IA avec Aura AI Studio',
     tag: 'Aura AI',
+    ogImage: 'https://studios-pro.com/og_banner.jpg',
     cardH2En: 'AI Web App Generation with Aura AI Studio',
     cardH2Fr: 'Génération d\'Applications Web IA avec Aura AI',
     cardPEn: 'Turn natural-language prompts into live interactive web prototypes and downloadable code.',
-    cardPFr: 'Transformez vos idées en langage naturel en prototypes web interactifs et code téléchargeable.'
+    cardPFr: 'Transformez vos idées en langage naturel en prototypes web interactifs et code téléchargeable.',
+    ref: 'aurg',
+    sections: [
+      {
+        h2En: 'Prompt-to-Interface Live Prototyping IDE',
+        h2Fr: 'Prototypage Instantané depuis Requête en Langage Naturel',
+        pEn: 'Describe your layout, dashboard, or landing page and let Aura AI Studio assemble structured components with instant visual preview directly inside the browser IDE.',
+        pFr: 'Décrivez votre mise en page, tableau de bord ou landing page et laissez Aura AI Studio assembler des composants structurés avec aperçu immédiat dans l\'IDE navigateur.'
+      },
+      {
+        h2En: 'Instant Responsive Preview & Clean Code Export',
+        h2Fr: 'Aperçu Réactif en Direct & Export Code Propre',
+        pEn: 'Refine typography, palette accents, and sections live before exporting clean project markup ready for deployment on Netlify or static hosting.',
+        pFr: 'Ajustez typographie, couleurs et sections en direct avant d\'exporter un code propre prêt pour un déploiement rapide sur Netlify ou hébergement statique.'
+      }
+    ]
   },
   {
     id: 'ia-architecte',
+    titleEn: 'IA Architecte — Rapid AI Floorplan & 3D House Concept Studio | Studios-Pro',
+    titleFr: 'IA Architecte — Plans de Maison & Concepts 3D Assistés par IA | Studios-Pro',
+    descEn: 'Generate rapid AI-assisted architectural floorplans, multi-room layouts, DXF blueprints, and interactive 3D building structures online with Studios-Pro.',
+    descFr: 'Générez rapidement des plans architecturaux assistés par IA, distributions de pièces, plans DXF et maquettes 3D interactives en ligne avec Studios-Pro.',
+    h1En: 'Rapid AI Floorplan & 3D Architectural Ideation with IA Architecte',
+    h1Fr: 'Idéation Architecturale & Plans 3D IA avec IA Architecte',
     tag: 'IA Architecte',
+    ogImage: 'https://studios-pro.com/og_design_pro_studio.jpg',
     cardH2En: 'Rapid Architectural Ideation with IA Architecte',
     cardH2Fr: 'Idéation Architecturale Rapide avec IA Architecte',
     cardPEn: 'Generate architectural floorplan concepts and 3D structural layouts rapidly with AI assistance.',
-    cardPFr: 'Générez rapidement des concepts de plans architecturaux et maquettes 3D assistés par IA.'
+    cardPFr: 'Générez rapidement des concepts de plans architecturaux et maquettes 3D assistés par IA.',
+    ref: 'iaar',
+    sections: [
+      {
+        h2En: 'Instant AI Floorplan Permutations & Spatial Flow',
+        h2Fr: 'Permutations de Plans IA & Circulation Spatiale Instantanée',
+        pEn: 'Overcome the blank-page barrier by exploring instant room distributions, facade layouts, and structural floorplans tailored to your project brief.',
+        pFr: 'Dépassez la page blanche en explorant instantanément plusieurs distributions de pièces, façades et plans structurels adaptés à votre cahier des charges.'
+      },
+      {
+        h2En: 'Manual Scale Refinement, DXF Blueprints & 3D Walkthroughs',
+        h2Fr: 'Affinage Manuel à l\'Échelle, Plans DXF & Visites 3D',
+        pEn: 'Refine wall thicknesses, finishes, and proportions manually, then continue into Design Pro Studio v4 or export DXF/3D assets ready for client review and AR.',
+        pFr: 'Affinez manuellement épaisseurs de murs, matériaux et proportions, puis poursuivez dans Design Pro Studio v4 ou exportez vos plans DXF et maquettes 3D pour présentation AR.'
+      }
+    ]
   }
 ];
 
@@ -1119,10 +1295,6 @@ const sharedStyles = `    <style>
         .cta-btn:hover { transform: translateY(-2px); box-shadow: 0 15px 40px rgba(59,130,246,0.45); }
         .footer-links { margin-top: 40px; padding-top: 24px; border-top: 1px solid rgba(255,255,255,0.1); display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
         .footer-links a { color: #38bdf8; text-decoration: none; font-size: 0.9rem; padding: 6px 12px; border-radius: 8px; background: rgba(56,189,248,0.08); }
-        [data-fr] { display: none; }
-        body.lang-fr [data-fr] { display: inline; }
-        body.lang-fr div[data-fr] { display: block; }
-        body.lang-fr [data-en] { display: none; }
         .lang-switch { display: flex; gap: 8px; }
         .lang-btn { background: none; border: 1px solid rgba(255,255,255,0.25); color: var(--muted); padding: 5px 11px; border-radius: 6px; cursor: pointer; font-weight: 700; transition: 0.2s; text-decoration: none; font-size: 0.85rem; }
         .lang-btn.active { background: white; color: #020617; border-color: white; }
@@ -1171,7 +1343,7 @@ ${sharedStyles}
         "url": "${urlEn}",
         "inLanguage": "en",
         "author": { "@type": "Organization", "name": "Studios-Pro", "url": "https://studios-pro.com" },
-        "publisher": { "@type": "Organization", "name": "Studios-Pro", "logo": { "@type": "ImageObject", "url": "https://studios-pro.com/logo_studios_pro.png" } }
+        "publisher": { "@type": "Organization", "name": "Studios-Pro", "logo": { "@type": "ImageObject", "url": "https://studios-pro.com/logo_icon_192.png" } }
       },
       {
         "@context": "https://schema.org",
@@ -1211,13 +1383,17 @@ ${sharedStyles}
         <h2>${tut.sections[1].h2En}</h2>
         <p>${tut.sections[1].pEn}</p>
 
+        ${tut.embedRef ? `<div style="margin:30px 0;border-radius:16px;overflow:hidden;border:1px solid rgba(56,189,248,0.28);background:#020617;"><div style="padding:10px 16px;background:rgba(15,23,42,0.9);border-bottom:1px solid rgba(255,255,255,0.08);font-weight:700;color:#38bdf8;font-size:0.9rem;">⚡ ${tut.embedTitleEn || tut.h1En}</div><iframe src="/?ref=${tut.embedRef}&amp;embed=true" title="${escapeJson(tut.embedTitleEn || tut.h1En)}" loading="lazy" style="width:100%;height:520px;border:0;display:block;"></iframe></div>` : ''}
+
         <div class="cta-container">
             <a href="/?ref=${tut.ref}" class="cta-btn">Open Application</a>
         </div>
 
         <nav class="footer-links" aria-label="Related links">
-            <a href="/">All 24+ Studios</a>
+            <a href="/">All 28+ Studios</a>
+            <a href="/showcase/">3D Showcase Gallery</a>
             <a href="/tools/filament-td-database">266 Filament TD Database</a>
+            <a href="/changelog">Changelog</a>
             <a href="/blog/">All Tutorials</a>
             <a href="/fr/blog/${tut.id}" hreflang="fr">Version Française</a>
             <a href="/faq.html">FAQ</a>
@@ -1269,7 +1445,7 @@ ${sharedStyles}
         "url": "${urlFr}",
         "inLanguage": "fr",
         "author": { "@type": "Organization", "name": "Studios-Pro", "url": "https://studios-pro.com/fr/" },
-        "publisher": { "@type": "Organization", "name": "Studios-Pro", "logo": { "@type": "ImageObject", "url": "https://studios-pro.com/logo_studios_pro.png" } }
+        "publisher": { "@type": "Organization", "name": "Studios-Pro", "logo": { "@type": "ImageObject", "url": "https://studios-pro.com/logo_icon_192.png" } }
       },
       {
         "@context": "https://schema.org",
@@ -1309,13 +1485,17 @@ ${sharedStyles}
         <h2>${tut.sections[1].h2Fr}</h2>
         <p>${tut.sections[1].pFr}</p>
 
+        ${tut.embedRef ? `<div style="margin:30px 0;border-radius:16px;overflow:hidden;border:1px solid rgba(56,189,248,0.28);background:#020617;"><div style="padding:10px 16px;background:rgba(15,23,42,0.9);border-bottom:1px solid rgba(255,255,255,0.08);font-weight:700;color:#38bdf8;font-size:0.9rem;">⚡ ${tut.embedTitleFr || tut.h1Fr}</div><iframe src="/?ref=${tut.embedRef}&amp;embed=true" title="${escapeJson(tut.embedTitleFr || tut.h1Fr)}" loading="lazy" style="width:100%;height:520px;border:0;display:block;"></iframe></div>` : ''}
+
         <div class="cta-container">
             <a href="/?ref=${tut.ref}" class="cta-btn" onclick="try{localStorage.setItem('sp_lang','fr');}catch(_){}">Ouvrir l'application</a>
         </div>
 
         <nav class="footer-links" aria-label="Liens associés">
-            <a href="/fr/">Accueil Français</a>
+            <a href="/fr/">Accueil 28+ Studios</a>
+            <a href="/fr/showcase/">Galerie 3D Showcase</a>
             <a href="/fr/tools/base-donnees-td-filaments">Base TD 266 Filaments</a>
+            <a href="/fr/changelog">Nouveautés</a>
             <a href="/fr/blog/">Tous les Tutoriels FR</a>
             <a href="/blog/${tut.id}" hreflang="en">English Version</a>
             <a href="/fr/faq">FAQ</a>
@@ -1343,9 +1523,6 @@ const blogIndexStyles = `    <style>
         .card h2 { color: white; font-size: 1.3rem; margin: 0 0 12px 0; line-height: 1.3; }
         .card p { color: var(--muted); line-height: 1.6; margin: 0 0 18px 0; flex: 1; font-size: 0.96rem; }
         .tag { display: inline-block; align-self: flex-start; padding: 4px 12px; background: rgba(59,130,246,0.2); color: #38bdf8; border-radius: 20px; font-size: 0.78rem; font-weight: 700; margin-bottom: 12px; }
-        [data-fr] { display: none; }
-        body.lang-fr [data-fr] { display: inline; }
-        body.lang-fr [data-en] { display: none; }
         .lang-switch { display: flex; gap: 8px; }
         .lang-btn { background: none; border: 1px solid rgba(255,255,255,0.25); color: var(--muted); padding: 5px 11px; border-radius: 6px; cursor: pointer; font-weight: 700; transition: 0.2s; text-decoration: none; font-size: 0.85rem; }
         .lang-btn.active { background: white; color: #020617; border-color: white; }
@@ -1357,12 +1534,13 @@ const frBlogDir = path.join(__dirname, 'public/fr/blog');
 if (!fs.existsSync(blogDir)) fs.mkdirSync(blogDir, { recursive: true });
 if (!fs.existsSync(frBlogDir)) fs.mkdirSync(frBlogDir, { recursive: true });
 
-// 1. Write EN and FR tutorial pages (mtime-preserving writeIfChanged)
-tutorials.forEach(tut => {
+// 1. Write EN and FR tutorial pages for BOTH studio tutorials and practical guides (full EN/FR symmetry!)
+const allBlogTutorials = [...tutorials, ...manualGuides];
+allBlogTutorials.forEach(tut => {
   writeIfChanged(path.join(blogDir, `${tut.id}.html`), templateEn(tut));
   writeIfChanged(path.join(frBlogDir, `${tut.id}.html`), templateFr(tut));
 });
-console.log(`Generated ${tutorials.length} EN tutorials in public/blog/ and ${tutorials.length} FR tutorials in public/fr/blog/`);
+console.log(`Generated ${allBlogTutorials.length} EN tutorials in public/blog/ and ${allBlogTutorials.length} FR tutorials in public/fr/blog/`);
 
 // 2. Write EN /blog/index.html linking ALL generated tutorials + ALL 7 manual guides (pure EN, zero hidden duplicate FR DOM!)
 const enStudioCards = tutorials.map(tut => `            <a href="/blog/${tut.id}" class="card">
@@ -1447,7 +1625,7 @@ const frStudioCards = tutorials.map(tut => `            <a href="/fr/blog/${tut.
                 <span style="color:#38bdf8; font-weight:600;">Lire le Tutoriel →</span>
             </a>`).join('\n');
 
-const frGuideCards = manualGuides.map(g => `            <a href="/blog/${g.id}" class="card">
+const frGuideCards = manualGuides.map(g => `            <a href="/fr/blog/${g.id}" class="card">
                 <span class="tag">${g.tag}</span>
                 <h2>${g.cardH2Fr}</h2>
                 <p>${g.cardPFr}</p>

@@ -1,5 +1,7 @@
 const fs = require('fs');
 const path = require('path');
+const { execSync } = require('child_process');
+const { getDomainProfile } = require('./scripts/seo_domain_profiles.cjs');
 
 const viewers = [
   {
@@ -651,14 +653,15 @@ const nicheTools = [
   {
     id: 'photo-to-3d-avatar-figurine-maker',
     ref: 'avatar',
-    titleEn: 'Free Photo to 3D Avatar & Printable Figurine Maker (3MF/STL) | Studios-Pro',
-    titleFr: 'Créateur d\'Avatar & Figurine 3D depuis Photo Gratuit (3MF/STL) | Studios-Pro',
-    descEn: 'Turn any face photo into a watertight 3D printable figurine, couple or family diorama with 12 collector bodies, hair, beard, accessories, Bambu AMS 3MF, STL, GLB, HTML & AR.',
-    descFr: 'Transformez une photo de visage en figurine 3D étanche, diorama couple ou famille avec 12 corps, coiffures, barbes, accessoires, export 3MF Bambu AMS, STL, GLB, HTML & AR.',
+    ogImage: 'https://studios-pro.com/og_avatar_3d_studio.jpg',
+    titleEn: 'Free Photo to 3D Avatar & Figurine Maker v12 (3MF/STL) | Studios-Pro',
+    titleFr: 'Créateur d\'Avatar & Figurine 3D Photo v12 (3MF/STL) | Studios-Pro',
+    descEn: 'Turn any face photo into a watertight 3D figurine or diorama with 24 ultra-real models, Live AI sculpting, Z-SLICE, Time-Lapse .WEBM & Bambu AMS 3MF/STL.',
+    descFr: 'Transformez une photo en figurine 3D étanche ou diorama avec 24 modèles ultra-réels, sculpture IA, Z-SLICE, vidéo Time-Lapse .WEBM et export 3MF Bambu AMS.',
     h1En: 'Free Photo to 3D Avatar & Custom Printable Figurine Maker',
     h1Fr: 'Créateur Gratuit d\'Avatar & Figurine 3D Imprimable depuis Photo',
-    featureEn: '100% local in-browser 3D face sculpting, 12 ultra-real collector bodies, Solo/Couple/Family dioramas, 9 hairstyles, 6 beards & 8 accessories with Color/Size/Move sliders, 1-click Multi-Color 3MF Painter & WebAR handoff, watertight 0-open-edge 3MF/STL/GLB/HTML export.',
-    featureFr: 'Sculpture faciale 3D 100 % locale dans le navigateur, 12 corps ultra-réalistes, dioramas Solo/Couple/Famille, 9 coiffures, 6 barbes et 8 accessoires réglables (couleur/taille/position), transfert 1-clic vers Peinture 3MF & WebAR, export étanche 3MF/STL/GLB/HTML.'
+    featureEn: '100% local in-browser 3D face sculpting, 24 ultra-real collector bodies, Live Camera/AI Sculpting, Studio Relighting, 4 AO Ink Washes, vertical Z-SLICE inspection, 9:16/1:1 Time-Lapse AMS .WEBM video, 1-click Multi-Color 3MF Painter & WebAR handoff.',
+    featureFr: 'Sculpture faciale 3D 100 % locale, 24 corps ultra-réalistes, sculpture Caméra/IA en direct, ré-éclairage Studio, 4 lavis AO, coupe Z-SLICE, Time-Lapse AMS .WEBM 9:16/1:1, transfert 1-clic vers Peinture 3MF & WebAR.'
   },
   {
     id: '3d-wedding-cake-topper-maker',
@@ -710,15 +713,16 @@ const nicheTools = [
   },
   {
     id: '3d-building-interior-architecture-cad',
-    ref: 'arp2',
-    titleEn: 'Online 3D Building Architecture & Interior Walkthrough CAD | Studios-Pro',
-    titleFr: 'CAO Architecture Bâtiment 3D & Visite Intérieure en Ligne | Studios-Pro',
-    descEn: 'Model structural 3D buildings, multi-room layouts, and interior design concepts directly in WebGL with Architect Pro 2 and Design Pro Studio — 100% private in browser.',
-    descFr: 'Modélisez des bâtiments 3D structurels, plans multi-pièces et concepts d\'intérieur directement en WebGL avec Architect Pro 2 et Design Pro Studio — 100 % privé.',
-    h1En: 'Online 3D Building Architecture & Interior Design CAD Studio',
-    h1Fr: 'Studio CAO d\'Architecture 3D & Design Intérieur en Ligne',
-    featureEn: 'Structural 3D building modeling, multi-angle camera walkthroughs, interior furniture placement, real-time lighting, and seamless integration with WebAR & 3D export tools.',
-    featureFr: 'Modélisation structurelle 3D de bâtiments, visites caméra multi-angles, agencement mobilier, éclairage temps réel et intégration WebAR et exports 3D.'
+    ref: 'desp',
+    ogImage: 'https://studios-pro.com/og_design_pro_studio.jpg',
+    titleEn: 'Design Pro v4 — Split-Screen 2D Floor Plan & 3D PBR CAD | Studios-Pro',
+    titleFr: 'Design Pro v4 — Plan CAO 2D & Architecture Intérieure 3D PBR | Studios-Pro',
+    descEn: 'Draw magnetic 2D floor plans and design split-screen 3D PBR interiors in Design Pro Studio v4 with smart openings, live sun shadows, m² quotes & 1:1 WebAR.',
+    descFr: 'Tracez des plans 2D magnétiques et aménagez vos intérieurs 3D PBR en écran scindé dans Design Pro v4 avec portes/fenêtres, soleil temps réel, devis m² et WebAR 1:1.',
+    h1En: 'Online 2D Floor Plan & 3D PBR Interior Architecture CAD Studio',
+    h1Fr: 'Studio CAO Plan 2D & Architecture Intérieure 3D PBR en Ligne',
+    featureEn: 'Synchronized Split-Screen 2D CAD + 3D PBR viewport, magnetic wall & grid snapping, ergonomic clearance rings, day/night sun shadows, BOM cost quoting, GLB/STL/SVG export, and 1:1 mobile WebAR.',
+    featureFr: 'Vue scindée 2D CAO + 3D PBR synchronisée, accrochage magnétique, zones d\'ergonomie, ombres solaires jour/nuit, devis m², export GLB/STL/SVG et WebAR mobile 1:1.'
   },
   {
     id: 'free-online-dxf-editor-viewer',
@@ -1002,14 +1006,15 @@ const comparisons = [
     id: 'free-alternative-to-heroforge-meshy-ai',
     targetSoftware: 'HeroForge & Meshy AI',
     ref: 'avatar',
+    ogImage: 'https://studios-pro.com/og_avatar_3d_studio.jpg',
     titleEn: 'Best Free Browser Alternative to HeroForge & Meshy AI for 3D Figurines | Studios-Pro',
     titleFr: 'Meilleure Alternative Gratuite à HeroForge & Meshy AI pour Figurines 3D | Studios-Pro',
-    descEn: 'Turn your real face photo into a watertight 3D printable figurine, couple diorama, cake topper, or medallion coin in your browser with Bambu AMS 3MF & STL export — zero cloud upload.',
-    descFr: 'Transformez votre vraie photo en figurine 3D étanche, diorama couple, cake topper ou médaillon dans votre navigateur avec export 3MF Bambu AMS & STL — zéro cloud.',
+    descEn: 'Turn your real face photo into a watertight 3D figurine or medallion with 24 ultra-real models, Z-SLICE, Time-Lapse AMS .WEBM & Bambu 3MF/STL — zero cloud upload.',
+    descFr: 'Transformez votre photo en figurine 3D étanche ou médaillon avec 24 modèles ultra-réels, coupe Z-SLICE, Time-Lapse AMS .WEBM et export 3MF/STL — zéro cloud.',
     h1En: 'Best Free Browser Alternative to HeroForge & Meshy AI',
     h1Fr: 'Meilleure Alternative Gratuite en Ligne à HeroForge & Meshy AI',
-    leadEn: 'Sculpt real face likenesses from your own photo onto 12 collector bodies, customize hair/beard/accessories, build Couple & Family dioramas, and export watertight 0-open-edge 3MF/STL/GLB/HTML.',
-    leadFr: 'Sculptez un vrai visage à partir de votre photo sur 12 corps collector, personnalisez coiffure/barbe/accessoires, créez des dioramas Couple & Famille et exportez en 3MF/STL/GLB/HTML étanche.',
+    leadEn: 'Sculpt real face likenesses from your own photo onto 24 ultra-real models with Live Camera/AI Sculpting, Studio Relighting, Z-SLICE inspection, Time-Lapse .WEBM video, Couple/Family dioramas & 0-open-edge 3MF/STL.',
+    leadFr: 'Sculptez un vrai visage depuis votre photo sur 24 modèles ultra-réalistes avec sculpture Caméra/IA, ré-éclairage Studio, coupe Z-SLICE, vidéo Time-Lapse .WEBM et export 3MF/STL étanche.',
     table: [
       { featureEn: 'Real Face Likeness from Your Own Photo', featureFr: 'Vrai visage sculpté depuis votre photo', us: 'Included (478-Point Local Mesh)', competitor: 'Stylized Presets or Unpredictable AI' },
       { featureEn: 'Watertight 0-Open-Edge 3D Print Output', featureFr: 'Maillage étanche 0 arête ouverte prêt à imprimer', us: 'Verified Watertight STL & Bambu 3MF', competitor: 'Paid STL ($7.99/model) or Broken AI Mesh' },
@@ -1155,12 +1160,23 @@ const template = (page, sectionPrefix, hasFrMirror = false) => {
   const urlEn = `https://studios-pro.com/${pagePath}`;
   const urlFr = `https://studios-pro.com/fr/${pagePath}`;
   const frNavHref = hasFrMirror ? `/fr/${pagePath}` : '/fr/';
-  const ogImg = page.ogImage || 'https://studios-pro.com/og_banner.jpg';
+  const prof = getDomainProfile(page.ref);
+  const ogImg = page.ogImage || prof.ogImage || 'https://studios-pro.com/og_banner.jpg';
   const safeTitle = trimSeo(page.titleEn, 65);
   const safeDesc = trimSeo(page.descEn, 158);
   const hreflangTags = hasFrMirror
     ? `    <link rel="alternate" hreflang="en" href="${urlEn}" />\n    <link rel="alternate" hreflang="fr" href="${urlFr}" />\n    <link rel="alternate" hreflang="x-default" href="${urlEn}" />`
     : '';
+  const extraFaqJson = prof.faqExtraEn ? `,\n          {
+            "@type": "Question",
+            "name": "${escJson(prof.faqExtraEn.q)}",
+            "acceptedAnswer": { "@type": "Answer", "text": "${escJson(prof.faqExtraEn.a)}" }
+          }` : '';
+  const extraFaqHtml = prof.faqExtraEn ? `
+            <div class="faq-card" style="background: var(--surface); border: 1px solid rgba(56,189,248,0.18); border-radius: 16px; padding: 24px; margin-top: 16px;">
+                <h3 style="margin: 0 0 10px 0; font-size: 1.15rem; color: #38bdf8;">${prof.faqExtraEn.q}</h3>
+                <p style="margin: 0; color: var(--muted); font-size: 0.95rem;">${prof.faqExtraEn.a}</p>
+            </div>` : '';
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -1426,12 +1442,12 @@ ${hreflangTags}
           },
           {
             "@type": "Question",
-            "name": "What export features are supported?",
+            "name": "What export features are supported for ${escJson(page.h1En)}?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "${escJson(page.featureEn)}"
+              "text": "${escJson(page.featureEn)} Supported formats: ${escJson(prof.formats)}."
             }
-          }
+          }${extraFaqJson}
         ]
       }
     ]
@@ -1459,23 +1475,26 @@ ${hreflangTags}
         </div>
 
         <section style="margin:60px 0;padding:40px;background:var(--surface);border-radius:24px;border:1px solid rgba(59,130,246,0.15);">
-            <h2 style="font-size:2rem;font-weight:800;margin-top:0;color:white;">How to use this tool — 3 Easy Steps</h2>
+            <h2 style="font-size:2rem;font-weight:800;margin-top:0;color:white;">Recommended Workflow — 3 Steps</h2>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:24px;margin-top:30px;">
                 <div style="padding:24px;background:rgba(59,130,246,0.08);border-radius:16px;border:1px solid rgba(59,130,246,0.2);">
                     <div style="font-size:2rem;margin-bottom:12px;">1️⃣</div>
-                    <h3 style="color:white;margin:0 0 10px 0;font-size:1.15rem;">Open the browser app</h3>
-                    <p style="color:var(--muted);margin:0;font-size:0.95rem;">No download required. Works directly in Chrome, Safari, Edge, or Firefox on desktop, iPad, and mobile.</p>
+                    <h3 style="color:white;margin:0 0 10px 0;font-size:1.15rem;">${prof.stepsEn[0][0]}</h3>
+                    <p style="color:var(--muted);margin:0;font-size:0.95rem;">${prof.stepsEn[0][1]}</p>
                 </div>
                 <div style="padding:24px;background:rgba(168,85,247,0.08);border-radius:16px;border:1px solid rgba(168,85,247,0.2);">
                     <div style="font-size:2rem;margin-bottom:12px;">2️⃣</div>
-                    <h3 style="color:white;margin:0 0 10px 0;font-size:1.15rem;">Upload or create your file</h3>
-                    <p style="color:var(--muted);margin:0;font-size:0.95rem;">Drag and drop your file or use the built-in CAD tools. All processing runs 100% locally — your files never leave your computer.</p>
+                    <h3 style="color:white;margin:0 0 10px 0;font-size:1.15rem;">${prof.stepsEn[1][0]}</h3>
+                    <p style="color:var(--muted);margin:0;font-size:0.95rem;">${prof.stepsEn[1][1]}</p>
                 </div>
                 <div style="padding:24px;background:rgba(0,243,255,0.06);border-radius:16px;border:1px solid rgba(0,243,255,0.15);">
                     <div style="font-size:2rem;margin-bottom:12px;">3️⃣</div>
-                    <h3 style="color:white;margin:0 0 10px 0;font-size:1.15rem;">Export &amp; download</h3>
-                    <p style="color:var(--muted);margin:0;font-size:0.95rem;">${page.featureEn}</p>
+                    <h3 style="color:white;margin:0 0 10px 0;font-size:1.15rem;">${prof.stepsEn[2][0]}</h3>
+                    <p style="color:var(--muted);margin:0;font-size:0.95rem;">${prof.stepsEn[2][1]}</p>
                 </div>
+            </div>
+            <div style="margin-top:24px;padding:18px 20px;border-radius:14px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.25);color:#cbd5e1;font-size:0.95rem;">
+                <strong style="color:#10b981;">💡 Pro Fabrication Tip:</strong> ${prof.presetTipEn}
             </div>
         </section>
 
@@ -1486,28 +1505,28 @@ ${hreflangTags}
             </div>
             <div class="feature-card">
                 <h3>Secure &amp; Private</h3>
-                <p>Files are processed directly in your browser. Your design data never leaves your computer.</p>
+                <p>Files execute locally via GPU WebGL &amp; WebAssembly in Chrome, Safari, Edge, or Firefox — zero server uploads.</p>
             </div>
             <div class="feature-card">
-                <h3>Free &amp; Pro Plans</h3>
-                <p>Start with 5 free production exports (no credit card). Upgrade to Unlimited Pro ($10/mo) anytime for commercial rights.</p>
+                <h3>Related Studio &amp; Guides</h3>
+                <p><a href="/apps/${prof.appSlug}/" style="color:#38bdf8;font-weight:700;text-decoration:none;">Direct Studio Workspace →</a>${prof.guideEn ? `<br><a href="${prof.guideEn}" style="color:#cbd5e1;text-decoration:none;">Step-by-Step Tutorial →</a>` : ''}${prof.compareEn ? `<br><a href="${prof.compareEn}" style="color:#cbd5e1;text-decoration:none;">Software Comparison →</a>` : ''}</p>
             </div>
         </div>
 
         <div class="faq-section" style="margin-top: 60px; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 40px;">
             <h2 style="font-size: 2.2rem; margin-bottom: 30px; font-weight: 800; background: linear-gradient(135deg, #00f3ff, #3b82f6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; text-align: center;">Frequently Asked Questions</h2>
             <div class="faq-card" style="background: var(--surface); border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; padding: 24px; margin-bottom: 16px;">
-                <h3 style="margin: 0 0 10px 0; font-size: 1.15rem; color: white;">Is this tool free to use?</h3>
-                <p style="margin: 0; color: var(--muted); font-size: 0.95rem;">Yes. You can design for free with 5 complimentary exports included across all 24+ studios, or upgrade to Studios-Pro Unlimited ($10/month) for unlimited exports and commercial usage rights.</p>
+                <h3 style="margin: 0 0 10px 0; font-size: 1.15rem; color: white;">Is ${page.h1En} free to use online?</h3>
+                <p style="margin: 0; color: var(--muted); font-size: 0.95rem;">Yes. You can design for free with 5 complimentary exports included across all 28+ studios, or upgrade to Studios-Pro Unlimited ($10/month) for unlimited exports and commercial usage rights.</p>
             </div>
             <div class="faq-card" style="background: var(--surface); border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; padding: 24px; margin-bottom: 16px;">
                 <h3 style="margin: 0 0 10px 0; font-size: 1.15rem; color: white;">Are my design files uploaded to a remote server?</h3>
                 <p style="margin: 0; color: var(--muted); font-size: 0.95rem;">No. All 3D rendering, mesh parsing, and CAD vector algorithms run locally on your device via client-side WebAssembly and WebGL, guaranteeing complete file privacy.</p>
             </div>
             <div class="faq-card" style="background: var(--surface); border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; padding: 24px;">
-                <h3 style="margin: 0 0 10px 0; font-size: 1.15rem; color: white;">What export features are supported?</h3>
-                <p style="margin: 0; color: var(--muted); font-size: 0.95rem;">${page.featureEn}</p>
-            </div>
+                <h3 style="margin: 0 0 10px 0; font-size: 1.15rem; color: white;">What export features and printers are supported?</h3>
+                <p style="margin: 0; color: var(--muted); font-size: 0.95rem;">${page.featureEn} Formats: ${prof.formats}. Hardware: ${prof.machines}.</p>
+            </div>${extraFaqHtml}
         </div>
 
         <div class="cta-container">
@@ -1528,11 +1547,11 @@ ${hreflangTags}
                     </tr>
                     <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
                         <th style="padding: 12px 14px; color: var(--muted);">Supported Formats</th>
-                        <td style="padding: 12px 14px; color: #38bdf8; font-weight: 600;">STL, OBJ, 3MF (Bambu AMS / OrcaSlicer), GLB / GLTF 2.0, DXF, SVG, G-Code, PNG/JPG</td>
+                        <td style="padding: 12px 14px; color: #38bdf8; font-weight: 600;">${prof.formats}</td>
                     </tr>
                     <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
                         <th style="padding: 12px 14px; color: var(--muted);">Target Machines</th>
-                        <td style="padding: 12px 14px; color: #e2e8f0;">Bambu Lab (X1C, P1S, A1 AMS), Prusa, Creality, Anycubic, Elegoo Resin, GRBL CNC &amp; Diode/CO2 Laser</td>
+                        <td style="padding: 12px 14px; color: #e2e8f0;">${prof.machines}</td>
                     </tr>
                     <tr>
                         <th style="padding: 12px 14px; color: var(--muted);">Execution &amp; Privacy</th>
@@ -1601,7 +1620,8 @@ const compareTemplate = (comp) => {
   const pagePath = `compare/${comp.id}`;
   const urlEn = `https://studios-pro.com/${pagePath}`;
   const urlFr = `https://studios-pro.com/fr/${pagePath}`;
-  const ogImg = comp.ogImage || 'https://studios-pro.com/og_banner.jpg';
+  const prof = getDomainProfile(comp.ref);
+  const ogImg = comp.ogImage || prof.ogImage || 'https://studios-pro.com/og_banner.jpg';
   const safeTitle = trimSeo(comp.titleEn, 65);
   const safeDesc = trimSeo(comp.descEn, 158);
   
@@ -1872,7 +1892,7 @@ const compareTemplate = (comp) => {
               "name": "Is Studios-Pro free to use?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Yes. Studios-Pro is free to explore and design across all 24+ studios with 5 free production exports included, plus an optional $10/month Pro plan for unlimited exports and commercial rights."
+                "text": "Yes. Studios-Pro is free to explore and design across all 28+ studios with 5 free production exports included, plus an optional $10/month Pro plan for unlimited exports and commercial rights."
               }
             }
           ]
@@ -1942,7 +1962,7 @@ const compareTemplate = (comp) => {
             </div>
             <div class="faq-card" style="background: var(--surface); border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; padding: 24px;">
                 <h3 style="margin: 0 0 10px 0; font-size: 1.15rem; color: white;">Is Studios-Pro free to use?</h3>
-                <p style="margin: 0; color: var(--muted); font-size: 0.95rem;">Yes, Studios-Pro offers free in-browser access across all 24+ creative studios with 5 free production exports included, plus an optional $10/month Pro plan for unlimited exports and commercial rights.</p>
+                <p style="margin: 0; color: var(--muted); font-size: 0.95rem;">Yes, Studios-Pro offers free in-browser access across all 28+ creative studios with 5 free production exports included, plus an optional $10/month Pro plan for unlimited exports and commercial rights.</p>
             </div>
         </div>
 
@@ -2040,10 +2060,17 @@ const templateFrTool = (page) => {
   const pagePath = `tools/${page.id}`;
   const urlEn = `https://studios-pro.com/${pagePath}`;
   const urlFr = `https://studios-pro.com/fr/${pagePath}`;
-  const ogImg = page.ogImage || 'https://studios-pro.com/og_banner.jpg';
+  const prof = getDomainProfile(page.ref);
+  const ogImg = page.ogImage || prof.ogImage || 'https://studios-pro.com/og_banner.jpg';
   const safeTitle = trimSeo(page.titleFr, 65);
   const safeDesc = trimSeo(page.descFr, 158);
   const esc = (s) => String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  const extraFaqJson = prof.faqExtraFr ? `,\n          {
+            "@type": "Question",
+            "name": "${esc(prof.faqExtraFr.q)}",
+            "acceptedAnswer": { "@type": "Answer", "text": "${esc(prof.faqExtraFr.a)}" }
+          }` : '';
+  const extraFaqHtml = prof.faqExtraFr ? `<div class="faq-card" style="border-color:rgba(56,189,248,0.22);"><h3 style="color:#38bdf8;">${prof.faqExtraFr.q}</h3><p>${prof.faqExtraFr.a}</p></div>` : '';
 
   return `<!DOCTYPE html>
 <html lang="fr">
@@ -2129,9 +2156,9 @@ const templateFrTool = (page) => {
           },
           {
             "@type": "Question",
-            "name": "Quelles fonctionnalités d'export sont incluses ?",
-            "acceptedAnswer": { "@type": "Answer", "text": "${esc(page.featureFr)}" }
-          }
+            "name": "Quelles fonctionnalités d'export et machines sont compatibles ?",
+            "acceptedAnswer": { "@type": "Answer", "text": "${esc(page.featureFr)} Formats : ${esc(prof.formats)}. Machines : ${esc(prof.machines)}." }
+          }${extraFaqJson}
         ]
       }
     ]
@@ -2152,18 +2179,27 @@ const templateFrTool = (page) => {
             <a href="/?ref=${page.ref}" class="cta-btn" onclick="try{localStorage.setItem('sp_lang','fr');}catch(_){}">Ouvrir l'Outil Gratuit — Sans Inscription</a>
         </div>
         <div class="card-grid">
-            <div class="card"><h3>Fonctionnalités Clés</h3><p>${page.featureFr}</p></div>
-            <div class="card"><h3>100 % Local &amp; Confidentiel</h3><p>Vos fichiers 3D, photos et plans CAO restent sur votre appareil grâce au calcul WebGL / WebAssembly local.</p></div>
-            <div class="card"><h3>Export Multi-Formats</h3><p>Compatible Bambu Studio, OrcaSlicer, PrusaSlicer, LightBurn et routeurs CNC (STL, OBJ, 3MF, GLB, DXF, SVG, G-Code).</p></div>
+            <div class="card"><h3>1. ${prof.stepsFr[0][0]}</h3><p>${prof.stepsFr[0][1]}</p></div>
+            <div class="card"><h3>2. ${prof.stepsFr[1][0]}</h3><p>${prof.stepsFr[1][1]}</p></div>
+            <div class="card"><h3>3. ${prof.stepsFr[2][0]}</h3><p>${prof.stepsFr[2][1]}</p></div>
+        </div>
+        <div class="card" style="border-color:rgba(16,185,129,0.28);margin-bottom:32px;">
+            <h3 style="color:#10b981;">💡 Réglages Pro &amp; Formats Compatibles</h3>
+            <p>${prof.presetTipFr}<br><strong style="color:#38bdf8;">Formats :</strong> ${prof.formats} &bull; <strong style="color:#e2e8f0;">Machines :</strong> ${prof.machines}</p>
         </div>
         <section style="margin-top:40px;">
             <h2 style="text-align:center;color:#38bdf8;">Questions Fréquentes</h2>
-            <div class="faq-card"><h3>Cet outil est-il gratuit en ligne ?</h3><p>Oui, Studios-Pro permet d'utiliser cet outil directement dans votre navigateur sans téléchargement, avec 5 exportations gratuites incluses.</p></div>
+            <div class="faq-card"><h3>${page.h1Fr} est-il gratuit en ligne ?</h3><p>Oui, Studios-Pro permet d'utiliser cet outil dans votre navigateur sans téléchargement, avec 5 exportations gratuites incluses sur nos 28+ studios.</p></div>
             <div class="faq-card"><h3>Mes fichiers sont-ils envoyés sur un serveur ?</h3><p>Non. Tout le rendu 3D et les conversions CAO s'exécutent à 100 % localement sur votre appareil via WebGL et WebAssembly.</p></div>
             <div class="faq-card"><h3>Quelles fonctionnalités d'export sont incluses ?</h3><p>${page.featureFr}</p></div>
+            ${extraFaqHtml}
         </section>
         <nav class="footer-nav" aria-label="Navigation Française">
             <a href="/fr/">Accueil Français</a>
+            <a href="/apps/${prof.appSlug}/">Studio Direct</a>
+            ${prof.guideFr ? `<a href="${prof.guideFr}">Tutoriel Détaillé</a>` : ''}
+            ${prof.compareFr ? `<a href="${prof.compareFr}">Comparatif</a>` : ''}
+            <a href="/fr/showcase/">Galerie 3D</a>
             <a href="/fr/blog/">Tutoriels FR</a>
             <a href="/fr/faq">FAQ FR</a>
             <a href="/${pagePath}" hreflang="en">English Version</a>
@@ -2177,7 +2213,8 @@ const templateFrCompare = (comp) => {
   const pagePath = `compare/${comp.id}`;
   const urlEn = `https://studios-pro.com/${pagePath}`;
   const urlFr = `https://studios-pro.com/fr/${pagePath}`;
-  const ogImg = comp.ogImage || 'https://studios-pro.com/og_banner.jpg';
+  const prof = getDomainProfile(comp.ref);
+  const ogImg = comp.ogImage || prof.ogImage || 'https://studios-pro.com/og_banner.jpg';
   const safeTitle = trimSeo(comp.titleFr, 65);
   const safeDesc = trimSeo(comp.descFr, 158);
   const esc = (s) => String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
@@ -2246,7 +2283,7 @@ const templateFrCompare = (comp) => {
         {
           "@type": "Question",
           "name": "Studios-Pro est-il gratuit ?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Oui, l'accès aux 24+ studios est gratuit avec 5 exportations offertes, et l'abonnement Premium optionnel coûte 10 $ USD/mois pour des exports illimités et une licence commerciale." }
+          "acceptedAnswer": { "@type": "Answer", "text": "Oui, l'accès aux 28+ studios est gratuit avec 5 exportations offertes, et l'abonnement Premium optionnel coûte 10 $ USD/mois pour des exports illimités et une licence commerciale." }
         }
       ]
     }
@@ -2378,7 +2415,8 @@ const generateFrenchHomeHtml = () => {
 
         <h2 class="section-title">Studios Phares Multi-Domaines en Ligne</h2>
         <div class="studios-grid">
-            <a href="/?ref=avatar" class="studio-card" onclick="try{localStorage.setItem('sp_lang','fr');}catch(_){}"><h3>🧑‍🚀 Avatar 3D Studio (Photo → Figurine 3D)</h3><p>Transformez votre photo en figurine 3D étanche, diorama Couple/Famille, Cake Topper mariage ou médaillon 3D avec coiffures, barbes, accessoires et export 3MF/STL/GLB/HTML.</p></a>
+            <a href="/?ref=avatar" class="studio-card" onclick="try{localStorage.setItem('sp_lang','fr');}catch(_){}"><h3>🧑‍🚀 Avatar 3D Studio v12 (Photo → Figurine 3D)</h3><p>24 modèles ultra-réalistes, sculpture IA/Caméra, 4 lavis AO, coupe Z-SLICE, Time-Lapse AMS .WEBM 9:16 et export 3MF/STL/GLB/HTML.</p></a>
+            <a href="/?ref=desp" class="studio-card" onclick="try{localStorage.setItem('sp_lang','fr');}catch(_){}"><h3>🏡 Design Pro Studio v4 (Plans 2D &amp; Intérieurs 3D PBR)</h3><p>Écran scindé 2D CAO + 3D PBR, magnétisme mural, ombres solaires jour/nuit, devis m², export GLB/STL/SVG et WebAR 1:1.</p></a>
             <a href="/?ref=filament-painting-studio" class="studio-card" onclick="try{localStorage.setItem('sp_lang','fr');}catch(_){}"><h3>🎨 Filament Painting Studio (Alternative HueForge)</h3><p>Simulation optique TD Kubelka-Munk, calibration Caméra TD smartphone, 266+ bobines et export 3MF auto-swap Bambu Studio / OrcaSlicer.</p></a>
             <a href="/?ref=painter" class="studio-card" onclick="try{localStorage.setItem('sp_lang','fr');}catch(_){}"><h3>🖌️ Colorateur 3MF Multi-Couleurs (Bambu AMS)</h3><p>Peignez vos fichiers STL et 3MF en ligne avec IA Auto-Color, remplissage intelligent, calcul de purge et export 3MF multi-pièces.</p></a>
             <a href="/?ref=arp1" class="studio-card" onclick="try{localStorage.setItem('sp_lang','fr');}catch(_){}"><h3>🏛️ Architect Pro 1 &amp; 2 (Plans &amp; Maison 3D)</h3><p>Dessinez des plans de maison 2D, agencez vos pièces et explorez vos projets d'architecture 3D directement dans le navigateur.</p></a>
@@ -2391,6 +2429,9 @@ const generateFrenchHomeHtml = () => {
         <h2 class="section-title">Outils Spécialisés 3D, Avatars, Architecture, DXF/SVG, Mécanique &amp; Musique</h2>
         <div class="pill-wrap">
             <a href="/fr/tools/base-donnees-td-filaments" class="pill-link" style="border-color:rgba(56,189,248,0.45);color:#38bdf8;font-weight:700;">📊 Base de Données TD 266 Filaments (Gratuit)</a>
+            <a href="/fr/tools/bambu-ams-purge-cost-calculator" class="pill-link" style="border-color:rgba(168,85,247,0.45);color:#c084fc;font-weight:700;">🧮 Calculateur Purge Bambu AMS &amp; STL</a>
+            <a href="/fr/tools/laser-kerf-cnc-feeds-calculator" class="pill-link" style="border-color:rgba(16,185,129,0.45);color:#34d399;font-weight:700;">⚡ Calculateur Kerf Laser &amp; CNC</a>
+            <a href="/fr/tools/ring-size-mm-3d-print-converter" class="pill-link" style="border-color:rgba(245,158,11,0.45);color:#fbbf24;font-weight:700;">💍 Convertisseur Taille Bague mm</a>
             ${topToolsLinks}
         </div>
 
@@ -2399,8 +2440,12 @@ const generateFrenchHomeHtml = () => {
             ${compareLinks}
         </div>
 
-        <h2 class="section-title">Ressources, Règles &amp; Confidentialité</h2>
+        <h2 class="section-title">Ressources, Galerie, Règles &amp; Confidentialité</h2>
         <div class="pill-wrap">
+            <a href="/fr/showcase/" class="pill-link" style="border-color:rgba(56,189,248,0.45);color:#38bdf8;font-weight:700;">✨ Galerie 3D Showcase</a>
+            <a href="/fr/changelog" class="pill-link">🚀 Nouveautés &amp; Changelog</a>
+            <a href="/fr/embed" class="pill-link">🧩 Widget Embed 3D</a>
+            <a href="/fr/extensions" class="pill-link">🌐 Extensions Chrome / Edge</a>
             <a href="/fr/blog/" class="pill-link">Tutoriels &amp; Guides FR</a>
             <a href="/fr/faq" class="pill-link">Foire Aux Questions (FAQ)</a>
             <a href="/apps/rules/?lang=fr" class="pill-link">Règles du Site &amp; Licence Commerciale</a>
@@ -2767,6 +2812,21 @@ function generateHubIndexPage(kind, lang, spoolCount) {
         <span class="tag">${isFr ? 'BASE GRATUITE' : 'FREE DATABASE'}</span>
         <h2>${isFr ? `Base TD ${spoolCount} Filaments 3D` : `${spoolCount} Filament TD Database`}</h2>
         <p>${isFr ? 'Recherchez les valeurs de Transmission Distance (TD mm) et codes HEX pour Bambu Lab, Polymaker, Sunlu, eSUN et Prusament.' : 'Search Transmission Distance (TD mm) and HEX codes for Bambu Lab, Polymaker, Sunlu, eSUN, and Prusament spools.'}</p>
+      </a>
+      <a href="${isFr ? '/fr/tools/bambu-ams-purge-cost-calculator' : '/tools/bambu-ams-purge-cost-calculator'}" class="card featured">
+        <span class="tag">${isFr ? 'CALCULATEUR + .STL' : 'CALCULATOR + .STL'}</span>
+        <h2>${isFr ? 'Calculateur Purge Bambu AMS & Inspecteur STL' : 'Bambu AMS Purge Cost & STL Bed Fit'}</h2>
+        <p>${isFr ? 'Estimez les déchets de purge, changements de bobines, coûts PLA et vérifiez la taille plateau A1 Mini / X1C.' : 'Compute filament swaps, flush waste grams, print cost, and verify 180mm / 256mm bed compatibility.'}</p>
+      </a>
+      <a href="${isFr ? '/fr/tools/laser-kerf-cnc-feeds-calculator' : '/tools/laser-kerf-cnc-feeds-calculator'}" class="card featured">
+        <span class="tag">${isFr ? 'LASER & CNC' : 'LASER & CNC'}</span>
+        <h2>${isFr ? 'Calculateur Kerf Laser & Vitesses CNC' : 'Laser Kerf & CNC Feeds Calculator'}</h2>
+        <p>${isFr ? 'Calculez le jeu kerf exact pour bois/acrylique, la largeur d’encoche et la vitesse CO2 / Diode.' : 'Calculate press-fit kerf offsets for plywood, MDF & acrylic plus CO2 / diode laser speeds.'}</p>
+      </a>
+      <a href="${isFr ? '/fr/tools/ring-size-mm-3d-print-converter' : '/tools/ring-size-mm-3d-print-converter'}" class="card featured">
+        <span class="tag">${isFr ? 'BIJOUX 3D' : 'JEWELRY CAD'}</span>
+        <h2>${isFr ? 'Convertisseur Taille Bague US/EU/UK' : '3D Ring Size mm & Shrinkage'}</h2>
+        <p>${isFr ? 'Convertissez US, EU, UK et JP en diamètre mm exact avec compensation retrait résine calcinable SLA.' : 'Convert US, EU, UK & JP ring sizes to exact millimeter STL scale with castable resin shrinkage.'}</p>
       </a>` : '';
 
   const cards = (isTools ? nicheTools : comparisons).map(item => `
@@ -2889,14 +2949,36 @@ writeIfChanged(path.join(frCompareDir, 'index.html'), generateHubIndexPage('comp
 writeIfChanged(path.join(frRootDir, 'index.html'), generateFrenchHomeHtml());
 console.log(`Generated EN/FR programmatic pages + 4 hub indexes + ${commercialSpools.length}-spool Filament TD Database (EN & FR)`);
 
-// Helper: real file mtime YYYY-MM-DD (avoid stamping every unchanged URL with today's date)
+// Helper: build genuine git commit timestamp index once so CI clean clones keep truthful per-URL <lastmod> dates
 const fallbackDate = new Date().toISOString().split('T')[0];
-function fileLastMod(relPath) {
+const gitFileDates = new Map();
+const gitDirDates = new Map();
+try {
+  const gitRaw = execSync('git log --name-only --format="COMMIT:%cs" -n 250', { cwd: __dirname, stdio: ['ignore', 'pipe', 'ignore'] }).toString('utf8');
+  let curDate = fallbackDate;
+  for (const rawLine of gitRaw.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    if (line.startsWith('COMMIT:')) {
+      curDate = line.slice(7).trim() || fallbackDate;
+      continue;
+    }
+    if (!gitFileDates.has(line)) gitFileDates.set(line, curDate);
+    const parts = line.split('/');
+    if (parts.length >= 3 && parts[0] === 'public' && parts[1] === 'apps') {
+      const appDir = `public/apps/${parts[2]}/`;
+      if (!gitDirDates.has(appDir)) gitDirDates.set(appDir, curDate);
+    }
+  }
+} catch (_) {}
+
+function fileLastMod(relPath, folderPrefix = null) {
+  const norm = relPath.replace(/\\/g, '/');
+  if (folderPrefix && gitDirDates.has(folderPrefix)) return gitDirDates.get(folderPrefix);
+  if (gitFileDates.has(norm)) return gitFileDates.get(norm);
   try {
     const abs = path.join(__dirname, relPath);
-    if (fs.existsSync(abs)) {
-      return fs.statSync(abs).mtime.toISOString().split('T')[0];
-    }
+    if (fs.existsSync(abs)) return fs.statSync(abs).mtime.toISOString().split('T')[0];
   } catch (_) {}
   return fallbackDate;
 }
@@ -2933,9 +3015,26 @@ entries += makeUrlEntry('https://studios-pro.com/fr/faq', fileLastMod('public/fr
 entries += makeUrlEntry('https://studios-pro.com/privacy.html', fileLastMod('public/privacy.html'), 'yearly', '0.5');
 entries += makeUrlEntry('https://studios-pro.com/apps/rules/', fileLastMod('public/apps/rules/index.html'), 'yearly', '0.5');
 
-// All active Studio Apps
+// Interactive calculators, Showcase, Changelog, Embed & Extensions hubs
+entries += makeUrlEntry('https://studios-pro.com/showcase/', fileLastMod('public/showcase/index.html'), 'weekly', '0.95', { en: 'https://studios-pro.com/showcase/', fr: 'https://studios-pro.com/fr/showcase/' });
+entries += makeUrlEntry('https://studios-pro.com/fr/showcase/', fileLastMod('public/fr/showcase/index.html'), 'weekly', '0.9', { en: 'https://studios-pro.com/showcase/', fr: 'https://studios-pro.com/fr/showcase/' });
+entries += makeUrlEntry('https://studios-pro.com/changelog', fileLastMod('public/changelog.html'), 'weekly', '0.85', { en: 'https://studios-pro.com/changelog', fr: 'https://studios-pro.com/fr/changelog' });
+entries += makeUrlEntry('https://studios-pro.com/fr/changelog', fileLastMod('public/fr/changelog.html'), 'weekly', '0.8', { en: 'https://studios-pro.com/changelog', fr: 'https://studios-pro.com/fr/changelog' });
+entries += makeUrlEntry('https://studios-pro.com/embed', fileLastMod('public/embed.html'), 'monthly', '0.8', { en: 'https://studios-pro.com/embed', fr: 'https://studios-pro.com/fr/embed' });
+entries += makeUrlEntry('https://studios-pro.com/fr/embed', fileLastMod('public/fr/embed.html'), 'monthly', '0.75', { en: 'https://studios-pro.com/embed', fr: 'https://studios-pro.com/fr/embed' });
+entries += makeUrlEntry('https://studios-pro.com/extensions', fileLastMod('public/extensions.html'), 'monthly', '0.8', { en: 'https://studios-pro.com/extensions', fr: 'https://studios-pro.com/fr/extensions' });
+entries += makeUrlEntry('https://studios-pro.com/fr/extensions', fileLastMod('public/fr/extensions.html'), 'monthly', '0.75', { en: 'https://studios-pro.com/extensions', fr: 'https://studios-pro.com/fr/extensions' });
+entries += makeUrlEntry('https://studios-pro.com/tools/bambu-ams-purge-cost-calculator', fileLastMod('public/tools/bambu-ams-purge-cost-calculator.html'), 'weekly', '0.95', { en: 'https://studios-pro.com/tools/bambu-ams-purge-cost-calculator', fr: 'https://studios-pro.com/fr/tools/bambu-ams-purge-cost-calculator' });
+entries += makeUrlEntry('https://studios-pro.com/fr/tools/bambu-ams-purge-cost-calculator', fileLastMod('public/fr/tools/bambu-ams-purge-cost-calculator.html'), 'weekly', '0.9', { en: 'https://studios-pro.com/tools/bambu-ams-purge-cost-calculator', fr: 'https://studios-pro.com/fr/tools/bambu-ams-purge-cost-calculator' });
+entries += makeUrlEntry('https://studios-pro.com/tools/laser-kerf-cnc-feeds-calculator', fileLastMod('public/tools/laser-kerf-cnc-feeds-calculator.html'), 'monthly', '0.9', { en: 'https://studios-pro.com/tools/laser-kerf-cnc-feeds-calculator', fr: 'https://studios-pro.com/fr/tools/laser-kerf-cnc-feeds-calculator' });
+entries += makeUrlEntry('https://studios-pro.com/fr/tools/laser-kerf-cnc-feeds-calculator', fileLastMod('public/fr/tools/laser-kerf-cnc-feeds-calculator.html'), 'monthly', '0.85', { en: 'https://studios-pro.com/tools/laser-kerf-cnc-feeds-calculator', fr: 'https://studios-pro.com/fr/tools/laser-kerf-cnc-feeds-calculator' });
+entries += makeUrlEntry('https://studios-pro.com/tools/ring-size-mm-3d-print-converter', fileLastMod('public/tools/ring-size-mm-3d-print-converter.html'), 'monthly', '0.9', { en: 'https://studios-pro.com/tools/ring-size-mm-3d-print-converter', fr: 'https://studios-pro.com/fr/tools/ring-size-mm-3d-print-converter' });
+entries += makeUrlEntry('https://studios-pro.com/fr/tools/ring-size-mm-3d-print-converter', fileLastMod('public/fr/tools/ring-size-mm-3d-print-converter.html'), 'monthly', '0.85', { en: 'https://studios-pro.com/tools/ring-size-mm-3d-print-converter', fr: 'https://studios-pro.com/fr/tools/ring-size-mm-3d-print-converter' });
+
+// All active Studio Apps (track folder commit date so JS/CSS studio updates refresh lastmod)
 const activeApps = [
   ['avatar-3d-studio', 'weekly', '0.95'],
+  ['design-pro-studio', 'weekly', '0.95'],
   ['ar-viewer', 'weekly', '0.95'],
   ['filament-painting-studio', 'weekly', '0.95'],
   ['multicolor-3mf-painter', 'weekly', '0.95'],
@@ -2957,13 +3056,13 @@ const activeApps = [
   ['studio-pro-2', 'monthly', '0.8'],
   ['music-composer', 'monthly', '0.75'],
   ['aura-gen', 'monthly', '0.7'],
-  ['architect-pro-1', 'monthly', '0.75'],
-  ['architect-pro-2', 'monthly', '0.75'],
-  ['design-pro-studio', 'monthly', '0.75'],
+  ['architect-pro-1', 'monthly', '0.8'],
+  ['architect-pro-2', 'monthly', '0.8'],
+  ['ia-architecte', 'monthly', '0.75'],
   ['sandbox', 'monthly', '0.75']
 ];
 activeApps.forEach(([slug, freq, prio]) => {
-  entries += makeUrlEntry(`https://studios-pro.com/apps/${slug}/`, fileLastMod(`public/apps/${slug}/index.html`), freq, prio);
+  entries += makeUrlEntry(`https://studios-pro.com/apps/${slug}/`, fileLastMod(`public/apps/${slug}/index.html`, `public/apps/${slug}/`), freq, prio);
 });
 
 // Bilingual EN + FR Tools

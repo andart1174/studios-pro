@@ -514,6 +514,9 @@ const SeoFooter = ({ lang, onOpenPricing, onOpenContact, onOpenRules }) => {
             </h4>
             <ul className="seo-footer-links">
               <li><a href={isFr ? '/fr/tools/base-donnees-td-filaments' : '/tools/filament-td-database'}><strong>{isFr ? '📊 Base TD 266 Filaments (Gratuit)' : '📊 266 Filament TD Database (Free)'}</strong></a></li>
+              <li><a href={isFr ? '/fr/tools/bambu-ams-purge-cost-calculator' : '/tools/bambu-ams-purge-cost-calculator'}><strong>{isFr ? '🧮 Calculateur Purge Bambu AMS & STL' : '🧮 Bambu AMS Purge Cost & STL Check'}</strong></a></li>
+              <li><a href={isFr ? '/fr/tools/laser-kerf-cnc-feeds-calculator' : '/tools/laser-kerf-cnc-feeds-calculator'}>{isFr ? '⚡ Calculateur Kerf Laser & CNC' : '⚡ Laser Kerf & CNC Speeds Calc'}</a></li>
+              <li><a href={isFr ? '/fr/tools/ring-size-mm-3d-print-converter' : '/tools/ring-size-mm-3d-print-converter'}>{isFr ? '💍 Convertisseur Taille Bague mm' : '💍 Ring Size mm & Shrinkage'}</a></li>
               <li><a href={isFr ? '/fr/tools/photo-to-3d-avatar-figurine-maker' : '/tools/photo-to-3d-avatar-figurine-maker'}><strong>{isFr ? '🧑‍🚀 Photo vers Avatar & Figurine 3D' : '🧑‍🚀 Photo to 3D Avatar & Figurine Maker'}</strong></a></li>
               <li><a href={isFr ? '/fr/tools/3d-wedding-cake-topper-maker' : '/tools/3d-wedding-cake-topper-maker'}>{isFr ? 'Cake Topper Mariage / Anniv. 3D' : '3D Wedding & Birthday Cake Topper'}</a></li>
               <li><a href={isFr ? '/fr/tools/3d-photo-medallion-coin-maker' : '/tools/3d-photo-medallion-coin-maker'}>{isFr ? 'Médaillon & Pièce Portrait 3D' : '3D Photo Medallion & Split-Heart Coin'}</a></li>
@@ -664,6 +667,10 @@ const SeoFooter = ({ lang, onOpenPricing, onOpenContact, onOpenRules }) => {
               <li><a href="/apps/studio-3d-viewer/">{isFr ? 'Studio 3D Viewer' : 'Studio 3D Viewer'}</a></li>
               <li><a href="/apps/ap3d/">{isFr ? 'Studio 3D (ap3d)' : '3D Studio (ap3d)'}</a></li>
               <li><a href="/apps/rules/">{isFr ? 'Règles & Conditions' : 'Site Rules & Legal'}</a></li>
+              <li><a href={isFr ? '/fr/showcase/' : '/showcase/'}><strong>{isFr ? '✨ Galerie 3D Showcase' : '✨ 3D Showcase Gallery'}</strong></a></li>
+              <li><a href={isFr ? '/fr/changelog' : '/changelog'}>{isFr ? '🚀 Nouveautés & Changelog' : '🚀 Changelog & Releases'}</a></li>
+              <li><a href={isFr ? '/fr/embed' : '/embed'}>{isFr ? '🧩 Intégrer Widget 3D (Embed)' : '🧩 Embed Free 3D/AR Widget'}</a></li>
+              <li><a href={isFr ? '/fr/extensions' : '/extensions'}>{isFr ? '🌐 Extensions Chrome & Edge' : '🌐 Chrome & Edge Extensions'}</a></li>
               <li><a href="/blog/">{isFr ? 'Blog & Tutoriels 3D / CNC' : '3D Design Blog & Tutorials'}</a></li>
               <li><a href="/faq.html">{isFr ? 'Questions Fréquentes (FAQ)' : 'Frequently Asked Questions (FAQ)'}</a></li>
               <li><a href="/fr/">{isFr ? 'Version Française (/fr/)' : 'Version Française (/fr/)'}</a></li>

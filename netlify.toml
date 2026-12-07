@@ -116,6 +116,12 @@
   force = false
 
 [[redirects]]
+  from = "/llms-full.txt"
+  to = "/llms-full.txt"
+  status = 200
+  force = false
+
+[[redirects]]
   from = "/googlefb2bcd50466119a3.html"
   to = "/googlefb2bcd50466119a3.html"
   status = 200
@@ -332,6 +338,67 @@
   status = 200
   force = false
 
+# Showcase, Changelog, Embed & Extensions clean SEO routes (EN + FR)
+[[redirects]]
+  from = "/showcase"
+  to = "/showcase/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/showcase/"
+  to = "/showcase/index.html"
+  status = 200
+  force = false
+
+[[redirects]]
+  from = "/fr/showcase"
+  to = "/fr/showcase/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/fr/showcase/"
+  to = "/fr/showcase/index.html"
+  status = 200
+  force = false
+
+[[redirects]]
+  from = "/changelog"
+  to = "/changelog.html"
+  status = 200
+  force = false
+
+[[redirects]]
+  from = "/fr/changelog"
+  to = "/fr/changelog.html"
+  status = 200
+  force = false
+
+[[redirects]]
+  from = "/embed"
+  to = "/embed.html"
+  status = 200
+  force = false
+
+[[redirects]]
+  from = "/fr/embed"
+  to = "/fr/embed.html"
+  status = 200
+  force = false
+
+[[redirects]]
+  from = "/extensions"
+  to = "/extensions.html"
+  status = 200
+  force = false
+
+[[redirects]]
+  from = "/fr/extensions"
+  to = "/fr/extensions.html"
+  status = 200
+  force = false
+
 # True HTTP 404 for unknown paths (eliminates Google Soft-404s; homepage / serves index.html automatically)
 [[redirects]]
   from = "/*"
@@ -394,11 +461,31 @@ Permissions-Policy = "camera=*, xr-spatial-tracking=*, microphone=(self), displa
     Content-Type = "model/gltf-binary"
     Cache-Control = "public, max-age=2592000"
 
-# Sitemap — fresh every 24h
+# Discovery & Feed files — 5-minute edge cache so crawlers see new releases immediately after deploy
 [[headers]]
   for = "/sitemap.xml"
   [headers.values]
-    Cache-Control = "public, max-age=86400"
+    Cache-Control = "public, max-age=300, must-revalidate"
+
+[[headers]]
+  for = "/feed.xml"
+  [headers.values]
+    Cache-Control = "public, max-age=300, must-revalidate"
+
+[[headers]]
+  for = "/robots.txt"
+  [headers.values]
+    Cache-Control = "public, max-age=300, must-revalidate"
+
+[[headers]]
+  for = "/llms.txt"
+  [headers.values]
+    Cache-Control = "public, max-age=300, must-revalidate"
+
+[[headers]]
+  for = "/llms-full.txt"
+  [headers.values]
+    Cache-Control = "public, max-age=300, must-revalidate"
 
 # Exclude utility & internal error endpoints from search indexing
 [[headers]]

@@ -265,11 +265,16 @@
           },
           {
             "@type": "Question",
-            "name": "What export features are supported?",
+            "name": "What export features are supported for Free 3D Scannable QR Code & Wi-Fi Coaster Generator?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "14 QR presets (Wi-Fi, Airbnb 2-in-1, SEPA, Menu, Review, vCard), real jsQR optical verification, White Quiet-Zone ISO backplate, zero-overlap Flush/Face-Down PEI & carved Debossed CAD, 10 shapes, sealed NFC & magnet pockets, CSV Batch Pro with 256×256 plate packing, 6-min calibration swatch, and 4K Showcase Studio."
+              "text": "14 QR presets (Wi-Fi, Airbnb 2-in-1, SEPA, Menu, Review, vCard), real jsQR optical verification, White Quiet-Zone ISO backplate, zero-overlap Flush/Face-Down PEI & carved Debossed CAD, 10 shapes, sealed NFC & magnet pockets, CSV Batch Pro with 256×256 plate packing, 6-min calibration swatch, and 4K Showcase Studio. Supported formats: Multi-Color 3MF, Dual-STL, Vector DXF & SVG, Ready-to-Print Caddy STL."
             }
+          },
+          {
+            "@type": "Question",
+            "name": "Why does the built-in jsQR optical scanner test my coaster before export?",
+            "acceptedAnswer": { "@type": "Answer", "text": "It scans the actual rendered top surface of your 3D coaster to confirm Quiet Zone contrast and module crispness, preventing wasted filament on unreadable QR prints." }
           }
         ]
       }
@@ -298,23 +303,26 @@
         </div>
 
         <section style="margin:60px 0;padding:40px;background:var(--surface);border-radius:24px;border:1px solid rgba(59,130,246,0.15);">
-            <h2 style="font-size:2rem;font-weight:800;margin-top:0;color:white;">How to use this tool — 3 Easy Steps</h2>
+            <h2 style="font-size:2rem;font-weight:800;margin-top:0;color:white;">Recommended Workflow — 3 Steps</h2>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:24px;margin-top:30px;">
                 <div style="padding:24px;background:rgba(59,130,246,0.08);border-radius:16px;border:1px solid rgba(59,130,246,0.2);">
                     <div style="font-size:2rem;margin-bottom:12px;">1️⃣</div>
-                    <h3 style="color:white;margin:0 0 10px 0;font-size:1.15rem;">Open the browser app</h3>
-                    <p style="color:var(--muted);margin:0;font-size:0.95rem;">No download required. Works directly in Chrome, Safari, Edge, or Firefox on desktop, iPad, and mobile.</p>
+                    <h3 style="color:white;margin:0 0 10px 0;font-size:1.15rem;">Configure Verified Wi-Fi, Menu or Payment Payload</h3>
+                    <p style="color:var(--muted);margin:0;font-size:0.95rem;">Select from 14 presets (Wi-Fi WPA2/WPA3, Airbnb 2-in-1, SEPA, Menu, Review, vCard) validated in real time by the built-in jsQR optical scanner.</p>
                 </div>
                 <div style="padding:24px;background:rgba(168,85,247,0.08);border-radius:16px;border:1px solid rgba(168,85,247,0.2);">
                     <div style="font-size:2rem;margin-bottom:12px;">2️⃣</div>
-                    <h3 style="color:white;margin:0 0 10px 0;font-size:1.15rem;">Upload or create your file</h3>
-                    <p style="color:var(--muted);margin:0;font-size:0.95rem;">Drag and drop your file or use the built-in CAD tools. All processing runs 100% locally — your files never leave your computer.</p>
+                    <h3 style="color:white;margin:0 0 10px 0;font-size:1.15rem;">Select 10 Shapes, PEI Flush & Magnet/NFC Cavities</h3>
+                    <p style="color:var(--muted);margin:0;font-size:0.95rem;">Pick round, square, hex, or table-tent profiles, add Quiet-Zone ISO white contrast backing, sealed NFC/magnet pockets, or matching coaster caddy racks.</p>
                 </div>
                 <div style="padding:24px;background:rgba(0,243,255,0.06);border-radius:16px;border:1px solid rgba(0,243,255,0.15);">
                     <div style="font-size:2rem;margin-bottom:12px;">3️⃣</div>
-                    <h3 style="color:white;margin:0 0 10px 0;font-size:1.15rem;">Export &amp; download</h3>
-                    <p style="color:var(--muted);margin:0;font-size:0.95rem;">14 QR presets (Wi-Fi, Airbnb 2-in-1, SEPA, Menu, Review, vCard), real jsQR optical verification, White Quiet-Zone ISO backplate, zero-overlap Flush/Face-Down PEI & carved Debossed CAD, 10 shapes, sealed NFC & magnet pockets, CSV Batch Pro with 256×256 plate packing, 6-min calibration swatch, and 4K Showcase Studio.</p>
+                    <h3 style="color:white;margin:0 0 10px 0;font-size:1.15rem;">Export Batch CSV Plates, 3MF, Dual-STL or DXF</h3>
+                    <p style="color:var(--muted);margin:0;font-size:0.95rem;">Pack multi-table QR sets onto 256×256mm build plates from CSV spreadsheets and download multi-color 3MF, Dual-STL, or laser-ready vector DXF/SVG.</p>
                 </div>
+            </div>
+            <div style="margin-top:24px;padding:18px 20px;border-radius:14px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.25);color:#cbd5e1;font-size:0.95rem;">
+                <strong style="color:#10b981;">💡 Pro Fabrication Tip:</strong> Print Face-Down Flush PEI mode on textured gold PEI plates at 0.20mm layer height with Arachne wall generator for razor-sharp scannable QR corners.
             </div>
         </section>
 
@@ -325,27 +333,31 @@
             </div>
             <div class="feature-card">
                 <h3>Secure &amp; Private</h3>
-                <p>Files are processed directly in your browser. Your design data never leaves your computer.</p>
+                <p>Files execute locally via GPU WebGL &amp; WebAssembly in Chrome, Safari, Edge, or Firefox — zero server uploads.</p>
             </div>
             <div class="feature-card">
-                <h3>Free &amp; Pro Plans</h3>
-                <p>Start with 5 free production exports (no credit card). Upgrade to Unlimited Pro ($10/mo) anytime for commercial rights.</p>
+                <h3>Related Studio &amp; Guides</h3>
+                <p><a href="/apps/qr-wifi-coaster-generator/" style="color:#38bdf8;font-weight:700;text-decoration:none;">Direct Studio Workspace →</a><br><a href="/blog/qr-wifi-coaster-generator" style="color:#cbd5e1;text-decoration:none;">Step-by-Step Tutorial →</a></p>
             </div>
         </div>
 
         <div class="faq-section" style="margin-top: 60px; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 40px;">
             <h2 style="font-size: 2.2rem; margin-bottom: 30px; font-weight: 800; background: linear-gradient(135deg, #00f3ff, #3b82f6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; text-align: center;">Frequently Asked Questions</h2>
             <div class="faq-card" style="background: var(--surface); border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; padding: 24px; margin-bottom: 16px;">
-                <h3 style="margin: 0 0 10px 0; font-size: 1.15rem; color: white;">Is this tool free to use?</h3>
-                <p style="margin: 0; color: var(--muted); font-size: 0.95rem;">Yes. You can design for free with 5 complimentary exports included across all 24+ studios, or upgrade to Studios-Pro Unlimited ($10/month) for unlimited exports and commercial usage rights.</p>
+                <h3 style="margin: 0 0 10px 0; font-size: 1.15rem; color: white;">Is Free 3D Scannable QR Code & Wi-Fi Coaster Generator free to use online?</h3>
+                <p style="margin: 0; color: var(--muted); font-size: 0.95rem;">Yes. You can design for free with 5 complimentary exports included across all 28+ studios, or upgrade to Studios-Pro Unlimited ($10/month) for unlimited exports and commercial usage rights.</p>
             </div>
             <div class="faq-card" style="background: var(--surface); border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; padding: 24px; margin-bottom: 16px;">
                 <h3 style="margin: 0 0 10px 0; font-size: 1.15rem; color: white;">Are my design files uploaded to a remote server?</h3>
                 <p style="margin: 0; color: var(--muted); font-size: 0.95rem;">No. All 3D rendering, mesh parsing, and CAD vector algorithms run locally on your device via client-side WebAssembly and WebGL, guaranteeing complete file privacy.</p>
             </div>
             <div class="faq-card" style="background: var(--surface); border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; padding: 24px;">
-                <h3 style="margin: 0 0 10px 0; font-size: 1.15rem; color: white;">What export features are supported?</h3>
-                <p style="margin: 0; color: var(--muted); font-size: 0.95rem;">14 QR presets (Wi-Fi, Airbnb 2-in-1, SEPA, Menu, Review, vCard), real jsQR optical verification, White Quiet-Zone ISO backplate, zero-overlap Flush/Face-Down PEI & carved Debossed CAD, 10 shapes, sealed NFC & magnet pockets, CSV Batch Pro with 256×256 plate packing, 6-min calibration swatch, and 4K Showcase Studio.</p>
+                <h3 style="margin: 0 0 10px 0; font-size: 1.15rem; color: white;">What export features and printers are supported?</h3>
+                <p style="margin: 0; color: var(--muted); font-size: 0.95rem;">14 QR presets (Wi-Fi, Airbnb 2-in-1, SEPA, Menu, Review, vCard), real jsQR optical verification, White Quiet-Zone ISO backplate, zero-overlap Flush/Face-Down PEI & carved Debossed CAD, 10 shapes, sealed NFC & magnet pockets, CSV Batch Pro with 256×256 plate packing, 6-min calibration swatch, and 4K Showcase Studio. Formats: Multi-Color 3MF, Dual-STL, Vector DXF & SVG, Ready-to-Print Caddy STL. Hardware: Bambu Lab AMS / OrcaSlicer, Single-Extruder FDM (Color-Swap), Diode & CO2 Lasers.</p>
+            </div>
+            <div class="faq-card" style="background: var(--surface); border: 1px solid rgba(56,189,248,0.18); border-radius: 16px; padding: 24px; margin-top: 16px;">
+                <h3 style="margin: 0 0 10px 0; font-size: 1.15rem; color: #38bdf8;">Why does the built-in jsQR optical scanner test my coaster before export?</h3>
+                <p style="margin: 0; color: var(--muted); font-size: 0.95rem;">It scans the actual rendered top surface of your 3D coaster to confirm Quiet Zone contrast and module crispness, preventing wasted filament on unreadable QR prints.</p>
             </div>
         </div>
 
@@ -367,11 +379,11 @@
                     </tr>
                     <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
                         <th style="padding: 12px 14px; color: var(--muted);">Supported Formats</th>
-                        <td style="padding: 12px 14px; color: #38bdf8; font-weight: 600;">STL, OBJ, 3MF (Bambu AMS / OrcaSlicer), GLB / GLTF 2.0, DXF, SVG, G-Code, PNG/JPG</td>
+                        <td style="padding: 12px 14px; color: #38bdf8; font-weight: 600;">Multi-Color 3MF, Dual-STL, Vector DXF & SVG, Ready-to-Print Caddy STL</td>
                     </tr>
                     <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
                         <th style="padding: 12px 14px; color: var(--muted);">Target Machines</th>
-                        <td style="padding: 12px 14px; color: #e2e8f0;">Bambu Lab (X1C, P1S, A1 AMS), Prusa, Creality, Anycubic, Elegoo Resin, GRBL CNC &amp; Diode/CO2 Laser</td>
+                        <td style="padding: 12px 14px; color: #e2e8f0;">Bambu Lab AMS / OrcaSlicer, Single-Extruder FDM (Color-Swap), Diode & CO2 Lasers</td>
                     </tr>
                     <tr>
                         <th style="padding: 12px 14px; color: var(--muted);">Execution &amp; Privacy</th>

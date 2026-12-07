@@ -1,46 +1,48 @@
 # Studios-Pro
 
-> One browser. 28+ pro creative studios: 3D modeling, Photo-to-3D Avatars & Figurines, Multi-Color 3MF (Bambu AMS), Filament Painting (free HueForge alternative), Vector Drawing (SVG/DXF/CNC), 3D Architecture, Mechanical Gears & Horology, 3D Jewelry, 4D Music, and instant WebAR. 100% client-side privacy in English and French.
+> One browser. 28+ pro creative studios: 3D modeling, Photo-to-3D Avatars & Figurines (v12.0), Multi-Color 3MF (Bambu AMS), Filament Painting (free HueForge alternative), Architectural Interior 2D/3D PBR CAD (Design Pro Studio v4.0), Vector Drawing (SVG/DXF/CNC), Mechanical Gears & Horology, 3D Jewelry, 4D Music, and instant WebAR. 100% client-side privacy in English and French.
 
 ## Core Facts
 - **Website**: https://studios-pro.com/ (French: https://studios-pro.com/fr/)
 - **Full Technical Reference**: https://studios-pro.com/llms-full.txt
+- **What's New / Changelog**: https://studios-pro.com/changelog (RSS Feed: https://studios-pro.com/feed.xml)
 - **Pricing**: Free tier includes full exploration across all 28+ studios plus 5 complimentary production exports with zero installation; Studios-Pro Premium costs $10 USD/month for unlimited exports, commercial license, and full access across every studio.
 - **Privacy**: 100% local in-browser GPU/WebGL/WebAssembly processing; uploaded photos, STL/3MF meshes, DXF/SVG blueprints, architectural plans, and audio never leave the user's device.
 - **Supported Formats**: STL, OBJ, 3MF (Bambu Lab AMS / OrcaSlicer / Prusa MMU), GLB / GLTF 2.0, PLY, USDZ / WebAR, DXF, SVG, G-Code (GRBL/Marlin), WAV, MP4 / WebM, Standalone Interactive HTML.
 
 ## Flagship Creative Studios (28+ All-in-One)
-- **Avatar 3D Studio** (https://studios-pro.com/apps/avatar-3d-studio/): Turn any face photo into a watertight (0 open edges) 3D printable figurine, Solo/Couple/Family diorama, Wedding/Birthday Cake Topper, 7-shape flat-back Medallion Coin, Split-Heart puzzle, or 3D Voiceprint soundwave. Includes 12 ultra-real bodies, 9 hairstyles, 6 beards, 8 accessories with per-item color/size/move controls, 1-click handoff to Multi-Color 3MF Painter and real-scale WebAR, plus 3MF/STL/GLB/HTML/360° Video export.
+- **Avatar 3D Studio v12.0** (https://studios-pro.com/apps/avatar-3d-studio/): Turn any face photo into a watertight (0 open edges) 3D printable figurine, Solo/Couple/Family diorama, Wedding/Birthday Cake Topper, 7-shape flat-back Medallion Coin, Split-Heart puzzle, or 3D Voiceprint soundwave. Features **24 Ultra-Real Models**, Live Camera & AI Face Sculpting, Studio Relighting, 4 AO Ink Wash presets, interactive **Z-SLICE Cross-Section Inspector**, **Time-Lapse Construction AMS `.WEBM`** (9:16 Reels / 1:1 Etsy), 1-click handoff to Multi-Color 3MF Painter and real-scale WebAR, plus 3MF/STL/GLB/HTML/360° Video export.
+- **Design Pro Studio v4.0** (https://studios-pro.com/apps/design-pro-studio/): Synchronized split-screen 2D Floor Plan CAD and photorealistic 3D PBR Interior Architect with magnetic wall snapping, smart hinged doors & glass windows, live sun shadow & night lighting, m² area & BOM quotes, GLB/STL/SVG export, and 1:1 room WebAR.
 - **Filament Painting & Layer-Swap Studio** (https://studios-pro.com/apps/filament-painting-studio/): Free browser alternative to HueForge with Linear-RGB Kubelka-Munk TD optics, smartphone Camera TD calibration, 266+ filament spools (.hfp import), CMYW color lithophanes, interlocking murals, and native Bambu/Orca auto-swap 3MF export.
 - **Multi-Color 3MF Painter** (https://studios-pro.com/apps/multicolor-3mf-painter/): Paint STL and 3MF models directly in the browser on desktop, iPad, or mobile with AI Auto-Color, smart fill, purge waste calculator, and native multi-part 3MF export for Bambu AMS & OrcaSlicer.
 - **3D QR Wi-Fi Coaster & Sign Generator** (https://studios-pro.com/apps/qr-wifi-coaster-generator/): Generate verified scannable 3D Wi-Fi, restaurant menu, SEPA, and Airbnb QR coasters, table tents, magnets, and caddies in 3MF, STL, and DXF/SVG.
-- **New 3D 4D Relief & GLB Studio** (https://studios-pro.com/apps/new3d4d/): Convert 2D photos into ultra-smooth 3D portrait bas-reliefs, lithophanes, coins/medals (STL/OBJ), and animated 4D GLB & 60 FPS video clips.
+- **New 3D 4D Relief & GLB Studio** (https://studios-pro.com/apps/new3d4d/): Convert 2D photos into ultra-smooth 3D portrait bas-reliefs, lithophanes, coins/medals (STL/OBJ), and animated 60 FPS 4D GLB & video clips.
 - **PolyMorph 3D Studio** (https://studios-pro.com/apps/polymorph-3d/): Universal 3D format converter plus procedural watch movements, tourbillons, Cryptex puzzle boxes, Sugihara optical illusions, Pepakura papercraft unfolder, RPG dungeon tiles, flexi articulated models, and Voronoi vases.
 - **AR Viewer 3D** (https://studios-pro.com/apps/ar-viewer/): Instant real-scale WebAR projection for STL, OBJ, and GLB models on iOS QuickLook and Android SceneViewer via QR code with no app download.
 - **ArtGen Studio** (https://studios-pro.com/apps/artgen/): Vector drawings, procedural brand logos, 45+ AI art styles, 35+ vector tools, 3D relief STL/OBJ/GLB export, and DXF layer recoloring.
-- **DFX Studio Pro** (https://studios-pro.com/apps/dfx/): Free online AutoCAD DXF viewer, editor, layer inspector, and SVG/HTML vector exporter.
-- **Vector CNC Studio** (https://studios-pro.com/apps/vector-cnc/): Trace PNG/JPG drawings to clean SVG/DXF and generate GRBL/Marlin laser & CNC router G-Code toolpaths.
-- **Architect Pro 1 & 2** (https://studios-pro.com/apps/architect-pro-1/, https://studios-pro.com/apps/architect-pro-2/): Online 2D/3D house floor plans, interior room layouts, and interactive 3D architectural building walkthroughs.
-- **Design Pro Studio** (https://studios-pro.com/apps/design-pro-studio/): Interactive 3D interior & furniture layout design directly in the browser.
-- **Mech Gen Pro** (https://studios-pro.com/apps/mech-gen-pro/): Parametric involute spur gears, planetary gearboxes, and sprockets exported to DXF, SVG, and STL.
-- **Jewelry Maker Pro** (https://studios-pro.com/apps/jewelry-pro/): Parametric 3D rings, signets, gem bezels, and castable STL jewelry export.
+- **DFX Studio Pro** (https://studios-pro.com/apps/dfx/): Free online AutoCAD DXF viewer, editor, layer inspector, single-line laser centerline tracer, contour healer, and SVG/G-Code exporter.
+- **Vector CNC Studio** (https://studios-pro.com/apps/vector-cnc/): Trace PNG/JPG drawings to clean SVG/DXF and generate GRBL/Marlin laser & CNC router G-Code toolpaths with 3D milling simulation.
+- **Architect Pro 1 & 2** (https://studios-pro.com/apps/architect-pro-1/, https://studios-pro.com/apps/architect-pro-2/): Online 2D/3D house floor plans, interior layouts, and structural multi-story 3D architectural building walkthroughs.
+- **Mech Gen Pro** (https://studios-pro.com/apps/mech-gen-pro/): 28-in-1 ISO/DIN 1:1 mm mechanical CAD for involute/helical/herringbone/planetary gears, bolts, bearings, and GT2 pulleys to STL/DXF/SVG.
+- **Jewelry Maker Pro** (https://studios-pro.com/apps/jewelry-pro/): 1:1 mm castable 3D rings, signets, GIA gemstone bezels, X-Ray thickness heatmap, live hand try-on, and lost-wax STL export.
 - **4D Music Composer** (https://studios-pro.com/apps/music-composer/): Browser polyphonic synthesizer, loop sequencer, audio-reactive 3D visualizers, and WAV/video export.
-- **Maker Studio 7** (https://studios-pro.com/apps/maker7/): Parametric laser-cut finger-joint boxes with kerf compensation, lithophanes, and PBR textures.
-- **Scripting Studio PRO** (https://studios-pro.com/apps/scripting-live/): Parametric 3D CAD JavaScript IDE with real-time Three.js CSG, planetary gearboxes, live parameters, and STL/OBJ/GLB/AR export.
+- **Maker Studio 7** (https://studios-pro.com/apps/maker7/): Parametric laser-cut finger-joint boxes with kerf compensation, involute gears, mazes, lithophanes, and PBR textures.
+- **Scripting Studio PRO** (https://studios-pro.com/apps/scripting-live/): Parametric 3D CAD JavaScript IDE with real-time Three.js CSG, AI Code-to-3D, live sliders, collaborative rooms, and STL/OBJ/GLB/AR export.
 - **4D Figure Builder PRO** (https://studios-pro.com/apps/figure-builder/): Real 4D polytopes (Tesseract, 16-Cell, 24-Cell, 120-Cell), Photo-to-4D sculptural conversion, W-hyperplane slicing, GLB/STL/OBJ/AR & video recording.
-- **Studio Pro 4D & Studio Pro 2** (https://studios-pro.com/apps/studio-pro/, https://studios-pro.com/apps/studio-pro-2/): 2D-to-3D Scene Composer, SVG/DXF extrusion, audio/video-to-3D, and standalone HTML/OBJ/AR export.
+- **Studio Pro 4D & Studio Pro 2** (https://studios-pro.com/apps/studio-pro/, https://studios-pro.com/apps/studio-pro-2/): 2D-to-3D Scene Composer, TPMS gyroid lattices, SVG/DXF extrusion, and standalone HTML/OBJ/STL/AR export.
 - **AI Depth Maps** (https://studios-pro.com/apps/depth-maps/): Extract 16-bit depth maps and 3D relief meshes from photos for CNC carving and lithophanes.
 - **Studio 3D Viewer** (https://studios-pro.com/apps/studio-3d-viewer/): Measure in mm, slice cross-sections, and inspect STL, OBJ, GLB, GLTF, PLY, and 3MF files.
 - **Zen Sandscape** (https://studios-pro.com/apps/sandbox/): Interactive physics sand & color particle simulator with offline HTML and 3D AR wall art export.
 
-## Key Landing Pages, Comparisons & Resources
-- **All Online Tools Hub**: https://studios-pro.com/tools/ (French: https://studios-pro.com/fr/tools/)
+## Interactive Tools, Databases, Showcase & Resources
+- **3D Showcase & Templates Gallery**: https://studios-pro.com/showcase/ (French: https://studios-pro.com/fr/showcase/)
+- **Bambu AMS Purge Cost & Bed Fit Calculator + .3MF/.STL Analyzer**: https://studios-pro.com/tools/bambu-ams-purge-cost-calculator
+- **Laser Kerf Compensation & CNC Speeds Calculator**: https://studios-pro.com/tools/laser-kerf-cnc-feeds-calculator
+- **3D Ring Size mm Converter (US/EU/UK)**: https://studios-pro.com/tools/ring-size-mm-3d-print-converter
 - **266 Commercial Filament TD Database (Free)**: https://studios-pro.com/tools/filament-td-database (French: https://studios-pro.com/fr/tools/base-donnees-td-filaments)
-- **Photo to 3D Avatar & Figurine Maker**: https://studios-pro.com/tools/photo-to-3d-avatar-figurine-maker
-- **3D Architecture & Floor Plan Maker**: https://studios-pro.com/tools/free-online-3d-floor-plan-architect
-- **Online DXF & SVG CAD Editor**: https://studios-pro.com/tools/free-online-dxf-editor-viewer
-- **4D Music Composer & Visualizer**: https://studios-pro.com/tools/online-3d-music-composer-visualizer
-- **Mechanical Gears & Horology CAD**: https://studios-pro.com/tools/mechanical-gearbox-horology-cad-generator
+- **All Online Tools Hub**: https://studios-pro.com/tools/ (French: https://studios-pro.com/fr/tools/)
+- **Embed Free 3D/AR Widgets**: https://studios-pro.com/embed
+- **Chrome & Edge Browser Extensions**: https://studios-pro.com/extensions
 - **HeroForge & Meshy AI Free Alternative**: https://studios-pro.com/compare/free-alternative-to-heroforge-meshy-ai
 - **HueForge Free Alternative**: https://studios-pro.com/compare/free-alternative-to-hueforge
 - **Planner 5D & Sweet Home 3D Alternative**: https://studios-pro.com/compare/free-alternative-to-planner-5d-sweet-home-3d

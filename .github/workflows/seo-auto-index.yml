@@ -1,0 +1,49 @@
+name: Auto-Notify Search Engines (IndexNow + Bing + Google WebSub)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'public/**'
+      - 'src/**'
+      - 'index.html'
+      - 'generate_*.cjs'
+      - 'scripts/generate_seo_feeds.cjs'
+      - 'scripts/sync_apps_seo.cjs'
+      - 'netlify.toml'
+      - 'package.json'
+  workflow_dispatch:
+
+jobs:
+  notify-search-engines:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Wait for Netlify production CDN propagation
+        run: |
+          echo "Waiting 90s for Netlify Git CD deploy to go live..."
+          sleep 90
+          for i in $(seq 1 12); do
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" https://studios-pro.com/sitemap.xml || echo "000")
+            KEY_STATUS=$(curl -s -o /dev/null -w "%{http_code}" https://studios-pro.com/7d4e9b2a8f1c6035a4e7b8d2c9f1063e.txt || echo "000")
+            echo "Attempt $i: sitemap=$STATUS indexnow_key=$KEY_STATUS"
+            if [ "$STATUS" = "200" ] && [ "$KEY_STATUS" = "200" ]; then
+              break
+            fi
+            sleep 15
+          done
+
+      - name: Notify IndexNow, Google WebSub & Bing Webmaster API
+        env:
+          BING_WEBMASTER_API_KEY: ${{ secrets.BING_WEBMASTER_API_KEY }}
+        run: |
+          node ping_indexnow.cjs

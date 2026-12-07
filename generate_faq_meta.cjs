@@ -70,15 +70,15 @@ const faqs = [
   },
   {
     qEn: 'How does Avatar 3D Studio turn a photo into a 3D printable figurine, cake topper, or medallion?',
-    aEn: 'Upload any front-facing portrait into Avatar 3D Studio (processed 100% locally in your browser with zero cloud uploads), frame the green oval, pick from 12 collector bodies, customize 9 hairstyles, 6 beards, and 8 accessories (with Color, Size, Position, and Tilt controls), and export watertight 0-open-edge Bambu AMS 3MF, STL, GLB, or standalone interactive HTML. You can also send your avatar directly into Multi-Color 3MF Painter or mobile AR Viewer in 1 click.',
+    aEn: 'Upload any front-facing portrait into Avatar 3D Studio v12.0 (processed 100% locally in your browser with zero cloud uploads), frame the green oval, pick from 24 ultra-real models, customize hair, beards, 8 accessories, Studio Relighting, 4 AO Ink Washes, Z-SLICE inspection & Time-Lapse AMS .WEBM, then export watertight 0-open-edge Bambu AMS 3MF, STL, GLB, or standalone HTML. Transfer in 1 click to Multi-Color 3MF Painter or 1:1 WebAR.',
     qFr: 'Comment Avatar 3D Studio transforme-t-il une photo en figurine 3D, cake topper ou médaillon ?',
-    aFr: 'Importez un portrait de face dans Avatar 3D Studio (traité à 100 % localement sans envoi cloud), ajustez l\'ovale vert, choisissez parmi 12 corps collector, personnalisez 9 coiffures, 6 barbes et 8 accessoires (couleur, taille, position, inclinaison), puis exportez un fichier étanche (0 arête ouverte) en 3MF Bambu AMS, STL, GLB ou HTML interactif autonome. Vous pouvez aussi le transférer en 1 clic vers Peinture 3MF ou AR Viewer.'
+    aFr: 'Importez un portrait de face dans Avatar 3D Studio v12.0 (traité à 100 % localement sans envoi cloud), ajustez l\'ovale vert, choisissez parmi 24 modèles ultra-réalistes, personnalisez coiffures, barbes, 8 accessoires, ré-éclairage Studio, 4 lavis AO, coupe Z-SLICE et vidéo Time-Lapse AMS .WEBM, puis exportez en 3MF Bambu AMS étanche (0 arête ouverte), STL, GLB ou HTML autonome. Transférez en 1 clic vers Peinture 3MF ou WebAR 1:1.'
   },
   {
     qEn: 'Can I also design 3D architecture floor plans, vector drawings (SVG/DXF), mechanical gears, jewelry, and music on Studios-Pro?',
-    aEn: 'Yes! Beyond 3D printing and Bambu AMS tools, Studios-Pro includes 28+ integrated browser studios: Architect Pro 1 & 2 and Design Pro for 2D/3D floor plans and interiors; ArtGen Studio, DFX Studio, and Vector CNC for vector drawing, brand logos, AutoCAD DXF layer editing, and laser G-Code; Mech Gen Pro and Jewelry Maker Pro for involute gears and castable 3D rings; and 4D Music Composer for browser synth & 3D audio visualizers.',
+    aEn: 'Yes! Beyond 3D printing and Bambu AMS tools, Studios-Pro includes 28+ integrated browser studios: Architect Pro 1 & 2 and Design Pro Studio v4 (split-screen 2D CAD floor plans & 3D PBR interiors); ArtGen Studio, DFX Studio, and Vector CNC for vector drawing, brand logos, AutoCAD DXF layer editing, and laser G-Code; Mech Gen Pro and Jewelry Maker Pro for involute gears and castable 3D rings; and 4D Music Composer for browser synth & 3D audio visualizers.',
     qFr: 'Puis-je aussi créer des plans d\'architecture 3D, dessins vectoriels (SVG/DXF), engrenages mécaniques, bijoux et musique sur Studios-Pro ?',
-    aFr: 'Oui ! Au-delà de l\'impression 3D et de Bambu AMS, Studios-Pro rassemble 28+ studios dans le navigateur : Architect Pro 1 & 2 et Design Pro pour les plans de maison 2D/3D ; ArtGen Studio, DFX Studio et Vector CNC pour le dessin vectoriel, les logos, les calques DXF AutoCAD et le G-Code laser ; Mech Gen Pro et Jewelry Maker Pro pour les engrenages et bagues 3D ; ainsi que 4D Music Composer pour la musique et les visualiseurs audio 3D.'
+    aFr: 'Oui ! Au-delà de l\'impression 3D et de Bambu AMS, Studios-Pro rassemble 28+ studios dans le navigateur : Architect Pro 1 & 2 et Design Pro Studio v4 (plans 2D CAO et intérieurs 3D PBR) ; ArtGen Studio, DFX Studio et Vector CNC pour le dessin vectoriel, les logos, les calques DXF AutoCAD et le G-Code laser ; Mech Gen Pro et Jewelry Maker Pro pour les engrenages et bagues 3D ; ainsi que 4D Music Composer pour la musique et les visualiseurs audio 3D.'
   },
   {
     qEn: 'How do cancellations, billing, and data privacy (GDPR / Quebec Law 25) work?',
@@ -196,7 +196,7 @@ const faqEnHtml = `<!DOCTYPE html>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>FAQ | Studios-Pro 3D, 3MF Painter &amp; CAD Suite</title>
-    <meta name="description" content="Answers to FAQs about Studios-Pro: 24+ browser 3D/4D studios, Bambu AMS 3MF painting, 5 free exports, $10/mo Pro plan, WebAR, and privacy.">
+    <meta name="description" content="Answers to FAQs about Studios-Pro: 28+ browser 3D/4D studios, Bambu AMS 3MF painting, 5 free exports, $10/mo Pro plan, WebAR, and privacy.">
     <link rel="canonical" href="https://studios-pro.com/faq.html">
     <link rel="alternate" hreflang="en" href="https://studios-pro.com/faq.html">
     <link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/faq">
@@ -205,7 +205,7 @@ const faqEnHtml = `<!DOCTYPE html>
     <meta property="og:locale" content="en_US">
     <meta property="og:locale:alternate" content="fr_FR">
     <meta property="og:title" content="FAQ | Studios-Pro 3D, 3MF Painter &amp; CAD Suite">
-    <meta property="og:description" content="Answers to FAQs about Studios-Pro: 24+ browser 3D/4D studios, Bambu AMS 3MF painting, 5 free exports, $10/mo Pro plan, WebAR, and privacy.">
+    <meta property="og:description" content="Answers to FAQs about Studios-Pro: 28+ browser 3D/4D studios, Bambu AMS 3MF painting, 5 free exports, $10/mo Pro plan, WebAR, and privacy.">
     <meta property="og:image" content="https://studios-pro.com/og_banner.jpg">
     <meta property="og:url" content="https://studios-pro.com/faq.html">
     <meta name="twitter:card" content="summary_large_image">
@@ -234,12 +234,13 @@ ${buildFaqSchema('en')}
 
     <main class="container">
         <h1>Frequently Asked Questions</h1>
-        <p class="lead">Everything you need to know about our 24+ browser-based 3D, 4D, Multi-Color 3MF, WebAR, and CNC/Laser CAD studios.</p>
+        <p class="lead">Everything you need to know about our 28+ browser-based 3D, 4D, Multi-Color 3MF, WebAR, and CNC/Laser CAD studios.</p>
 
 ${enQuestionsHtml}
 
         <nav class="footer-links" aria-label="Related pages">
-            <a href="/">Home — All 24+ Studios</a>
+            <a href="/">Home — All 28+ Studios</a>
+            <a href="/showcase/">3D Showcase Gallery</a>
             <a href="/tools/filament-td-database">266 Filament TD Database</a>
             <a href="/blog/">Tutorials &amp; Guides</a>
             <a href="/fr/faq" hreflang="fr">Page FAQ Française (/fr/faq)</a>
@@ -264,7 +265,7 @@ const faqFrHtml = `<!DOCTYPE html>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>FAQ | Studios-Pro — Studios 3D, 3MF &amp; CAO en Ligne</title>
-    <meta name="description" content="Réponses aux questions sur Studios-Pro : 24+ studios 3D/4D en ligne, coloration 3MF Bambu AMS, 5 exports gratuits, Pro 10 $/mois, WebAR et vie privée.">
+    <meta name="description" content="Réponses aux questions sur Studios-Pro : 28+ studios 3D/4D en ligne, coloration 3MF Bambu AMS, 5 exports gratuits, Pro 10 $/mois, WebAR et vie privée.">
     <link rel="canonical" href="https://studios-pro.com/fr/faq">
     <link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/faq">
     <link rel="alternate" hreflang="en" href="https://studios-pro.com/faq.html">
@@ -273,7 +274,7 @@ const faqFrHtml = `<!DOCTYPE html>
     <meta property="og:locale" content="fr_FR">
     <meta property="og:locale:alternate" content="en_US">
     <meta property="og:title" content="FAQ | Studios-Pro — Studios 3D, 3MF &amp; CAO en Ligne">
-    <meta property="og:description" content="Réponses aux questions sur Studios-Pro : 24+ studios 3D/4D en ligne, coloration 3MF Bambu AMS, 5 exports gratuits, Pro 10 $/mois, WebAR et vie privée.">
+    <meta property="og:description" content="Réponses aux questions sur Studios-Pro : 28+ studios 3D/4D en ligne, coloration 3MF Bambu AMS, 5 exports gratuits, Pro 10 $/mois, WebAR et vie privée.">
     <meta property="og:image" content="https://studios-pro.com/og_banner.jpg">
     <meta property="og:url" content="https://studios-pro.com/fr/faq">
     <meta name="twitter:card" content="summary_large_image">
@@ -302,12 +303,13 @@ ${buildFaqSchema('fr')}
 
     <main class="container">
         <h1>Foire Aux Questions (FAQ)</h1>
-        <p class="lead">Tout ce qu'il faut savoir sur nos 24+ studios 3D, 4D, 3MF Multi-Couleurs, WebAR et CAO CNC/Laser directement dans le navigateur.</p>
+        <p class="lead">Tout ce qu'il faut savoir sur nos 28+ studios 3D, 4D, 3MF Multi-Couleurs, WebAR et CAO CNC/Laser directement dans le navigateur.</p>
 
 ${frQuestionsHtml}
 
         <nav class="footer-links" aria-label="Liens associés">
             <a href="/fr/">Accueil Français (/fr/)</a>
+            <a href="/fr/showcase/">Galerie 3D Showcase</a>
             <a href="/fr/tools/base-donnees-td-filaments">Base TD 266 Filaments</a>
             <a href="/fr/blog/">Tutoriels &amp; Guides FR</a>
             <a href="/faq.html" hreflang="en">English FAQ</a>
@@ -343,6 +345,20 @@ files.forEach(f => {
     ? 'og_multicolor_3mf_painter.jpg'
     : f.includes('qr-wifi') || f.includes('coaster')
     ? 'og_3d_qr_coaster.jpg'
+    : f.includes('avatar') || f.includes('figurine') || f.includes('cake-topper')
+    ? 'og_avatar_3d_studio.jpg'
+    : f.includes('design-pro') || f.includes('architect') || f.includes('floor-plan')
+    ? 'og_design_pro_studio.jpg'
+    : f.includes('jewelry') || f.includes('ring')
+    ? 'og_jewelry_maker_pro.jpg'
+    : f.includes('vector') || f.includes('dxf') || f.includes('svg') || f.includes('laser')
+    ? 'og_vector_cnc.jpg'
+    : f.includes('polymorph') || f.includes('watch') || f.includes('cryptex')
+    ? 'og_polymorph_3d.jpg'
+    : f.includes('new-3d-4d') || f.includes('3d-4d') || f.includes('depth-map') || f.includes('image-to-3d')
+    ? 'og_new3d4d.jpg'
+    : f.includes('ar-viewer')
+    ? 'og_ar_viewer.jpg'
     : 'og_banner.jpg';
 
   // Strip any previous OG/Twitter/canonical tags INCLUDING leading indentation & blank whitespace runs

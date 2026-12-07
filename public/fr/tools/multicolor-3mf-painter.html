@@ -82,8 +82,13 @@
           },
           {
             "@type": "Question",
-            "name": "Quelles fonctionnalités d'export sont incluses ?",
-            "acceptedAnswer": { "@type": "Answer", "text": "Peinture IA intelligente par détection anatomique, nuancier 16 filaments, séparation de relief, coloration de rainures, optimiseur de purge et export 3MF multi-pièces natif." }
+            "name": "Quelles fonctionnalités d'export et machines sont compatibles ?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Peinture IA intelligente par détection anatomique, nuancier 16 filaments, séparation de relief, coloration de rainures, optimiseur de purge et export 3MF multi-pièces natif. Formats : Multi-Part 3MF (Bambu Studio / OrcaSlicer / Prusa MMU), Binary STL, Full-Color GLB. Machines : Bambu Lab AMS / AMS Lite, Prusa MMU3, Anycubic ACE Pro, Creality CFS." }
+          },
+          {
+            "@type": "Question",
+            "name": "Le fichier 3MF exporté conserve-t-il automatiquement les emplacements d’AMS ?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Oui. Les sous-maillages et couleurs de bobines sont empaquetés au format 3MF multi-objets reconnu nativement par Bambu Studio, OrcaSlicer et PrusaSlicer." }
           }
         ]
       }
@@ -105,18 +110,27 @@
             <a href="/?ref=painter" class="cta-btn" onclick="try{localStorage.setItem('sp_lang','fr');}catch(_){}">Ouvrir l'Outil Gratuit — Sans Inscription</a>
         </div>
         <div class="card-grid">
-            <div class="card"><h3>Fonctionnalités Clés</h3><p>Peinture IA intelligente par détection anatomique, nuancier 16 filaments, séparation de relief, coloration de rainures, optimiseur de purge et export 3MF multi-pièces natif.</p></div>
-            <div class="card"><h3>100 % Local &amp; Confidentiel</h3><p>Vos fichiers 3D, photos et plans CAO restent sur votre appareil grâce au calcul WebGL / WebAssembly local.</p></div>
-            <div class="card"><h3>Export Multi-Formats</h3><p>Compatible Bambu Studio, OrcaSlicer, PrusaSlicer, LightBurn et routeurs CNC (STL, OBJ, 3MF, GLB, DXF, SVG, G-Code).</p></div>
+            <div class="card"><h3>1. Déposer un Modèle STL ou 3MF Monochrome</h3><p>Glissez votre maillage dans l’espace WebGL BVH rapide sur PC, Mac, iPad ou téléphone sans installation ni envoi cloud.</p></div>
+            <div class="card"><h3>2. Colorier par IA, Angle Intelligent & Creux AO</h3><p>Appliquez la peinture IA anatomique en 1 clic, le remplissage par angle de surface, les bandes de hauteur ou le pinceau d’ombres jusqu’à 16 bobines.</p></div>
+            <div class="card"><h3>3. Optimiser la Purge & Exporter en 3MF Natif</h3><p>Consultez le poids estimé de purge et exportez un fichier .3MF multi-pièces immédiatement reconnu par Bambu Studio et OrcaSlicer.</p></div>
+        </div>
+        <div class="card" style="border-color:rgba(16,185,129,0.28);margin-bottom:32px;">
+            <h3 style="color:#10b981;">💡 Réglages Pro &amp; Formats Compatibles</h3>
+            <p>Pour économiser le filament, utilisez la Peinture IA Anatomique 1-clic, vérifiez l’estimateur de purge en direct et activez la purge dans le remplissage sur Bambu Studio / OrcaSlicer.<br><strong style="color:#38bdf8;">Formats :</strong> Multi-Part 3MF (Bambu Studio / OrcaSlicer / Prusa MMU), Binary STL, Full-Color GLB &bull; <strong style="color:#e2e8f0;">Machines :</strong> Bambu Lab AMS / AMS Lite, Prusa MMU3, Anycubic ACE Pro, Creality CFS</p>
         </div>
         <section style="margin-top:40px;">
             <h2 style="text-align:center;color:#38bdf8;">Questions Fréquentes</h2>
-            <div class="faq-card"><h3>Cet outil est-il gratuit en ligne ?</h3><p>Oui, Studios-Pro permet d'utiliser cet outil directement dans votre navigateur sans téléchargement, avec 5 exportations gratuites incluses.</p></div>
+            <div class="faq-card"><h3>Colorateur 3D 3MF Multi-Couleurs en Ligne Gratuit (Bambu AMS) est-il gratuit en ligne ?</h3><p>Oui, Studios-Pro permet d'utiliser cet outil dans votre navigateur sans téléchargement, avec 5 exportations gratuites incluses sur nos 28+ studios.</p></div>
             <div class="faq-card"><h3>Mes fichiers sont-ils envoyés sur un serveur ?</h3><p>Non. Tout le rendu 3D et les conversions CAO s'exécutent à 100 % localement sur votre appareil via WebGL et WebAssembly.</p></div>
             <div class="faq-card"><h3>Quelles fonctionnalités d'export sont incluses ?</h3><p>Peinture IA intelligente par détection anatomique, nuancier 16 filaments, séparation de relief, coloration de rainures, optimiseur de purge et export 3MF multi-pièces natif.</p></div>
+            <div class="faq-card" style="border-color:rgba(56,189,248,0.22);"><h3 style="color:#38bdf8;">Le fichier 3MF exporté conserve-t-il automatiquement les emplacements d’AMS ?</h3><p>Oui. Les sous-maillages et couleurs de bobines sont empaquetés au format 3MF multi-objets reconnu nativement par Bambu Studio, OrcaSlicer et PrusaSlicer.</p></div>
         </section>
         <nav class="footer-nav" aria-label="Navigation Française">
             <a href="/fr/">Accueil Français</a>
+            <a href="/apps/multicolor-3mf-painter/">Studio Direct</a>
+            <a href="/fr/blog/multicolor-3mf-painter">Tutoriel Détaillé</a>
+            <a href="/fr/compare/free-alternative-to-bambu-studio-color-painting">Comparatif</a>
+            <a href="/fr/showcase/">Galerie 3D</a>
             <a href="/fr/blog/">Tutoriels FR</a>
             <a href="/fr/faq">FAQ FR</a>
             <a href="/tools/multicolor-3mf-painter" hreflang="en">English Version</a>

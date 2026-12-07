@@ -594,6 +594,21 @@ export default function AdminCommandCenter({
     }
   };
 
+  const pushWebSub = async () => {
+    setSeoBusy(true);
+    try {
+      const res = await callBackend('seo-index', { action: 'push_websub' });
+      setSeoLastResult({ engine: 'Google WebSub Hub (feed.xml)', ...res });
+      flash(res.ok ? 'ok' : 'err', res.summary);
+      const lRes = await callBackend('seo-index', { action: 'list_logs' }).catch(() => null);
+      if (lRes && lRes.logs) setSeoLogs(lRes.logs);
+    } catch (err) {
+      flash('err', err.message);
+    } finally {
+      setSeoBusy(false);
+    }
+  };
+
   // Filtered lists
   const filteredUsers = users.filter((u) => {
     const q = searchQuery.trim().toLowerCase();
@@ -983,6 +998,9 @@ export default function AdminCommandCenter({
                   </button>
                   <button type="button" className="admin-secondary-btn" disabled={seoBusy} onClick={() => pushBingApi(true)}>
                     🔷 {isFr ? 'Tout le Sitemap → Bing API' : 'Full Sitemap → Bing API'}
+                  </button>
+                  <button type="button" className="admin-secondary-btn" disabled={seoBusy} onClick={pushWebSub}>
+                    📡 {isFr ? 'Notifier Google WebSub (RSS)' : 'Ping Google WebSub (RSS)'}
                   </button>
                 </div>
 

@@ -1,26 +1,73 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title>Studios-Pro | 3D Design, Multi-Color 3MF, WebAR &amp; CNC Tools</title>
+    <title>Studios-Pro | 28+ Free 3D, Bambu AMS 3MF, Avatar, Architecture &amp; CNC Studios</title>
     <link>https://studios-pro.com/</link>
-    <description>Free browser-based 3D &amp; 4D relief modeling, multi-color 3MF painting for Bambu AMS, filament layer-swap painting, WebAR model viewing, and CNC G-Code tools.</description>
+    <description>Latest releases, tutorials, interactive calculators, and updates across Studios-Pro&apos;s 28+ browser-based 3D printing, Photo-to-3D Avatar, Architecture CAD, Laser/CNC, and WebAR studios.</description>
     <language>en-us</language>
-    <lastBuildDate>Fri, 27 Nov 2026 12:00:00 GMT</lastBuildDate>
+    <lastBuildDate>Mon, 07 Dec 2026 18:00:00 GMT</lastBuildDate>
     <atom:link href="https://studios-pro.com/feed.xml" rel="self" type="application/rss+xml" />
+    <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub" />
 
     <item>
-      <title>Free Browser-Based Filament Painting Studio (HueForge Alternative)</title>
-      <link>https://studios-pro.com/tools/filament-painting-studio-online</link>
-      <guid isPermaLink="true">https://studios-pro.com/tools/filament-painting-studio-online</guid>
-      <pubDate>Fri, 27 Nov 2026 10:00:00 GMT</pubDate>
-      <description>Convert any photograph into multi-color 3D filament art with Kubelka-Munk TD optics, smartphone Camera TD calibration, and native Bambu/Orca auto-swap 3MF export.</description>
+      <title>Avatar 3D Studio v12.0 — 24 Ultra-Real Models, Z-SLICE &amp; Time-Lapse AMS (.WEBM)</title>
+      <link>https://studios-pro.com/apps/avatar-3d-studio/</link>
+      <guid isPermaLink="true">https://studios-pro.com/apps/avatar-3d-studio/#2026-12-07</guid>
+      <pubDate>Mon, 07 Dec 2026 18:00:00 GMT</pubDate>
+      <description>24 collector bodies &amp; stands, Live Camera/AI face sculpting, Studio Relighting, 4 AO Ink Wash shaders, interactive Z-SLICE layer inspector, and 9:16 Reels / 1:1 Etsy Time-Lapse AMS video exporter.</description>
+      <enclosure url="https://studios-pro.com/og_avatar_3d_studio.jpg" type="image/jpeg" length="110000" />
+    </item>
+
+    <item>
+      <title>Design Pro Studio v4.0 — Split-Screen 2D Floor Plan CAD &amp; 3D PBR Interiors</title>
+      <link>https://studios-pro.com/apps/design-pro-studio/</link>
+      <guid isPermaLink="true">https://studios-pro.com/apps/design-pro-studio/#2026-12-07</guid>
+      <pubDate>Mon, 07 Dec 2026 16:00:00 GMT</pubDate>
+      <description>Complete architectural interior rebuild with synchronized 2D/3D PBR viewports, magnetic wall snapping, smart doors &amp; windows, live sun &amp; moody night lighting, BOM m² quotes, GLB/STL/SVG export, and 1:1 mobile WebAR.</description>
+      <enclosure url="https://studios-pro.com/og_design_pro_studio.jpg" type="image/jpeg" length="110000" />
+    </item>
+
+    <item>
+      <title>3D Print Showcase Gallery &amp; Interactive Bambu AMS / Laser Kerf / Ring Calculators</title>
+      <link>https://studios-pro.com/showcase/</link>
+      <guid isPermaLink="true">https://studios-pro.com/showcase/#2026-12-07</guid>
+      <pubDate>Mon, 07 Dec 2026 14:00:00 GMT</pubDate>
+      <description>Explore real printable templates in /showcase/, estimate Bambu Lab AMS purge waste &amp; inspect .3MF/.STL bed fit online, calculate laser kerf &amp; CNC speeds, and convert US/EU/UK ring sizes.</description>
+      <enclosure url="https://studios-pro.com/og_banner.jpg" type="image/jpeg" length="110000" />
+    </item>
+
+    <item>
+      <title>Jewelry Maker Pro — 1:1 mm Castable Rings, X-Ray Thickness Heatmap &amp; Hand Try-On</title>
+      <link>https://studios-pro.com/apps/jewelry-pro/</link>
+      <guid isPermaLink="true">https://studios-pro.com/apps/jewelry-pro/#2026-12-05</guid>
+      <pubDate>Sat, 05 Dec 2026 12:00:00 GMT</pubDate>
+      <description>Precision lost-wax castable rings with GIA gemstone prongs, cathedral mounts, live finger try-on, ASET scope, X-Ray wall check, and instant WebAR.</description>
+      <enclosure url="https://studios-pro.com/og_jewelry_maker_pro.jpg" type="image/jpeg" length="110000" />
+    </item>
+
+    <item>
+      <title>Filament Painting &amp; MultiColor 3MF Painter — Kubelka-Munk TD &amp; AI Auto-Color</title>
+      <link>https://studios-pro.com/tools/filament-td-database</link>
+      <guid isPermaLink="true">https://studios-pro.com/tools/filament-td-database#2026-12-03</guid>
+      <pubDate>Thu, 03 Dec 2026 12:00:00 GMT</pubDate>
+      <description>Free browser alternative to HueForge with Smartphone Camera TD calibrator, 266+ verified spools (.hfp import), ΔE2000 heatmap, CMYW lithophanes, plus 1-click AI 3MF Painter.</description>
+      <enclosure url="https://studios-pro.com/og_filament_painting_studio.jpg" type="image/jpeg" length="110000" />
+    </item>
+
+    <item>
+      <title>Vector CNC &amp; DFX Studio Pro — Photo/SVG/DXF to GRBL G-Code &amp; 3D Milling Simulation</title>
+      <link>https://studios-pro.com/apps/vector-cnc/</link>
+      <guid isPermaLink="true">https://studios-pro.com/apps/vector-cnc/#2026-12-01</guid>
+      <pubDate>Tue, 01 Dec 2026 12:00:00 GMT</pubDate>
+      <description>Trace photos and AutoCAD DXF drawings into single-line laser paths, compensate kerf offsets, heal open contours, and export GRBL/Marlin G-Code toolpaths.</description>
+      <enclosure url="https://studios-pro.com/og_vector_cnc.jpg" type="image/jpeg" length="110000" />
     </item>
 
     <item>
       <title>Multi-Color 3MF Painter for Bambu Lab AMS &amp; OrcaSlicer</title>
       <link>https://studios-pro.com/tools/multicolor-3mf-painter</link>
       <guid isPermaLink="true">https://studios-pro.com/tools/multicolor-3mf-painter</guid>
-      <pubDate>Thu, 26 Nov 2026 10:00:00 GMT</pubDate>
+      <pubDate>Mon, 30 Nov 2026 12:00:00 GMT</pubDate>
       <description>Paint STL and 3MF models in your browser with AI Auto-Color, smart fill, purge waste calculator, and native multi-part 3MF export.</description>
     </item>
 
@@ -28,48 +75,72 @@
       <title>Free Online WebAR 3D Model Viewer (Instant Browser AR for iOS &amp; Android)</title>
       <link>https://studios-pro.com/apps/ar-viewer/</link>
       <guid isPermaLink="true">https://studios-pro.com/apps/ar-viewer/</guid>
-      <pubDate>Wed, 25 Nov 2026 10:00:00 GMT</pubDate>
+      <pubDate>Sun, 29 Nov 2026 12:00:00 GMT</pubDate>
       <description>Project any STL, OBJ, GLB, or USDZ 3D model into your real room with phone camera augmented reality without installing any third-party apps.</description>
     </item>
 
     <item>
-      <title>Convert 2D Image to 3D Relief STL &amp; 4D GLB Online</title>
+      <title>3D Scannable QR &amp; Wi-Fi Coaster Generator (3MF, STL &amp; Laser DXF)</title>
+      <link>https://studios-pro.com/tools/3d-qr-wifi-coaster-generator</link>
+      <guid isPermaLink="true">https://studios-pro.com/tools/3d-qr-wifi-coaster-generator</guid>
+      <pubDate>Sat, 28 Nov 2026 12:00:00 GMT</pubDate>
+      <description>Generate verified scannable 3D Wi-Fi, Airbnb, restaurant menu, and SEPA payment QR coasters, stands, and caddies.</description>
+    </item>
+
+    <item>
+      <title>PolyMorph 3D Studio — Converter, Watch Tourbillons, Cryptex &amp; Pepakura</title>
+      <link>https://studios-pro.com/tools/3d-watch-mechanism-generator</link>
+      <guid isPermaLink="true">https://studios-pro.com/tools/3d-watch-mechanism-generator</guid>
+      <pubDate>Fri, 27 Nov 2026 12:00:00 GMT</pubDate>
+      <description>Universal STL/GLB/OBJ/DXF converter and procedural CAD generators for mechanical watch movements, Cryptex boxes, flexi models &amp; Voronoi lamps.</description>
+    </item>
+
+    <item>
+      <title>Convert 2D Image to 3D Portrait Bas-Relief STL &amp; 4D Animated GLB Online</title>
       <link>https://studios-pro.com/tools/photo-to-3d-4d-relief-glb-stl</link>
       <guid isPermaLink="true">https://studios-pro.com/tools/photo-to-3d-4d-relief-glb-stl</guid>
-      <pubDate>Tue, 24 Nov 2026 14:00:00 GMT</pubDate>
-      <description>Turn photos, sketches, and logos into ultra-smooth 3D bas-relief STL meshes and animated 4D GLB models directly in your browser.</description>
+      <pubDate>Thu, 26 Nov 2026 12:00:00 GMT</pubDate>
+      <description>Turn photos, pets, sketches, and logos into ultra-smooth anti-spike 3D bas-relief STL meshes and 60 FPS animated 4D GLB models.</description>
     </item>
 
     <item>
-      <title>Vector CNC: Photo to SVG, DXF &amp; G-Code Toolpaths</title>
-      <link>https://studios-pro.com/tools/svg-to-gcode-laser-engraver</link>
-      <guid isPermaLink="true">https://studios-pro.com/tools/svg-to-gcode-laser-engraver</guid>
-      <pubDate>Mon, 23 Nov 2026 09:00:00 GMT</pubDate>
-      <description>Generate optimized G-Code toolpaths for GRBL laser engravers, diode cutters, and CNC routers directly in your browser.</description>
+      <title>266+ Commercial Filament TD Database (Transmission Distance &amp; HEX Reference)</title>
+      <link>https://studios-pro.com/tools/filament-td-database</link>
+      <guid isPermaLink="true">https://studios-pro.com/tools/filament-td-database</guid>
+      <pubDate>Wed, 25 Nov 2026 12:00:00 GMT</pubDate>
+      <description>Free searchable Transmission Distance (TD) and HEX library covering Bambu Lab, Polymaker, Sunlu, eSUN, Prusament, and Hatchbox.</description>
     </item>
 
     <item>
-      <title>Online Lithophane Maker for 3D Printing</title>
-      <link>https://studios-pro.com/tools/lithophane-maker-online</link>
-      <guid isPermaLink="true">https://studios-pro.com/tools/lithophane-maker-online</guid>
-      <pubDate>Sun, 22 Nov 2026 16:00:00 GMT</pubDate>
-      <description>Transform your favorite memories into glowing 3D printed lithophanes with customizable curvature, borders, and light thickness.</description>
+      <title>How to Turn a Photo into a 3D Printed Figurine (Bambu AMS Guide)</title>
+      <link>https://studios-pro.com/blog/how-to-turn-photo-into-3d-printed-figurine</link>
+      <guid isPermaLink="true">https://studios-pro.com/blog/how-to-turn-photo-into-3d-printed-figurine</guid>
+      <pubDate>Tue, 24 Nov 2026 12:00:00 GMT</pubDate>
+      <description>Complete workflow from portrait upload to watertight 0-open-edge 3MF export and adaptive 0.12mm-0.16mm slicing with tree supports.</description>
     </item>
 
     <item>
-      <title>How to Convert 2D Images to 3D Models Online - Complete Guide</title>
-      <link>https://studios-pro.com/blog/how-to-convert-2d-image-to-3d-model-online</link>
-      <guid isPermaLink="true">https://studios-pro.com/blog/how-to-convert-2d-image-to-3d-model-online</guid>
-      <pubDate>Sat, 21 Nov 2026 11:00:00 GMT</pubDate>
-      <description>Step-by-step tutorial on AI depth estimation, grayscale heightmaps, and exporting 3D meshes for 3D printers and CNC machines.</description>
+      <title>Free Online Browser Alternative to HeroForge &amp; Meshy AI</title>
+      <link>https://studios-pro.com/compare/free-alternative-to-heroforge-meshy-ai</link>
+      <guid isPermaLink="true">https://studios-pro.com/compare/free-alternative-to-heroforge-meshy-ai</guid>
+      <pubDate>Mon, 23 Nov 2026 12:00:00 GMT</pubDate>
+      <description>Compare privacy, cost, real portrait sculpting, couple dioramas, and watertight STL/3MF output directly in your browser.</description>
     </item>
 
     <item>
-      <title>Free Online Meshmixer &amp; Tinkercad Alternative</title>
-      <link>https://studios-pro.com/compare/free-alternative-to-meshmixer</link>
-      <guid isPermaLink="true">https://studios-pro.com/compare/free-alternative-to-meshmixer</guid>
-      <pubDate>Fri, 20 Nov 2026 08:00:00 GMT</pubDate>
-      <description>Discover why Studios-Pro is the modern browser-based alternative to Meshmixer for mesh inspection, slicing, and 3D printing prep.</description>
+      <title>Embed Free Interactive 3D &amp; WebAR Widgets on Any Website or Store</title>
+      <link>https://studios-pro.com/embed</link>
+      <guid isPermaLink="true">https://studios-pro.com/embed</guid>
+      <pubDate>Sun, 22 Nov 2026 12:00:00 GMT</pubDate>
+      <description>Generate responsive HTML iframe embeds for STL, OBJ, GLB, Avatar 3D, Filament Painting, and Mobile WebAR in 1 click.</description>
+    </item>
+
+    <item>
+      <title>Free Chrome &amp; Edge Extensions for 1-Click 3D &amp; WebAR Model Inspection</title>
+      <link>https://studios-pro.com/extensions</link>
+      <guid isPermaLink="true">https://studios-pro.com/extensions</guid>
+      <pubDate>Sat, 21 Nov 2026 12:00:00 GMT</pubDate>
+      <description>Open STL, OBJ, GLB, and DXF links directly from Printables, MakerWorld, or GitHub inside Studios-Pro CAD &amp; AR Viewers.</description>
     </item>
   </channel>
 </rss>

@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calculateur Kerf Laser &amp; Vitesses CNC (Bois/Acrylique) | Studios-Pro</title>
+  <meta name="description" content="Calculez le retrait kerf laser exact pour boîtes à encoches (contreplaqué, MDF, acrylique), vitesses mm/min et avances CNC pour LightBurn, LaserGRBL et Vector CNC." />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+  <link rel="icon" type="image/png" href="/logo_icon_64.png" />
+  <link rel="canonical" href="https://studios-pro.com/fr/tools/laser-kerf-cnc-feeds-calculator" />
+  <link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/laser-kerf-cnc-feeds-calculator" />
+  <link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/laser-kerf-cnc-feeds-calculator" />
+  <link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/laser-kerf-cnc-feeds-calculator" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="fr_FR" />
+  <meta property="og:locale:alternate" content="en_US" />
+  <meta property="og:url" content="https://studios-pro.com/fr/tools/laser-kerf-cnc-feeds-calculator" />
+  <meta property="og:title" content="Calculateur Kerf Laser &amp; Vitesses CNC (Bois/Acrylique) | Studios-Pro" />
+  <meta property="og:description" content="Calculez le retrait kerf laser exact pour boîtes à encoches (contreplaqué, MDF, acrylique), vitesses mm/min et avances CNC pour LightBurn, LaserGRBL et Vector CNC." />
+  <meta property="og:image" content="https://studios-pro.com/og_vector_cnc.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Calculateur Kerf Laser &amp; Vitesses CNC (Bois/Acrylique) | Studios-Pro" />
+  <meta name="twitter:description" content="Calculez le retrait kerf laser exact pour boîtes à encoches (contreplaqué, MDF, acrylique), vitesses mm/min et avances CNC pour LightBurn, LaserGRBL et Vector CNC." />
+  <meta name="twitter:image" content="https://studios-pro.com/og_vector_cnc.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <script defer src="/js/sp-analytics.js"></script>
+  <script type="application/ld+json">[
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Calculateur Kerf Laser & Vitesses CNC (Bois/Acrylique) | Studios-Pro",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "Web",
+    "url": "https://studios-pro.com/fr/tools/laser-kerf-cnc-feeds-calculator",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    }
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Accueil",
+        "item": "https://studios-pro.com/fr/"
+      },
+      {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Outils",
+        "item": "https://studios-pro.com/fr/tools/"
+      },
+      {
+        "@type": "ListItem",
+        "position": 3,
+        "name": "Calculateur Kerf Laser",
+        "item": "https://studios-pro.com/fr/tools/laser-kerf-cnc-feeds-calculator"
+      }
+    ]
+  }
+]</script>
+  <style>
+    :root{--bg:#020617;--surface:rgba(15,23,42,0.82);--accent:#38bdf8;--accent2:#a855f7;--text:#f8fafc;--muted:#94a3b8}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:'Outfit',system-ui,sans-serif;line-height:1.65}
+    .nav{padding:14px 28px;display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid rgba(255,255,255,0.08);background:rgba(2,6,23,0.92);backdrop-filter:blur(12px);position:sticky;top:0;z-index:100}
+    .logo{display:flex;align-items:center;gap:10px;color:#fff;font-weight:800;font-size:1.3rem;text-decoration:none}
+    .nav-links{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .nav-pill{padding:6px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.14);color:#e2e8f0;text-decoration:none;font-size:0.86rem;font-weight:600}
+    .nav-pill:hover{border-color:var(--accent);color:var(--accent)}
+    .lang-btn{border:1px solid rgba(255,255,255,0.22);color:var(--muted);padding:5px 11px;border-radius:7px;text-decoration:none;font-weight:700;font-size:0.84rem}
+    .lang-btn.active{background:#fff;color:#020617;border-color:#fff}
+    .wrap{max-width:1100px;margin:40px auto 72px;padding:0 18px}
+    h1{font-size:clamp(1.95rem,4vw,2.85rem);margin:0 0 12px;line-height:1.18;background:linear-gradient(135deg,#00f3ff,#3b82f6,#a855f7);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+    .lead{color:var(--muted);font-size:1.08rem;max-width:820px;margin:0 0 28px}
+    .panel{background:var(--surface);border:1px solid rgba(255,255,255,0.09);border-radius:18px;padding:24px;margin-bottom:24px}
+    .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+    .field label{display:block;font-size:0.84rem;font-weight:700;color:#cbd5e1;margin-bottom:6px}
+    .field input,.field select,.field textarea{width:100%;padding:10px 12px;border-radius:10px;background:#0f172a;border:1px solid rgba(148,163,184,0.28);color:#fff;font-family:inherit;font-size:0.95rem}
+    .stat-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:14px;margin-top:18px}
+    .stat-box{background:rgba(2,6,23,0.72);border:1px solid rgba(56,189,248,0.25);border-radius:14px;padding:15px}
+    .stat-box small{display:block;color:var(--muted);font-size:0.78rem;font-weight:700;text-transform:uppercase}
+    .stat-box strong{display:block;font-size:1.4rem;color:#38bdf8;margin-top:4px}
+    .cta-row{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
+    .cta-primary{display:inline-flex;align-items:center;gap:8px;padding:12px 22px;border-radius:999px;background:linear-gradient(135deg,#00f3ff,#3b82f6,#a855f7);color:#020617;font-weight:800;text-decoration:none;font-size:0.95rem;border:0;cursor:pointer}
+    .cta-secondary{display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border-radius:999px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.35);color:#38bdf8;font-weight:700;text-decoration:none;font-size:0.92rem;cursor:pointer}
+    .footer-nav{margin-top:44px;padding-top:24px;border-top:1px solid rgba(255,255,255,0.08);display:flex;flex-wrap:wrap;gap:10px}
+    .footer-nav a{color:#38bdf8;text-decoration:none;padding:7px 14px;border-radius:8px;background:rgba(56,189,248,0.08);font-size:0.9rem}
+    @media(max-width:640px){.nav{padding:12px 14px}}
+    
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <a href="/fr/" class="logo"><img src="/logo_icon_64.png" width="30" height="30" style="border-radius:6px" alt="Studios-Pro" />Studios-Pro</a>
+    <div class="nav-links">
+      <a href="/fr/showcase/" class="nav-pill">Galerie 3D</a>
+      <a href="/fr/tools/" class="nav-pill">Outils</a>
+      <a href="/fr/blog/" class="nav-pill">Tutoriels</a>
+      <a href="/tools/laser-kerf-cnc-feeds-calculator" hreflang="en" class="lang-btn ">EN</a>
+      <a href="/fr/tools/laser-kerf-cnc-feeds-calculator" hreflang="fr" class="lang-btn active">FR</a>
+    </div>
+  </nav>
+  <main class="wrap">
+    <h1>Calculateur de Kerf Laser &amp; Vitesses Découpe / CNC</h1>
+    <p class="lead">Calculez le retrait kerf laser exact pour boîtes à encoches (contreplaqué, MDF, acrylique), vitesses mm/min et avances CNC pour LightBurn, LaserGRBL et Vector CNC.</p>
+
+    <section class="panel">
+      <div class="grid2">
+        <div class="field"><label>Matériau &amp; Épaisseur</label>
+          <select id="lk-mat">
+            <option value="ply3">Baltic Birch Plywood — 3.0 mm</option>
+            <option value="ply6">Baltic Birch Plywood — 6.0 mm</option>
+            <option value="mdf3">MDF — 3.0 mm</option>
+            <option value="acr3">Cast Acrylic — 3.0 mm</option>
+            <option value="acr5">Cast Acrylic — 5.0 mm</option>
+            <option value="hard6">Walnut / Cherry Hardwood — 6.0 mm</option>
+          </select>
+        </div>
+        <div class="field"><label>Type de Machine Laser</label>
+          <select id="lk-mach">
+            <option value="diode10">10W Optical Diode (xTool / Sculpfun / Ortur)</option>
+            <option value="diode20" selected>20W–40W High-Power Diode</option>
+            <option value="co2_60">50W–60W CO2 Laser (Omtech / Thunder)</option>
+            <option value="co2_100">80W–100W CO2 Laser</option>
+          </select>
+        </div>
+        <div class="field"><label>Largeur nominale encoche (mm)</label><input id="lk-tab" type="number" value="12.0" min="2" max="100" step="0.5" /></div>
+        <div class="field"><label>Ajustement tolérance serrage</label><select id="lk-fit"><option value="0.02">Tight Press-Fit (Glue Optional)</option><option value="0" selected>Standard Clean Fit (PVA Wood Glue)</option><option value="-0.04">Loose Slip Fit (Easy Dry Assembly)</option></select></div>
+      </div>
+
+      <div class="stat-row">
+        <div class="stat-box"><small>Kerf Laser estimé</small><strong id="lk-kerf">0.14 mm</strong></div>
+        <div class="stat-box"><small>Décalage CAO à appliquer</small><strong id="lk-offset">+0.07 mm</strong></div>
+        <div class="stat-box"><small>Encoche ajustée</small><strong id="lk-slot">11.86 mm</strong></div>
+        <div class="stat-box"><small>Vitesse / Puissance / Passes</small><strong id="lk-spd">420 mm/min · 90% · 1x</strong></div>
+      </div>
+
+      <div class="cta-row">
+        <a href="/?ref=mkr7" class="cta-primary">📦 Créer une Boîte Laser (Maker Studio 7)</a>
+        <a href="/?ref=vcnc" class="cta-secondary">⚡ Générer G-Code GRBL (Vector CNC)</a>
+        <a href="/?ref=dfx" class="cta-secondary">📐 Inspecter DXF (DFX Studio)</a>
+      </div>
+    </section>
+  
+    <nav class="footer-nav" aria-label="Navigation">
+      <a href="/fr/">Accueil 28+ Studios</a>
+      <a href="/fr/showcase/">Galerie 3D Showcase</a>
+      <a href="/fr/tools/bambu-ams-purge-cost-calculator">Calculateur Purge Bambu AMS</a>
+      <a href="/fr/tools/laser-kerf-cnc-feeds-calculator">Calculateur Kerf Laser & CNC</a>
+      <a href="/fr/tools/base-donnees-td-filaments">Base TD Filaments</a>
+      <a href="/fr/changelog">Nouveautés</a>
+      <a href="/embed">Widget Embed 3D</a>
+      <a href="/extensions">Extensions Navigateur</a>
+    </nav>
+  </main>
+  <script>
+  (function(){
+    var kerfMap = { diode10:0.11, diode20:0.14, co2_60:0.18, co2_100:0.22 };
+    var recMap = {
+      ply3:{ diode10:'260 mm/min · 95% · 1-2x', diode20:'480 mm/min · 90% · 1x', co2_60:'24 mm/s · 65% · 1x', co2_100:'35 mm/s · 50% · 1x' },
+      ply6:{ diode10:'140 mm/min · 100% · 3x', diode20:'240 mm/min · 95% · 2x', co2_60:'12 mm/s · 80% · 1x', co2_100:'20 mm/s · 70% · 1x' },
+      mdf3:{ diode10:'220 mm/min · 95% · 2x', diode20:'400 mm/min · 90% · 1x', co2_60:'20 mm/s · 70% · 1x', co2_100:'32 mm/s · 55% · 1x' },
+      acr3:{ diode10:'Opaque Dark Only 160 mm/min · 2x', diode20:'Opaque Only 300 mm/min · 1x', co2_60:'18 mm/s · 65% · 1x', co2_100:'28 mm/s · 50% · 1x' },
+      acr5:{ diode10:'Not Recommended (Use CO2)', diode20:'Opaque 160 mm/min · 2x', co2_60:'10 mm/s · 85% · 1x', co2_100:'18 mm/s · 70% · 1x' },
+      hard6:{ diode10:'120 mm/min · 100% · 4x', diode20:'210 mm/min · 100% · 2x', co2_60:'10 mm/s · 85% · 1x', co2_100:'18 mm/s · 72% · 1x' }
+    };
+    function update(){
+      var mat = document.getElementById('lk-mat').value;
+      var mach = document.getElementById('lk-mach').value;
+      var tab = parseFloat(document.getElementById('lk-tab').value)||12;
+      var fit = parseFloat(document.getElementById('lk-fit').value)||0;
+      var kerf = (kerfMap[mach]||0.15) + (mat==='acr5'||mat==='ply6'||mat==='hard6' ? 0.03 : 0);
+      var effKerf = kerf + fit;
+      document.getElementById('lk-kerf').textContent = kerf.toFixed(2) + ' mm';
+      document.getElementById('lk-offset').textContent = '+' + (effKerf/2).toFixed(3) + ' mm';
+      document.getElementById('lk-slot').textContent = (tab - effKerf).toFixed(2) + ' mm';
+      document.getElementById('lk-spd').textContent = (recMap[mat] && recMap[mat][mach]) || 'Check test card';
+    }
+    ['lk-mat','lk-mach','lk-tab','lk-fit'].forEach(function(id){
+      document.getElementById(id).addEventListener('change', update);
+      document.getElementById(id).addEventListener('input', update);
+    });
+    update();
+  })();
+  </script>
+</body>
+</html>

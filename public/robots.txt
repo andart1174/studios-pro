@@ -21,5 +21,6 @@ User-agent: Google-Extended
 Allow: /
 
 Sitemap: https://studios-pro.com/sitemap.xml
+# RSS & Google WebSub Live Feed: https://studios-pro.com/feed.xml
 # LLM Discovery Index: https://studios-pro.com/llms.txt
 # Extended LLM Reference: https://studios-pro.com/llms-full.txt

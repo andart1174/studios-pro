@@ -82,8 +82,8 @@
           },
           {
             "@type": "Question",
-            "name": "Quelles fonctionnalités d'export sont incluses ?",
-            "acceptedAnswer": { "@type": "Answer", "text": "Épaisseur de paroi ajustable, rebord de renfort ergonomique, biseau de coupe net et export STL étanche." }
+            "name": "Quelles fonctionnalités d'export et machines sont compatibles ?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Épaisseur de paroi ajustable, rebord de renfort ergonomique, biseau de coupe net et export STL étanche. Formats : SVG Vector Paths, Layered DXF, Transparent PNG, Watertight 3D Relief STL/OBJ/GLB. Machines : xTool, Ortur, Sculpfun, Omtech CO2 Lasers, Shapeoko, Genmitsu & CNC 3018 Routers." }
           }
         ]
       }
@@ -105,18 +105,27 @@
             <a href="/?ref=artgen" class="cta-btn" onclick="try{localStorage.setItem('sp_lang','fr');}catch(_){}">Ouvrir l'Outil Gratuit — Sans Inscription</a>
         </div>
         <div class="card-grid">
-            <div class="card"><h3>Fonctionnalités Clés</h3><p>Épaisseur de paroi ajustable, rebord de renfort ergonomique, biseau de coupe net et export STL étanche.</p></div>
-            <div class="card"><h3>100 % Local &amp; Confidentiel</h3><p>Vos fichiers 3D, photos et plans CAO restent sur votre appareil grâce au calcul WebGL / WebAssembly local.</p></div>
-            <div class="card"><h3>Export Multi-Formats</h3><p>Compatible Bambu Studio, OrcaSlicer, PrusaSlicer, LightBurn et routeurs CNC (STL, OBJ, 3MF, GLB, DXF, SVG, G-Code).</p></div>
+            <div class="card"><h3>1. Importer Image, SVG ou Plan DXF CAO</h3><p>Chargez images PNG/JPG, logos ou fichiers vectoriels DXF/SVG directement dans le moteur FAO du navigateur.</p></div>
+            <div class="card"><h3>2. Configurer Fraise, Passes Z & Retrait Kerf</h3><p>Définissez diamètre d’outil, profondeur par passe, vitesses d’avance, courbe de puissance laser S et simulez l’usinage en 3D.</p></div>
+            <div class="card"><h3>3. Exporter G-Code GRBL/Mach3, SVG ou STL 3D</h3><p>Téléchargez votre parcours G-Code vérifié, vos vecteurs LightBurn calibrés ou la vidéo de simulation d’usinage.</p></div>
+        </div>
+        <div class="card" style="border-color:rgba(16,185,129,0.28);margin-bottom:32px;">
+            <h3 style="color:#10b981;">💡 Réglages Pro &amp; Formats Compatibles</h3>
+            <p>Vérifiez la profondeur de passe Z et le mode puissance laser dynamique M4 dans le simulateur 3D avant d’envoyer le G-Code sur votre machine.<br><strong style="color:#38bdf8;">Formats :</strong> SVG Vector Paths, Layered DXF, Transparent PNG, Watertight 3D Relief STL/OBJ/GLB &bull; <strong style="color:#e2e8f0;">Machines :</strong> xTool, Ortur, Sculpfun, Omtech CO2 Lasers, Shapeoko, Genmitsu & CNC 3018 Routers</p>
         </div>
         <section style="margin-top:40px;">
             <h2 style="text-align:center;color:#38bdf8;">Questions Fréquentes</h2>
-            <div class="faq-card"><h3>Cet outil est-il gratuit en ligne ?</h3><p>Oui, Studios-Pro permet d'utiliser cet outil directement dans votre navigateur sans téléchargement, avec 5 exportations gratuites incluses.</p></div>
+            <div class="faq-card"><h3>Générateur d'Emporte-Pièce 3D Imprimable Gratuit est-il gratuit en ligne ?</h3><p>Oui, Studios-Pro permet d'utiliser cet outil dans votre navigateur sans téléchargement, avec 5 exportations gratuites incluses sur nos 28+ studios.</p></div>
             <div class="faq-card"><h3>Mes fichiers sont-ils envoyés sur un serveur ?</h3><p>Non. Tout le rendu 3D et les conversions CAO s'exécutent à 100 % localement sur votre appareil via WebGL et WebAssembly.</p></div>
             <div class="faq-card"><h3>Quelles fonctionnalités d'export sont incluses ?</h3><p>Épaisseur de paroi ajustable, rebord de renfort ergonomique, biseau de coupe net et export STL étanche.</p></div>
+            
         </section>
         <nav class="footer-nav" aria-label="Navigation Française">
             <a href="/fr/">Accueil Français</a>
+            <a href="/apps/artgen/">Studio Direct</a>
+            <a href="/fr/blog/artgen">Tutoriel Détaillé</a>
+            <a href="/fr/compare/lightburn-free-dxf-alternative">Comparatif</a>
+            <a href="/fr/showcase/">Galerie 3D</a>
             <a href="/fr/blog/">Tutoriels FR</a>
             <a href="/fr/faq">FAQ FR</a>
             <a href="/tools/cookie-cutter-stl-generator" hreflang="en">English Version</a>

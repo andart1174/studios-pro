@@ -105,13 +105,17 @@ exports.handler = async (event) => {
 
   try {
     if (action === 'health') {
-      const [sitemap, robots, bingAuth, indexNowKey, googleVerify, llms] = await Promise.all([
+      const [sitemap, robots, bingAuth, indexNowKey, googleVerify, llms, llmsFull, feed, showcase, changelog] = await Promise.all([
         probeUrl('/sitemap.xml'),
         probeUrl('/robots.txt'),
         probeUrl('/BingSiteAuth.xml'),
         probeUrl(`/${INDEXNOW_KEY}.txt`),
         probeUrl('/googlefb2bcd50466119a3.html'),
         probeUrl('/llms.txt'),
+        probeUrl('/llms-full.txt'),
+        probeUrl('/feed.xml'),
+        probeUrl('/showcase/'),
+        probeUrl('/changelog'),
       ]);
       let sitemapUrls = [];
       try {
@@ -123,7 +127,7 @@ exports.handler = async (event) => {
         headers,
         body: JSON.stringify({
           ok: true,
-          checks: { sitemap, robots, bingAuth, indexNowKey, googleVerify, llms },
+          checks: { sitemap, robots, bingAuth, indexNowKey, googleVerify, llms, llmsFull, feed, showcase, changelog },
           sitemapCount: sitemapUrls.length,
           sitemapUrls,
           bingApiConfigured: !!process.env.BING_WEBMASTER_API_KEY,
@@ -262,6 +266,27 @@ exports.handler = async (event) => {
         statusCode: 200,
         headers,
         body: JSON.stringify({ ok, httpStatus: lastStatus, submitted: totalSubmitted, summary, responseBody: lastBody.slice(0, 300) }),
+      };
+    }
+
+    if (action === 'push_websub') {
+      const feedUrl = `${SITE_ORIGIN}/feed.xml`;
+      const res = await fetch('https://pubsubhubbub.appspot.com/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: `hub.mode=publish&hub.url=${encodeURIComponent(feedUrl)}`,
+      });
+      const respText = await res.text().catch(() => '');
+      const ok = res.status === 204 || res.status === 200 || res.status === 202;
+      const summary = ok
+        ? `Google WebSub Hub pinged (${res.status}) for ${feedUrl}`
+        : `WebSub HTTP ${res.status}: ${respText.slice(0, 200)}`;
+      await recordSeoLog('Google WebSub', 1, res.status, summary, admin.email, [feedUrl]);
+      await writeAuditLog('seo_push_websub', admin.email, { status: res.status });
+      return {
+        statusCode: 200,
+        headers,
+        body: JSON.stringify({ ok, httpStatus: res.status, submitted: 1, summary }),
       };
     }
 

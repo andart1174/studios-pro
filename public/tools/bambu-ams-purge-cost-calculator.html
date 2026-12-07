@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bambu Lab AMS Purge Cost &amp; STL/3MF Bed Fit Calculator | Studios-Pro</title>
+  <meta name="description" content="Free Bambu Lab AMS flush/purge waste calculator &amp; instant browser STL/3MF analyzer: check filament swaps, poop grams, print cost &amp; 180mm/256mm bed compatibility." />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+  <link rel="icon" type="image/png" href="/logo_icon_64.png" />
+  <link rel="canonical" href="https://studios-pro.com/tools/bambu-ams-purge-cost-calculator" />
+  <link rel="alternate" hreflang="en" href="https://studios-pro.com/tools/bambu-ams-purge-cost-calculator" />
+  <link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/tools/bambu-ams-purge-cost-calculator" />
+  <link rel="alternate" hreflang="x-default" href="https://studios-pro.com/tools/bambu-ams-purge-cost-calculator" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:locale:alternate" content="fr_FR" />
+  <meta property="og:url" content="https://studios-pro.com/tools/bambu-ams-purge-cost-calculator" />
+  <meta property="og:title" content="Bambu Lab AMS Purge Cost &amp; STL/3MF Bed Fit Calculator | Studios-Pro" />
+  <meta property="og:description" content="Free Bambu Lab AMS flush/purge waste calculator &amp; instant browser STL/3MF analyzer: check filament swaps, poop grams, print cost &amp; 180mm/256mm bed compatibility." />
+  <meta property="og:image" content="https://studios-pro.com/og_multicolor_3mf_painter.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Bambu Lab AMS Purge Cost &amp; STL/3MF Bed Fit Calculator | Studios-Pro" />
+  <meta name="twitter:description" content="Free Bambu Lab AMS flush/purge waste calculator &amp; instant browser STL/3MF analyzer: check filament swaps, poop grams, print cost &amp; 180mm/256mm bed compatibility." />
+  <meta name="twitter:image" content="https://studios-pro.com/og_multicolor_3mf_painter.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <script defer src="/js/sp-analytics.js"></script>
+  <script type="application/ld+json">[
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Bambu Lab AMS Purge Cost & STL/3MF Bed Fit Calculator | Studios-Pro",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "Web",
+    "url": "https://studios-pro.com/tools/bambu-ams-purge-cost-calculator",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    }
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Home",
+        "item": "https://studios-pro.com/"
+      },
+      {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Tools",
+        "item": "https://studios-pro.com/tools/"
+      },
+      {
+        "@type": "ListItem",
+        "position": 3,
+        "name": "Bambu AMS Calculator",
+        "item": "https://studios-pro.com/tools/bambu-ams-purge-cost-calculator"
+      }
+    ]
+  }
+]</script>
+  <style>
+    :root{--bg:#020617;--surface:rgba(15,23,42,0.82);--accent:#38bdf8;--accent2:#a855f7;--text:#f8fafc;--muted:#94a3b8}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:'Outfit',system-ui,sans-serif;line-height:1.65}
+    .nav{padding:14px 28px;display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid rgba(255,255,255,0.08);background:rgba(2,6,23,0.92);backdrop-filter:blur(12px);position:sticky;top:0;z-index:100}
+    .logo{display:flex;align-items:center;gap:10px;color:#fff;font-weight:800;font-size:1.3rem;text-decoration:none}
+    .nav-links{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .nav-pill{padding:6px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.14);color:#e2e8f0;text-decoration:none;font-size:0.86rem;font-weight:600}
+    .nav-pill:hover{border-color:var(--accent);color:var(--accent)}
+    .lang-btn{border:1px solid rgba(255,255,255,0.22);color:var(--muted);padding:5px 11px;border-radius:7px;text-decoration:none;font-weight:700;font-size:0.84rem}
+    .lang-btn.active{background:#fff;color:#020617;border-color:#fff}
+    .wrap{max-width:1100px;margin:40px auto 72px;padding:0 18px}
+    h1{font-size:clamp(1.95rem,4vw,2.85rem);margin:0 0 12px;line-height:1.18;background:linear-gradient(135deg,#00f3ff,#3b82f6,#a855f7);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+    .lead{color:var(--muted);font-size:1.08rem;max-width:820px;margin:0 0 28px}
+    .panel{background:var(--surface);border:1px solid rgba(255,255,255,0.09);border-radius:18px;padding:24px;margin-bottom:24px}
+    .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+    .field label{display:block;font-size:0.84rem;font-weight:700;color:#cbd5e1;margin-bottom:6px}
+    .field input,.field select,.field textarea{width:100%;padding:10px 12px;border-radius:10px;background:#0f172a;border:1px solid rgba(148,163,184,0.28);color:#fff;font-family:inherit;font-size:0.95rem}
+    .stat-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:14px;margin-top:18px}
+    .stat-box{background:rgba(2,6,23,0.72);border:1px solid rgba(56,189,248,0.25);border-radius:14px;padding:15px}
+    .stat-box small{display:block;color:var(--muted);font-size:0.78rem;font-weight:700;text-transform:uppercase}
+    .stat-box strong{display:block;font-size:1.4rem;color:#38bdf8;margin-top:4px}
+    .cta-row{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
+    .cta-primary{display:inline-flex;align-items:center;gap:8px;padding:12px 22px;border-radius:999px;background:linear-gradient(135deg,#00f3ff,#3b82f6,#a855f7);color:#020617;font-weight:800;text-decoration:none;font-size:0.95rem;border:0;cursor:pointer}
+    .cta-secondary{display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border-radius:999px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.35);color:#38bdf8;font-weight:700;text-decoration:none;font-size:0.92rem;cursor:pointer}
+    .footer-nav{margin-top:44px;padding-top:24px;border-top:1px solid rgba(255,255,255,0.08);display:flex;flex-wrap:wrap;gap:10px}
+    .footer-nav a{color:#38bdf8;text-decoration:none;padding:7px 14px;border-radius:8px;background:rgba(56,189,248,0.08);font-size:0.9rem}
+    @media(max-width:640px){.nav{padding:12px 14px}}
+    .dropzone{border:2px dashed rgba(56,189,248,0.45);border-radius:16px;padding:26px;text-align:center;background:rgba(56,189,248,0.06);cursor:pointer;transition:0.2s}
+    .dropzone:hover,.dropzone.drag{background:rgba(56,189,248,0.14);border-color:#00f3ff}
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <a href="/" class="logo"><img src="/logo_icon_64.png" width="30" height="30" style="border-radius:6px" alt="Studios-Pro" />Studios-Pro</a>
+    <div class="nav-links">
+      <a href="/showcase/" class="nav-pill">Showcase</a>
+      <a href="/tools/" class="nav-pill">Tools</a>
+      <a href="/blog/" class="nav-pill">Blog</a>
+      <a href="/tools/bambu-ams-purge-cost-calculator" hreflang="en" class="lang-btn active">EN</a>
+      <a href="/fr/tools/bambu-ams-purge-cost-calculator" hreflang="fr" class="lang-btn ">FR</a>
+    </div>
+  </nav>
+  <main class="wrap">
+    <h1>Bambu AMS Purge Cost Calculator &amp; .STL / .3MF Inspector</h1>
+    <p class="lead">Free Bambu Lab AMS flush/purge waste calculator &amp; instant browser STL/3MF analyzer: check filament swaps, poop grams, print cost &amp; 180mm/256mm bed compatibility.</p>
+
+    <section class="panel">
+      <h2 style="margin-top:0;color:#38bdf8;">1. Multi-Color Filament Swap &amp; Purge Cost Estimator</h2>
+      <div class="grid2">
+        <div class="field"><label>Model Height (mm)</label><input id="ams-h" type="number" value="150" min="5" max="400" /></div>
+        <div class="field"><label>Layer Height (mm)</label><select id="ams-lh"><option value="0.08">0.08 mm (Extra Fine / HueForge)</option><option value="0.12">0.12 mm (Fine Detail)</option><option value="0.16" selected>0.16 mm (Optimal Avatar / Print)</option><option value="0.20">0.20 mm (Standard Fast)</option></select></div>
+        <div class="field"><label>Active Filament Colors (AMS Slots)</label><input id="ams-cols" type="number" value="4" min="1" max="16" /></div>
+        <div class="field"><label>Flushing Volume Multiplier</label><select id="ams-flush"><option value="0.5">0.50 (Calibrated Eco Flush)</option><option value="0.7" selected>0.70 (Bambu Studio Balanced)</option><option value="1.0">1.00 (Stock Full Purge ~0.55g/swap)</option></select></div>
+        <div class="field"><label>Spool Price ($ USD / kg)</label><input id="ams-price" type="number" value="20" min="5" max="120" /></div>
+        <div class="field"><label>Model Net Filament Weight (g)</label><input id="ams-modelg" type="number" value="65" min="1" max="5000" /></div>
+      </div>
+      <div class="stat-row">
+        <div class="stat-box"><small>Total Layers</small><strong id="out-layers">938</strong></div>
+        <div class="stat-box"><small>Est. Filament Swaps</small><strong id="out-swaps">0</strong></div>
+        <div class="stat-box"><small>Purge Waste (Poop)</small><strong id="out-waste">0 g</strong></div>
+        <div class="stat-box"><small>Total Material Cost</small><strong id="out-cost">$0.00</strong></div>
+      </div>
+      <div class="cta-row">
+        <a href="/?ref=painter" class="cta-primary">🎨 Open MultiColor 3MF Painter</a>
+        <a href="/?ref=avatar" class="cta-secondary">🧑‍🚀 Avatar 3D Studio</a>
+        <a href="/?ref=filament-painting-studio" class="cta-secondary">🌈 Layer-Swap Studio (Zero Waste)</a>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2 style="margin-top:0;color:#a855f7;">2. Instant Browser .STL Bed-Fit Analyzer (100% Local)</h2>
+      <div id="stl-drop" class="dropzone">
+        <input id="stl-file" type="file" accept=".stl" hidden />
+        <strong>📦 Drop a binary or ASCII .STL file here or click to inspect mm dimensions & Bambu Bed Fit</strong>
+        <p style="margin:6px 0 0;color:var(--muted);font-size:0.88rem;">Computed instantly in your browser — zero server uploads.</p>
+      </div>
+      <div class="stat-row" id="stl-stats">
+        <div class="stat-box"><small>Dimensions (W × D × H)</small><strong id="stl-dims">—</strong></div>
+        <div class="stat-box"><small>Triangles</small><strong id="stl-tris">—</strong></div>
+        <div class="stat-box"><small>Bambu A1 Mini (180³)</small><strong id="stl-mini">—</strong></div>
+        <div class="stat-box"><small>X1C / P1S / A1 (256³)</small><strong id="stl-x1">—</strong></div>
+      </div>
+    </section>
+  
+    <nav class="footer-nav" aria-label="Footer Navigation">
+      <a href="/">Home (28+ Studios)</a>
+      <a href="/showcase/">3D Showcase Gallery</a>
+      <a href="/tools/bambu-ams-purge-cost-calculator">Bambu AMS Purge Calculator</a>
+      <a href="/tools/laser-kerf-cnc-feeds-calculator">Laser Kerf & CNC Calculator</a>
+      <a href="/tools/filament-td-database">Filament TD Database</a>
+      <a href="/changelog">Changelog</a>
+      <a href="/embed">Embed 3D Widget</a>
+      <a href="/extensions">Browser Extensions</a>
+    </nav>
+  </main>
+  <script>
+  (function(){
+    function calc(){
+      var h = Math.max(1, parseFloat(document.getElementById('ams-h').value)||150);
+      var lh = parseFloat(document.getElementById('ams-lh').value)||0.16;
+      var cols = Math.max(1, parseInt(document.getElementById('ams-cols').value,10)||1);
+      var mult = parseFloat(document.getElementById('ams-flush').value)||0.7;
+      var price = Math.max(1, parseFloat(document.getElementById('ams-price').value)||20);
+      var modG = Math.max(1, parseFloat(document.getElementById('ams-modelg').value)||65);
+      var layers = Math.ceil(h / lh);
+      var swaps = cols <= 1 ? 0 : Math.round(layers * (cols - 1) * 0.65);
+      var wasteG = swaps * 0.55 * mult;
+      var totalG = modG + wasteG;
+      var cost = (totalG / 1000) * price;
+      document.getElementById('out-layers').textContent = layers;
+      document.getElementById('out-swaps').textContent = swaps;
+      document.getElementById('out-waste').textContent = wasteG.toFixed(1) + ' g';
+      document.getElementById('out-cost').textContent = '$' + cost.toFixed(2);
+    }
+    ['ams-h','ams-lh','ams-cols','ams-flush','ams-price','ams-modelg'].forEach(function(id){
+      document.getElementById(id).addEventListener('input', calc);
+      document.getElementById(id).addEventListener('change', calc);
+    });
+    calc();
+
+    var drop = document.getElementById('stl-drop');
+    var input = document.getElementById('stl-file');
+    function parseStl(buf){
+      var dv = new DataView(buf);
+      var minX=1e9,minY=1e9,minZ=1e9,maxX=-1e9,maxY=-1e9,maxZ=-1e9,tris=0;
+      if(buf.byteLength >= 84){
+        var count = dv.getUint32(80, true);
+        if(84 + count * 50 === buf.byteLength){
+          tris = count;
+          for(var i=0;i<count;i++){
+            var off = 84 + i * 50 + 12;
+            for(var v=0;v<3;v++){
+              var x=dv.getFloat32(off,true), y=dv.getFloat32(off+4,true), z=dv.getFloat32(off+8,true);
+              if(x<minX)minX=x;if(y<minY)minY=y;if(z<minZ)minZ=z;
+              if(x>maxX)maxX=x;if(y>maxY)maxY=y;if(z>maxZ)maxZ=z;
+              off += 12;
+            }
+          }
+        }
+      }
+      if(!tris){
+        var txt = new TextDecoder().decode(buf.slice(0, Math.min(buf.byteLength, 4000000)));
+        var re = /vertex\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)/g, m, verts=0;
+        while((m=re.exec(txt))!==null){
+          verts++;
+          var vx=parseFloat(m[1]), vy=parseFloat(m[2]), vz=parseFloat(m[3]);
+          if(vx<minX)minX=vx;if(vy<minY)minY=vy;if(vz<minZ)minZ=vz;
+          if(vx>maxX)maxX=vx;if(vy>maxY)maxY=vy;if(vz>maxZ)maxZ=vz;
+        }
+        tris = Math.floor(verts/3);
+      }
+      if(!tris || !isFinite(minX)) return;
+      var dx=(maxX-minX), dy=(maxY-minY), dz=(maxZ-minZ);
+      document.getElementById('stl-dims').textContent = dx.toFixed(1)+'×'+dy.toFixed(1)+'×'+dz.toFixed(1)+' mm';
+      document.getElementById('stl-tris').textContent = tris.toLocaleString();
+      var fitMini = dx<=180 && dy<=180 && dz<=180;
+      var fitX1 = dx<=256 && dy<=256 && dz<=256;
+      document.getElementById('stl-mini').textContent = fitMini ? '✅ Fits 180³' : '⚠️ Scale Down';
+      document.getElementById('stl-x1').textContent = fitX1 ? '✅ Fits 256³' : '⚠️ Scale Down';
+    }
+    drop.addEventListener('click', function(){ input.click(); });
+    drop.addEventListener('dragover', function(e){ e.preventDefault(); drop.classList.add('drag'); });
+    drop.addEventListener('dragleave', function(){ drop.classList.remove('drag'); });
+    drop.addEventListener('drop', function(e){
+      e.preventDefault(); drop.classList.remove('drag');
+      if(e.dataTransfer.files[0]) e.dataTransfer.files[0].arrayBuffer().then(parseStl);
+    });
+    input.addEventListener('change', function(){
+      if(input.files[0]) input.files[0].arrayBuffer().then(parseStl);
+    });
+  })();
+  </script>
+</body>
+</html>
