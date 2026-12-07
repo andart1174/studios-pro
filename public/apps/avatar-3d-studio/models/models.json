@@ -466,5 +466,473 @@
     },
     "tris": 38748,
     "hasRealisticTexture": true
+  },
+  {
+    "id": "wedding_bride",
+    "file": "models/17_wedding_bride.glb",
+    "name": {
+      "en": "Elegant Wedding Bride",
+      "fr": "Mariée Élégante (Robe)"
+    },
+    "category": "gift",
+    "badge": "WEDDING PRO",
+    "headPos": [
+      0,
+      1.677,
+      0.054
+    ],
+    "headScale": 0.9,
+    "headRotX": 0,
+    "hasHelmet": false,
+    "defaultHair": "wedding_bun",
+    "defaultAccessory": "bridal_tiara",
+    "plaquePos": [
+      0,
+      0.072,
+      0.613
+    ],
+    "plaqueSize": [
+      0.38,
+      0.078
+    ],
+    "defaultColors": {
+      "costume": "#ffffff",
+      "secondary": "#f8fafc",
+      "accent": "#f43f5e",
+      "skin": "#f1c29b",
+      "base": "#f8fafc",
+      "plaque": "#eab308"
+    },
+    "tris": 41422,
+    "hasRealisticTexture": true
+  },
+  {
+    "id": "wedding_groom",
+    "file": "models/18_wedding_groom.glb",
+    "name": {
+      "en": "VIP Tuxedo Groom / Boss",
+      "fr": "Marié Smoking / Boss VIP"
+    },
+    "category": "gift",
+    "badge": "WEDDING PRO",
+    "headPos": [
+      0,
+      1.702,
+      0.003
+    ],
+    "headScale": 0.91,
+    "headRotX": 0,
+    "hasHelmet": false,
+    "defaultHair": "slick_back",
+    "defaultAccessory": "none",
+    "plaquePos": [
+      0,
+      0.072,
+      0.407
+    ],
+    "plaqueSize": [
+      0.34,
+      0.075
+    ],
+    "defaultColors": {
+      "costume": "#ffffff",
+      "secondary": "#18181b",
+      "accent": "#eab308",
+      "skin": "#f1c29b",
+      "base": "#111827",
+      "plaque": "#eab308"
+    },
+    "tris": 40016,
+    "hasRealisticTexture": true
+  },
+  {
+    "id": "master_chef",
+    "file": "models/19_master_chef.glb",
+    "name": {
+      "en": "Master Pastry Chef",
+      "fr": "Grand Chef Pâtissier"
+    },
+    "category": "gift",
+    "badge": "GIFT HIT",
+    "headPos": [
+      0,
+      1.695,
+      -0.142
+    ],
+    "headScale": 0.91,
+    "headRotX": 0,
+    "hasHelmet": false,
+    "defaultHair": "short_fade",
+    "defaultAccessory": "chef_toque",
+    "plaquePos": [
+      0,
+      0.072,
+      0.407
+    ],
+    "plaqueSize": [
+      0.34,
+      0.075
+    ],
+    "defaultColors": {
+      "costume": "#ffffff",
+      "secondary": "#dc2626",
+      "accent": "#f59e0b",
+      "skin": "#f1c29b",
+      "base": "#1e293b",
+      "plaque": "#f59e0b"
+    },
+    "tris": 41078,
+    "hasRealisticTexture": true
+  },
+  {
+    "id": "hero_doctor",
+    "file": "models/20_hero_doctor.glb",
+    "name": {
+      "en": "Hero Doctor / Medical Pro",
+      "fr": "Super Docteur / Médecin"
+    },
+    "category": "gift",
+    "badge": "PRO GIFT",
+    "headPos": [
+      0,
+      1.703,
+      -0.05
+    ],
+    "headScale": 0.91,
+    "headRotX": 0,
+    "hasHelmet": false,
+    "defaultHair": "short_fade",
+    "defaultAccessory": "round_retro",
+    "plaquePos": [
+      0,
+      0.072,
+      0.407
+    ],
+    "plaqueSize": [
+      0.34,
+      0.075
+    ],
+    "defaultColors": {
+      "costume": "#ffffff",
+      "secondary": "#0f766e",
+      "accent": "#0ea5e9",
+      "skin": "#f1c29b",
+      "base": "#0f172a",
+      "plaque": "#38bdf8"
+    },
+    "tris": 40564,
+    "hasRealisticTexture": true
+  },
+  {
+    "id": "cyber_samurai",
+    "file": "models/21_cyber_samurai.glb",
+    "name": {
+      "en": "Cyber-Samurai Shogun",
+      "fr": "Samouraï Shogun Cyber"
+    },
+    "category": "hero",
+    "badge": "ULTRA REAL",
+    "headPos": [
+      0,
+      1.716,
+      -0.04
+    ],
+    "headScale": 0.91,
+    "headRotX": 0,
+    "hasHelmet": false,
+    "defaultHair": "ponytail",
+    "defaultAccessory": "none",
+    "plaquePos": [
+      0,
+      0.072,
+      0.407
+    ],
+    "plaqueSize": [
+      0.34,
+      0.075
+    ],
+    "defaultColors": {
+      "costume": "#ffffff",
+      "secondary": "#991b1b",
+      "accent": "#eab308",
+      "skin": "#f1c29b",
+      "base": "#1c1917",
+      "plaque": "#ef4444"
+    },
+    "tris": 41606,
+    "hasRealisticTexture": true
+  },
+  {
+    "id": "pirate_captain",
+    "file": "models/22_pirate_captain.glb",
+    "name": {
+      "en": "Legendary Sea Captain",
+      "fr": "Capitaine Pirate Légendaire"
+    },
+    "category": "hero",
+    "badge": "ULTRA REAL",
+    "headPos": [
+      0,
+      1.716,
+      0.018
+    ],
+    "headScale": 0.91,
+    "headRotX": 0,
+    "hasHelmet": false,
+    "defaultHair": "wavy_medium",
+    "defaultAccessory": "none",
+    "plaquePos": [
+      0,
+      0.072,
+      0.407
+    ],
+    "plaqueSize": [
+      0.34,
+      0.075
+    ],
+    "defaultColors": {
+      "costume": "#ffffff",
+      "secondary": "#7f1d1d",
+      "accent": "#d97706",
+      "skin": "#f1c29b",
+      "base": "#1c1917",
+      "plaque": "#d97706"
+    },
+    "tris": 41228,
+    "hasRealisticTexture": true
+  },
+  {
+    "id": "arcane_mage",
+    "file": "models/23_arcane_mage.glb",
+    "name": {
+      "en": "Arcane Archmage (Crystal)",
+      "fr": "Archimage Arcane (Cristal)"
+    },
+    "category": "hero",
+    "badge": "FANTASY",
+    "headPos": [
+      0,
+      1.717,
+      0.217
+    ],
+    "headScale": 0.9,
+    "headRotX": 0,
+    "hasHelmet": false,
+    "defaultHair": "long_straight",
+    "defaultAccessory": "none",
+    "plaquePos": [
+      0,
+      0.072,
+      0.647
+    ],
+    "plaqueSize": [
+      0.38,
+      0.078
+    ],
+    "defaultColors": {
+      "costume": "#ffffff",
+      "secondary": "#4c1d95",
+      "accent": "#22d3ee",
+      "skin": "#f1c29b",
+      "base": "#1e1b4b",
+      "plaque": "#a855f7"
+    },
+    "tris": 41306,
+    "hasRealisticTexture": true
+  },
+  {
+    "id": "steampunk_aviator",
+    "file": "models/24_steampunk_aviator.glb",
+    "name": {
+      "en": "Steampunk Sky Aviator",
+      "fr": "Aviateur Steampunk"
+    },
+    "category": "scifi",
+    "badge": "STEAMPUNK",
+    "headPos": [
+      0,
+      1.706,
+      0.126
+    ],
+    "headScale": 0.91,
+    "headRotX": 0,
+    "hasHelmet": false,
+    "defaultHair": "spiky_hero",
+    "defaultAccessory": "sunglasses_aviator",
+    "plaquePos": [
+      0,
+      0.072,
+      0.407
+    ],
+    "plaqueSize": [
+      0.34,
+      0.075
+    ],
+    "defaultColors": {
+      "costume": "#ffffff",
+      "secondary": "#78350f",
+      "accent": "#d97706",
+      "skin": "#f1c29b",
+      "base": "#292524",
+      "plaque": "#f59e0b"
+    },
+    "tris": 41000,
+    "hasRealisticTexture": true
+  },
+  {
+    "id": "boxing_champion",
+    "file": "models/25_boxing_champion.glb",
+    "name": {
+      "en": "World Boxing Champion",
+      "fr": "Champion de Boxe (MVP)"
+    },
+    "category": "sport",
+    "badge": "CHAMPION",
+    "headPos": [
+      0,
+      1.698,
+      -0.075
+    ],
+    "headScale": 0.92,
+    "headRotX": 0,
+    "hasHelmet": false,
+    "defaultHair": "short_fade",
+    "defaultAccessory": "none",
+    "plaquePos": [
+      0,
+      0.072,
+      0.407
+    ],
+    "plaqueSize": [
+      0.34,
+      0.075
+    ],
+    "defaultColors": {
+      "costume": "#ffffff",
+      "secondary": "#b91c1c",
+      "accent": "#eab308",
+      "skin": "#f1c29b",
+      "base": "#111827",
+      "plaque": "#eab308"
+    },
+    "tris": 40876,
+    "hasRealisticTexture": true
+  },
+  {
+    "id": "kawaii_chibi",
+    "file": "models/26_kawaii_chibi.glb",
+    "name": {
+      "en": "Kawaii Streetwear Chibi",
+      "fr": "Figurine Chibi Kawaii"
+    },
+    "category": "toy",
+    "badge": "CHIBI PRO",
+    "headPos": [
+      0,
+      1.299,
+      0.068
+    ],
+    "headScale": 1.38,
+    "headRotX": 0,
+    "hasHelmet": false,
+    "defaultHair": "twin_braids",
+    "defaultAccessory": "heart_glasses",
+    "plaquePos": [
+      0,
+      0.066,
+      0.387
+    ],
+    "plaqueSize": [
+      0.32,
+      0.072
+    ],
+    "defaultColors": {
+      "costume": "#ffffff",
+      "secondary": "#f472b6",
+      "accent": "#fb7185",
+      "skin": "#f1c29b",
+      "base": "#1e1b4b",
+      "plaque": "#f472b6"
+    },
+    "tris": 40126,
+    "hasRealisticTexture": true
+  },
+  {
+    "id": "shadow_ninja",
+    "file": "models/27_shadow_ninja.glb",
+    "name": {
+      "en": "Shadow Cyber-Ninja",
+      "fr": "Ninja de l’Ombre Tactique"
+    },
+    "category": "hero",
+    "badge": "ULTRA REAL",
+    "headPos": [
+      0,
+      1.716,
+      0.037
+    ],
+    "headScale": 0.91,
+    "headRotX": 0,
+    "hasHelmet": false,
+    "defaultHair": "spiky_hero",
+    "defaultAccessory": "none",
+    "plaquePos": [
+      0,
+      0.072,
+      0.407
+    ],
+    "plaqueSize": [
+      0.34,
+      0.075
+    ],
+    "defaultColors": {
+      "costume": "#ffffff",
+      "secondary": "#1f2937",
+      "accent": "#dc2626",
+      "skin": "#f1c29b",
+      "base": "#090d16",
+      "plaque": "#dc2626"
+    },
+    "tris": 41128,
+    "hasRealisticTexture": true
+  },
+  {
+    "id": "western_cowboy",
+    "file": "models/28_western_cowboy.glb",
+    "name": {
+      "en": "Western Outlaw Cowboy",
+      "fr": "Cowboy Shérif Western"
+    },
+    "category": "hero",
+    "badge": "WESTERN",
+    "headPos": [
+      0,
+      1.716,
+      -0.008
+    ],
+    "headScale": 0.91,
+    "headRotX": 0,
+    "hasHelmet": false,
+    "defaultHair": "short_fade",
+    "defaultAccessory": "none",
+    "plaquePos": [
+      0,
+      0.072,
+      0.407
+    ],
+    "plaqueSize": [
+      0.34,
+      0.075
+    ],
+    "defaultColors": {
+      "costume": "#ffffff",
+      "secondary": "#7c2d12",
+      "accent": "#d97706",
+      "skin": "#f1c29b",
+      "base": "#292524",
+      "plaque": "#d97706"
+    },
+    "tris": 41152,
+    "hasRealisticTexture": true
   }
 ]

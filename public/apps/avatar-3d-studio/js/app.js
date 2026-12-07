@@ -28,7 +28,19 @@
     titan_controller_stand: '🎮',
     alien_bio_commander: '🛸',
     alien_crystal_oracle: '🔮',
-    alien_xeno_titan: '👽'
+    alien_xeno_titan: '👽',
+    wedding_bride: '👰',
+    wedding_groom: '🤵',
+    master_chef: '👨‍🍳',
+    hero_doctor: '🩺',
+    cyber_samurai: '🥷',
+    pirate_captain: '🏴‍☠️',
+    arcane_mage: '🧙',
+    steampunk_aviator: '⚙️',
+    boxing_champion: '🥊',
+    kawaii_chibi: '🎀',
+    shadow_ninja: '⚔️',
+    western_cowboy: '🤠'
   };
 
   const FILAMENT_PRESETS = [
@@ -86,7 +98,7 @@
     {
       id: 'wedding',
       label: { en: '💍 Wedding Topper', fr: '💍 Mariage Gâteau' },
-      squadCount: 2, models: ['royal_sovereign', 'valkyrie_queen'],
+      squadCount: 2, models: ['wedding_groom', 'wedding_bride'],
       pedestalTheme: 'heart', cakeTopper: true, haloArch: 'heart_arch',
       sidekickProp: 'none', sidekickSide: 'right', propNumber: '#1',
       plaqueText: 'JUST MARRIED', plaqueIcon: 'heart', backPlaqueText: '2026', chestBadge: '',
@@ -1713,7 +1725,7 @@
 
     const invPivot = new THREE.Matrix4().copy(slot.scalePivot.matrixWorld).invert();
     const hy = (slot.spec.headPos && slot.spec.headPos[1]) || 1.58;
-    const isChibi = slot.modelId === 'designer_chibi';
+    const isChibi = slot.modelId === 'designer_chibi' || slot.modelId === 'kawaii_chibi';
     const isBust = slot.modelId === 'imperial_bust';
     const chestY = isChibi ? hy - 0.42 : (isBust ? hy - 0.56 : hy - 0.39);
     const backY = isChibi ? hy - 0.42 : (isBust ? hy - 0.54 : hy - 0.37);
