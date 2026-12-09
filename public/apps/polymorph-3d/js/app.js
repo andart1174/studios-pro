@@ -73,7 +73,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Set & Display Active 3D Model
-  function setModel(object3D, filename = "model", isNewUpload = true) {
+  function setModel(object3D, filename = "model", isNewUpload = true, options = {}) {
     if (object3D && !(object3D.userData && object3D.userData.skipAutoGround) && typeof CADInspector !== 'undefined') {
       CADInspector.autoGround(object3D);
     }
@@ -87,12 +87,14 @@ document.addEventListener('DOMContentLoaded', () => {
     } else {
       window.__polymorph_active_image = null;
     }
-    if (isNewUpload) {
+    if (isNewUpload && !options.skipBackup) {
       state.originalModelBackup = object3D.clone(true);
       window.__polymorphOriginalBackup = state.originalModelBackup;
     }
-    viewer.setModel(object3D);
-    updateMeshMetrics(object3D);
+    viewer.setModel(object3D, options);
+    if (!options.skipMetrics) {
+      updateMeshMetrics(object3D);
+    }
   }
 
   // Universal Model Exporter Helper
@@ -201,7 +203,12 @@ document.addEventListener('DOMContentLoaded', () => {
         setTimeout(() => window.__portraitEngine.generate(), 50);
       }
       if (btn.dataset.target === 'tab-terrain' && window.__terrainEngine) {
-        setTimeout(() => window.__terrainEngine.generate(), 50);
+        setTimeout(() => {
+          if (typeof window.__terrainEngine.onTabEnter === 'function') window.__terrainEngine.onTabEnter();
+          else window.__terrainEngine.generate();
+        }, 50);
+      } else if (window.__terrainEngine && typeof window.__terrainEngine.onTabLeave === 'function') {
+        window.__terrainEngine.onTabLeave();
       }
       if (btn.dataset.target === 'tab-illusion' && window.__illusionEngine) {
         setTimeout(() => window.__illusionEngine.generate(), 50);
@@ -4954,8 +4961,12 @@ PRINT SETTINGS:
 
   // ── Expose setModel for engine modules (Portrait, Handwriting, Terrain, etc.) ──
   // This does NOT modify any existing function — it only adds a new global hook.
-  window.__polymorphSetModel = function(object3D, filename) {
-    setModel(object3D, filename || 'model', true);
+  window.__polymorphSetModel = function(object3D, filename, options) {
+    const opts = options || {};
+    setModel(object3D, filename || 'model', !opts.preserveCamera, opts);
+  };
+  window.__polymorphUpdateMetrics = function(object3D) {
+    if (object3D) updateMeshMetrics(object3D);
   };
   window.__polymorphGetModel = function() {
     return (window.Viewer && window.Viewer.currentModel) || state.loadedModel;

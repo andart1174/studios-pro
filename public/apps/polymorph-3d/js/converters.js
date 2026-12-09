@@ -320,6 +320,11 @@ class ModelConverters {
 
       case 'stl':
       case 'stl_binary': {
+        // Strip non-printable visual-only overlays (e.g. 2D billboard text labels) before STL slicing
+        const nonPrint = [];
+        exportScene.traverse((c) => { if (c.userData && c.userData.nonPrintable) nonPrint.push(c); });
+        nonPrint.forEach((c) => { if (c.parent) c.parent.remove(c); });
+
         // Ensure Points (Particle Clouds) have mesh representation for STL
         let hasMesh = false;
         exportScene.traverse((c) => { if (c.isMesh) hasMesh = true; });

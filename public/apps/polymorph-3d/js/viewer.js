@@ -88,6 +88,8 @@ class Viewer3D {
   }
 
   setupLighting(preset = 'studio') {
+    this.currentLightingPreset = preset || 'studio';
+    this.scene.background = new THREE.Color(0x0c0e14);
     // Clear existing lights
     while (this.lightsGroup.children.length > 0) {
       this.lightsGroup.remove(this.lightsGroup.children[0]);
@@ -122,6 +124,89 @@ class Viewer3D {
       dirLight2.intensity = 0.2;
       ambient.intensity = 0.2;
     }
+  }
+
+  /**
+   * Coordinated Astronomical Sun & Night Mode lighting for GIS Terrain Studio
+   * Replaces studio lights cleanly (zero double-exposure) and configures a crisp 2048px terrain shadow map.
+   */
+  setTerrainLighting({ hour = 12, nightMode = false, lat = 45, dayOfYear = 172 } = {}) {
+    while (this.lightsGroup.children.length > 0) {
+      this.lightsGroup.remove(this.lightsGroup.children[0]);
+    }
+
+    const h = Math.max(5.5, Math.min(20.5, Number(hour) || 12));
+    const dist = 240;
+    let sx, sy, sz;
+
+    if (window.__terrainInnovations && typeof window.__terrainInnovations.computeAstronomicalSunVector === 'function') {
+      const sv = window.__terrainInnovations.computeAstronomicalSunVector(lat, dayOfYear, h);
+      sx = sv.x * dist;
+      sy = Math.max(20, sv.y * dist);
+      sz = sv.z * dist;
+    } else {
+      const dayFrac = Math.max(0.02, Math.min(0.98, (h - 6) / 12));
+      const hemiSign = (Number(lat) < 0) ? -1 : 1;
+      const sunElev = Math.sin(dayFrac * Math.PI) * (Math.PI * 0.38) + 0.14;
+      const eastWest = Math.cos(dayFrac * Math.PI);
+      sx = eastWest * Math.cos(sunElev) * dist;
+      sy = Math.max(22, Math.sin(sunElev) * dist);
+      sz = hemiSign * Math.sin(dayFrac * Math.PI) * Math.cos(sunElev) * dist * 0.72;
+    }
+
+    if (nightMode) {
+      this.scene.background = new THREE.Color(0x040812);
+      const moon = new THREE.DirectionalLight(0x7dd3fc, 0.55);
+      moon.position.set(-90, 140, -80);
+      moon.castShadow = true;
+      moon.shadow.mapSize.set(2048, 2048);
+      moon.shadow.camera.left = -135;
+      moon.shadow.camera.right = 135;
+      moon.shadow.camera.top = 135;
+      moon.shadow.camera.bottom = -135;
+      moon.shadow.camera.near = 10;
+      moon.shadow.camera.far = 520;
+      moon.shadow.bias = -0.0005;
+      moon.shadow.normalBias = 0.08;
+      this.lightsGroup.add(moon);
+
+      const nightHemi = new THREE.HemisphereLight(0x1e3a8a, 0x050914, 0.35);
+      this.lightsGroup.add(nightHemi);
+    } else {
+      const isGolden = (h < 8.2 || h > 17.3);
+      const isWarm = (h < 10.0 || h > 15.5);
+      this.scene.background = new THREE.Color(isGolden ? 0x10101c : 0x0c0e14);
+
+      const sunColor = isGolden ? 0xff9d47 : (isWarm ? 0xffe6bd : 0xfffaf0);
+      const sunIntensity = isGolden ? 1.55 : (isWarm ? 1.45 : 1.35);
+
+      const sun = new THREE.DirectionalLight(sunColor, sunIntensity);
+      sun.position.set(sx, sy, sz);
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(2048, 2048);
+      sun.shadow.camera.left = -140;
+      sun.shadow.camera.right = 140;
+      sun.shadow.camera.top = 140;
+      sun.shadow.camera.bottom = -140;
+      sun.shadow.camera.near = 10;
+      sun.shadow.camera.far = 560;
+      sun.shadow.bias = -0.0005;
+      sun.shadow.normalBias = 0.08;
+      this.lightsGroup.add(sun);
+
+      const skyColor = isGolden ? 0x6366f1 : 0xbfe0ff;
+      const groundColor = isGolden ? 0x3b2314 : 0x1e293b;
+      const hemi = new THREE.HemisphereLight(skyColor, groundColor, isGolden ? 0.55 : 0.48);
+      this.lightsGroup.add(hemi);
+
+      const fill = new THREE.DirectionalLight(0x93c5fd, 0.25);
+      fill.position.set(-sx * 0.6, 70, -sz * 0.6);
+      this.lightsGroup.add(fill);
+    }
+  }
+
+  restoreStudioLighting() {
+    this.setupLighting(this.currentLightingPreset || 'studio');
   }
 
   setupSpecialMaterials() {
@@ -194,7 +279,7 @@ class Viewer3D {
     });
   }
 
-  setModel(object3D) {
+  setModel(object3D, options = {}) {
     const prevModel = this.currentModel;
     if (prevModel) {
       this.scene.remove(prevModel);
@@ -218,13 +303,26 @@ class Viewer3D {
         if (!child.userData.originalMaterial) {
           child.userData.originalMaterial = child.material;
         }
-        child.castShadow = true;
-        child.receiveShadow = true;
+        if (child.userData.castShadow !== false) child.castShadow = true;
+        if (child.userData.receiveShadow !== false) child.receiveShadow = true;
       }
     });
 
-    // Auto-frame camera
-    this.fitCameraToModel();
+    // Auto-frame camera unless caller explicitly preserves current orbit view (e.g. live terrain slider tweaks)
+    if (!options.preserveCamera) {
+      this.fitCameraToModel();
+    } else {
+      const box = new THREE.Box3().setFromObject(this.currentModel);
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+      this.modelHeight = size.y || 50;
+      this.modelCenterY = center.y;
+      if (!this.isSlicing) {
+        this.clippingPlane.constant = this.modelCenterY + this.modelHeight;
+      }
+    }
     this.applyRenderMode();
   }
 
@@ -270,11 +368,13 @@ class Viewer3D {
       if (child.isMesh) {
         if (this.renderMode === 'shaded') {
           child.material = child.userData.customPbrMaterial || child.userData.originalMaterial;
-          child.material.wireframe = false;
+          const mats = Array.isArray(child.material) ? child.material : [child.material];
+          mats.forEach((m) => { if (m) m.wireframe = false; });
           child.visible = true;
         } else if (this.renderMode === 'wireframe') {
           child.material = child.userData.originalMaterial;
-          child.material.wireframe = true;
+          const mats = Array.isArray(child.material) ? child.material : [child.material];
+          mats.forEach((m) => { if (m) m.wireframe = true; });
           child.visible = true;
         } else if (this.renderMode === 'matcap') {
           child.material = this.matcapMaterial;
@@ -290,17 +390,22 @@ class Viewer3D {
           child.visible = true;
         } else if (this.renderMode === 'litho') {
           child.material = child.userData.originalMaterial;
-          child.material.wireframe = false;
+          const mats = Array.isArray(child.material) ? child.material : [child.material];
+          mats.forEach((m) => { if (m) m.wireframe = false; });
           child.visible = true;
         }
 
-        // Apply clipping plane to material if slicing active
-        if (this.isSlicing) {
-          child.material.clippingPlanes = [this.clippingPlane];
-          child.material.clipShadows = true;
-        } else {
-          child.material.clippingPlanes = [];
-        }
+        // Apply clipping plane to material(s) if slicing active
+        const activeMats = Array.isArray(child.material) ? child.material : [child.material];
+        activeMats.forEach((m) => {
+          if (!m) return;
+          if (this.isSlicing) {
+            m.clippingPlanes = [this.clippingPlane];
+            m.clipShadows = true;
+          } else {
+            m.clippingPlanes = [];
+          }
+        });
       }
     });
   }
