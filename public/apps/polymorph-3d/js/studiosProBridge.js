@@ -487,12 +487,7 @@
 
     if (isExport) {
       if (window.parent === window) {
-        let used = 0;
-        try { used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0; } catch (_) {}
-        if (used < 5) {
-          try { localStorage.setItem('freeExportsUsed', String(used + 1)); } catch (_) {}
-          return;
-        }
+        // Option A Anti-Bypass: No anonymous standalone exports; sign in / upgrade via Studios-Pro host
         e.preventDefault();
         e.stopImmediatePropagation();
         pendingTarget = target;
@@ -520,12 +515,6 @@
     if (this.download && this.href && !this.dataset.bypassed) {
       if (!isPremiumUser && !window.isPremiumUser && !isAllowed) {
         if (window.parent === window) {
-          let used = 0;
-          try { used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0; } catch (_) {}
-          if (used < 5) {
-            try { localStorage.setItem('freeExportsUsed', String(used + 1)); } catch (_) {}
-            return origAnchorClick.apply(this, arguments);
-          }
           const localModal = document.getElementById('local-payment-modal');
           if (localModal) localModal.style.display = 'flex';
           else window.location.href = '/?upgrade=pro&ref=polymorph';

@@ -321,8 +321,8 @@
   function redo() { if (histIdx < history.length - 1) restoreSnap(history[++histIdx]); }
 
   // Export Quota & Host Bridge
-  const credits = { isPro: false, remaining: 5 };
-  try { credits.remaining = Math.max(0, 5 - (parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0)); } catch (_) {}
+  const credits = { isPro: false, remaining: 1 };
+  try { credits.remaining = Math.max(0, 1 - (parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0)); } catch (_) {}
   function updateCreditsBadge() {
     const b = $('creditsBadge');
     if (credits.isPro) { b.textContent = '✦ PRO'; b.classList.add('pro'); }
@@ -349,20 +349,19 @@
       return new Promise((resolve) => {
         pendingExportResolve = resolve;
         window.parent.postMessage({ type: 'CHECK_EXPORT_LIMIT', studio: 'studio-pro-2', payload: { ref: 'spro2' } }, window.location.origin);
-        setTimeout(() => { if (pendingExportResolve === resolve) { pendingExportResolve = null; resolve(consumeLocalCredit()); } }, 1200);
+        setTimeout(() => { if (pendingExportResolve === resolve) { pendingExportResolve = null; resolve(consumeLocalCredit()); } }, 4500);
       });
     }
     return Promise.resolve(consumeLocalCredit());
   }
   function consumeLocalCredit() {
-    let used = 0;
-    try { used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0; } catch (_) {}
-    credits.remaining = Math.max(0, 5 - used);
-    if (credits.remaining <= 0) { $('paymentModal').classList.add('open'); updateCreditsBadge(); return false; }
-    credits.remaining--;
-    try { localStorage.setItem('freeExportsUsed', String(used + 1)); } catch (_) {}
+    // Option A Anti-Bypass: No anonymous standalone exports; sign in / upgrade on Studios-Pro
+    credits.remaining = 0;
+    const pm = $('paymentModal');
+    if (pm) pm.classList.add('open');
+    else window.open('https://studios-pro.com/?ref=spro2&upgrade=pro', '_blank', 'noopener');
     updateCreditsBadge();
-    return true;
+    return false;
   }
 
   /* =========================================================================

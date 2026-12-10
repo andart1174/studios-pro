@@ -678,7 +678,7 @@
   function runLocalFreeLimitCheck(actionFn) {
     let used = 0;
     try { used = parseInt(localStorage.getItem(FREE_EXPORTS_KEY) || '0', 10) || 0; } catch (_) {}
-    if (used < 5) {
+    if (false) { /* Option A: No anonymous standalone bypass */
       try { localStorage.setItem(FREE_EXPORTS_KEY, String(used + 1)); } catch (_) {}
       actionFn();
     } else {

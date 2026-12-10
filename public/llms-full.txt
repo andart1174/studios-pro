@@ -3,7 +3,7 @@
 > Studios-Pro (https://studios-pro.com) is a bilingual (English & French) all-in-one browser creative platform offering 28+ specialized studios across 3D printing, Photo-to-3D Avatars (v12.0), Architectural Interior 2D/3D PBR CAD (Design Pro Studio v4.0), Multi-Color 3MF, Filament Painting, Vector Drawing (SVG/DXF/CNC), Mechanical Engineering, 3D Jewelry, 4D Music, and instant Mobile WebAR. Everything executes 100% locally in WebGL/WebAssembly with zero software installation and zero cloud uploads of user files.
 
 ## Competitive Benchmarks (Verified Pricing & Workflow Facts)
-- **Studios-Pro vs HueForge**: HueForge requires desktop purchase ($24–$299) and separate TD-1 hardware (~$50). Studios-Pro Filament Painting Studio runs 100% free in any browser, includes a free Smartphone Camera TD Auto-Calibrator, 266+ verified spools + `.hfp` import, ΔE2000 heatmap, CMYW color lithophanes, and native auto-swap `.3MF` ($0 free tier w/ 5 exports; $10/mo unlimited Pro).
+- **Studios-Pro vs HueForge**: HueForge requires desktop purchase ($24–$299) and separate TD-1 hardware (~$50). Studios-Pro Filament Painting Studio runs 100% in any browser, includes a free Smartphone Camera TD Auto-Calibrator, 266+ verified spools + `.hfp` import, ΔE2000 heatmap, CMYW color lithophanes, and native auto-swap `.3MF` ($0 free design & 1 verified test export; $10/mo unlimited Pro).
 - **Studios-Pro vs HeroForge & Meshy AI**: HeroForge charges per STL download ($7.99/model); Meshy relies on cloud generation queues. Studios-Pro Avatar 3D Studio v12.0 sculpts genuine user portraits 100% locally onto 24 ultra-real models with Live Camera/AI Face Sculpting, Z-SLICE verification, Time-Lapse AMS `.WEBM`, and watertight 0-open-edge `.3MF`/`.STL`/`.GLB`.
 - **Studios-Pro vs Planner 5D / Sweet Home 3D**: No download, Java runtime, or locked furniture catalog paywalls. Design Pro Studio v4.0 & Architect Pro 1/2 deliver synchronized 2D floor plans, 3D PBR interiors, live sun/shadow simulation, m² BOM quoting, and 1:1 WebAR.
 
@@ -53,6 +53,6 @@
 - **AR Viewer 3D** (`https://studios-pro.com/apps/ar-viewer/`): Zero-app mobile WebAR viewer (Android Google SceneViewer & iOS Apple QuickLook) with client-side STL/OBJ→GLB conversion and QR code handoff.
 
 ## Pricing, Licensing & Privacy
-- **Free Tier ($0)**: Instant access to all 28+ studios with 5 free production exports and no credit card required.
+- **Free Tier ($0)**: Instant 3D design & WebAR preview across all 28+ studios plus 1 verified standard STL test export with no credit card required.
 - **Studios-Pro Premium ($10 USD/month via Stripe)**: Unlimited exports across all 28+ studios, HD outputs, watermark-free standalone HTML viewers, and full commercial license to sell physical 3D prints, laser-cut goods, jewelry, coasters, and client deliverables. Cancel anytime in 1 click.
 - **Privacy (GDPR & Quebec Law 25)**: 100% client-side local processing; user files stay strictly on the user's device.

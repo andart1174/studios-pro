@@ -12,7 +12,7 @@
 
 ## 🚀 Live Online Tools & Utilities
 
-All tools run directly in the browser with **zero installation** and include **5 free exports daily**.
+All tools run directly in the browser with **zero installation** — free 3D design & WebAR preview plus **1 verified STL test export**.
 
 ### 🛠️ 3D & CNC Tools
 | Tool | Description | Live Link |
@@ -108,7 +108,7 @@ Studios-Pro hosts 22 specialized, full-screen creative studios accessible from t
 
 * **100% Client-Side Processing**: Heavy 3D computations, mesh tessellation, and vector tracing run directly inside your browser via WebGL, Three.js, and WebAssembly. Your source images and 3D assets never leave your computer.
 * **Instant Mobile AR**: Native WebXR and Apple AR Quick Look integration allowing direct projection onto tables or floors without downloading external apps.
-* **Fair Pricing**: 5 Free Full Exports every day. Unlimited Pro plan available at **$10/month** with commercial licensing and priority rendering.
+* **Fair Pricing**: Free in-browser 3D design & WebAR preview + 1 verified test export. Unlimited Pro plan available at **$10/month** with Bambu AMS .3MF, VIP models, and full commercial licensing.
 
 ---
 

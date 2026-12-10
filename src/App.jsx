@@ -324,6 +324,9 @@ const AuthModal = ({ isOpen, onClose, lang, contextMessage = '' }) => {
       if (typeof window.gtag === 'function') {
         window.gtag('event', isNewUser ? 'sign_up' : 'login', { method: 'Google' });
       }
+      if (isNewUser && typeof window.spTrackFunnel === 'function') {
+        window.spTrackFunnel('signup', { method: 'google' });
+      }
       onClose();
     } catch (err) {
       if (err.code !== 'auth/popup-closed-by-user') {
@@ -353,6 +356,9 @@ const AuthModal = ({ isOpen, onClose, lang, contextMessage = '' }) => {
         sendEmailVerification(userCredential.user).catch(() => {});
         if (typeof window.gtag === 'function') {
           window.gtag('event', 'sign_up', { method: 'Email' });
+        }
+        if (typeof window.spTrackFunnel === 'function') {
+          window.spTrackFunnel('signup', { method: 'email' });
         }
         const userRef = doc(db, "users", userCredential.user.uid);
         const existingDoc = await getDoc(userRef);
@@ -491,8 +497,8 @@ const SeoFooter = ({ lang, onOpenPricing, onOpenContact, onOpenRules }) => {
           <div className="seo-trust-item">
             <span className="seo-trust-icon">🎁</span>
             <div>
-              <strong>{isFr ? '5 Exports Gratuits Inclus' : '5 Free Exports Included'}</strong>
-              <p>{isFr ? 'STL, OBJ, 3MF, GLB, DXF, G-Code sans carte bancaire' : 'STL, OBJ, 3MF, GLB, DXF, G-Code — no credit card'}</p>
+              <strong>{isFr ? 'Création 3D & WebAR Gratuits' : 'Free 3D Design & WebAR Preview'}</strong>
+              <p>{isFr ? 'Testez les 28+ studios + 1 export STL d’essai inclus' : 'Design across 28+ studios + 1 free STL test export'}</p>
             </div>
           </div>
           <div className="seo-trust-item">
@@ -876,6 +882,9 @@ const StudiosPro = () => {
     if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
       window.gtag('event', 'open_studio', { studio_id: r });
     }
+    if (typeof window !== 'undefined' && typeof window.spTrackFunnel === 'function') {
+      window.spTrackFunnel('studio_open', { studio: r });
+    }
 
     // 1. Studio 3D (ap3d)
     if (['ap3d', '3d', 'studio3d', 'studio-3d', 'ap-3d'].includes(r)) {
@@ -1021,6 +1030,7 @@ const StudiosPro = () => {
   };
 
   const [paymentReason, setPaymentReason] = useState('free_limit');
+  const [paywallPreview, setPaywallPreview] = useState(null);
   const [collabRoomId, setCollabRoomId] = useState(null);
   const [isIframeReady, setIsIframeReady] = useState(false);
   const [isEmbed, setIsEmbed] = useState(false);
@@ -1254,6 +1264,9 @@ const StudiosPro = () => {
           value: 10,
           items: [{ item_id: 'pro_monthly', item_name: 'Studios-Pro Unlimited Monthly', price: 10, quantity: 1 }],
         });
+      }
+      if (typeof window.spTrackFunnel === 'function') {
+        window.spTrackFunnel('checkout_start', { studio: targetRef || 'hub' });
       }
       const idToken = await activeUser.getIdToken();
       const response = await fetch('/.netlify/functions/create-checkout', {
@@ -1503,7 +1516,7 @@ const StudiosPro = () => {
       flashPaymentToast(
         'info',
         lang === 'fr'
-          ? 'Paiement annulé — aucun montant n’a été débité. Vos 5 exports gratuits restent disponibles.'
+          ? 'Paiement annulé — aucun montant n’a été débité. Vous pouvez passer à Pro à tout moment.'
           : 'Checkout canceled — no charges were made. You can upgrade anytime.'
       );
       if (ref) openStudioByRef(ref);
@@ -1559,6 +1572,9 @@ const StudiosPro = () => {
               value: 10,
               items: [{ item_id: 'pro_monthly', item_name: 'Studios-Pro Unlimited Monthly', price: 10, quantity: 1 }],
             });
+          }
+          if (typeof window.spTrackFunnel === 'function') {
+            window.spTrackFunnel('purchase', { studio: ref || 'hub' });
           }
           flashPaymentToast('ok', lang === 'fr'
             ? "🎉 Paiement vérifié ! Votre abonnement Studios-Pro Illimité est actif."
@@ -1624,85 +1640,172 @@ const StudiosPro = () => {
         const currentUser = userRef.current;
         const isPrem = premiumRef.current;
         const isAdm = adminRef.current;
-        const hasCred = creditRef.current;
-        const used = freeUsedRef.current;
+        const studioRef = (payload && payload.ref) || data.studio || 'general';
+        const exportFmt = (payload && payload.format) || data.format || 'model';
+        const forcePrem = !!(payload && payload.forcePremium);
+        const previewImg = (payload && typeof payload.previewImage === 'string' && payload.previewImage.startsWith('data:image/'))
+          ? { img: payload.previewImage, label: String(payload.previewLabel || '').slice(0, 120) }
+          : null;
 
+        if (typeof window.spTrackFunnel === 'function') {
+          window.spTrackFunnel('export_click', { studio: studioRef });
+        }
+
+        // 1. Active Pro Subscriber or Admin -> Unlimited instant export
         if (isPrem || isAdm) {
-          emitToClient({ type: 'EXPORT_ALLOWED', payload: { isPremium: true } });
+          emitToClient({ type: 'EXPORT_ALLOWED', payload: { isPremium: true, remaining: 999 } });
           if (type === 'CHECK_EXPORT_LIMIT') {
             emitToClient({ type: 'EXPORT_LIMIT_RESULT', allowed: true, isPremium: true, remaining: 999 });
           }
-        } else if (payload && payload.forcePremium) {
-          if (payload.ref) pendingCheckoutStudioRef.current = payload.ref;
-          setPaymentReason('premium_feature');
-          setShowPaymentRequest(true);
-          emitToClient({ type: 'EXPORT_BLOCKED', payload: { reason: 'premium_feature' } });
-          if (type === 'CHECK_EXPORT_LIMIT') {
-            emitToClient({ type: 'EXPORT_LIMIT_RESULT', allowed: false, reason: 'premium_feature', remaining: 0 });
+          if (typeof window.spTrackFunnel === 'function') window.spTrackFunnel('export_allowed', { studio: studioRef });
+          if (typeof window.gtag === 'function') {
+            window.gtag('event', 'export_model', { studio_id: studioRef, export_format: exportFmt, tier: 'pro' });
           }
-        } else if (hasCred) {
-          emitToClient({ type: 'EXPORT_ALLOWED', payload: { isPremium: false } });
-          if (type === 'CHECK_EXPORT_LIMIT') {
-            emitToClient({ type: 'EXPORT_LIMIT_RESULT', allowed: true, isPremium: false, remaining: 1 });
-          }
-          if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
-            window.gtag('event', 'export_model', { used_count: used + 1 });
-          }
-        } else if (used < 5) {
-          // If guest has used 2 initial trials, invite them to sign up for free to unlock exports 3, 4 & 5
-          if (!currentUser && used >= 2) {
-            setAuthContextMsg(
-              langRef.current === 'fr'
-                ? 'Vos 2 essais sans compte sont utilisés ! Créez un compte gratuit (Google ou e-mail) pour débloquer vos 3 prochains exports gratuits (5 au total).'
-                : 'You used 2 guest trial exports! Sign in or create a free account to unlock your next 3 free exports (5 total).'
-            );
-            setIsAuthOpen(true);
-            emitToClient({ type: 'EXPORT_BLOCKED', payload: { reason: 'auth_required' } });
+          return;
+        }
+
+        // 2. Unauthenticated Guest -> 0 Free Exports Without Account (Option A)
+        if (!currentUser || typeof currentUser.getIdToken !== 'function') {
+          if (studioRef) pendingCheckoutStudioRef.current = studioRef;
+          setPaywallPreview(previewImg);
+          if (forcePrem) {
+            if (typeof window.spTrackFunnel === 'function') window.spTrackFunnel('paywall_shown', { studio: studioRef });
+            if (typeof window.gtag === 'function') window.gtag('event', 'paywall_shown', { studio_id: studioRef, reason: 'premium_feature' });
+            setPaymentReason('premium_feature');
+            setShowPaymentRequest(true);
+            emitToClient({ type: 'EXPORT_BLOCKED', payload: { reason: 'premium_feature' } });
             if (type === 'CHECK_EXPORT_LIMIT') {
-              emitToClient({ type: 'EXPORT_LIMIT_RESULT', allowed: false, reason: 'auth_required', remaining: 5 - used });
+              emitToClient({ type: 'EXPORT_LIMIT_RESULT', allowed: false, reason: 'premium_feature', remaining: 0 });
+            }
+            return;
+          }
+          if (typeof window.spTrackFunnel === 'function') window.spTrackFunnel('auth_prompt', { studio: studioRef });
+          setAuthContextMsg(
+            langRef.current === 'fr'
+              ? 'Créez un compte gratuit (Google en 1 clic ou e-mail vérifié) pour débloquer votre export d’essai STL gratuit !'
+              : 'Create a free account (1-click Google or verified email) to unlock your 1 free STL test export!'
+          );
+          setIsAuthOpen(true);
+          emitToClient({ type: 'EXPORT_BLOCKED', payload: { reason: 'auth_required' } });
+          if (type === 'CHECK_EXPORT_LIMIT') {
+            emitToClient({ type: 'EXPORT_LIMIT_RESULT', allowed: false, reason: 'auth_required', remaining: 1 });
+          }
+          return;
+        }
+
+        // 3. Authenticated Non-Pro User -> Authoritative Server-Side Gate (`/.netlify/functions/consume-export`)
+        (async () => {
+          let result = null;
+          try {
+            const idToken = await currentUser.getIdToken();
+            const resp = await fetch('/.netlify/functions/consume-export', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+              body: JSON.stringify({ studio: studioRef, format: exportFmt, forcePremium: forcePrem }),
+            });
+            if (resp.ok) {
+              result = await resp.json().catch(() => null);
+            }
+          } catch (_) {}
+
+          // Clean local dev fallback only if running Vite localhost without Netlify Functions
+          if (!result && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+            if (forcePrem) result = { allowed: false, reason: 'premium_feature', remaining: 0 };
+            else if (creditRef.current) result = { allowed: true, consumedCredit: true, remaining: 0 };
+            else if (!currentUser.emailVerified) result = { allowed: false, reason: 'email_unverified', remaining: 1 };
+            else if (freeUsedRef.current < 1) result = { allowed: true, remaining: 0, freeExportsUsed: 1, trialUsed: true };
+            else result = { allowed: false, reason: 'free_limit', remaining: 0 };
+          }
+
+          if (!result) {
+            flashPaymentToast('err', langRef.current === 'fr'
+              ? 'Erreur de vérification du quota serveur. Veuillez réessayer.'
+              : 'Could not verify export quota with server. Please try again.');
+            emitToClient({ type: 'EXPORT_BLOCKED', payload: { reason: 'server_error' } });
+            if (type === 'CHECK_EXPORT_LIMIT') {
+              emitToClient({ type: 'EXPORT_LIMIT_RESULT', allowed: false, reason: 'server_error', remaining: 0 });
             }
             return;
           }
 
-          // Use one free export credit (5 free exports allowed)
-          const nextUsed = used + 1;
-          freeUsedRef.current = nextUsed;
-          setFreeExportsUsed(nextUsed);
-          localStorage.setItem('freeExportsUsed', String(nextUsed));
-          emitToClient({ type: 'EXPORT_ALLOWED', payload: { isPremium: false, remaining: Math.max(0, 5 - nextUsed) } });
-          if (type === 'CHECK_EXPORT_LIMIT') {
-            emitToClient({ type: 'EXPORT_LIMIT_RESULT', allowed: true, isPremium: false, remaining: Math.max(0, 5 - nextUsed) });
+          if (result.allowed) {
+            if (typeof result.freeExportsUsed === 'number') {
+              freeUsedRef.current = result.freeExportsUsed;
+              setFreeExportsUsed(result.freeExportsUsed);
+              localStorage.setItem('freeExportsUsed', String(result.freeExportsUsed));
+            }
+            if (result.consumedCredit) {
+              setHasExportCredit(false);
+              creditRef.current = false;
+            }
+            emitToClient({ type: 'EXPORT_ALLOWED', payload: { isPremium: !!result.isPremium, remaining: result.remaining || 0 } });
+            if (type === 'CHECK_EXPORT_LIMIT') {
+              emitToClient({ type: 'EXPORT_LIMIT_RESULT', allowed: true, isPremium: !!result.isPremium, remaining: result.remaining || 0 });
+            }
+            if (typeof window.spTrackFunnel === 'function') window.spTrackFunnel('export_allowed', { studio: studioRef });
+            if (typeof window.gtag === 'function') {
+              window.gtag('event', 'export_model', { studio_id: studioRef, export_format: exportFmt, tier: result.consumedCredit ? 'credit' : 'trial' });
+            }
+            if (result.trialUsed) {
+              flashPaymentToast('info', langRef.current === 'fr'
+                ? '✅ Export d’essai gratuit accordé ! Passez à Pro (10 $ / mois) pour les exports illimités et le .3MF Bambu AMS.'
+                : '✅ Your 1 free test export is unlocked! Upgrade to Pro ($10/mo) for unlimited exports & Bambu AMS .3MF.', 6500);
+            }
+            return;
           }
-          if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
-            window.gtag('event', 'export_model', { used_count: nextUsed });
-          }
-          const remaining = 5 - nextUsed;
-          if (remaining === 1) {
+
+          // Blocked paths with clear actionable UX
+          if (result.reason === 'email_unverified') {
+            try { sendEmailVerification(currentUser).catch(() => {}); } catch (_) {}
             flashPaymentToast('info', langRef.current === 'fr'
-              ? 'Export autorisé ! Il vous reste 1 export gratuit.'
-              : 'Export granted! You have 1 free export remaining.');
-          } else if (remaining === 0) {
-            flashPaymentToast('info', langRef.current === 'fr'
-              ? 'Export autorisé ! C’était votre dernier export gratuit.'
-              : 'Export granted! That was your last free export.');
+              ? '📧 Vérifiez votre adresse e-mail (lien renvoyé dans votre boîte de réception) pour activer votre export d’essai, ou connectez-vous avec Google.'
+              : '📧 Please verify your email address (link sent to your inbox) to unlock your free test export, or sign in with Google.', 7500);
+            emitToClient({ type: 'EXPORT_BLOCKED', payload: { reason: 'email_unverified' } });
+            if (type === 'CHECK_EXPORT_LIMIT') {
+              emitToClient({ type: 'EXPORT_LIMIT_RESULT', allowed: false, reason: 'email_unverified', remaining: 1 });
+            }
+            return;
           }
-        } else {
-          if (payload && payload.ref) pendingCheckoutStudioRef.current = payload.ref;
-          setPaymentReason('free_limit');
+
+          if (result.reason === 'disposable_email') {
+            flashPaymentToast('err', langRef.current === 'fr'
+              ? 'Les adresses e-mail jetables ne sont pas éligibles à l’essai gratuit. Utilisez Google ou un e-mail standard.'
+              : 'Temporary/disposable emails are not eligible for free trial exports. Use Google or a standard email.', 7000);
+            emitToClient({ type: 'EXPORT_BLOCKED', payload: { reason: 'disposable_email' } });
+            if (type === 'CHECK_EXPORT_LIMIT') {
+              emitToClient({ type: 'EXPORT_LIMIT_RESULT', allowed: false, reason: 'disposable_email', remaining: 0 });
+            }
+            return;
+          }
+
+          if (result.reason === 'banned') {
+            flashPaymentToast('err', langRef.current === 'fr' ? 'Ce compte est suspendu.' : 'This account has been suspended.');
+            emitToClient({ type: 'EXPORT_BLOCKED', payload: { reason: 'banned' } });
+            return;
+          }
+
+          // Paywall (either Pro-only feature or 1-trial already used!)
+          const payReason = result.reason === 'premium_feature' ? 'premium_feature' : 'free_limit';
+          if (studioRef) pendingCheckoutStudioRef.current = studioRef;
+          setPaywallPreview(previewImg);
+          setPaymentReason(payReason);
           setShowPaymentRequest(true);
-          emitToClient({ type: 'EXPORT_BLOCKED', payload: { reason: 'free_limit' } });
+          if (typeof window.spTrackFunnel === 'function') window.spTrackFunnel('paywall_shown', { studio: studioRef });
+          if (typeof window.gtag === 'function') window.gtag('event', 'paywall_shown', { studio_id: studioRef, reason: payReason });
+          emitToClient({ type: 'EXPORT_BLOCKED', payload: { reason: payReason } });
           if (type === 'CHECK_EXPORT_LIMIT') {
-            emitToClient({ type: 'EXPORT_LIMIT_RESULT', allowed: false, reason: 'free_limit', remaining: 0 });
+            emitToClient({ type: 'EXPORT_LIMIT_RESULT', allowed: false, reason: payReason, remaining: 0 });
           }
-        }
+        })();
       } else if (type === 'GET_USER_STATUS') {
-        emitToClient({ 
-          type: 'USER_STATUS_RESPONSE', 
-          payload: { 
+        emitToClient({
+          type: 'USER_STATUS_RESPONSE',
+          payload: {
             isPremium: premiumRef.current || adminRef.current,
             userEmail: userRef.current ? userRef.current.email : 'Guest',
-            freeExportsUsed: freeUsedRef.current
-          } 
+            freeExportsUsed: freeUsedRef.current,
+            freeLimit: 1
+          }
         });
       } else if (type === 'START_STRIPE_PAYMENT') {
         if (payload && typeof payload === 'object') {
@@ -2052,8 +2155,8 @@ const StudiosPro = () => {
       cancel: "Annuler",
       contact: "Contact",
       blogBtn: "Tutoriels",
-      freeLimitTitle: "Vos 5 exports gratuits sont utilisés",
-      freeLimitMsg: "Vous avez profité de vos 5 exports gratuits ! Passez à la formule Pro pour continuer à exporter en illimité.",
+      freeLimitTitle: "Votre export d’essai gratuit est utilisé",
+      freeLimitMsg: "Passez à Studios-Pro (10 $ / mois) pour des exports illimités (.3MF Bambu AMS, .STL HD, DXF, G-Code) et la licence commerciale.",
       loginNow: "Se connecter / S'inscrire",
       unlimitedTitle: "Illimité",
       unlimitedPrice: "10 $ / mois",
@@ -2108,8 +2211,8 @@ const StudiosPro = () => {
       cancel: "Cancel",
       contact: "Contact",
       blogBtn: "Tutorials",
-      freeLimitTitle: "All 5 free exports used",
-      freeLimitMsg: "You've used your 5 free exports! Upgrade to Pro for unlimited exports across all 28+ studios.",
+      freeLimitTitle: "Your free test export has been used",
+      freeLimitMsg: "Upgrade to Studios-Pro ($10/mo) for unlimited production exports (.3MF Bambu AMS, HD .STL, DXF, G-Code) and commercial license.",
       loginNow: "Login / Register",
       unlimitedTitle: "Unlimited",
       unlimitedPrice: "$10 / month",
@@ -2244,27 +2347,49 @@ const StudiosPro = () => {
                   : currentT.freeLimitTitle}
               </h2>
               <p className="payment-desc">
-                {paymentReason === 'premium_feature' 
-                  ? (lang === 'fr' ? "Cette fonctionnalité est réservée aux membres Pro. Débloquez l'accès illimité dans tous nos 28+ studios !" : "This feature is reserved for Pro members. Unlock unlimited access across all 28+ studios!") 
+                {paymentReason === 'premium_feature'
+                  ? (lang === 'fr'
+                    ? "Cet export Pro (.3MF Bambu AMS multicouleur, modèles VIP, Pack Créateur ou Kit Snap-Fit) est réservé aux membres Pro !"
+                    : "This Pro export (Multi-Color Bambu AMS .3MF, VIP Avatar models, Creator Bundle or Snap-Fit Kit) requires a Pro plan!")
                   : paymentReason === 'pricing_overview'
-                  ? (lang === 'fr' ? "Exports haute résolution illimités, parcours d'outils CNC et licence commerciale directe." : "Unlimited high-resolution exports, CNC toolpaths, and full commercial license.")
+                  ? (lang === 'fr'
+                    ? "Créez gratuitement en 3D & WebAR, puis passez à Pro pour des exports illimités et votre licence commerciale Etsy/Maker."
+                    : "Design freely in 3D & WebAR, then go Pro for unlimited production exports and your full commercial Etsy/Maker license.")
                   : currentT.freeLimitMsg}
               </p>
+
+              {paywallPreview && paywallPreview.img && (
+                <div style={{
+                  display: 'flex', alignItems: 'center', gap: '12px', margin: '0 auto 14px',
+                  padding: '8px 12px', borderRadius: '12px', background: 'rgba(15,23,42,0.85)',
+                  border: '1px solid rgba(56,189,248,0.35)', maxWidth: '460px', textAlign: 'left'
+                }}>
+                  <img src={paywallPreview.img} alt="3D Model Preview" style={{ width: '56px', height: '56px', borderRadius: '8px', objectFit: 'cover', border: '1px solid rgba(255,255,255,0.15)' }} />
+                  <div style={{ fontSize: '0.78rem', lineHeight: 1.4, color: '#e2e8f0' }}>
+                    <strong style={{ color: '#38bdf8', display: 'block' }}>
+                      {lang === 'fr' ? '✨ Votre création 3D est prête à imprimer !' : '✨ Your 3D creation is ready to print!'}
+                    </strong>
+                    <span style={{ color: '#94a3b8' }}>
+                      {paywallPreview.label || (lang === 'fr' ? 'Débloquez l’export complet instantanément.' : 'Unlock full production export instantly.')}
+                    </span>
+                  </div>
+                </div>
+              )}
 
               <div className="pricing-grid">
                 {/* Free Plan Card */}
                 <div className="pricing-card">
-                  <h3>{lang === 'fr' ? "Formule Gratuite" : "Free Plan"}</h3>
+                  <h3>{lang === 'fr' ? "Formule Découverte" : "Starter Free"}</h3>
                   <div className="pricing-price">{lang === 'fr' ? '0 $' : '$0'}</div>
-                  <div className="pricing-desc">{lang === 'fr' ? "5 exports inclus pour démarrer" : "5 free exports included to start"}</div>
+                  <div className="pricing-desc">{lang === 'fr' ? "Création 3D & WebAR gratuits + 1 essai STL" : "Free 3D design & WebAR + 1 STL test"}</div>
                   <ul className="pricing-features-list">
-                    <li><Check size={16} /> <span>{lang === 'fr' ? "5 exports complets offerts (STL, OBJ, 3MF, GLB, DXF, G-Code)" : "5 full free exports (STL, OBJ, 3MF, GLB, DXF, G-Code)"}</span></li>
-                    <li><Check size={16} /> <span>{lang === 'fr' ? "Accès direct aux 28+ studios 3D, CAO, Architecture & Musique" : "Direct access to all 28+ 3D, CAD, Architecture & Music studios"}</span></li>
-                    <li><Check size={16} /> <span>{lang === 'fr' ? "Visualisation 3D & projection AR sur mobile" : "3D viewing & mobile AR projection"}</span></li>
+                    <li><Check size={16} /> <span>{lang === 'fr' ? "Accès libre à la création sur nos 28+ studios 3D, CAO & IA" : "Free browser design across all 28+ 3D, CAD & AI studios"}</span></li>
+                    <li><Check size={16} /> <span>{lang === 'fr' ? "1 export d’essai STL monochrome (compte vérifié requis)" : "1 free standard STL test export (verified account required)"}</span></li>
+                    <li><Check size={16} /> <span>{lang === 'fr' ? "Visualisation 3D HD & projection AR mobile 1:1" : "HD 3D preview & real-scale 1:1 mobile WebAR"}</span></li>
                     <li><Check size={16} /> <span>{lang === 'fr' ? "Sans carte bancaire ni engagement" : "No credit card, no commitment"}</span></li>
                   </ul>
                   <button type="button" className="pricing-select single" onClick={() => setShowPaymentRequest(false)}>
-                    {lang === 'fr' ? "Commencer gratuitement" : "Start for Free"}
+                    {lang === 'fr' ? "Continuer l’aperçu gratuit" : "Continue Free Preview"}
                   </button>
                 </div>
 
@@ -2276,12 +2401,12 @@ const StudiosPro = () => {
                     {lang === 'fr' ? '10 $' : '$10'}{' '}
                     <span style={{ fontSize: '0.85rem', fontWeight: 'normal', color: 'var(--text-muted)' }}>/ {lang === 'fr' ? 'mois' : 'mo'}</span>
                   </div>
-                  <div className="pricing-desc">{lang === 'fr' ? "Exports illimités pour créateurs et makers" : "Unlimited exports for creators & makers"}</div>
+                  <div className="pricing-desc">{lang === 'fr' ? "Tout débloqué — rentabilisé dès 1 vente Etsy !" : "Everything unlocked — pays for itself in 1 print!"}</div>
                   <ul className="pricing-features-list">
-                    <li><Check size={16} /> <span>{lang === 'fr' ? "Exports 100 % illimités (STL, OBJ, 3MF, GLB, DXF, G-Code)" : "100% Unlimited exports (STL, OBJ, 3MF, GLB, DXF, G-Code)"}</span></li>
-                    <li><Check size={16} /> <span>{lang === 'fr' ? "Reliefs 3D IA & cartes de profondeur HD" : "AI 3D reliefs & HD depth maps"}</span></li>
-                    <li><Check size={16} /> <span>{lang === 'fr' ? "Licence commerciale complète incluse" : "Full commercial license included"}</span></li>
-                    <li><Check size={16} /> <span>{lang === 'fr' ? "Exports HTML autonomes sans filigrane" : "Standalone HTML exports without watermark"}</span></li>
+                    <li><Check size={16} /> <span>{lang === 'fr' ? "Exports 100 % illimités (.3MF Bambu AMS, .STL HD, OBJ, GLB, DXF, G-Code)" : "100% Unlimited exports (Bambu AMS .3MF, HD .STL, OBJ, GLB, DXF, G-Code)"}</span></li>
+                    <li><Check size={16} /> <span>{lang === 'fr' ? "Tous les 24 modèles Avatar 3D, Duo/Trio, Snap-Fit & Packs Créateur" : "All 24 Avatar 3D models, Duo/Trio, Snap-Fit Kits & Creator Bundles"}</span></li>
+                    <li><Check size={16} /> <span>{lang === 'fr' ? "Licence commerciale complète incluse (Etsy, Shopify, boutiques)" : "Full commercial license included (sell on Etsy, Shopify & shops)"}</span></li>
+                    <li><Check size={16} /> <span>{lang === 'fr' ? "Vidéos Time-Lapse AMS & visionneuses HTML sans filigrane" : "Watermark-free AMS Time-Lapse videos & offline HTML 3D showcases"}</span></li>
                   </ul>
                   <button
                     type="button"
@@ -2485,7 +2610,7 @@ const StudiosPro = () => {
             <p>
               {isPremium 
                 ? `${currentT.premiumActive} — ${currentT.unlimitedTitle}` 
-                : (lang === 'fr' ? '5 Exports Gratuits Inclus — Puis 10 $ / mois en Illimité' : '5 Free Exports Included — Then $10/mo for Unlimited')}
+                : (lang === 'fr' ? 'Création 3D & AR Gratuits + 1 Essai STL — Pro Illimité à 10 $ / mois' : 'Free 3D Design & AR + 1 STL Test — Unlimited Pro $10/mo')}
             </p>
           </motion.div>
         </div>

@@ -62,7 +62,7 @@ function escXml(s) {
 }
 
 // ═══════════════════════════════════════════════════════
-// STUDIOS-PRO BRIDGE & SEALED PAYWALL GATE (5 FREE EXPORTS)
+// STUDIOS-PRO BRIDGE & SEALED PAYWALL GATE (OPTION A: VERIFIED 1 TRIAL / PRO)
 // ═══════════════════════════════════════════════════════
 const StudiosProGate = (() => {
   let channel = null;
@@ -168,7 +168,7 @@ const StudiosProGate = (() => {
     }
     if (isStandalone()) {
       const used = Math.max(0, parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0);
-      if (used < 5) {
+      if (false) { /* Option A: No anonymous standalone bypass */
         return {
           allowed: true,
           consume: () => {

@@ -49,8 +49,8 @@
     }, 3200);
   }
 
-  // ── 3. Centralized Sealed Paywall Gate (Zero Bypass, 5 Free / Pro $10/mo) ──
-  const FREE_LIMIT = 5;
+  // ── 3. Centralized Sealed Paywall Gate (Option A: Verified 1 Trial / Pro $10/mo) ──
+  const FREE_LIMIT = 0; // Option A: No anonymous standalone exports
   const Gate = (function () {
     const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('studios_pro_channel') : null;
     let isPremium = false;

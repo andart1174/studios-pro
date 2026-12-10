@@ -631,14 +631,13 @@ function initStudiosProBridge() {
         startFreeBtn.onclick = () => {
             if (localModal) localModal.style.display = 'none';
             pendingAction = null;
-            let used = 0;
-            try { used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0; } catch (_) {}
-            if (used >= 5 && typeof showToast === 'function') {
+            if (typeof showToast === 'function') {
                 const isFr = (typeof currentLang !== 'undefined' && currentLang === 'fr');
                 showToast(isFr
-                    ? 'Vos 5 exports gratuits sont utilisés — connectez-vous ou passez Pro sur Studios-Pro.com !'
-                    : 'All 5 free exports used — sign in or upgrade to Pro on Studios-Pro.com!');
+                    ? 'Connectez-vous sur Studios-Pro.com pour 1 essai STL gratuit ou passez Pro (10 $/mois) !'
+                    : 'Sign in on Studios-Pro.com for 1 free STL test export or upgrade to Pro ($10/mo)!');
             }
+            if (!useHostBridge) window.open(`https://studios-pro.com/?ref=${STUDIO_REF}`, '_blank', 'noopener');
         };
     }
     if (upgradeProBtn) {
@@ -671,31 +670,10 @@ function initStudiosProBridge() {
                 payload: { ref: STUDIO_REF, forcePremium: !!forcePremium }
             });
         } else {
-            if (!forcePremium) {
-                let used = 0;
-                try { used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0; } catch (_) {}
-                if (used < 5) {
-                    isAllowed = true;
-                    if (typeof pendingAction === 'function') {
-                        const act = pendingAction;
-                        pendingAction = null;
-                        // Consume credit ONLY AFTER export completes cleanly!
-                        runExportWithConsumption(act, () => {
-                            const nextUsed = used + 1;
-                            try { localStorage.setItem('freeExportsUsed', nextUsed.toString()); } catch (_) {}
-                            const remaining = Math.max(0, 5 - nextUsed);
-                            if (typeof showToast === 'function') {
-                                const isFr = (typeof currentLang !== 'undefined' && currentLang === 'fr');
-                                showToast(isFr
-                                    ? `Export autorisé ! ${remaining} export(s) gratuit(s) restant(s).`
-                                    : `Export granted! ${remaining} free export(s) left.`);
-                            }
-                        });
-                    }
-                    return;
-                }
-            }
+            // Option A Anti-Bypass: No anonymous localStorage standalone exports!
+            pendingAction = null;
             if (localModal) localModal.style.display = 'flex';
+            else window.open(`https://studios-pro.com/?ref=${STUDIO_REF}&upgrade=pro`, '_blank', 'noopener');
         }
     };
 

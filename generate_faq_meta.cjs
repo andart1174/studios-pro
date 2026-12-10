@@ -22,9 +22,9 @@ const faqs = [
   },
   {
     qEn: 'How does the Free vs. Premium system work?',
-    aEn: 'Every visitor can explore and design across all 28+ creative studios for free, and free accounts include 5 complimentary production exports. Upgrading to Studios-Pro Premium unlocks unlimited exports, high-resolution outputs, commercial usage rights, and full access across every studio.',
+    aEn: 'Every visitor can explore, design in 3D, and preview in mobile WebAR across all 28+ creative studios for free, and verified free accounts include 1 standard STL test export. Upgrading to Studios-Pro Premium ($10/month) unlocks unlimited production exports (including Bambu AMS multi-color .3MF, VIP Avatar models & Creator Bundles), high-resolution outputs, and full commercial usage rights.',
     qFr: 'Comment fonctionne la différence entre Gratuit et Premium ?',
-    aFr: 'Chaque visiteur peut explorer et concevoir gratuitement dans nos 28+ studios créatifs, et les comptes gratuits incluent 5 exportations offertes. L\'abonnement Studios-Pro Premium débloque les exportations illimitées, les rendus haute résolution, la licence commerciale et l\'accès complet à tous les studios.'
+    aFr: 'Chaque visiteur peut explorer, concevoir en 3D et prévisualiser en WebAR mobile gratuitement dans nos 28+ studios créatifs, et les comptes gratuits vérifiés incluent 1 export d’essai STL standard. L\'abonnement Studios-Pro Premium (10 $/mois) débloque les exportations illimitées (.3MF Bambu AMS multicouleur, modèles VIP, Packs Créateur), les rendus haute résolution et la licence commerciale complète.'
   },
   {
     qEn: 'What is the price of Studios-Pro Premium?',
@@ -196,7 +196,7 @@ const faqEnHtml = `<!DOCTYPE html>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>FAQ | Studios-Pro 3D, 3MF Painter &amp; CAD Suite</title>
-    <meta name="description" content="Answers to FAQs about Studios-Pro: 28+ browser 3D/4D studios, Bambu AMS 3MF painting, 5 free exports, $10/mo Pro plan, WebAR, and privacy.">
+    <meta name="description" content="Answers to FAQs about Studios-Pro: 28+ browser 3D/4D studios, Bambu AMS 3MF painting, free 3D design + 1 verified STL test, $10/mo Pro plan, WebAR, and privacy.">
     <link rel="canonical" href="https://studios-pro.com/faq.html">
     <link rel="alternate" hreflang="en" href="https://studios-pro.com/faq.html">
     <link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/faq">
@@ -205,7 +205,7 @@ const faqEnHtml = `<!DOCTYPE html>
     <meta property="og:locale" content="en_US">
     <meta property="og:locale:alternate" content="fr_FR">
     <meta property="og:title" content="FAQ | Studios-Pro 3D, 3MF Painter &amp; CAD Suite">
-    <meta property="og:description" content="Answers to FAQs about Studios-Pro: 28+ browser 3D/4D studios, Bambu AMS 3MF painting, 5 free exports, $10/mo Pro plan, WebAR, and privacy.">
+    <meta property="og:description" content="Answers to FAQs about Studios-Pro: 28+ browser 3D/4D studios, Bambu AMS 3MF painting, free 3D design + 1 verified STL test, $10/mo Pro plan, WebAR, and privacy.">
     <meta property="og:image" content="https://studios-pro.com/og_banner.jpg">
     <meta property="og:url" content="https://studios-pro.com/faq.html">
     <meta name="twitter:card" content="summary_large_image">
@@ -265,7 +265,7 @@ const faqFrHtml = `<!DOCTYPE html>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>FAQ | Studios-Pro — Studios 3D, 3MF &amp; CAO en Ligne</title>
-    <meta name="description" content="Réponses aux questions sur Studios-Pro : 28+ studios 3D/4D en ligne, coloration 3MF Bambu AMS, 5 exports gratuits, Pro 10 $/mois, WebAR et vie privée.">
+    <meta name="description" content="Réponses aux questions sur Studios-Pro : 28+ studios 3D/4D en ligne, coloration 3MF Bambu AMS, création 3D gratuite + 1 essai STL vérifié, Pro 10 $/mois, WebAR et vie privée.">
     <link rel="canonical" href="https://studios-pro.com/fr/faq">
     <link rel="alternate" hreflang="fr" href="https://studios-pro.com/fr/faq">
     <link rel="alternate" hreflang="en" href="https://studios-pro.com/faq.html">
@@ -274,7 +274,7 @@ const faqFrHtml = `<!DOCTYPE html>
     <meta property="og:locale" content="fr_FR">
     <meta property="og:locale:alternate" content="en_US">
     <meta property="og:title" content="FAQ | Studios-Pro — Studios 3D, 3MF &amp; CAO en Ligne">
-    <meta property="og:description" content="Réponses aux questions sur Studios-Pro : 28+ studios 3D/4D en ligne, coloration 3MF Bambu AMS, 5 exports gratuits, Pro 10 $/mois, WebAR et vie privée.">
+    <meta property="og:description" content="Réponses aux questions sur Studios-Pro : 28+ studios 3D/4D en ligne, coloration 3MF Bambu AMS, création 3D gratuite + 1 essai STL vérifié, Pro 10 $/mois, WebAR et vie privée.">
     <meta property="og:image" content="https://studios-pro.com/og_banner.jpg">
     <meta property="og:url" content="https://studios-pro.com/fr/faq">
     <meta name="twitter:card" content="summary_large_image">

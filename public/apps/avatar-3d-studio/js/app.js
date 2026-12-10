@@ -4956,6 +4956,24 @@
     }
   }
 
+  const FREE_STARTER_MODEL_IDS = new Set([
+    'imperial_bust', 'valkyrie_queen', 'orbital_astronaut',
+    'mecha_guardian', 'protector_hero', 'royal_knight'
+  ]);
+
+  function isProConfigurationSelected() {
+    if (state.squadCount > 1) return true; // Duo / Trio Couple & Family Dioramas -> PRO
+    if (state.cakeTopperMode || state.bobbleheadMode) return true;
+    if (state.medallionMode && (state.medallionCouple !== 'single' || state.medallionMagnet !== 'none' || (state.qrCodeText && state.qrCodeText.trim()) || (state.voiceBars && state.voiceBars.length))) {
+      return true;
+    }
+    const activeSlot = getActiveSlot();
+    if (activeSlot && activeSlot.modelId && !FREE_STARTER_MODEL_IDS.has(activeSlot.modelId)) {
+      return true; // 18 VIP Models -> Preview 100% free in 3D/AR, Export strictly PRO!
+    }
+    return false;
+  }
+
   function renderModelGrid() {
     const grid = document.getElementById('model-grid');
     const activeSlot = getActiveSlot();
@@ -4970,12 +4988,15 @@
       const btn = document.createElement('button');
       btn.className = 'model-card' + (activeSlot && m.id === activeSlot.modelId ? ' active' : '');
       const label = (m.name && (m.name[state.lang] || m.name.en)) || m.id;
+      const isVip = !FREE_STARTER_MODEL_IDS.has(m.id);
+      const badgeText = isVip ? '👑 PRO' : (m.badge || '3D');
+      const badgeStyle = isVip ? ' style="background:linear-gradient(135deg,#f59e0b,#eab308);color:#020617;font-weight:800;"' : '';
       const dots = [m.defaultColors.costume, m.defaultColors.secondary, m.defaultColors.accent]
         .filter(Boolean).map((c) => `<span class="swatch-dot" style="background:${c}"></span>`).join('');
       btn.innerHTML = `
         <div class="model-card-top">
           <span class="model-emoji">${MODEL_EMOJIS[m.id] || '🗿'}</span>
-          <span class="model-badge">${m.badge || '3D'}</span>
+          <span class="model-badge"${badgeStyle}>${badgeText}</span>
         </div>
         <div class="model-name">${label}</div>
         <div class="model-meta"><span class="swatch-dots">${dots}</span><span>${(m.tris / 1000).toFixed(1)}k △</span></div>`;
@@ -6250,28 +6271,63 @@
       grad.addColorStop(0, bgStops[0]); grad.addColorStop(0.68, bgStops[1]); grad.addColorStop(1, bgStops[2]);
       octx.fillStyle = grad; octx.fillRect(0, 0, out.width, out.height);
       octx.drawImage(glCanvas, 0, 0);
+      // Viral brand watermark on Free PNG snapshots (automatically removed for Pro subscribers!)
+      if (!window.isPremiumUser) {
+        const wmH = Math.max(28, Math.round(out.height * 0.045));
+        octx.fillStyle = 'rgba(2, 6, 23, 0.72)';
+        octx.fillRect(0, out.height - wmH, out.width, wmH);
+        octx.fillStyle = '#38bdf8';
+        octx.font = `700 ${Math.max(12, Math.round(wmH * 0.48))}px Outfit, system-ui, sans-serif`;
+        octx.textAlign = 'right';
+        octx.textBaseline = 'middle';
+        octx.fillText('Created with Studios-Pro.com • Avatar 3D Studio', out.width - 14, out.height - wmH / 2);
+      }
       const url = out.toDataURL('image/png');
       selectionRingMesh.visible = wasRing;
       if (transformControls) transformControls.visible = wasGizmo;
       if (xrayOverlayGroup) xrayOverlayGroup.visible = wasXray;
       if (scaleRefGroup) scaleRefGroup.visible = wasScale;
       const a = document.createElement('a');
-      a.href = url; a.download = `avatar-3d-${getExportTag()}-${state.studioTheme}.png`; a.click();
+      a.href = url; a.download = `avatar-3d-${getExportTag()}-${state.studioTheme}.png`; a.dataset.bypassed = 'true'; a.click();
       showToast('Studio Snapshot PNG saved!');
     };
     document.getElementById('btn-record-360').onclick = () => {
       if (recordState.active) { stop360VideoRecording(); return; }
-      runWithPaywall(() => { start360VideoRecording(); return true; });
+      runWithPaywall(() => { start360VideoRecording(); return true; }, { format: 'video_360', forcePremium: true });
     };
     document.getElementById('btn-export-top').onclick = () => {
       document.querySelector('.tab-btn[data-tab="print"]').click();
       setMobilePane('right');
     };
 
-    // STUDIOS-PRO PAYWALL HELPER (gates production exports: 3MF, STL, GLB, HTML 3D & Video 360°)
-    function runWithPaywall(actionFn) {
+    function captureSmallPaywallPreview() {
+      try {
+        renderer.render(scene, camera);
+        const c = document.createElement('canvas');
+        c.width = 160; c.height = 160;
+        const cx = c.getContext('2d');
+        cx.fillStyle = '#0f172a'; cx.fillRect(0, 0, 160, 160);
+        const gl = renderer.domElement;
+        const side = Math.min(gl.width, gl.height);
+        const sx = (gl.width - side) * 0.5, sy = (gl.height - side) * 0.5;
+        cx.drawImage(gl, sx, sy, side, side, 0, 0, 160, 160);
+        return c.toDataURL('image/jpeg', 0.72);
+      } catch (_) { return ''; }
+    }
+
+    // STUDIOS-PRO PAYWALL HELPER (Option A: 1 free standard STL with verified account; Multi-Color 3MF, Snap-Fit, Bundles & VIP models strictly PRO!)
+    function runWithPaywall(actionFn, opts = {}) {
       if (typeof window.triggerStudiosProPaywall === 'function') {
-        window.triggerStudiosProPaywall(actionFn);
+        const forcePrem = !!opts.forcePremium || isProConfigurationSelected();
+        const dims = (document.getElementById('hud-dims')?.textContent || '').trim();
+        const wt = (document.getElementById('hud-weight')?.textContent || '').trim();
+        const previewLabel = [dims, wt].filter(Boolean).join(' • ');
+        const previewImage = !window.isPremiumUser ? captureSmallPaywallPreview() : '';
+        window.triggerStudiosProPaywall(actionFn, forcePrem, {
+          format: opts.format || 'model',
+          previewImage,
+          previewLabel
+        });
       } else {
         actionFn();
       }
@@ -6340,7 +6396,7 @@
       return { root: avatarRoot, isTemp: false };
     };
 
-    // EXPORTS (PAYWALLED) & STUDIOS-PRO BRIDGES (FREE: PEINTURE 3MF + AR PREVIEW)
+    // EXPORTS (OPTION A PAYWALL: 3MF AMS / Snap-Fit / Bundles / GLB / HTML strictly PRO; 1 Free STL Trial on Starter Models!)
     document.getElementById('btn-exp-3mf').onclick = () => runWithPaywall(async () => {
       let tempRoot = null;
       try {
@@ -6359,7 +6415,7 @@
         return true;
       } catch (err) { showToast('Export error: ' + err.message); return false; }
       finally { disposeTempExportGroup(tempRoot); }
-    });
+    }, { format: '3mf_ams', forcePremium: true });
 
     const btnSnapFit = document.getElementById('btn-exp-snapfit');
     if (btnSnapFit) {
@@ -6391,7 +6447,7 @@
           return true;
         } catch (err) { showToast('Snap-Fit export error: ' + err.message); return false; }
         finally { disposeTempExportGroup(plateRoot); }
-      });
+      }, { format: '3mf_snapfit', forcePremium: true });
     }
 
     document.getElementById('btn-exp-stl').onclick = () => runWithPaywall(() => {
@@ -6406,14 +6462,14 @@
         return true;
       } catch (err) { showToast('Export error: ' + err.message); return false; }
       finally { disposeTempExportGroup(tempRoot); }
-    });
+    }, { format: 'stl', forcePremium: false });
     document.getElementById('btn-exp-glb').onclick = () => runWithPaywall(async () => {
       try {
         const res = await window.AvatarExporters.exportGLB(avatarRoot, `avatar-3d-${getExportTag()}.glb`, state.heightMm);
         showToast(`Exported Color .GLB (${(res.bytes / 1024).toFixed(0)} KB)!`);
         return true;
       } catch (err) { showToast('Export error: ' + err.message); return false; }
-    });
+    }, { format: 'glb', forcePremium: true });
     document.getElementById('btn-exp-html').onclick = () => runWithPaywall(() => {
       try {
         showToast(state.lang === 'fr' ? 'Compilation de la visionneuse 3D .HTML hors-ligne...' : 'Building standalone offline 3D .HTML showcase...');
@@ -6427,7 +6483,7 @@
           : `🌐 Interactive 3D .HTML ready (${(res.bytes / 1024).toFixed(0)} KB) — 100% offline!`);
         return true;
       } catch (err) { showToast('HTML export error: ' + err.message); return false; }
-    });
+    }, { format: 'html_3d', forcePremium: true });
 
     const btnSellerKit = document.getElementById('btn-exp-seller-kit');
     if (btnSellerKit) {
@@ -6470,7 +6526,7 @@
             : `📸 Seller Marketing Kit .ZIP saved (${(res.bytes / 1024).toFixed(0)} KB)!`);
           return true;
         } catch (err) { showToast('Seller Kit error: ' + err.message); return false; }
-      });
+      }, { format: 'seller_kit', forcePremium: true });
     }
 
     // V10.0 PRO CREATOR ALL-IN-ONE BUNDLE (.ZIP: 3MF + STL + HTML + 3 HD PNGs + Specs)
@@ -6523,11 +6579,35 @@
           return true;
         } catch (err) { showToast('Pro Bundle error: ' + err.message); return false; }
         finally { disposeTempExportGroup(tempRoot); }
-      });
+      }, { format: 'creator_bundle', forcePremium: true });
     }
 
-    // 1-CLICK HANDOFF TO MULTICOLOR 3MF PAINTER (AUTO-LOADS PAINTED .3MF IN STUDIOS-PRO!)
+    // 1-CLICK HANDOFF TO MULTICOLOR 3MF PAINTER (In-Iframe handoff only; standalone NEVER bypasses .3MF paywall!)
     document.getElementById('btn-send-peinture').onclick = async () => {
+      const inIframe = (window.parent && window.parent !== window);
+      if (!inIframe) {
+        runWithPaywall(async () => {
+          let tempRoot = null;
+          try {
+            const fname = `avatar-3d-${getExportTag()}-AMS.3mf`;
+            const picked = resolvePrimaryExportRoot();
+            if (picked.isTemp) tempRoot = picked.root;
+            const built = await window.AvatarExporters.build3MFBuffer(picked.root, state.heightMm, {
+              amsMaxSpools: state.amsMaxSpools || 16,
+              layFlatMedallion: !!state.medallionMode
+            });
+            const blob = new Blob([built.buffer], { type: 'application/vnd.ms-package.3dmanufacturing-3dmodel+xml' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = fname; a.dataset.bypassed = 'true';
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
+            return true;
+          } catch (err) { showToast('Peinture 3MF error: ' + err.message); return false; }
+          finally { disposeTempExportGroup(tempRoot); }
+        }, { format: '3mf_peinture', forcePremium: true });
+        return;
+      }
       let tempRoot = null;
       try {
         showToast(state.lang === 'fr' ? '🎨 Transfert vers Peinture 3MF Multicouleur...' : '🎨 Sending multi-color model to Peinture 3MF...');
@@ -6542,24 +6622,12 @@
           name: p.name || `AMS_${idx + 1}`,
           color: p.color
         }));
-        const inIframe = (window.parent && window.parent !== window);
-        if (inIframe && typeof window.studiosProPostToHost === 'function') {
+        if (typeof window.studiosProPostToHost === 'function') {
           window.studiosProPostToHost({
             type: 'OPEN_PAINTER_WITH_FILE',
             payload: { buffer: built.buffer, filename: fname, palette: palettePayload }
           });
-          return;
         }
-        // Standalone fallback outside site: download .3MF cleanly
-        const blob = new Blob([built.buffer], { type: 'application/vnd.ms-package.3dmanufacturing-3dmodel+xml' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url; a.download = fname; a.dataset.bypassed = 'true';
-        document.body.appendChild(a); a.click(); document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 1500);
-        showToast(state.lang === 'fr'
-          ? `🎨 .3MF prêt (${built.colors} couleurs, ${built.openEdges} open edges) — glissez-le dans Peinture 3MF !`
-          : `🎨 .3MF ready (${built.colors} colors, ${built.openEdges} open edges) — open in Peinture 3MF!`);
       } catch (err) { showToast('Peinture 3MF error: ' + err.message); }
       finally { disposeTempExportGroup(tempRoot); }
     };

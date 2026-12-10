@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   X, Users, MessageSquare, Mail, Shield, ShieldCheck, Globe, Send,
   RefreshCw, Download, Trash2, CheckCircle, AlertTriangle, Ban,
-  Search, ExternalLink, Activity, Megaphone, Sparkles, Clock, Copy, Check
+  Search, ExternalLink, Activity, Megaphone, Sparkles, Clock, Copy, Check, BarChart3
 } from 'lucide-react';
 import { db } from '../firebase';
 import {
@@ -88,6 +88,11 @@ export default function AdminCommandCenter({
   const [messages, setMessages] = useState([]);
   const [subscribers, setSubscribers] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
+  const [analyticsData, setAnalyticsData] = useState(null);
+  const [analyticsDays, setAnalyticsDays] = useState(30);
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [clarityIdInput, setClarityIdInput] = useState('');
+  const [claritySaving, setClaritySaving] = useState(false);
 
   // Filters & forms
   const [searchQuery, setSearchQuery] = useState('');
@@ -250,10 +255,47 @@ export default function AdminCommandCenter({
         const sRes = await callBackend('seo-index', { action: 'list_logs' });
         setSeoLogs(sRes.logs || []);
       } catch (_) {}
+
+      // 8. First-Party Traffic & Funnel Analytics
+      try {
+        const trRes = await callBackend('admin-api', { action: 'get_analytics', days: analyticsDays });
+        setAnalyticsData(trRes);
+        setClarityIdInput(trRes.clarityId || '');
+      } catch (_) {}
     } finally {
       setLoading(false);
     }
-  }, [isOpen, isAdmin, user, callBackend, computeClientStats]);
+  }, [isOpen, isAdmin, user, callBackend, computeClientStats, analyticsDays]);
+
+  const loadAnalyticsRange = async (days) => {
+    setAnalyticsDays(days);
+    setAnalyticsLoading(true);
+    try {
+      const trRes = await callBackend('admin-api', { action: 'get_analytics', days });
+      setAnalyticsData(trRes);
+      setClarityIdInput(trRes.clarityId || '');
+    } catch (e) {
+      flash('err', e.message);
+    } finally {
+      setAnalyticsLoading(false);
+    }
+  };
+
+  const handleSaveClarity = async (e) => {
+    if (e) e.preventDefault();
+    setClaritySaving(true);
+    try {
+      const res = await callBackend('admin-api', { action: 'set_analytics_config', clarityId: clarityIdInput.trim() });
+      setAnalyticsData((prev) => (prev ? { ...prev, clarityId: res.clarityId || '' } : prev));
+      flash('ok', res.clarityId
+        ? (isFr ? `Microsoft Clarity activé (${res.clarityId}) sur tout le site !` : `Microsoft Clarity enabled (${res.clarityId}) site-wide!`)
+        : (isFr ? 'Microsoft Clarity désactivé.' : 'Microsoft Clarity disabled.'));
+    } catch (err) {
+      flash('err', err.message);
+    } finally {
+      setClaritySaving(false);
+    }
+  };
 
   useEffect(() => {
     if (isOpen && isAdmin) fetchAllData();
@@ -708,6 +750,9 @@ export default function AdminCommandCenter({
           <button type="button" role="tab" aria-selected={activeTab === 'users'} className={`admin-tab-btn ${activeTab === 'users' ? 'active' : ''}`} onClick={(e) => handleTabSwitch('users', e)}>
             <Users size={15} /> <span>{isFr ? 'Utilisateurs' : 'Users'} ({users.length})</span>
           </button>
+          <button type="button" role="tab" aria-selected={activeTab === 'traffic'} className={`admin-tab-btn ${activeTab === 'traffic' ? 'active' : ''}`} onClick={(e) => handleTabSwitch('traffic', e)}>
+            <BarChart3 size={15} /> <span>{isFr ? 'Trafic & Funnel' : 'Traffic & Funnel'}</span>
+          </button>
           <button type="button" role="tab" aria-selected={activeTab === 'seo'} className={`admin-tab-btn ${activeTab === 'seo' ? 'active' : ''}`} onClick={(e) => handleTabSwitch('seo', e)}>
             <Globe size={15} /> <span>{isFr ? 'SEO & Indexation (Bing / Google)' : 'SEO & Indexing (Bing / Google)'}</span>
           </button>
@@ -865,7 +910,7 @@ export default function AdminCommandCenter({
                             )}
                           </td>
                           <td className="admin-td-exports" style={{ fontSize: '0.82rem', color: '#cbd5e1' }}>
-                            <div>{u.freeExportsUsed || 0} / 5 {isFr ? 'gratuits' : 'free'}</div>
+                            <div>{u.freeExportsUsed || 0} / 1 {isFr ? 'essai' : 'trial'}</div>
                             {u.hasExportCredit && <span className="badge-credit">+1 Credit</span>}
                           </td>
                           <td className="admin-td-actions">
@@ -910,6 +955,234 @@ export default function AdminCommandCenter({
                   </tbody>
                 </table>
               </div>
+            </div>
+          )}
+
+          {/* ─── TAB 1B: FIRST-PARTY TRAFFIC, STUDIOS & CONVERSION FUNNEL + CLARITY ── */}
+          {activeTab === 'traffic' && (
+            <div className="admin-panel-section seo-center">
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '12px' }}>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '1.02rem', color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <BarChart3 size={18} style={{ color: '#38bdf8' }} />
+                    {isFr ? 'Trafic First-Party & Funnel de Conversion (0 cookies • Anti-AdBlock)' : 'First-Party Traffic & Conversion Funnel (Cookieless • AdBlock-Proof)'}
+                  </h3>
+                  <p style={{ margin: '3px 0 0', fontSize: '0.78rem', color: '#94a3b8' }}>
+                    {isFr
+                      ? 'Mesure 100 % des visites humaines (pays via Netlify Geo), top studios ouverts et taux de conversion vers Stripe.'
+                      : 'Measures 100% of human visits (countries via Netlify Geo), top studios opened, and export-to-Stripe funnel.'}
+                  </p>
+                </div>
+                <div style={{ display: 'flex', gap: '6px' }}>
+                  {[1, 7, 30].map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      className={`admin-filter-pill ${analyticsDays === d ? 'active' : ''}`}
+                      onClick={() => loadAnalyticsRange(d)}
+                      disabled={analyticsLoading}
+                    >
+                      {d === 1 ? (isFr ? 'Aujourd’hui' : 'Today') : `${d}j`}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {(() => {
+                const a = analyticsData || {
+                  totals: { visits: 0, sessions: 0, todayVisits: 0, todaySessions: 0 },
+                  funnel: { page_view: 0, studio_open: 0, export_click: 0, auth_prompt: 0, signup: 0, paywall_shown: 0, checkout_start: 0, purchase: 0 },
+                  topStudios: [], topCountries: [], topReferrers: [], topPages: [],
+                  devices: { mobile: 0, desktop: 0 }, dailySeries: [], clarityId: ''
+                };
+                const totalDev = (a.devices.mobile || 0) + (a.devices.desktop || 0);
+                const mobPct = totalDev > 0 ? Math.round((a.devices.mobile / totalDev) * 100) : 0;
+                const fSteps = [
+                  { key: 'page_view', label: isFr ? '1. Visites (Pages vues)' : '1. Page Views', val: a.funnel.page_view || a.totals.visits || 0, col: '#38bdf8' },
+                  { key: 'studio_open', label: isFr ? '2. Studio ouvert' : '2. Studio Opened', val: a.funnel.studio_open || 0, col: '#818cf8' },
+                  { key: 'export_click', label: isFr ? '3. Clic sur Export' : '3. Export Clicked', val: a.funnel.export_click || 0, col: '#a855f7' },
+                  { key: 'auth_prompt', label: isFr ? '4. Invitation Connexion' : '4. Login Prompted', val: a.funnel.auth_prompt || 0, col: '#f59e0b' },
+                  { key: 'signup', label: isFr ? '5. Nouveaux Comptes' : '5. New Signups', val: a.funnel.signup || 0, col: '#10b981' },
+                  { key: 'paywall_shown', label: isFr ? '6. Écran Pro Affiché' : '6. Paywall Shown', val: a.funnel.paywall_shown || 0, col: '#ec4899' },
+                  { key: 'checkout_start', label: isFr ? '7. Redirection Stripe' : '7. Stripe Checkout', val: a.funnel.checkout_start || 0, col: '#f97316' },
+                  { key: 'purchase', label: isFr ? '8. Paiement Réussi ($10)' : '8. Paid Pro ($10)', val: a.funnel.purchase || 0, col: '#22c55e' },
+                ];
+                const fMax = Math.max(1, ...fSteps.map((s) => s.val));
+                const maxDayV = Math.max(1, ...(a.dailySeries || []).map((d) => d.visits || 0));
+                const maxStudio = Math.max(1, ...(a.topStudios || []).map((s) => s.count || 0));
+
+                return (
+                  <>
+                    {/* KPI Summary */}
+                    <div className="admin-stats-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', marginBottom: '14px' }}>
+                      <div className="admin-stat-card">
+                        <span className="stat-label">{isFr ? 'Visites (période)' : 'Visits (range)'}</span>
+                        <span className="stat-val">{a.totals.visits}</span>
+                        <span className="stat-sub">{isFr ? 'Auj.' : 'Today'}: {a.totals.todayVisits}</span>
+                      </div>
+                      <div className="admin-stat-card">
+                        <span className="stat-label">{isFr ? 'Sessions / Visiteurs' : 'Sessions'}</span>
+                        <span className="stat-val">{a.totals.sessions}</span>
+                        <span className="stat-sub">{isFr ? 'Auj.' : 'Today'}: {a.totals.todaySessions}</span>
+                      </div>
+                      <div className="admin-stat-card">
+                        <span className="stat-label">{isFr ? 'Studios ouverts' : 'Studios Opened'}</span>
+                        <span className="stat-val">{a.funnel.studio_open || 0}</span>
+                        <span className="stat-sub">{isFr ? 'Exports' : 'Exports'}: {a.funnel.export_click || 0}</span>
+                      </div>
+                      <div className="admin-stat-card">
+                        <span className="stat-label">{isFr ? 'Appareils' : 'Devices'}</span>
+                        <span className="stat-val">{100 - mobPct}% PC</span>
+                        <span className="stat-sub">📱 {mobPct}% Mobile ({a.devices.mobile || 0})</span>
+                      </div>
+                    </div>
+
+                    {/* Daily Sparkline */}
+                    {a.dailySeries && a.dailySeries.length > 0 && (
+                      <div className="seo-box" style={{ marginBottom: '12px' }}>
+                        <h3 style={{ marginBottom: '8px' }}><Activity size={16} /> {isFr ? 'Évolution quotidienne des visites' : 'Daily Visits Trend'}</h3>
+                        <div style={{ display: 'flex', alignItems: 'flex-end', gap: '4px', height: '78px', paddingTop: '6px' }}>
+                          {a.dailySeries.slice(-21).map((d) => {
+                            const hPct = Math.max(6, Math.round(((d.visits || 0) / maxDayV) * 100));
+                            return (
+                              <div key={d.date} title={`${d.date}: ${d.visits} visits, ${d.studiosOpened} studios, ${d.exports} exports`} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end' }}>
+                                <div style={{ width: '100%', maxWidth: '22px', height: `${hPct}%`, background: 'linear-gradient(180deg, #38bdf8, #2563eb)', borderRadius: '4px 4px 0 0' }} />
+                                <span style={{ fontSize: '0.62rem', color: '#64748b', marginTop: '3px' }}>{d.date.slice(8)}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Funnel + Top Studios Grid */}
+                    <div className="seo-card-grid" style={{ marginBottom: '12px' }}>
+                      <div className="seo-box">
+                        <h3>🎯 {isFr ? 'Funnel de Conversion Live' : 'Live Conversion Funnel'}</h3>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '7px', marginTop: '8px' }}>
+                          {fSteps.map((st, idx) => {
+                            const wPct = st.val > 0 ? Math.max(4, Math.round((st.val / fMax) * 100)) : 0;
+                            const prevVal = idx > 0 ? fSteps[idx - 1].val : 0;
+                            const conv = idx > 0 && prevVal > 0 ? `${Math.round((st.val / prevVal) * 100)}%` : '';
+                            return (
+                              <div key={st.key}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', marginBottom: '2px' }}>
+                                  <span style={{ color: '#e2e8f0' }}>{st.label}</span>
+                                  <span style={{ fontWeight: 700, color: st.col }}>
+                                    {st.val} {conv && <span style={{ fontSize: '0.68rem', color: '#94a3b8', fontWeight: 500 }}>({conv})</span>}
+                                  </span>
+                                </div>
+                                <div style={{ height: '7px', background: 'rgba(148,163,184,0.14)', borderRadius: '99px', overflow: 'hidden' }}>
+                                  <div style={{ width: `${wPct}%`, height: '100%', background: st.col, borderRadius: '99px' }} />
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="seo-box">
+                        <h3>🚀 {isFr ? 'Top Studios Ouverts (Où entrent les utilisateurs)' : 'Top Studios Opened (Where Visitors Go)'}</h3>
+                        {a.topStudios && a.topStudios.length > 0 ? (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '8px', maxHeight: '260px', overflowY: 'auto' }}>
+                            {a.topStudios.map((st) => (
+                              <div key={st.key} style={{ fontSize: '0.78rem' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '2px' }}>
+                                  <strong style={{ color: '#f8fafc' }}>{st.key}</strong>
+                                  <span style={{ color: '#94a3b8' }}>
+                                    <span style={{ color: '#38bdf8', fontWeight: 700 }}>{st.count}</span> {isFr ? 'vues' : 'opens'}
+                                    {st.exports > 0 && <> • <span style={{ color: '#a855f7' }}>{st.exports} exp</span></>}
+                                    {st.paywalls > 0 && <> • <span style={{ color: '#ec4899' }}>{st.paywalls} pay</span></>}
+                                  </span>
+                                </div>
+                                <div style={{ height: '6px', background: 'rgba(148,163,184,0.12)', borderRadius: '99px', overflow: 'hidden' }}>
+                                  <div style={{ width: `${Math.max(5, Math.round((st.count / maxStudio) * 100))}%`, height: '100%', background: 'linear-gradient(90deg, #06b6d4, #6366f1)', borderRadius: '99px' }} />
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p style={{ fontSize: '0.8rem', color: '#94a3b8', marginTop: '8px' }}>
+                            {isFr ? 'En attente des premières visites depuis la mise en ligne du tracker.' : 'Waiting for first visits since tracker deployment.'}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Countries, Referrers & Top Pages */}
+                    <div className="seo-card-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', marginBottom: '12px' }}>
+                      <div className="seo-box">
+                        <h3>🌍 {isFr ? 'Top Pays (Netlify Geo)' : 'Top Countries (Netlify Geo)'}</h3>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', marginTop: '8px', fontSize: '0.78rem' }}>
+                          {(a.topCountries || []).length === 0 && <span style={{ color: '#64748b' }}>—</span>}
+                          {(a.topCountries || []).map((c) => (
+                            <div key={c.key} style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 6px', background: 'rgba(15,23,42,0.5)', borderRadius: '6px' }}>
+                              <span style={{ color: '#e2e8f0', fontWeight: 600 }}>{c.key}</span>
+                              <span style={{ color: '#38bdf8', fontWeight: 700 }}>{c.count}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="seo-box">
+                        <h3>🔗 {isFr ? 'Sources de Trafic' : 'Traffic Sources'}</h3>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', marginTop: '8px', fontSize: '0.78rem' }}>
+                          {(a.topReferrers || []).length === 0 && <span style={{ color: '#64748b' }}>—</span>}
+                          {(a.topReferrers || []).map((r) => (
+                            <div key={r.key} style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 6px', background: 'rgba(15,23,42,0.5)', borderRadius: '6px' }}>
+                              <span style={{ color: '#e2e8f0', fontWeight: 600 }}>{r.key}</span>
+                              <span style={{ color: '#34d399', fontWeight: 700 }}>{r.count}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="seo-box">
+                        <h3>📄 {isFr ? 'Top Pages / Outils' : 'Top Landing Pages'}</h3>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', marginTop: '8px', fontSize: '0.76rem', maxHeight: '190px', overflowY: 'auto' }}>
+                          {(a.topPages || []).length === 0 && <span style={{ color: '#64748b' }}>—</span>}
+                          {(a.topPages || []).map((p) => (
+                            <div key={p.key} style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', padding: '3px 6px', background: 'rgba(15,23,42,0.5)', borderRadius: '6px' }}>
+                              <span style={{ color: '#cbd5e1', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>/{p.key.replace(/__/g, '/')}</span>
+                              <span style={{ color: '#a78bfa', fontWeight: 700, flexShrink: 0 }}>{p.count}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Microsoft Clarity 1-Click Activation Box */}
+                    <div className="seo-box" style={{ borderColor: 'rgba(56,189,248,0.35)' }}>
+                      <div className="seo-box-hdr">
+                        <h3>🎥 {isFr ? 'Microsoft Clarity — Heatmaps & Vidéos de Sessions (100 % Gratuit)' : 'Microsoft Clarity — Heatmaps & Session Replays (100% Free)'}</h3>
+                        <a href="https://clarity.microsoft.com/" target="_blank" rel="noopener noreferrer" className="admin-secondary-btn" style={{ fontSize: '0.75rem', padding: '5px 10px' }}>
+                          <ExternalLink size={13} /> clarity.microsoft.com
+                        </a>
+                      </div>
+                      <p style={{ fontSize: '0.78rem', color: '#94a3b8', margin: '4px 0 10px', lineHeight: 1.45 }}>
+                        {isFr
+                          ? 'Créez un projet gratuit sur clarity.microsoft.com pour studios-pro.com, copiez votre Project ID (ex. q8abc123xy) et collez-le ici pour activer les heatmaps & replays vidéo sur tout le site instantanément :'
+                          : 'Create a free project at clarity.microsoft.com for studios-pro.com, copy your Project ID (e.g. q8abc123xy), and paste it here to enable heatmaps & session replays site-wide immediately:'}
+                      </p>
+                      <form onSubmit={handleSaveClarity} style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                        <input
+                          type="text"
+                          value={clarityIdInput}
+                          onChange={(e) => setClarityIdInput(e.target.value)}
+                          placeholder="ex. q8abc123xy"
+                          style={{ flex: '1 1 200px', padding: '8px 12px', borderRadius: '8px', background: 'rgba(2,6,23,0.75)', border: '1px solid rgba(148,163,184,0.3)', color: '#f8fafc', fontSize: '0.84rem' }}
+                        />
+                        <button type="submit" className="admin-primary-btn" disabled={claritySaving}>
+                          {claritySaving ? '...' : (isFr ? 'Enregistrer Clarity ID' : 'Save Clarity ID')}
+                        </button>
+                        {a.clarityId && (
+                          <span style={{ fontSize: '0.78rem', color: '#34d399', fontWeight: 700 }}>
+                            ✅ {isFr ? 'Actif' : 'Active'}: {a.clarityId}
+                          </span>
+                        )}
+                      </form>
+                    </div>
+                  </>
+                );
+              })()}
             </div>
           )}
 

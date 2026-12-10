@@ -153,7 +153,7 @@
     setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.25s'; setTimeout(() => el.remove(), 260); }, 2800);
   }
 
-  let cachedCredits = { isPro: false, remaining: 5 };
+  let cachedCredits = { isPro: false, remaining: 1 };
   function updateCreditsBadge() {
     const b = $('creditsBadge');
     if (!b) return;
@@ -170,7 +170,7 @@
     const checkLocalShared = () => {
       let used = 0;
       try { used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0; } catch (_) {}
-      const rem = Math.max(0, 5 - used);
+      const rem = 0; // Option A: Require verified host session
       cachedCredits.remaining = rem;
       updateCreditsBadge();
       if (rem > 0) return { allowed: true, isPro: false };
@@ -200,7 +200,7 @@
             window.removeEventListener('message', onWinMsg);
             resolve(checkLocalShared());
           }
-        }, 1200);
+        }, 4500);
       } else {
         resolve(checkLocalShared());
       }
@@ -215,7 +215,7 @@
       try {
         const used = (parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0) + 1;
         localStorage.setItem('freeExportsUsed', String(used));
-        cachedCredits.remaining = Math.max(0, 5 - used);
+        cachedCredits.remaining = Math.max(0, 1 - used);
         updateCreditsBadge();
       } catch (_) {}
     }

@@ -557,10 +557,10 @@
   function redo() { if (histIdx < history.length - 1) restoreSnap(history[++histIdx]); }
 
   // Unified Studios-Pro Export Metering Bridge
-  const credits = { isPro: false, remaining: 5 };
+  const credits = { isPro: false, remaining: 1 };
   try {
     const used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0;
-    credits.remaining = Math.max(0, 5 - used);
+    credits.remaining = Math.max(0, 1 - used);
   } catch (_) {}
 
   function updateCreditsBadge() {
@@ -595,25 +595,20 @@
             pendingExportResolve = null;
             resolve(consumeLocalCredit());
           }
-        }, 1200);
+        }, 4500);
       });
     }
     return Promise.resolve(consumeLocalCredit());
   }
 
   function consumeLocalCredit() {
-    let used = 0;
-    try { used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0; } catch (_) {}
-    credits.remaining = Math.max(0, 5 - used);
-    if (credits.remaining <= 0) {
-      $('paymentModal').classList.add('open');
-      updateCreditsBadge();
-      return false;
-    }
-    credits.remaining--;
-    try { localStorage.setItem('freeExportsUsed', String(used + 1)); } catch (_) {}
+    // Option A Anti-Bypass: No anonymous standalone exports; sign in / upgrade on Studios-Pro
+    credits.remaining = 0;
+    const pm = $('paymentModal');
+    if (pm) pm.classList.add('open');
+    else window.open('https://studios-pro.com/?ref=mechgen&upgrade=pro', '_blank', 'noopener');
     updateCreditsBadge();
-    return true;
+    return false;
   }
 
   /* =========================================================================

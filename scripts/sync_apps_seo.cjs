@@ -225,7 +225,7 @@ function buildJsonLd(slug, cfg, canonicalUrl, titleText) {
     image: cfg.og,
     screenshot: cfg.og,
     offers: [
-      { '@type': 'Offer', name: 'Free Tier (5 Free Exports)', price: '0.00', priceCurrency: 'USD' },
+      { '@type': 'Offer', name: 'Free Tier (3D Design & 1 Verified STL Test)', price: '0.00', priceCurrency: 'USD' },
       { '@type': 'Offer', name: 'Studios-Pro Premium', price: '10.00', priceCurrency: 'USD' }
     ],
     publisher: { '@type': 'Organization', name: 'Studios-Pro', url: 'https://studios-pro.com' }

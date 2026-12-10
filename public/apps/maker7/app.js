@@ -129,7 +129,7 @@
   /* =========================================================================
      3. PAYWALL BRIDGE (UNIFIED STUDIOS-PRO)
   ========================================================================= */
-  let credits = { isPro: false, remaining: 5 };
+  let credits = { isPro: false, remaining: 1 };
   function updateCreditsBadge() {
     const b = $('creditsBadge');
     if (credits.isPro) { b.textContent = '★ PRO'; b.className = 'pill ok'; }
@@ -139,7 +139,7 @@
     const checkLocalShared = () => {
       let used = 0;
       try { used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0; } catch (_) {}
-      const rem = Math.max(0, 5 - used);
+      const rem = 0; // Option A: Require verified host session
       credits.remaining = rem; updateCreditsBadge();
       if (rem > 0) return { allowed: true, isPro: false };
       $('paymentModal').classList.add('open');
@@ -166,7 +166,7 @@
             done = true; window.removeEventListener('message', onWinMsg);
             resolve(checkLocalShared());
           }
-        }, 1200);
+        }, 4500);
       } else {
         resolve(checkLocalShared());
       }
@@ -180,7 +180,7 @@
       try {
         const used = (parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0) + 1;
         localStorage.setItem('freeExportsUsed', String(used));
-        credits.remaining = Math.max(0, 5 - used); updateCreditsBadge();
+        credits.remaining = Math.max(0, 1 - used); updateCreditsBadge();
       } catch (_) {}
     }
   }

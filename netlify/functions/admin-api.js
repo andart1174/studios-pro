@@ -358,6 +358,124 @@ exports.handler = async (event) => {
       return { statusCode: 200, headers, body: JSON.stringify({ ok: true, logs: logs.slice(0, 100) }) };
     }
 
+    if (action === 'get_analytics') {
+      const days = Math.min(90, Math.max(1, parseInt(body.days, 10) || 30));
+      let rawDocs = [];
+      try {
+        rawDocs = await fsListCollection('analytics_daily', 120);
+      } catch (_) {}
+
+      const cutoffDate = new Date(Date.now() - (days - 1) * 86400 * 1000).toISOString().slice(0, 10);
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const filtered = rawDocs
+        .filter((d) => d && (d.date || d.id) >= cutoffDate)
+        .sort((a, b) => String(a.date || a.id).localeCompare(String(b.date || b.id)));
+
+      const mergeMap = (target, src) => {
+        if (!src || typeof src !== 'object') return;
+        for (const [k, v] of Object.entries(src)) {
+          const n = Number(v) || 0;
+          if (n > 0) target[k] = (target[k] || 0) + n;
+        }
+      };
+
+      const totals = { visits: 0, sessions: 0, todayVisits: 0, todaySessions: 0 };
+      const funnel = {};
+      const studios = {};
+      const studioExports = {};
+      const studioPaywalls = {};
+      const countries = {};
+      const referrers = {};
+      const devices = {};
+      const pages = {};
+      const dailySeries = [];
+
+      for (const d of filtered) {
+        const dt = d.date || d.id;
+        const v = Number(d.visits) || 0;
+        const s = Number(d.sessions) || 0;
+        totals.visits += v;
+        totals.sessions += s;
+        if (dt === todayStr) {
+          totals.todayVisits += v;
+          totals.todaySessions += s;
+        }
+        mergeMap(funnel, d.funnel);
+        mergeMap(studios, d.studios);
+        mergeMap(studioExports, d.studio_exports);
+        mergeMap(studioPaywalls, d.studio_paywalls);
+        mergeMap(countries, d.countries);
+        mergeMap(referrers, d.referrers);
+        mergeMap(devices, d.devices);
+        mergeMap(pages, d.pages);
+        dailySeries.push({
+          date: dt,
+          visits: v,
+          sessions: s,
+          studiosOpened: Number(d.funnel && d.funnel.studio_open) || 0,
+          exports: Number(d.funnel && d.funnel.export_click) || 0,
+          paywalls: Number(d.funnel && d.funnel.paywall_shown) || 0,
+        });
+      }
+
+      const toSortedList = (mapObj, limit = 15) =>
+        Object.entries(mapObj)
+          .map(([key, count]) => ({ key, count }))
+          .sort((a, b) => b.count - a.count)
+          .slice(0, limit);
+
+      let clarityId = '';
+      try {
+        const cfg = await fsGetDoc('site_config', 'analytics');
+        if (cfg && typeof cfg.clarityId === 'string') clarityId = cfg.clarityId.trim();
+      } catch (_) {}
+
+      return {
+        statusCode: 200,
+        headers,
+        body: JSON.stringify({
+          ok: true,
+          days,
+          totals,
+          funnel: {
+            page_view: funnel.page_view || totals.visits,
+            studio_open: funnel.studio_open || 0,
+            export_click: funnel.export_click || 0,
+            auth_prompt: funnel.auth_prompt || 0,
+            signup: funnel.signup || 0,
+            paywall_shown: funnel.paywall_shown || 0,
+            checkout_start: funnel.checkout_start || 0,
+            purchase: funnel.purchase || 0,
+          },
+          topStudios: toSortedList(studios, 28).map((item) => ({
+            ...item,
+            exports: studioExports[item.key] || 0,
+            paywalls: studioPaywalls[item.key] || 0,
+          })),
+          topCountries: toSortedList(countries, 15),
+          topReferrers: toSortedList(referrers, 12),
+          topPages: toSortedList(pages, 15),
+          devices: { mobile: devices.mobile || 0, desktop: devices.desktop || 0 },
+          dailySeries,
+          clarityId,
+        }),
+      };
+    }
+
+    if (action === 'set_analytics_config') {
+      const clarityId = String(body.clarityId || '').trim();
+      if (clarityId && !/^[a-zA-Z0-9_-]{6,24}$/.test(clarityId)) {
+        return { statusCode: 400, headers, body: JSON.stringify({ error: 'Invalid Microsoft Clarity Project ID format (6-24 alphanumeric chars).' }) };
+      }
+      await fsPatchDoc('site_config', 'analytics', {
+        clarityId,
+        updatedAt: new Date().toISOString(),
+        updatedBy: admin.email,
+      });
+      await writeAuditLog('admin_set_analytics_config', admin.email, { clarityId: clarityId || '(disabled)' });
+      return { statusCode: 200, headers, body: JSON.stringify({ ok: true, clarityId }) };
+    }
+
     return { statusCode: 400, headers, body: JSON.stringify({ error: `Unknown action: ${action}` }) };
   } catch (err) {
     console.error(`[AdminAPI:${action}] Fatal:`, err.message);

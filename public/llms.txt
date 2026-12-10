@@ -6,7 +6,7 @@
 - **Website**: https://studios-pro.com/ (French: https://studios-pro.com/fr/)
 - **Full Technical Reference**: https://studios-pro.com/llms-full.txt
 - **What's New / Changelog**: https://studios-pro.com/changelog (RSS Feed: https://studios-pro.com/feed.xml)
-- **Pricing**: Free tier includes full exploration across all 28+ studios plus 5 complimentary production exports with zero installation; Studios-Pro Premium costs $10 USD/month for unlimited exports, commercial license, and full access across every studio.
+- **Pricing**: Free tier includes full 3D design & WebAR exploration across all 28+ studios plus 1 verified STL test export with zero installation; Studios-Pro Premium costs $10 USD/month for unlimited exports (including Bambu AMS Multi-Color .3MF, VIP Avatar models & commercial license) across every studio.
 - **Privacy**: 100% local in-browser GPU/WebGL/WebAssembly processing; uploaded photos, STL/3MF meshes, DXF/SVG blueprints, architectural plans, and audio never leave the user's device.
 - **Supported Formats**: STL, OBJ, 3MF (Bambu Lab AMS / OrcaSlicer / Prusa MMU), GLB / GLTF 2.0, PLY, USDZ / WebAR, DXF, SVG, G-Code (GRBL/Marlin), WAV, MP4 / WebM, Standalone Interactive HTML.
 

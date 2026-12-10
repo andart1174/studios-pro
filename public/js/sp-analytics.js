@@ -1,10 +1,11 @@
 /**
- * Studios-Pro Unified Analytics & GDPR / Quebec Law 25 Consent Mode v2 Loader
- * ============================================================================
- * - Initializes Google Consent Mode v2 with privacy-first defaults ('denied')
- * - Loads GA4 (G-PG01CWHZDF) & Google Ads (AW-18273639003) asynchronously
- * - Displays an unobtrusive bilingual EN/FR cookie consent bar on top-level pages only
- * - Exposes window.spTrackEvent(name, params) & window.spOpenConsentSettings()
+ * Studios-Pro Unified Analytics, First-Party Funnel Beacon, Microsoft Clarity & Consent Mode v2
+ * ==============================================================================================
+ * - Privacy-first cookieless first-party beacon (`/.netlify/functions/track`) -> 0 cookies, 0 PII,
+ *   ad-blocker resistant, powers the live Admin v2.0 Traffic & Conversion Funnel dashboard!
+ * - Auto-loads Microsoft Clarity when a Project ID is configured in Admin v2.0 (respecting Consent)
+ * - Initializes Google Consent Mode v2 with privacy-first defaults ('denied') for GA4 + Google Ads
+ * - Exposes window.spTrackEvent(name, params), window.spTrackFunnel(ev, extra) & window.spOpenConsentSettings()
  */
 (function () {
   'use strict';
@@ -14,6 +15,8 @@
   var GA4_ID = 'G-PG01CWHZDF';
   var ADS_ID = 'AW-18273639003';
   var STORAGE_KEY = 'sp_consent_v2';
+  var TRACK_ENDPOINT = '/.netlify/functions/track';
+  var CLARITY_CACHE_KEY = 'sp_clarity_cfg_v1';
 
   window.dataLayer = window.dataLayer || [];
   function gtag() { window.dataLayer.push(arguments); }
@@ -47,8 +50,129 @@
     document.head.appendChild(s);
   }
 
+  // 3. First-Party Cookieless Traffic & Funnel Telemetry (0 cookies, 0 PII, ad-block resistant!)
+  function detectDeviceType() {
+    var ua = (navigator.userAgent || '').toLowerCase();
+    if (/mobile|android|iphone|ipad|ipod/i.test(ua) || (window.innerWidth && window.innerWidth <= 820)) {
+      return 'mobile';
+    }
+    return 'desktop';
+  }
+
+  function sendFirstPartyBeacon(payload) {
+    try {
+      // Skip localhost dev noise unless explicitly testing
+      var host = window.location.hostname || '';
+      if (host === 'localhost' || host === '127.0.0.1') return;
+      var body = JSON.stringify(payload);
+      if (navigator.sendBeacon) {
+        var blob = new Blob([body], { type: 'application/json' });
+        if (navigator.sendBeacon(TRACK_ENDPOINT, blob)) return;
+      }
+      fetch(TRACK_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: body,
+        keepalive: true
+      }).catch(function () {});
+    } catch (_) {}
+  }
+
+  window.spTrackFunnel = function (ev, extra) {
+    if (!ev) return;
+    var payload = {
+      ev: String(ev),
+      page: window.location.pathname || '/',
+      device: detectDeviceType()
+    };
+    if (extra && typeof extra === 'object') {
+      if (extra.studio) payload.studio = String(extra.studio);
+      if (extra.ref) payload.ref = String(extra.ref);
+      if (extra.isNewSession) payload.isNewSession = true;
+    }
+    sendFirstPartyBeacon(payload);
+  };
+
+  // Record 1 clean top-level page_view (and standalone /apps/<studio>/ studio_open!)
+  (function recordInitialVisit() {
+    if (window.self !== window.top) return; // Avoid double-counting embedded studio iframes (host tracks studio_open)
+    var isNewSession = false;
+    try {
+      if (!sessionStorage.getItem('sp_sess_v1')) {
+        sessionStorage.setItem('sp_sess_v1', '1');
+        isNewSession = true;
+      }
+    } catch (_) { isNewSession = true; }
+
+    var path = window.location.pathname || '/';
+    sendFirstPartyBeacon({
+      ev: 'page_view',
+      page: path,
+      ref: document.referrer || '',
+      device: detectDeviceType(),
+      isNewSession: isNewSession
+    });
+
+    // If user landed directly on /apps/<studio>/ from Google or a direct link, count studio_open too!
+    var m = path.match(/^\/apps\/([a-z0-9_-]+)/i);
+    if (m && m[1]) {
+      sendFirstPartyBeacon({
+        ev: 'studio_open',
+        studio: m[1].toLowerCase(),
+        page: path,
+        device: detectDeviceType()
+      });
+    }
+  })();
+
+  // 4. Microsoft Clarity Dynamic Loader (1-click Project ID configured in Admin v2.0!)
+  function bootClarity(clarityId) {
+    if (!clarityId || !/^[a-zA-Z0-9_-]{6,24}$/.test(clarityId)) return;
+    if (window.self !== window.top) return; // Only attach on top-level window (never double-load inside iframes)
+    if (window.__spClarityBooted) return;
+    window.__spClarityBooted = true;
+    try {
+      (function (c, l, a, r, i, t, y) {
+        c[a] = c[a] || function () { (c[a].q = c[a].q || []).push(arguments); };
+        t = l.createElement(r); t.async = 1; t.src = 'https://www.clarity.ms/tag/' + i;
+        y = l.getElementsByTagName(r)[0]; y.parentNode.insertBefore(t, y);
+      })(window, document, 'clarity', 'script', clarityId);
+      if (typeof window.clarity === 'function') {
+        window.clarity('consent', initialGranted);
+      }
+    } catch (_) {}
+  }
+
+  (function loadClarityConfig() {
+    if (window.self !== window.top) return;
+    var host = window.location.hostname || '';
+    if (host === 'localhost' || host === '127.0.0.1') return;
+
+    // Fast session cache (avoids redundant GETs across internal navigations)
+    try {
+      var raw = sessionStorage.getItem(CLARITY_CACHE_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && (Date.now() - (parsed.ts || 0)) < 30 * 60 * 1000) {
+          if (parsed.clarityId) bootClarity(parsed.clarityId);
+          return;
+        }
+      }
+    } catch (_) {}
+
+    fetch(TRACK_ENDPOINT + '?config=1')
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (cfg) {
+        var cid = (cfg && typeof cfg.clarityId === 'string') ? cfg.clarityId.trim() : '';
+        try { sessionStorage.setItem(CLARITY_CACHE_KEY, JSON.stringify({ clarityId: cid, ts: Date.now() })); } catch (_) {}
+        if (cid) bootClarity(cid);
+      })
+      .catch(function () {});
+  })();
+
   function applyConsent(choice) {
-    var val = choice === 'granted' ? 'granted' : 'denied';
+    var granted = choice === 'granted';
+    var val = granted ? 'granted' : 'denied';
     try { localStorage.setItem(STORAGE_KEY, val); } catch (_) {}
     gtag('consent', 'update', {
       ad_storage: val,
@@ -56,6 +180,9 @@
       ad_personalization: val,
       analytics_storage: val
     });
+    try {
+      if (typeof window.clarity === 'function') window.clarity('consent', granted);
+    } catch (_) {}
     var bar = document.getElementById('sp-consent-banner');
     if (bar) bar.remove();
   }
@@ -81,7 +208,6 @@
   }
 
   function renderConsentBanner() {
-    // Never show cookie banner inside embedded iframes or if already decided
     if (window.self !== window.top) return;
     if (document.getElementById('sp-consent-banner')) return;
 

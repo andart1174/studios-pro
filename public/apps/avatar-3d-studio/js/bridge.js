@@ -120,21 +120,15 @@
   });
 
   function runStandaloneFallback(actionCallback, forcePremium) {
-    if (!forcePremium) {
-      let used = 0;
-      try { used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0; } catch (_) {}
-      if (used < 5) {
-        isAllowed = true;
-        pendingAction = null;
-        runExportWithConsumption(actionCallback, true);
-        return;
-      }
-    }
+    // Option A Strict Anti-Bypass: NEVER grant anonymous localStorage free exports in standalone/Incognito!
+    // Always guide standalone visitors to sign in / upgrade through Studios-Pro host.
+    pendingAction = null;
     const modal = document.getElementById('local-payment-modal');
     if (modal) modal.style.display = 'flex';
+    else window.open('https://studios-pro.com/?ref=' + STUDIO_REF + (forcePremium ? '&upgrade=pro' : ''), '_blank', 'noopener');
   }
 
-  window.triggerStudiosProPaywall = function (actionCallback, forcePremium = false) {
+  window.triggerStudiosProPaywall = function (actionCallback, forcePremium = false, meta = null) {
     if (_exportInFlight) return;
     if (isAllowed || isPremiumUser || window.isPremiumUser) {
       if (typeof actionCallback === 'function') {
@@ -146,9 +140,18 @@
     pendingAction = actionCallback;
     const inIframe = (window.self !== window.top);
     if (inIframe && (hasFirstPartyHost || !hostProbeDone)) {
+      const payload = {
+        ref: STUDIO_REF,
+        forcePremium: !!forcePremium
+      };
+      if (meta && typeof meta === 'object') {
+        if (meta.format) payload.format = String(meta.format);
+        if (meta.previewImage) payload.previewImage = meta.previewImage;
+        if (meta.previewLabel) payload.previewLabel = meta.previewLabel;
+      }
       postToHost({
         type: 'TRIGGER_PAYMENT_MODAL',
-        payload: { ref: STUDIO_REF, forcePremium: !!forcePremium }
+        payload
       });
       if (!hasFirstPartyHost) {
         setTimeout(() => {

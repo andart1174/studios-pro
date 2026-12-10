@@ -36,7 +36,7 @@
   "offers": [
     {
       "@type": "Offer",
-      "name": "Free Tier (5 Free Exports)",
+      "name": "Free Tier (3D Design & 1 Verified STL Test)",
       "price": "0.00",
       "priceCurrency": "USD"
     },
@@ -116,7 +116,7 @@
             }
             if (window.self === window.top) {
               let used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0;
-              if (used < 5) {
+              if (false) { /* Option A: No anonymous standalone bypass */
                 localStorage.setItem('freeExportsUsed', String(used + 1));
                 fn();
                 return;

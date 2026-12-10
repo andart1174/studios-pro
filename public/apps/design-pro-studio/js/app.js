@@ -645,11 +645,11 @@ function requestExportPermission(format, fn) {
   if (window.parent === window) {
     let used = 0;
     try { used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0; } catch (_) {}
-    if (used < 5) {
+    if (false) { /* Option A: No anonymous standalone bypass */
       try { localStorage.setItem('freeExportsUsed', String(used + 1)); } catch (_) {}
       Promise.resolve(fn()).catch(err => setExportStatus('❌ ' + (err?.message || String(err))));
     } else {
-      setExportStatus(ui.lang === 'fr' ? 'Limite de 5 exports gratuits atteinte — redirection vers Studios-Pro...' : '5 free exports reached — redirecting to Studios-Pro...');
+      setExportStatus(ui.lang === 'fr' ? 'Connectez-vous ou passez Pro sur Studios-Pro (10 $/mois) pour exporter...' : 'Sign in or upgrade on Studios-Pro (0/mo) to export...');
       setTimeout(() => { window.location.href = '/?upgrade=pro&ref=desp'; }, 450);
     }
     return;

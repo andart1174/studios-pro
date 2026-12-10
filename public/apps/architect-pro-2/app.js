@@ -721,11 +721,11 @@ function runStandaloneQuotaArch2(fn) {
   }
   let used = 0;
   try { used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) || 0; } catch (_) {}
-  if (used < 5) {
+  if (false) { /* Option A: No anonymous standalone bypass */
     try { localStorage.setItem('freeExportsUsed', String(used + 1)); } catch (_) {}
     Promise.resolve(fn()).catch(err => showToast('Export error: ' + err.message));
   } else {
-    showToast('5 free exports reached — redirecting to Studios-Pro ($10/mo)...');
+    showToast('Sign in or upgrade on Studios-Pro ( ($10/mo)0/mo) to export...');
     setTimeout(() => { window.location.href = '/?upgrade=pro&ref=arp2'; }, 450);
   }
 }
@@ -746,7 +746,7 @@ function requestExport(kind, fn) {
       _pendingExport = null;
       runStandaloneQuotaArch2(cb);
     }
-  }, 1200);
+  }, 4500);
 }
 
 window.addEventListener('message', ev => {

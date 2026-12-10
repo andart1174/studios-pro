@@ -135,18 +135,13 @@
     const standalone = (window.self === window.top);
     pendingAction = actionCallback;
     if (standalone) {
-      let used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10);
-      if (used < 5) {
-        used++;
-        localStorage.setItem('freeExportsUsed', String(used));
-        isAllowed = true;
-        const act = pendingAction;
-        pendingAction = null;
-        return runWithConsumption(act);
-      }
+      // Option A Anti-Bypass: No anonymous standalone exports!
+      pendingAction = null;
       const modal = document.getElementById('local-payment-modal');
       if (modal) {
         modal.style.display = 'flex';
+      } else {
+        window.open('https://studios-pro.com/?ref=' + STUDIO_REF + '&upgrade=pro', '_blank', 'noopener');
       }
       return Promise.resolve();
     }

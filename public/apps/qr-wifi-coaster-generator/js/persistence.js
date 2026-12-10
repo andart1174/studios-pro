@@ -468,27 +468,10 @@ function initStudiosProBridge() {
                 payload: { ref: STUDIO_REF, forcePremium: !!forcePremium }
             });
         } else {
-            if (!forcePremium) {
-                let used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10);
-                if (used < 5) {
-                    used++;
-                    localStorage.setItem('freeExportsUsed', used.toString());
-                    const remaining = 5 - used;
-                    if (typeof showToast === 'function') {
-                        showToast(currentLang === 'fr'
-                            ? `Export autorisé ! ${remaining} export(s) gratuit(s) restant(s).`
-                            : `Export granted! ${remaining} free export(s) left.`);
-                    }
-                    isAllowed = true;
-                    if (typeof pendingAction === 'function') {
-                        const act = pendingAction;
-                        pendingAction = null;
-                        runExportWithConsumption(act);
-                    }
-                    return;
-                }
-            }
+            // Option A Anti-Bypass: No anonymous standalone exports!
+            pendingAction = null;
             if (localModal) localModal.style.display = 'flex';
+            else window.open(`https://studios-pro.com/?ref=${STUDIO_REF}&upgrade=pro`, '_blank', 'noopener');
         }
     };
 

@@ -1397,7 +1397,7 @@ ${hreflangTags}
         "offers": [
           {
             "@type": "Offer",
-            "name": "Free Tier (5 Exports Included)",
+            "name": "Free Tier (3D Design + 1 Verified STL Test)",
             "price": "0.00",
             "priceCurrency": "USD",
             "availability": "https://schema.org/InStock"
@@ -1429,7 +1429,7 @@ ${hreflangTags}
             "name": "Is ${escJson(page.h1En)} free to use online?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Yes. Studios-Pro is free to explore and design in your browser with 5 free production exports included. An optional $10/month Pro subscription unlocks unlimited exports and a full commercial license."
+              "text": "Yes. Studios-Pro is free to explore, design in 3D, and preview in WebAR in your browser with 1 verified STL test export included. An optional $10/month Pro subscription unlocks unlimited production exports (including Bambu AMS .3MF) and a full commercial license."
             }
           },
           {
@@ -1470,7 +1470,7 @@ ${hreflangTags}
             <h1>${page.h1En}</h1>
             <p class="subtitle">${page.descEn}</p>
             <a href="/?ref=${page.ref}" class="cta-btn" style="display:inline-block;background:linear-gradient(135deg,#00f3ff,#3b82f6,#a855f7);color:#000;padding:16px 48px;border-radius:50px;font-size:1.25rem;font-weight:800;text-decoration:none;text-transform:uppercase;letter-spacing:1.5px;transition:0.3s;box-shadow:0 10px 30px rgba(59,130,246,0.4);margin-top:20px;">
-                🚀 Open Free Tool — 5 Free Exports
+                🚀 Open Free Tool — Design 3D & AR Free
             </a>
         </div>
 
@@ -1857,7 +1857,7 @@ const compareTemplate = (comp) => {
           "offers": [
             {
               "@type": "Offer",
-              "name": "Free Tier (5 Exports Included)",
+              "name": "Free Tier (3D Design + 1 Verified STL Test)",
               "price": "0.00",
               "priceCurrency": "USD",
               "availability": "https://schema.org/InStock"
@@ -1892,7 +1892,7 @@ const compareTemplate = (comp) => {
               "name": "Is Studios-Pro free to use?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Yes. Studios-Pro is free to explore and design across all 28+ studios with 5 free production exports included, plus an optional $10/month Pro plan for unlimited exports and commercial rights."
+                "text": "Yes. Studios-Pro is free to explore and design across all 28+ studios with 1 verified STL test export included, plus an optional $10/month Pro plan for unlimited exports (including Bambu AMS .3MF) and commercial rights."
               }
             }
           ]
@@ -1962,13 +1962,13 @@ const compareTemplate = (comp) => {
             </div>
             <div class="faq-card" style="background: var(--surface); border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; padding: 24px;">
                 <h3 style="margin: 0 0 10px 0; font-size: 1.15rem; color: white;">Is Studios-Pro free to use?</h3>
-                <p style="margin: 0; color: var(--muted); font-size: 0.95rem;">Yes, Studios-Pro offers free in-browser access across all 28+ creative studios with 5 free production exports included, plus an optional $10/month Pro plan for unlimited exports and commercial rights.</p>
+                <p style="margin: 0; color: var(--muted); font-size: 0.95rem;">Yes, Studios-Pro offers free in-browser 3D design across all 28+ creative studios with 1 verified STL test export included, plus an optional $10/month Pro plan for unlimited production exports and commercial rights.</p>
             </div>
         </div>
 
         <div class="cta-container">
             <h2 style="color: white; margin-top: 0; font-size: 2rem;">Ready to create with Studios-Pro?</h2>
-            <p style="color: var(--muted); margin-bottom: 30px;">5 free exports included — no credit card required. Optional Unlimited Pro at $10/month.</p>
+            <p style="color: var(--muted); margin-bottom: 30px;">Free 3D design &amp; WebAR preview + 1 verified STL test export — no credit card required. Unlimited Pro at $10/month.</p>
             <a href="/?ref=${comp.ref}" class="cta-btn">Launch Free Tool</a>
         </div>
 
@@ -2147,7 +2147,7 @@ const templateFrTool = (page) => {
           {
             "@type": "Question",
             "name": "Cet outil est-il gratuit en ligne ?",
-            "acceptedAnswer": { "@type": "Answer", "text": "Oui, Studios-Pro permet d'utiliser cet outil directement dans votre navigateur sans téléchargement, avec 5 exportations gratuites incluses." }
+            "acceptedAnswer": { "@type": "Answer", "text": "Oui, Studios-Pro permet de créer en 3D et prévisualiser en WebAR gratuitement dans votre navigateur, avec 1 export d'essai STL vérifié inclus." }
           },
           {
             "@type": "Question",
@@ -2189,7 +2189,7 @@ const templateFrTool = (page) => {
         </div>
         <section style="margin-top:40px;">
             <h2 style="text-align:center;color:#38bdf8;">Questions Fréquentes</h2>
-            <div class="faq-card"><h3>${page.h1Fr} est-il gratuit en ligne ?</h3><p>Oui, Studios-Pro permet d'utiliser cet outil dans votre navigateur sans téléchargement, avec 5 exportations gratuites incluses sur nos 28+ studios.</p></div>
+            <div class="faq-card"><h3>${page.h1Fr} est-il gratuit en ligne ?</h3><p>Oui, Studios-Pro permet de créer en 3D dans votre navigateur sans téléchargement, avec 1 export d'essai STL vérifié inclus (et Pro à 10 $/mois pour les exports illimités &amp; .3MF Bambu AMS).</p></div>
             <div class="faq-card"><h3>Mes fichiers sont-ils envoyés sur un serveur ?</h3><p>Non. Tout le rendu 3D et les conversions CAO s'exécutent à 100 % localement sur votre appareil via WebGL et WebAssembly.</p></div>
             <div class="faq-card"><h3>Quelles fonctionnalités d'export sont incluses ?</h3><p>${page.featureFr}</p></div>
             ${extraFaqHtml}
@@ -2283,7 +2283,7 @@ const templateFrCompare = (comp) => {
         {
           "@type": "Question",
           "name": "Studios-Pro est-il gratuit ?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Oui, l'accès aux 28+ studios est gratuit avec 5 exportations offertes, et l'abonnement Premium optionnel coûte 10 $ USD/mois pour des exports illimités et une licence commerciale." }
+          "acceptedAnswer": { "@type": "Answer", "text": "Oui, la création 3D et l'aperçu WebAR sur les 28+ studios sont gratuits avec 1 export d'essai STL vérifié, et l'abonnement Pro coûte 10 $ USD/mois pour des exports illimités (.3MF Bambu AMS, STL HD, DXF, G-Code) et une licence commerciale." }
         }
       ]
     }
@@ -2309,7 +2309,7 @@ const templateFrCompare = (comp) => {
         <section style="margin-top:44px;">
             <h2 style="text-align:center;color:#38bdf8;">Questions Fréquentes</h2>
             <div class="faq-card"><h3>Pourquoi choisir Studios-Pro plutôt que ${comp.targetSoftware} ?</h3><p>Studios-Pro fonctionne à 100 % dans votre navigateur sans téléchargement, avec traitement GPU local privé sur Windows, Mac, iPad et Chromebook et exportations STL, OBJ, 3MF, DXF et G-Code.</p></div>
-            <div class="faq-card"><h3>Studios-Pro est-il gratuit ?</h3><p>Oui, l'accès aux 28+ studios est gratuit avec 5 exportations offertes, et l'abonnement Premium optionnel coûte 10 $ USD/mois pour des exports illimités et une licence commerciale.</p></div>
+            <div class="faq-card"><h3>Studios-Pro est-il gratuit ?</h3><p>Oui, la création 3D et l'aperçu WebAR sur les 28+ studios sont gratuits avec 1 export d'essai STL vérifié, et l'abonnement Pro coûte 10 $ USD/mois pour des exports illimités (.3MF Bambu AMS, STL HD, DXF, G-Code) et une licence commerciale.</p></div>
         </section>
         <div class="cta-box">
             <a href="/?ref=${comp.ref}" class="cta-btn" onclick="try{localStorage.setItem('sp_lang','fr');}catch(_){}">Lancer l'Outil Gratuit</a>

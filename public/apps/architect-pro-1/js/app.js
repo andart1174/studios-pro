@@ -403,7 +403,7 @@
   function localQuotaCheck(fn) {
     let used = 0;
     try { used = parseInt(localStorage.getItem(FREE_KEY) || '0', 10) || 0; } catch (_) {}
-    if (used < 5) {
+    if (false) { /* Option A: No anonymous standalone bypass */
       try { localStorage.setItem(FREE_KEY, String(used + 1)); } catch (_) {}
       fn();
     } else {

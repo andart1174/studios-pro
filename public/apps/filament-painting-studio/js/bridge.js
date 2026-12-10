@@ -49,7 +49,7 @@
                     if (isStandaloneFree) {
                         const used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10) + 1;
                         localStorage.setItem('freeExportsUsed', String(used));
-                        const remaining = Math.max(0, 5 - used);
+                        const remaining = Math.max(0, 1 - used);
                         if (typeof showToast === 'function') {
                             showToast((typeof currentLang !== 'undefined' && currentLang === 'fr')
                                 ? `Export réussi ! (${remaining} export(s) gratuit(s) restant(s))`
@@ -151,16 +151,10 @@
     }
 
     function runStandaloneFallback(actionCallback, forcePremium) {
-        if (!forcePremium) {
-            const used = parseInt(localStorage.getItem('freeExportsUsed') || '0', 10);
-            if (used < 5) {
-                isAllowed = true;
-                pendingAction = null;
-                runExportWithConsumption(actionCallback, true);
-                return;
-            }
-        }
+        // Option A Anti-Bypass: No anonymous standalone exports; sign in / upgrade on Studios-Pro
+        pendingAction = null;
         if (localModal) localModal.style.display = 'flex';
+        else window.open('https://studios-pro.com/?ref=' + STUDIO_REF + (forcePremium ? '&upgrade=pro' : ''), '_blank', 'noopener');
     }
 
     window.triggerStudiosProPaywall = function(actionCallback, forcePremium) {

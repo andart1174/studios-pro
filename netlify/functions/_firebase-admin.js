@@ -366,6 +366,48 @@ async function fsListCollection(col, pageSize = 300) {
   return all;
 }
 
+async function fsCommitTransforms(col, docId, fieldIncrements = {}, extraStringFields = null) {
+  const token = await getServiceAccountAccessToken();
+  if (!token) throw new Error('FIREBASE_SERVICE_ACCOUNT not configured');
+  const docPath = `projects/${getProjectId()}/databases/(default)/documents/${col}/${docId}`;
+  const fieldTransforms = [];
+  for (const [fieldPath, delta] of Object.entries(fieldIncrements || {})) {
+    const n = parseInt(delta, 10);
+    if (!fieldPath || !Number.isFinite(n) || n === 0) continue;
+    fieldTransforms.push({ fieldPath, increment: { integerValue: String(n) } });
+  }
+  const writes = [];
+  if (extraStringFields && Object.keys(extraStringFields).length > 0) {
+    writes.push({
+      update: {
+        name: docPath,
+        fields: encodeFsFields(extraStringFields).fields,
+      },
+      updateMask: { fieldPaths: Object.keys(extraStringFields) },
+    });
+  }
+  if (fieldTransforms.length > 0) {
+    writes.push({
+      transform: {
+        document: docPath,
+        fieldTransforms,
+      },
+    });
+  }
+  if (writes.length === 0) return { ok: true, skipped: true };
+
+  const res = await fetch(`${fsBaseUrl()}:commit`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ writes }),
+  });
+  if (!res.ok) {
+    const txt = await res.text().catch(() => '');
+    throw new Error(`Firestore COMMIT ${col}/${docId} failed (${res.status}): ${txt.slice(0, 180)}`);
+  }
+  return { ok: true };
+}
+
 // ─── Firebase Auth Admin REST Helpers ────────────────────────────────────────
 async function authDeleteUser(uid) {
   const token = await getServiceAccountAccessToken();
@@ -441,6 +483,7 @@ module.exports = {
   fsDeleteDoc,
   fsQueryByField,
   fsListCollection,
+  fsCommitTransforms,
   authDeleteUser,
   authSetDisabled,
   writeAuditLog,
