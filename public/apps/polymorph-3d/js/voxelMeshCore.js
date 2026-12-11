@@ -610,7 +610,8 @@
         var vx = (x - w * 0.5 + 0.5) * pitch;
         var vy = (h * 0.5 - y - 0.5) * pitch;
 
-        var hNorm = heightVals ? heightVals[y * w + x] : 0.5;
+        var rawH = heightVals ? heightVals[y * w + x] : 0.5;
+        var hNorm = Number.isFinite(rawH) ? clamp(rawH, 0, 1) : 0.5;
         var stepH = reliefMm > 0.05 ? (Math.round(hNorm * 6) / 6) * reliefMm : 0;
         var zBot = isArcade ? 0.0 : basePlateH;
         var zTop = isArcade ? 1.1 : (Math.max(basePlateH + 1.0, depthMm * 0.65) + stepH);

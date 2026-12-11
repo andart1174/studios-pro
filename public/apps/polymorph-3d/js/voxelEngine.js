@@ -390,9 +390,9 @@
         activeMask[i] = rgba[i * 4 + 3] > 35 ? 1 : 0;
       }
 
-      // Smart Edge-Connected Background Removal (fixes Foto 1 grey studio backdrop wall!)
+      // Smart Edge-Connected Background Removal (strength in [0..1] for ReliefMeshCore!)
       if (p.removeBg && !hasAlpha && window.ReliefMeshCore && window.ReliefMeshCore.segmentSubjectEdgeConnected) {
-        var maskF = window.ReliefMeshCore.segmentSubjectEdgeConnected(rgba, w, h, 30);
+        var maskF = window.ReliefMeshCore.segmentSubjectEdgeConnected(rgba, w, h, 0.62);
         var fgCount = 0;
         for (var m = 0; m < w * h; m++) if (maskF[m] > 0.35) fgCount++;
         if (fgCount > w * h * 0.08 && fgCount < w * h * 0.96) {
@@ -403,18 +403,19 @@
       // Retinex Anatomical Depth for Photo 3D Relief (so dark eyes NEVER sink into pits!)
       if (p.relief > 0.05) {
         if (window.ReliefMeshCore && window.ReliefMeshCore.computeMuseumPortraitDepth) {
-          var gray = new Float32Array(w * h);
-          for (var g = 0; g < w * h; g++) {
-            gray[g] = (0.299 * rgba[g * 4] + 0.587 * rgba[g * 4 + 1] + 0.114 * rgba[g * 4 + 2]) / 255;
-          }
-          var mFloat = new Float32Array(w * h);
-          for (var mf = 0; mf < w * h; mf++) mFloat[mf] = activeMask[mf] ? 1.0 : 0.0;
-          heightVals = window.ReliefMeshCore.computeMuseumPortraitDepth(gray, mFloat, w, h, {
-            domeWeight: 0.45,
-            detailWeight: 0.40,
-            smoothPasses: 1
+          var depthOut = window.ReliefMeshCore.computeMuseumPortraitDepth(rgba, w, h, {
+            convexity: 68,
+            detailBoost: 1.15,
+            contrast: 1.20,
+            smooth: 1,
+            autoMatting: !!p.removeBg,
+            mattingStrength: 0.62
           });
-        } else {
+          if (depthOut && depthOut.heights && depthOut.heights.length === w * h) {
+            heightVals = depthOut.heights;
+          }
+        }
+        if (!heightVals) {
           heightVals = new Float32Array(w * h);
           for (var h1 = 0; h1 < w * h; h1++) {
             heightVals[h1] = (0.299 * rgba[h1 * 4] + 0.587 * rgba[h1 * 4 + 1] + 0.114 * rgba[h1 * 4 + 2]) / 255;
