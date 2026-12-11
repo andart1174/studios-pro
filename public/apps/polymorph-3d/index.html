@@ -4728,25 +4728,59 @@
             </span>
           </div>
           <div style="font-size: 0.72rem; color: var(--text-muted); margin-bottom: 8px; line-height: 1.4;" data-i18n="voxelSubtitle">
-            Convert 2D pixel art sprites, images, and Minecraft designs into 3D LEGO-compatible models
+            True 8mm LEGO® mosaics w/ anti-stud clutch tubes, live pixel editor, Greedy Brick BOM, hollow LED lightboxes &amp; Bambu AMS 3MF
           </div>
 
           <div class="control-group">
             <label class="control-label" data-i18n="voxelTypeLabel">Voxel Output Style</label>
             <select id="voxel-type-select" class="form-select">
-              <option value="sprite" selected data-i18n="voxelTypeSprite3D">👾 Multi-Layer 3D Pixel Sprite Sculpture</option>
-              <option value="lego" data-i18n="voxelTypeLego">🧱 LEGO-Compatible Interlocking Stud Brick Model</option>
-              <option value="arcade" data-i18n="voxelTypeArcadeLamp">🕹️ Retro Arcade Voxel Light Box / Lamp</option>
+              <option value="lego" selected data-i18n="voxelTypeLego">🧱 LEGO®-Compatible Interlocking Stud Brick Mosaic</option>
+              <option value="sprite" data-i18n="voxelTypeSprite3D">👾 Multi-Layer 3D Pixel Relief Sculpture</option>
+              <option value="arcade" data-i18n="voxelTypeArcadeLamp">🕹️ Real 2-Part Hollow Retro Arcade LED Light Box</option>
+              <option value="dots">⚪ LEGO Dots / Round Diamond Art Mosaic</option>
+              <option value="pyramid">💎 Faceted Beveled Gem Pyramid Art</option>
             </select>
           </div>
 
-          <!-- Sprite Upload Dropzone -->
-          <div class="dropzone" id="voxel-dropzone" style="min-height: 70px; padding: 10px;">
-            <div class="dropzone-icon" style="margin-bottom: 4px;">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="24" height="24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+          <div class="control-group">
+            <label class="control-label">Retro Sprite Preset (or Paint Below / Upload Photo)</label>
+            <select id="voxel-preset-select" class="form-select">
+              <option value="heart" selected>❤️ Retro Ruby Heart (8-Bit Classic)</option>
+              <option value="invader">👾 Space Arcade Invader (Neon)</option>
+              <option value="sword">⚔️ Enchanted Diamond Sword</option>
+              <option value="rocket">🚀 Retro Arcade Rocket</option>
+              <option value="cat">🐱 Kawaii Pixel Tabby Cat</option>
+              <option value="crown">👑 Royal 8-Bit Gold Crown</option>
+              <option value="star">⭐ Super Power Star</option>
+              <option value="creeper">🟩 Pixel Block Creeper Face</option>
+            </select>
+          </div>
+
+          <!-- Live Interactive 16x16 Pixel Art Canvas Editor -->
+          <div class="control-group" style="background: rgba(15,23,42,0.55); border: 1px solid rgba(56,189,248,0.22); border-radius: var(--radius-sm); padding: 7px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+              <span style="font-size:0.7rem; font-weight:700; color:#7dd3fc;">🎨 Live Pixel Art Editor (16×16)</span>
+              <div style="display:flex; gap:3px;">
+                <button type="button" id="voxel-tool-paint" title="Paint Brick" style="padding:2px 5px; font-size:0.65rem; border-radius:4px; border:1px solid #38bdf8; background:rgba(56,189,248,0.22); color:#e2e8f0; cursor:pointer;">✏️</button>
+                <button type="button" id="voxel-tool-erase" title="Erase Pixel (Right-Click)" style="padding:2px 5px; font-size:0.65rem; border-radius:4px; border:1px solid rgba(255,255,255,0.16); background:rgba(255,255,255,0.04); color:#e2e8f0; cursor:pointer;">🧹</button>
+                <button type="button" id="voxel-tool-pick" title="Eyedropper" style="padding:2px 5px; font-size:0.65rem; border-radius:4px; border:1px solid rgba(255,255,255,0.16); background:rgba(255,255,255,0.04); color:#e2e8f0; cursor:pointer;">💉</button>
+                <button type="button" id="voxel-tool-mirror" title="Mirror X Symmetry" style="padding:2px 5px; font-size:0.65rem; border-radius:4px; border:1px solid rgba(255,255,255,0.16); background:rgba(255,255,255,0.04); color:#e2e8f0; cursor:pointer;">🪞</button>
+                <button type="button" id="voxel-tool-clear" title="Clear Canvas" style="padding:2px 5px; font-size:0.65rem; border-radius:4px; border:1px solid rgba(244,63,94,0.35); background:rgba(244,63,94,0.12); color:#fda4af; cursor:pointer;">🗑️</button>
+              </div>
             </div>
-            <div class="dropzone-title" style="font-size: 0.78rem;" data-i18n="voxelUploadLabel">Upload Pixel Art Sprite / PNG</div>
-            <div class="dropzone-subtitle" data-i18n="voxelUploadSubtitle">8-bit / 16-bit PNG sprite or image</div>
+            <div style="display:flex; gap:7px; align-items:flex-start;">
+              <canvas id="voxel-pixel-canvas" width="144" height="144" style="width:144px; height:144px; border-radius:5px; border:1px solid rgba(255,255,255,0.14); cursor:crosshair; touch-action:none; flex-shrink:0;"></canvas>
+              <div id="voxel-swatch-bar" style="display:grid; grid-template-columns:repeat(3,1fr); gap:4px; padding-top:2px;"></div>
+            </div>
+          </div>
+
+          <!-- Sprite / Photo Upload Dropzone -->
+          <div class="dropzone" id="voxel-dropzone" style="min-height: 60px; padding: 8px;">
+            <div class="dropzone-icon" style="margin-bottom: 2px;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+            </div>
+            <div class="dropzone-title" style="font-size: 0.74rem;" data-i18n="voxelUploadLabel">Or Upload Photo / PNG Sprite</div>
+            <div class="dropzone-subtitle" style="font-size:0.64rem;" data-i18n="voxelUploadSubtitle">Auto aspect-ratio + Smart BG removal</div>
             <input type="file" id="voxel-file-input" accept="image/*" style="display: none;">
           </div>
           <div class="image-preview-container" id="voxel-preview-container" style="display: none;">
@@ -4755,50 +4789,95 @@
           </div>
 
           <div class="control-group">
+            <label class="control-label">Color Quantization Palette (CIELAB)</label>
+            <select id="voxel-palette-select" class="form-select">
+              <option value="lego_40" selected>🧱 Official 40-Color LEGO® Palette (CIELAB)</option>
+              <option value="ams_4">🌈 Bambu AMS 4-Color Smart K-Means</option>
+              <option value="ams_8">🌈 Bambu Dual-AMS 8-Color Smart K-Means</option>
+              <option value="gameboy">🕹️ Game Boy Classic (4-Shade Green)</option>
+              <option value="cyberpunk">⚡ Cyberpunk Neon (6-Color)</option>
+              <option value="popart">🎨 Andy Warhol Pop Art (5-Color)</option>
+              <option value="grayscale">🖤 Noir Monochrome (4-Tone)</option>
+              <option value="full">✨ High-Fidelity 16-Color Adaptive</option>
+            </select>
+          </div>
+
+          <div class="control-group">
             <div class="control-label">
-              <span data-i18n="voxelDepthLabel">Extrusion Thickness per Voxel</span>
-              <span id="voxel-depth-val" class="control-label-value">8.0mm</span>
+              <span data-i18n="voxelDepthLabel">Base &amp; Brick Extrusion Depth</span>
+              <span id="voxel-depth-val" class="control-label-value">8mm</span>
             </div>
-            <input type="range" id="voxel-depth-slider" min="2.0" max="25.0" step="1.0" value="8.0" data-unit="mm">
+            <input type="range" id="voxel-depth-slider" min="3.0" max="20.0" step="1.0" value="8.0" data-unit="mm">
           </div>
 
           <div class="control-group">
             <div class="control-label">
               <span data-i18n="voxelReliefLabel">Photo 3D Relief &amp; Layer Steps</span>
-              <span id="voxel-relief-val" class="control-label-value">3.0mm</span>
+              <span id="voxel-relief-val" class="control-label-value">2.5mm</span>
             </div>
-            <input type="range" id="voxel-relief-slider" min="0.0" max="15.0" step="0.5" value="3.0" data-unit="mm">
+            <input type="range" id="voxel-relief-slider" min="0.0" max="14.0" step="0.5" value="2.5" data-unit="mm">
           </div>
 
-          <div class="control-group">
-            <label class="control-label" data-i18n="voxelTextureModeLabel">Texture &amp; Color Mapping</label>
-            <select id="voxel-texture-select" class="form-select">
-              <option value="mosaic" selected data-i18n="voxelTexMosaic">🎨 Voxel Color Mosaic (LEGO &amp; Pixel Art)</option>
-              <option value="photo" data-i18n="voxelTexPhoto">📸 High-Res Photo Texture Overlay</option>
-            </select>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+            <div class="control-group" style="margin-bottom:4px;">
+              <label class="control-label" data-i18n="voxelResolutionLabel">Photo Grid Size</label>
+              <select id="voxel-res-select" class="form-select">
+                <option value="16">16×16 (8-Bit)</option>
+                <option value="24">24×24 (Classic)</option>
+                <option value="28" selected>28×28 (HD 16-Bit)</option>
+                <option value="36">36×36 (Art Print)</option>
+                <option value="48">48×48 (Ultra LEGO)</option>
+              </select>
+            </div>
+            <div class="control-group" style="margin-bottom:4px;">
+              <label class="control-label" data-i18n="voxelTextureModeLabel">Surface Finish</label>
+              <select id="voxel-texture-select" class="form-select">
+                <option value="mosaic" selected data-i18n="voxelTexMosaic">🧱 Glossy ABS</option>
+                <option value="photo" data-i18n="voxelTexPhoto">📸 Photo Blend</option>
+              </select>
+            </div>
           </div>
 
-          <div class="control-group">
-            <label class="control-label" data-i18n="voxelResolutionLabel">Voxel Grid Resolution</label>
-            <select id="voxel-res-select" class="form-select">
-              <option value="16">16 × 16 (Classic 8-Bit)</option>
-              <option value="28" selected>28 × 28 (HD 16-Bit Sprite)</option>
-              <option value="48">48 × 48 (Ultra Detailed Voxel)</option>
-            </select>
+          <div style="display:flex; flex-direction:column; gap:4px; margin-top:4px;">
+            <label style="display:flex; align-items:center; gap:7px; font-size:0.75rem; color:var(--text-secondary); cursor:pointer;">
+              <input type="checkbox" id="voxel-stud-toggle" checked>
+              <span data-i18n="voxelStudToggle">Interlocking Top LEGO® Studs (Watertight)</span>
+            </label>
+            <label style="display:flex; align-items:center; gap:7px; font-size:0.75rem; color:#fde047; cursor:pointer; font-weight:600;">
+              <input type="checkbox" id="voxel-true-lego-toggle">
+              <span>📐 True 8.0mm LEGO® Scale + Underside Clutch Tubes</span>
+            </label>
+            <label style="display:flex; align-items:center; gap:7px; font-size:0.75rem; color:var(--text-secondary); cursor:pointer;">
+              <input type="checkbox" id="voxel-dither-toggle" checked>
+              <span>✨ Floyd-Steinberg Photographic Dithering</span>
+            </label>
+            <label style="display:flex; align-items:center; gap:7px; font-size:0.75rem; color:var(--text-secondary); cursor:pointer;">
+              <input type="checkbox" id="voxel-frame-toggle">
+              <span>🖼️ Integrated Museum Gallery Frame</span>
+            </label>
+            <label style="display:flex; align-items:center; gap:7px; font-size:0.75rem; color:var(--text-secondary); cursor:pointer;">
+              <input type="checkbox" id="voxel-removebg-toggle" checked>
+              <span>✂️ Smart Photo Background Removal (Edge-Safe)</span>
+            </label>
+            <label style="display:flex; align-items:center; gap:7px; font-size:0.75rem; color:var(--text-secondary); cursor:pointer;">
+              <input type="checkbox" id="voxel-layflat-toggle" checked>
+              <span>🖨️ Lay Flat Back-Down on Print Bed (.STL/.3MF)</span>
+            </label>
           </div>
 
-          <label style="display: flex; align-items: center; gap: 8px; font-size: 0.78rem; color: var(--text-secondary); cursor: pointer; margin-top: 4px;">
-            <input type="checkbox" id="voxel-stud-toggle" checked>
-            <span data-i18n="voxelStudToggle">Add Interlocking Brick Studs (LEGO Style)</span>
-          </label>
+          <!-- Live Greedy Brick BOM & Print Specs Card -->
+          <div id="voxel-bom-card" style="background:rgba(244,63,94,0.08); border:1px solid rgba(244,63,94,0.28); border-radius:var(--radius-sm); padding:7px; margin-top:8px;">
+            <span style="font-size:0.7rem; color:#fda4af;">🧱 Live Brick BOM loading...</span>
+          </div>
 
-          <button type="button" id="btn-generate-voxel" class="btn btn-primary btn-block" style="margin-top: 10px; background: linear-gradient(135deg, #e11d48, #f43f5e); border: none;">
+          <button type="button" id="btn-generate-voxel" class="btn btn-primary btn-block" style="margin-top: 8px; background: linear-gradient(135deg, #e11d48, #f43f5e); border: none;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><rect x="3" y="3" width="7" height="7"/></svg>
-            <span data-i18n="btnGenerateVoxel">🧱 Generate 3D Voxel Model</span>
+            <span data-i18n="btnGenerateVoxel">🧱 Generate 3D Voxel / LEGO® Model</span>
           </button>
 
-          <div class="control-group" style="background: rgba(244,63,94,0.06); border: 1px solid rgba(244,63,94,0.3); border-radius: var(--radius-sm); padding: 8px; margin-top: 10px;">
-            <span style="font-size: 0.75rem; font-weight: 700; color: #fb7185;">📦 Voxel 3D Export:</span>
+          <div class="control-group" style="background: rgba(244,63,94,0.06); border: 1px solid rgba(244,63,94,0.3); border-radius: var(--radius-sm); padding: 8px; margin-top: 8px;">
+            <span style="font-size: 0.75rem; font-weight: 700; color: #fb7185;">📦 Voxel &amp; LEGO® Export Kit:</span>
+            <button type="button" id="btn-export-voxel-guide" class="btn btn-secondary btn-sm btn-block" style="margin-top:6px; border-color:rgba(74,222,128,0.5); color:#86efac; font-weight:700;">📋 Printable Brick Assembly Guide &amp; BOM (.HTML)</button>
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px;">
               <button type="button" id="btn-export-voxel-stl" class="btn btn-secondary btn-sm" style="border-color: rgba(244,63,94,0.5); color: #fda4af; font-weight: 600;" data-i18n="btnExportVoxelSTL">🧊 Voxel (.STL)</button>
               <button type="button" id="btn-export-voxel-glb" class="btn btn-secondary btn-sm" style="border-color: rgba(244,63,94,0.5); color: #fda4af; font-weight: 600;" data-i18n="btnExportVoxelGLB">📥 Voxel (.GLB)</button>
@@ -4821,18 +4900,19 @@
             </span>
           </div>
           <div style="font-size: 0.72rem; color: var(--text-muted); margin-bottom: 8px; line-height: 1.4;" data-i18n="maskSubtitle">
-            Sculpt ergonomic wearable &amp; decorative 3D masks with customizable facial curvature, strap mounts, and filigree
+            100% watertight dual-wall cosplay &amp; masquerade masks with biometric IPD eye alignment, Head Fit-Check &amp; 2-Piece Split
           </div>
 
           <div class="control-group">
             <label class="control-label" data-i18n="maskTypeLabel">Mask Archetype / Style</label>
             <select id="mask-type-select" class="form-select">
-              <option value="venetian" selected data-i18n="maskTypeVenetian">🎭 Venetian Bauta / Masquerade Mask</option>
-              <option value="hero" data-i18n="maskTypeHero">🦸 Superhero / Bandit Eye Mask</option>
+              <option value="animal" selected data-i18n="maskTypeAnimal">🦊 Kitsune Japanese Fox Mask (Porcelain &amp; Vermilion)</option>
+              <option value="venetian" data-i18n="maskTypeVenetian">🎭 Venetian Masquerade Butterfly Mask</option>
               <option value="oni" data-i18n="maskTypeOni">👹 Japanese Samurai Oni Half-Mask (Mempo)</option>
-              <option value="animal" data-i18n="maskTypeAnimal">🦊 Kitsune / Beast Carnival Mask</option>
-              <option value="cyber" data-i18n="maskTypeCyber">🦾 Cyberpunk Respirator Half-Mask</option>
-              <option value="tribal" data-i18n="maskTypeTribal">🗿 Tribal Ceremonial Ritual Mask</option>
+              <option value="cyber" data-i18n="maskTypeCyber">🦾 Cyberpunk Hollow Tech Respirator</option>
+              <option value="hero" data-i18n="maskTypeHero">🦸 Superhero Sculpted Domino Mask</option>
+              <option value="plague">🦅 Venetian Plague Doctor Beak Mask</option>
+              <option value="tribal" data-i18n="maskTypeTribal">🗿 Tribal Ceremonial Totem Mask</option>
             </select>
           </div>
 
@@ -4841,59 +4921,110 @@
               <span data-i18n="maskWidthLabel">Face Width / Scale</span>
               <span id="mask-width-val" class="control-label-value">155mm</span>
             </div>
-            <input type="range" id="mask-width-slider" min="110" max="190" step="5" value="155" data-unit="mm">
+            <input type="range" id="mask-width-slider" min="110" max="195" step="5" value="155" data-unit="mm">
           </div>
 
           <div class="control-group">
             <div class="control-label">
-              <span data-i18n="maskDepthLabel">Ergonomic Facial Depth</span>
+              <span data-i18n="maskDepthLabel">Ergonomic Facial Curvature</span>
               <span id="mask-depth-val" class="control-label-value">55mm</span>
             </div>
-            <input type="range" id="mask-depth-slider" min="20" max="85" step="5" value="55" data-unit="mm">
+            <input type="range" id="mask-depth-slider" min="25" max="85" step="5" value="55" data-unit="mm">
           </div>
 
           <div class="control-group">
             <div class="control-label">
-              <span data-i18n="maskWallLabel">Shell Wall Thickness</span>
+              <span data-i18n="maskWallLabel">True Dual-Wall Shell Thickness</span>
               <span id="mask-wall-val" class="control-label-value">3.0mm</span>
             </div>
             <input type="range" id="mask-wall-slider" min="1.5" max="6.0" step="0.5" value="3.0" data-unit="mm">
           </div>
 
-          <div class="control-group">
-            <label class="control-label" data-i18n="maskEyeLabel">Eye Opening Geometry</label>
-            <select id="mask-eye-select" class="form-select">
-              <option value="almond" selected data-i18n="maskEyeAlmond">Classic Almond Eyes</option>
-              <option value="hero" data-i18n="maskEyeHero">Angular Hero Cutouts</option>
-              <option value="slit" data-i18n="maskEyeSlit">Narrow Slits (Cyber / Oni)</option>
-              <option value="solid" data-i18n="maskEyeSolid">Solid Display (Decorative)</option>
-            </select>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+            <div class="control-group" style="margin-bottom:4px;">
+              <div class="control-label">
+                <span>👁️ Eye IPD</span>
+                <span id="mask-ipd-val" class="control-label-value">63mm</span>
+              </div>
+              <input type="range" id="mask-ipd-slider" min="52" max="76" step="1" value="63" data-unit="mm">
+            </div>
+            <div class="control-group" style="margin-bottom:4px;">
+              <div class="control-label">
+                <span>👃 Nose Space</span>
+                <span id="mask-nose-val" class="control-label-value">8mm</span>
+              </div>
+              <input type="range" id="mask-nose-slider" min="0" max="20" step="1" value="8" data-unit="mm">
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+            <div class="control-group" style="margin-bottom:4px;">
+              <label class="control-label" data-i18n="maskEyeLabel">Eye Cutout</label>
+              <select id="mask-eye-select" class="form-select">
+                <option value="cat" selected>🦊 Fox / Cat-Eye</option>
+                <option value="almond" data-i18n="maskEyeAlmond">👁️ Classic Almond</option>
+                <option value="hero" data-i18n="maskEyeHero">⚡ Angular Hero</option>
+                <option value="slit" data-i18n="maskEyeSlit">➖ Narrow Slits</option>
+                <option value="solid" data-i18n="maskEyeSolid">🏛️ Solid Display</option>
+              </select>
+            </div>
+            <div class="control-group" style="margin-bottom:4px;">
+              <label class="control-label">3D Surface Relief</label>
+              <select id="mask-pattern-select" class="form-select">
+                <option value="auto" selected>✨ Auto Signature</option>
+                <option value="baroque">⚜️ Venetian Baroque</option>
+                <option value="circuit">⚡ Cyber Circuitry</option>
+                <option value="scales">🐉 Dragon Scales</option>
+                <option value="none">🪞 Smooth Satin</option>
+              </select>
+            </div>
           </div>
 
           <div class="control-group">
-            <label class="control-label" data-i18n="maskMatLabel">Surface Finish &amp; Texture</label>
+            <label class="control-label" data-i18n="maskMatLabel">Surface Finish &amp; Multi-Color Patina</label>
             <select id="mask-mat-select" class="form-select">
-              <option value="porcelain" selected data-i18n="maskMatPorcelain">Glazed Porcelain White</option>
-              <option value="gold" data-i18n="maskMatGold">Gilded 24k Gold Leaf</option>
-              <option value="obsidian" data-i18n="maskMatObsidian">Polished Obsidian Black</option>
-              <option value="cyber" data-i18n="maskMatCyber">Cyberpunk Neon Cyan</option>
-              <option value="wood" data-i18n="maskMatWood">Aged Hardwood Carving</option>
-              <option value="crimson" data-i18n="maskMatCrimson">Lacquered Crimson Red</option>
+              <option value="kitsune_porcelain" selected>🦊 Kitsune Porcelain + Vermilion Markings</option>
+              <option value="porcelain" data-i18n="maskMatPorcelain">🏛️ Venetian Glazed Porcelain + 24K Gold</option>
+              <option value="gold" data-i18n="maskMatGold">👑 Gilded 24K Gold Leaf + Champagne</option>
+              <option value="obsidian" data-i18n="maskMatObsidian">🖤 Polished Obsidian + Crimson</option>
+              <option value="cyber" data-i18n="maskMatCyber">⚡ Stealth Carbon + Neon Cyber Cyan</option>
+              <option value="wood" data-i18n="maskMatWood">🪵 Aged Carved Mahogany + Gold</option>
+              <option value="crimson" data-i18n="maskMatCrimson">👹 Samurai Lacquered Crimson + Brass</option>
+              <option value="pearl">🐚 Iridescent Mother-of-Pearl + Violet</option>
             </select>
           </div>
 
-          <label style="display: flex; align-items: center; gap: 8px; font-size: 0.78rem; color: var(--text-secondary); cursor: pointer; margin-top: 4px;">
-            <input type="checkbox" id="mask-strap-toggle" checked>
-            <span data-i18n="maskStrapToggle">Add Lateral Strap Mounting Slots</span>
-          </label>
+          <div style="display:flex; flex-direction:column; gap:4px; margin-top:4px;">
+            <label style="display:flex; align-items:center; gap:7px; font-size:0.75rem; color:var(--text-secondary); cursor:pointer;">
+              <input type="checkbox" id="mask-strap-toggle" checked>
+              <span data-i18n="maskStrapToggle">Integrated Temple Elastic Strap Slots</span>
+            </label>
+            <label style="display:flex; align-items:center; gap:7px; font-size:0.75rem; color:#7dd3fc; cursor:pointer; font-weight:600;">
+              <input type="checkbox" id="mask-mannequin-toggle">
+              <span>👤 Show Head Fit-Check Mannequin (Preview Only)</span>
+            </label>
+            <label style="display:flex; align-items:center; gap:7px; font-size:0.75rem; color:#fde047; cursor:pointer; font-weight:600;">
+              <input type="checkbox" id="mask-split-toggle">
+              <span>✂️ 2-Piece Cosplay Center Split (Fits 180mm Bed)</span>
+            </label>
+            <label style="display:flex; align-items:center; gap:7px; font-size:0.75rem; color:var(--text-secondary); cursor:pointer;">
+              <input type="checkbox" id="mask-stand-toggle">
+              <span>🏛️ Include Museum Display Pedestal Stand</span>
+            </label>
+          </div>
 
-          <button type="button" id="btn-generate-mask" class="btn btn-primary btn-block" style="margin-top: 10px; background: linear-gradient(135deg, #8b5cf6, #ec4899); border: none;">
+          <!-- Live Biometric Fit & Printer Bed Compatibility Card -->
+          <div id="mask-fit-card" style="background:rgba(139,92,246,0.08); border:1px solid rgba(139,92,246,0.3); border-radius:var(--radius-sm); padding:7px; margin-top:8px;">
+            <span style="font-size:0.7rem; color:#c4b5fd;">🖨️ Biometric &amp; Printer Bed Fit ready...</span>
+          </div>
+
+          <button type="button" id="btn-generate-mask" class="btn btn-primary btn-block" style="margin-top: 8px; background: linear-gradient(135deg, #8b5cf6, #ec4899); border: none;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M2 12c0 5.5 4.5 10 10 10s10-4.5 10-10C22 6.5 17.5 2 12 2S2 6.5 2 12z"/></svg>
-            <span data-i18n="btnGenerateMask">🎭 Sculpt 3D Mask</span>
+            <span data-i18n="btnGenerateMask">🎭 Sculpt Dual-Wall 3D Mask</span>
           </button>
 
-          <div class="control-group" style="background: rgba(139,92,246,0.06); border: 1px solid rgba(139,92,246,0.3); border-radius: var(--radius-sm); padding: 8px; margin-top: 10px;">
-            <span style="font-size: 0.75rem; font-weight: 700; color: #a78bfa;">📦 Mask 3D Export:</span>
+          <div class="control-group" style="background: rgba(139,92,246,0.06); border: 1px solid rgba(139,92,246,0.3); border-radius: var(--radius-sm); padding: 8px; margin-top: 8px;">
+            <span style="font-size: 0.75rem; font-weight: 700; color: #a78bfa;">📦 Mask 3D Export (Watertight):</span>
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px;">
               <button type="button" id="btn-export-mask-stl" class="btn btn-secondary btn-sm" style="border-color: rgba(139,92,246,0.5); color: #c4b5fd; font-weight: 600;" data-i18n="btnExportMaskSTL">🧊 Mask (.STL)</button>
               <button type="button" id="btn-export-mask-glb" class="btn btn-secondary btn-sm" style="border-color: rgba(139,92,246,0.5); color: #c4b5fd; font-weight: 600;" data-i18n="btnExportMaskGLB">📥 Mask (.GLB)</button>
@@ -6374,7 +6505,7 @@
   <script src="js/dungeonEngine.js?v=35.0"></script>
   <script src="js/converters.js?v=38.0"></script>
   <script src="js/viewer.js?v=38.0"></script>
-  <script src="js/app.js?v=39.0"></script>
+  <script src="js/app.js?v=40.0"></script>
 
   <!-- NEW ENGINE MODULES (Tabs: Portrait 3D, Handwriting 3D, GIS Terrain Pro Suite) -->
   <script src="js/portraitEngine.js?v=38.1"></script>
@@ -6389,10 +6520,12 @@
   <script src="js/flexiEngine.js?v=35.0"></script>
   <script src="js/gearEngine.js?v=35.0"></script>
   <script src="js/vaseEngine.js?v=35.0"></script>
-  <script src="js/voxelEngine.js?v=35.0"></script>
+  <script src="js/voxelMeshCore.js?v=40.0"></script>
+  <script src="js/voxelEngine.js?v=40.0"></script>
 
   <!-- COMPARTMENT ENGINES (Mask, BasRelief, Fractal, BoardGame, Horology, Artifacts) -->
-  <script src="js/maskEngine.js?v=35.0"></script>
+  <script src="js/maskSculptCore.js?v=40.0"></script>
+  <script src="js/maskEngine.js?v=40.0"></script>
   <script src="js/basReliefEngine.js?v=38.1"></script>
   <script src="js/fractalEngine.js?v=35.0"></script>
   <script src="js/diceGeometryCore.js?v=39.0"></script>

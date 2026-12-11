@@ -196,6 +196,9 @@ document.addEventListener('DOMContentLoaded', () => {
       if (btn.dataset.target === 'tab-voxel' && window.__voxelEngine) {
         setTimeout(() => window.__voxelEngine.generate(), 50);
       }
+      if (btn.dataset.target === 'tab-mask' && window.__maskEngine) {
+        setTimeout(() => window.__maskEngine.generate(), 50);
+      }
       if (btn.dataset.target === 'tab-handwriting' && window.__handwritingEngine) {
         setTimeout(() => window.__handwritingEngine.generate(), 50);
       }
@@ -4858,7 +4861,8 @@ PRINT SETTINGS:
       }
       setLoading(true, `Exporting ${format.toUpperCase()}...`);
       try {
-        const { blob, filename } = await ModelConverters.exportModel(state.loadedModel, format, state.currentFileName);
+        const exportTarget = (state.loadedModel && state.loadedModel.userData && state.loadedModel.userData.exportCleanGroup) || state.loadedModel;
+        const { blob, filename } = await ModelConverters.exportModel(exportTarget, format, state.currentFileName);
         ModelConverters.triggerDownload(blob, filename);
         if (format === 'html') {
           showToast(I18N.t('toastHTMLExported'), 'success');
