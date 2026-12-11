@@ -152,7 +152,7 @@
       const toRemove = [];
 
       clone.traverse((c) => {
-        if (c.isLine || c.isLineSegments || c.isPoints || c.isCamera || c.isLight || (c.userData && c.userData.isHelper) || !isNodeVisible(c)) {
+        if (c.isLine || c.isLineSegments || c.isPoints || c.isCamera || c.isLight || (c.userData && (c.userData.isHelper || c.userData.isPreviewOnly)) || !isNodeVisible(c)) {
           toRemove.push(c);
         } else if (c.isMesh && c.geometry && c.geometry.attributes && c.geometry.attributes.position) {
           const pos = c.geometry.attributes.position;
@@ -260,15 +260,22 @@
       if (isExporting) return;
 
       const getModel = window.__polymorphGetModel;
-      const model = (typeof getModel === 'function' && getModel()) ||
-                    (window.Viewer && window.Viewer.currentModel) ||
-                    (window.__polymorphViewer && window.__polymorphViewer.currentModel);
+      const rawModel = (typeof getModel === 'function' && getModel()) ||
+                       (window.Viewer && window.Viewer.currentModel) ||
+                       (window.__polymorphViewer && window.__polymorphViewer.currentModel);
 
-      if (!model) {
+      if (!rawModel) {
         const isFr = (window.I18N && window.I18N.currentLang === 'fr');
         alert(isFr ? "Veuillez d'abord générer ou charger un modèle 3D !" : "Please generate or load a 3D model first!");
         return;
       }
+
+      // Strictly strip preview-only helpers (Virtual Room Stage / Head Fit-Check Mannequin) before AR export!
+      const model = (rawModel.userData && rawModel.userData.exportCleanGroup) || rawModel;
+      const arPlacement = (rawModel.userData && rawModel.userData.arPlacement === 'wall') ? 'wall'
+        : ((model.userData && model.userData.arPlacement === 'wall') ? 'wall' : 'floor');
+      const arAutoScale = (rawModel.userData && rawModel.userData.arAutoScale === 'fixed') ? 'fixed'
+        : ((model.userData && model.userData.arAutoScale === 'fixed') ? 'fixed' : 'auto');
 
       const activeBtn = customTrigger || (e && e.currentTarget) || document.getElementById('tool-view-in-ar');
       const arQrModal = document.getElementById('ar-qr-modal');
@@ -313,7 +320,7 @@
               }
             });
 
-            broadcastARModel(glbBuffer, 'polymorph_model.glb', 'glb', true, rawDimsMm);
+            broadcastARModel(glbBuffer, 'polymorph_model.glb', 'glb', true, rawDimsMm, arPlacement, arAutoScale);
             exportSuccess = true;
           } catch (gltfErr) {
             console.warn('[StudiosProBridge] Native GLTFExporter on AR clone failed:', gltfErr);
@@ -326,7 +333,7 @@
             const expResult = await window.ModelConverters.exportModel(prepared.rootNode || model, 'glb', 'polymorph_model');
             if (expResult && expResult.blob) {
               const glbBuffer = await expResult.blob.arrayBuffer();
-              broadcastARModel(glbBuffer, 'polymorph_model.glb', 'glb', true, rawDimsMm);
+              broadcastARModel(glbBuffer, 'polymorph_model.glb', 'glb', true, rawDimsMm, arPlacement, arAutoScale);
               exportSuccess = true;
             }
           } catch (glbErr) {
@@ -339,7 +346,7 @@
           try {
             const exporter = new THREE.OBJExporter();
             const result = exporter.parse(prepared.rootNode || model);
-            broadcastARModel(result, 'polymorph_model.obj', 'obj', false, rawDimsMm);
+            broadcastARModel(result, 'polymorph_model.obj', 'obj', false, rawDimsMm, arPlacement, arAutoScale);
             exportSuccess = true;
           } catch (objErr) {
             console.error('[StudiosProBridge] OBJ fallback failed:', objErr);
@@ -354,8 +361,10 @@
       }
     }
 
-    function broadcastARModel(modelData, name, extension, isBinary, dimensionsMm) {
+    function broadcastARModel(modelData, name, extension, isBinary, dimensionsMm, placement, autoScale) {
       const transferId = 'poly_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+      const resolvedPlacement = placement === 'wall' ? 'wall' : 'floor';
+      const resolvedAutoScale = autoScale === 'fixed' ? 'fixed' : 'auto';
       window.lastArModelData = modelData;
       window.lastArModelName = name;
       window.lastArModelExt = extension;
@@ -369,7 +378,8 @@
           name,
           extension,
           isBinary,
-          placement: 'floor',
+          placement: resolvedPlacement,
+          autoScale: resolvedAutoScale,
           dimensionsMm: dimensionsMm || null,
           sourceStudio: 'polymorph-3d'
         });
@@ -382,7 +392,8 @@
             name,
             extension,
             isBinary,
-            placement: 'floor',
+            placement: resolvedPlacement,
+            autoScale: resolvedAutoScale,
             dimensionsMm: dimensionsMm || null,
             sourceStudio: 'polymorph-3d'
           }

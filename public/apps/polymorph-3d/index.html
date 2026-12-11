@@ -1327,128 +1327,277 @@
               <span data-i18n="photoArTitle">Photo in Augmented Reality</span>
             </span>
           </div>
+          <div style="font-size: 0.70rem; color: var(--text-muted); margin-bottom: 8px; line-height: 1.38;">
+            True 1:1 AR Wall &amp; Desk Gallery Studio w/ 2.5D Parallax Shadowbox, Virtual Room Scale &amp; 3D-Printable Frames
+          </div>
 
-          <!-- Photo AR Dropzone -->
-          <div class="dropzone" id="photo-ar-dropzone">
-            <div class="dropzone-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+          <!-- Photo AR Dropzone (Supports 1–4 Photos for Gallery Wall!) -->
+          <div class="dropzone" id="photo-ar-dropzone" style="min-height: 62px; padding: 8px;">
+            <div class="dropzone-icon" style="margin-bottom: 3px;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
             </div>
-            <div class="dropzone-title" data-i18n="photoArDropzoneTitle">Drop Any 2D Photo</div>
-            <div class="dropzone-subtitle" data-i18n="photoArDropzoneSubtitle">Ultra-HD Lossless 4K AR Projection</div>
-            <input type="file" id="photo-ar-file-input" accept="image/*" style="display: none;">
+            <div class="dropzone-title" style="font-size: 0.75rem;" data-i18n="photoArDropzoneTitle">Drop 1–4 Photos (PNG / JPG)</div>
+            <div class="dropzone-subtitle" style="font-size: 0.64rem;" data-i18n="photoArDropzoneSubtitle">Lossless 4K • Multi-photo auto Gallery Wall</div>
+            <input type="file" id="photo-ar-file-input" accept="image/*" multiple style="display: none;">
           </div>
 
-          <!-- Photo AR Preview -->
-          <div id="photo-ar-preview-container" class="image-preview" style="display: none; position: relative;">
-            <img id="photo-ar-preview-img" src="" alt="AR Photo Preview">
-            <button type="button" id="photo-ar-preview-clear" class="btn btn-secondary btn-sm" style="position: absolute; top: 8px; right: 8px; padding: 2px 8px;">✕</button>
+          <!-- Compact Constrained Photo Preview (Fixes Exploded Sidebar Bug!) -->
+          <div id="photo-ar-preview-container" class="image-preview-container" style="display: none; position: relative; max-height: 128px; overflow: hidden;">
+            <img id="photo-ar-preview-img" class="image-preview-img" src="" alt="AR Photo Preview" style="max-height: 124px; width: 100%; object-fit: contain;">
+            <div class="image-preview-clear" id="photo-ar-preview-clear" title="Clear Photo">&times;</div>
+            <span id="photo-ar-photo-count" style="display:none; position:absolute; bottom:5px; left:6px; background:rgba(15,23,42,0.86); color:#7dd3fc; font-size:0.62rem; font-weight:700; padding:2px 6px; border-radius:4px; border:1px solid rgba(56,189,248,0.35);">1 photo</span>
           </div>
 
-          <!-- AR Display Mode -->
+          <!-- Curated Gallery Sample Quick Buttons -->
+          <div style="display: flex; gap: 5px; margin: 6px 0 8px 0;">
+            <button type="button" class="btn btn-secondary btn-sm photo-ar-sample-btn" data-sample="bauhaus" style="flex:1; font-size:0.65rem; padding:3px 5px;">🎨 Sample: Bauhaus Gold</button>
+            <button type="button" class="btn btn-secondary btn-sm photo-ar-sample-btn" data-sample="sunset" style="flex:1; font-size:0.65rem; padding:3px 5px;">🌅 Sample: Alpine Sunset</button>
+          </div>
+
+          <!-- AR Display Mode (12 Architectural 3D Styles!) -->
           <div class="control-group">
-            <label class="control-label" data-i18n="photoArStyleLabel">AR Display Style</label>
+            <label class="control-label" data-i18n="photoArStyleLabel">Architectural Display Style (12 Modes)</label>
             <select id="photo-ar-style" class="form-select">
-              <option value="museum_frame" selected data-i18n="styleFramed">Gallery Framed Artwork (Wall / Stand)</option>
-              <option value="acrylic_stand" data-i18n="styleDeskStand">Curved Table Standee (Desk / Bed AR)</option>
-              <option value="crystal_glass" data-i18n="styleAcrylic">Floating Crystal Acrylic Panel</option>
-              <option value="canvas_wrap" data-i18n="styleCanvas">3D Gallery Canvas Wrap</option>
-              <option value="poster" data-i18n="stylePoster">Ultra-Thin Poster / Print</option>
-              <option value="die_cut" data-i18n="styleCutout">Die-Cut Silhouette Figurine (Alpha)</option>
+              <option value="museum_frame" selected data-i18n="styleFramed">🖼️ Mitered 45° Museum Gallery Frame (Wall)</option>
+              <option value="ornate_baroque">👑 Louvre Ornate Baroque Gilded Frame (Wall)</option>
+              <option value="floating_shadowbox">📦 Deep Floating Gallery Shadowbox (Wall)</option>
+              <option value="canvas_wrap" data-i18n="styleCanvas">🎨 38mm Gallery-Wrapped Canvas (Mirror Bleed)</option>
+              <option value="neon_halo">💡 Backlit LED Halo Ambient Frame (Wall)</option>
+              <option value="picture_light">🔦 Museum Frame + Brass Picture Lamp (Wall)</option>
+              <option value="crystal_glass" data-i18n="styleAcrylic">🔩 Floating Glass + 4 Aluminum Standoffs (Wall)</option>
+              <option value="poster" data-i18n="stylePoster">📜 Magnetic Wooden Poster Hanger Scroll (Wall)</option>
+              <option value="acrylic_stand" data-i18n="styleDeskStand">🌊 True Curved Crystal Acrylic Standee (Desk)</option>
+              <option value="crystal_prism">💎 30mm Solid Optical Crystal Photo Block (Desk)</option>
+              <option value="polaroid_easel">📸 Retro Polaroid on Wooden Artist Easel (Desk)</option>
+              <option value="die_cut" data-i18n="styleCutout">🧍 Full-Color Die-Cut Acrylic Figurine (Desk)</option>
             </select>
           </div>
 
-          <!-- Frame Finish / Material -->
-          <div class="control-group" id="photo-ar-frame-color-group">
-            <label class="control-label" data-i18n="frameColorLabel">Frame Material & Finish</label>
-            <select id="photo-ar-frame-color" class="form-select">
-              <option value="black" selected data-i18n="finishBlack">Matte Obsidian Black</option>
-              <option value="wood" data-i18n="finishWood">Classic Natural Walnut</option>
-              <option value="gold" data-i18n="finishGold">Brushed Luxury Gold</option>
-              <option value="white" data-i18n="finishWhite">Minimalist Studio White</option>
-              <option value="silver" data-i18n="finishSilver">Brushed Metallic Silver</option>
+          <!-- Panel Layout & Architectural Shape (8 Layouts!) -->
+          <div class="control-group">
+            <label class="control-label" data-i18n="photoArShapeLabel">Wall Layout &amp; Frame Geometry</label>
+            <select id="photo-ar-shape" class="form-select">
+              <option value="single" selected data-i18n="shapeSingle">⬜ Classic Single Artwork</option>
+              <option value="diptych">🪟 2-Panel Modern Diptych</option>
+              <option value="triptych" data-i18n="shapeTriptych">🖼️ 3-Panel Living Room Triptych</option>
+              <option value="pentaptych">🌊 5-Panel Staggered Wave Split-Canvas</option>
+              <option value="gallery_grid">🏛️ 2×2 Curated Museum Gallery Wall (Multi-Photo)</option>
+              <option value="arch">🏛️ Modern Architectural Arch Frame (3D)</option>
+              <option value="circular" data-i18n="shapeCircular">⭕ 3D Beveled Circular Porthole Frame</option>
+              <option value="hexagonal" data-i18n="shapeHexagonal">⬡ 3D Beveled Hexagon Tile Frame</option>
             </select>
           </div>
 
-          <!-- Real-world Physical Scale in AR (cm) -->
+          <!-- 2.5D Living Parallax Depth & Shadowbox Innovation! -->
+          <div class="control-group" style="background: rgba(168,85,247,0.08); border: 1px solid rgba(168,85,247,0.32); border-radius: var(--radius-sm); padding: 7px;">
+            <label class="control-label" style="color: #d8b4fe;">✨ 2.5D Living Parallax AR Depth</label>
+            <select id="photo-ar-parallax-mode" class="form-select">
+              <option value="none" selected>Flat Lossless 4K Gallery Print</option>
+              <option value="relief_25d">🏔️ 2.5D Sculpted Depth Relief (Live AR Parallax!)</option>
+              <option value="shadowbox_3layer">📦 3-Layer Floating Acrylic Shadowbox (Auto Subject Cut)</option>
+            </select>
+            <div id="photo-ar-parallax-depth-group" style="display: none; margin-top: 6px;">
+              <div class="control-label">
+                <span>Parallax Relief Depth</span>
+                <span id="photo-ar-parallax-depth-val" class="control-label-value">12mm</span>
+              </div>
+              <input type="range" id="photo-ar-parallax-depth" min="4" max="24" step="1" value="12" data-unit="mm">
+            </div>
+          </div>
+
+          <!-- Real-World Physical Scale in AR (1:1 Exact cm -> meters!) -->
           <div class="control-group">
             <div class="control-label">
-              <span data-i18n="photoArSizeLabel">Real-World AR Width</span>
-              <span id="photo-ar-width-val" class="control-label-value">40cm</span>
+              <span data-i18n="photoArSizeLabel">True 1:1 Real-World AR Width</span>
+              <span id="photo-ar-width-val" class="control-label-value">60cm</span>
             </div>
-            <input type="range" id="photo-ar-width" min="10" max="150" step="5" value="40" data-unit="cm">
-            
-            <div style="display: flex; gap: 4px; margin-top: 4px;">
-              <button type="button" class="btn btn-secondary btn-sm ar-size-preset" data-size="20" style="flex: 1; padding: 3px; font-size: 0.68rem;">Desk (20cm)</button>
-              <button type="button" class="btn btn-secondary btn-sm ar-size-preset" data-size="40" style="flex: 1; padding: 3px; font-size: 0.68rem;">Wall (40cm)</button>
-              <button type="button" class="btn btn-secondary btn-sm ar-size-preset" data-size="80" style="flex: 1; padding: 3px; font-size: 0.68rem;">Large (80cm)</button>
+            <input type="range" id="photo-ar-width" min="15" max="200" step="5" value="60" data-unit="cm">
+            <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; margin-top: 4px;">
+              <button type="button" class="btn btn-secondary btn-sm ar-size-preset" data-size="21" style="padding: 3px 2px; font-size: 0.62rem;">A4</button>
+              <button type="button" class="btn btn-secondary btn-sm ar-size-preset" data-size="30" style="padding: 3px 2px; font-size: 0.62rem;">30cm</button>
+              <button type="button" class="btn btn-secondary btn-sm ar-size-preset" data-size="50" style="padding: 3px 2px; font-size: 0.62rem;">50cm</button>
+              <button type="button" class="btn btn-secondary btn-sm ar-size-preset" data-size="80" style="padding: 3px 2px; font-size: 0.62rem;">80cm</button>
+              <button type="button" class="btn btn-secondary btn-sm ar-size-preset" data-size="120" style="padding: 3px 2px; font-size: 0.62rem;">120cm</button>
             </div>
           </div>
 
-          <!-- Multi-Panel & Shape Layout (Option 2) -->
-          <div class="control-group">
-            <label class="control-label" data-i18n="photoArShapeLabel">Panel Layout & Geometry</label>
-            <select id="photo-ar-shape" class="form-select">
-              <option value="single" selected data-i18n="shapeSingle">Standard Single Frame</option>
-              <option value="triptych" data-i18n="shapeTriptych">3-Panel Triptych (Living Room)</option>
-              <option value="circular" data-i18n="shapeCircular">Modern Circular / Round Frame</option>
-              <option value="hexagonal" data-i18n="shapeHexagonal">Modular Hexagon Frame</option>
+          <!-- Multi-Panel Spacing Gap -->
+          <div class="control-group" id="photo-ar-gap-group" style="display: none;">
+            <div class="control-label">
+              <span>Panel Spacing Gap</span>
+              <span id="photo-ar-gap-val" class="control-label-value">4cm</span>
+            </div>
+            <input type="range" id="photo-ar-gap" min="1" max="14" step="1" value="4" data-unit="cm">
+          </div>
+
+          <!-- Frame Material & Procedural PBR Finish (10 Finishes!) -->
+          <div class="control-group" id="photo-ar-frame-color-group">
+            <label class="control-label" data-i18n="frameColorLabel">Frame Material (Procedural Wood / Metal)</label>
+            <select id="photo-ar-frame-color" class="form-select">
+              <option value="walnut" selected data-i18n="finishWood">🪵 American Dark Walnut (Wood Grain)</option>
+              <option value="oak">🪵 Scandinavian Natural Oak (Wood Grain)</option>
+              <option value="black" data-i18n="finishBlack">🖤 Matte Obsidian Black</option>
+              <option value="gold" data-i18n="finishGold">👑 Brushed 24K Luxury Gold</option>
+              <option value="brass">✨ Antique Champagne Brass</option>
+              <option value="white" data-i18n="finishWhite">⬜ Minimalist Gallery White</option>
+              <option value="silver" data-i18n="finishSilver">🪙 Brushed Titanium Silver</option>
+              <option value="rosegold">🌸 Brushed Rose Gold Copper</option>
+              <option value="marble">🏛️ Carrara White Veined Marble</option>
+              <option value="espresso">🌑 Smoked Espresso Ash</option>
             </select>
           </div>
 
-          <!-- Surface Texture & Finish (Option 4) -->
-          <div class="control-group">
-            <label class="control-label" data-i18n="photoArFinishLabel">Surface Material & Texture</label>
-            <select id="photo-ar-finish" class="form-select">
-              <option value="smooth" selected data-i18n="finishSmooth">Studio Ultra-HD Smooth</option>
-              <option value="canvas_linen" data-i18n="finishLinen">Oil Painting Linen Canvas</option>
-              <option value="glossy_glass" data-i18n="finishGlossy">High-Gloss Acrylic Glass</option>
-              <option value="matte_fineart" data-i18n="finishMatte">Museum Fine Art Matte</option>
+          <!-- LED Halo Color (Shown for Neon Halo Style) -->
+          <div class="control-group" id="photo-ar-led-group" style="display: none;">
+            <label class="control-label">💡 LED Backlight Halo Color</label>
+            <select id="photo-ar-led-color" class="form-select">
+              <option value="warm" selected>☀️ Warm Gallery 2700K</option>
+              <option value="daylight">❄️ Pure Daylight 5000K</option>
+              <option value="gold">✨ Sunset Amber Gold</option>
+              <option value="cyan">⚡ Cyberpunk Neon Cyan</option>
+              <option value="pink">🌸 Synthwave Neon Pink</option>
             </select>
           </div>
 
-          <!-- Border Mat / Passe-Partout Width -->
+          <!-- Polaroid Caption (Shown for Polaroid Easel Style) -->
+          <div class="control-group" id="photo-ar-polaroid-group" style="display: none;">
+            <label class="control-label">✍️ Polaroid Handwritten Caption</label>
+            <input type="text" id="photo-ar-polaroid-caption" class="form-select" value="Memories • 2026" maxlength="36" style="font-size:0.74rem; padding:4px 8px;">
+          </div>
+
+          <!-- Border Mat / Passe-Partout Margin & Color -->
           <div class="control-group" id="photo-ar-mat-group">
             <div class="control-label">
-              <span data-i18n="matWidthLabel">Mat Board Margin</span>
+              <span data-i18n="matWidthLabel">Passe-Partout Mat Margin</span>
               <span id="photo-ar-mat-val" class="control-label-value">8%</span>
             </div>
             <input type="range" id="photo-ar-mat" min="0" max="20" step="2" value="8" data-unit="%">
+            <select id="photo-ar-mat-color" class="form-select" style="margin-top: 5px; font-size: 0.72rem;">
+              <option value="cream" selected>📜 Museum Archival Warm Cream</option>
+              <option value="white">⬜ Pure Gallery Bright White</option>
+              <option value="charcoal">🖤 Dramatic Obsidian Noir Mat</option>
+              <option value="sage">🌿 Scandinavian Sage Linen</option>
+              <option value="navy">🌊 Royal Velvet Navy</option>
+            </select>
           </div>
 
-          <!-- Engraved Museum Plaque (Option 3) -->
-          <div class="control-group" style="background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 8px;">
-            <label style="display: flex; align-items: center; gap: 8px; font-size: 0.78rem; color: var(--text-primary); cursor: pointer; font-weight: 600;">
-              <input type="checkbox" id="photo-ar-plaque-toggle">
-              <span data-i18n="plaqueToggle">Engraved Museum Plaque</span>
-            </label>
-            <div id="photo-ar-plaque-fields" style="display: none; flex-direction: column; gap: 6px; margin-top: 8px;">
-              <input type="text" id="photo-ar-plaque-text" class="form-select" placeholder="e.g., PolyMorph Gallery • 2026" style="font-size: 0.75rem; padding: 4px 8px;" maxlength="40">
-              <select id="photo-ar-plaque-material" class="form-select" style="font-size: 0.72rem;">
-                <option value="gold" selected data-i18n="plaqueGold">Brushed Brass Gold</option>
-                <option value="silver" data-i18n="plaqueSilver">Polished Silver</option>
+          <!-- Surface Finish & Non-Destructive 4K Photo Grading -->
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+            <div class="control-group" style="margin-bottom: 4px;">
+              <label class="control-label" data-i18n="photoArFinishLabel">Print Surface</label>
+              <select id="photo-ar-finish" class="form-select">
+                <option value="smooth" selected data-i18n="finishSmooth">HD Smooth</option>
+                <option value="canvas_linen" data-i18n="finishLinen">Linen Canvas</option>
+                <option value="glossy_glass" data-i18n="finishGlossy">Glossy Glass</option>
+                <option value="matte_fineart" data-i18n="finishMatte">Fine Art Matte</option>
+              </select>
+            </div>
+            <div class="control-group" style="margin-bottom: 4px;">
+              <label class="control-label">🎨 Artistic Filter</label>
+              <select id="photo-ar-filter" class="form-select">
+                <option value="original" selected>Original 4K</option>
+                <option value="oil">Oil Impasto</option>
+                <option value="bw">Leica B&amp;W</option>
+                <option value="vintage">Kodak Film</option>
+                <option value="golden">Golden Hour</option>
+                <option value="watercolor">Watercolor</option>
               </select>
             </div>
           </div>
 
-          <!-- Action Buttons -->
+          <div style="display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: end; margin-bottom: 6px;">
+            <div class="control-group" style="margin-bottom: 0;">
+              <label class="control-label">✂️ Aspect Ratio Crop</label>
+              <select id="photo-ar-crop" class="form-select">
+                <option value="original" selected>Original Photo Ratio</option>
+                <option value="4:5">4:5 Museum Portrait</option>
+                <option value="1:1">1:1 Square Gallery</option>
+                <option value="3:2">3:2 Classic Landscape</option>
+                <option value="16:9">16:9 Cinematic Wide</option>
+                <option value="2:3">2:3 Vertical Poster</option>
+              </select>
+            </div>
+            <button type="button" id="photo-ar-rotate-btn" class="btn btn-secondary btn-sm" title="Rotate 90°" style="height: 31px; padding: 0 9px; font-size: 0.72rem;">↻ 90°</button>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+            <div class="control-group" style="margin-bottom: 4px;">
+              <div class="control-label"><span>☀️ Bright</span><span id="photo-ar-brightness-val" class="control-label-value">0%</span></div>
+              <input type="range" id="photo-ar-brightness" min="-30" max="30" step="2" value="0" data-unit="%">
+            </div>
+            <div class="control-group" style="margin-bottom: 4px;">
+              <div class="control-label"><span>◐ Contrast</span><span id="photo-ar-contrast-val" class="control-label-value">0%</span></div>
+              <input type="range" id="photo-ar-contrast" min="-30" max="30" step="2" value="0" data-unit="%">
+            </div>
+          </div>
+
+          <!-- Virtual Interior Room Scale Preview (ON by default, stripped on Export & AR!) -->
+          <div class="control-group" style="background: rgba(56,189,248,0.08); border: 1px solid rgba(56,189,248,0.3); border-radius: var(--radius-sm); padding: 7px;">
+            <label class="control-label" style="color: #7dd3fc;">🏠 Virtual Room Scale Preview (Preview Only)</label>
+            <select id="photo-ar-room-preset" class="form-select">
+              <option value="living_room" selected>🛋️ Modern Living Room + 220cm Sofa</option>
+              <option value="gallery">🏛️ White Museum Gallery Wall</option>
+              <option value="loft_brick">🧱 Industrial Brick Loft Wall</option>
+              <option value="oak_desk">🪵 Scandinavian Warm Oak Desk</option>
+              <option value="none">⬛ Pure CAD Studio Void (Off)</option>
+            </select>
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 6px;">
+              <span style="font-size: 0.65rem; color: var(--text-muted);">Wall Paint:</span>
+              <div id="photo-ar-wall-swatches" style="display: flex; gap: 4px;"></div>
+            </div>
+          </div>
+
+          <!-- AR Placement Mode Override -->
+          <div class="control-group">
+            <label class="control-label">📱 AR Surface Snap Mode</label>
+            <select id="photo-ar-placement" class="form-select">
+              <option value="auto" selected>✨ Smart Auto (Wall for Frames • Floor for Standees)</option>
+              <option value="wall">🧱 Force Vertical Wall Snap AR</option>
+              <option value="floor">🪵 Force Desk / Floor Horizontal AR</option>
+            </select>
+          </div>
+
+          <!-- Engraved 3D Beveled 2-Line Museum Plaque -->
+          <div class="control-group" style="background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 7px;">
+            <label style="display: flex; align-items: center; gap: 8px; font-size: 0.76rem; color: var(--text-primary); cursor: pointer; font-weight: 600;">
+              <input type="checkbox" id="photo-ar-plaque-toggle">
+              <span data-i18n="plaqueToggle">🏷️ Engraved 3D Museum Plaque</span>
+            </label>
+            <div id="photo-ar-plaque-fields" style="display: none; flex-direction: column; gap: 5px; margin-top: 7px;">
+              <input type="text" id="photo-ar-plaque-text" class="form-select" placeholder="Artwork Title (e.g., Sunset Study)" value="PolyMorph Gallery" style="font-size: 0.73rem; padding: 4px 8px;" maxlength="40">
+              <input type="text" id="photo-ar-plaque-subtitle" class="form-select" placeholder="Artist • Year (e.g., Studio • 2026)" value="Limited Edition • 2026" style="font-size: 0.71rem; padding: 4px 8px;" maxlength="44">
+              <select id="photo-ar-plaque-material" class="form-select" style="font-size: 0.72rem;">
+                <option value="gold" selected data-i18n="plaqueGold">👑 Brushed Brass Gold</option>
+                <option value="silver" data-i18n="plaqueSilver">🪙 Polished Silver</option>
+                <option value="obsidian">🖤 Obsidian + Gold Engraving</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Live 1:1 AR Physical Specs Card -->
+          <div id="photo-ar-specs-card" style="background: rgba(0,240,255,0.06); border: 1px solid rgba(0,240,255,0.28); border-radius: var(--radius-sm); padding: 7px; margin-top: 6px;">
+            <span style="font-size: 0.7rem; color: #7dd3fc;">📐 True 1:1 AR Specs loading...</span>
+          </div>
+
+          <!-- Action & Export Buttons -->
           <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 8px;">
             <button type="button" id="btn-create-photo-ar" class="btn btn-primary btn-block">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-              <span data-i18n="btnCreateArPhoto">Generate 100% Quality AR Photo</span>
+              <span data-i18n="btnCreateArPhoto">✨ Refresh 1:1 AR Gallery Artwork</span>
             </button>
-            
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
-              <button type="button" id="btn-export-photo-ar-glb" class="btn btn-secondary btn-sm" style="border-color: rgba(0, 240, 255, 0.35); color: var(--accent-cyan); font-weight: 600;">
-                <span>📥</span> <span>Export AR (.GLB)</span>
-              </button>
-              <button type="button" id="btn-export-photo-ar-usdz" class="btn btn-secondary btn-sm" style="border-color: rgba(0, 240, 255, 0.35); color: var(--accent-cyan); font-weight: 600;">
-                <span>🍎</span> <span>Export iOS (.USDZ)</span>
-              </button>
-            </div>
 
-            <button type="button" id="btn-quick-photo-ar-qr" class="btn btn-secondary btn-block" style="border-color: rgba(0, 240, 255, 0.45); color: var(--accent-cyan); font-weight: 600;">
-              <span>📱</span> <span data-i18n="btnOpenArQR">Launch AR Viewer &amp; Live Phone QR</span>
+            <button type="button" id="btn-quick-photo-ar-qr" class="btn btn-primary btn-block" style="background: linear-gradient(135deg, #06b6d4, #2563eb); border: none; font-weight: 700;">
+              <span>📱</span> <span data-i18n="btnOpenArQR">Launch 1:1 AR Viewer &amp; Live Phone QR</span>
             </button>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+              <button type="button" id="btn-export-photo-ar-glb" class="btn btn-secondary btn-sm" style="border-color: rgba(0, 240, 255, 0.4); color: var(--accent-cyan); font-weight: 600;">📥 Export AR (.GLB)</button>
+              <button type="button" id="btn-export-photo-ar-usdz" class="btn btn-secondary btn-sm" style="border-color: rgba(0, 240, 255, 0.4); color: var(--accent-cyan); font-weight: 600;">🍎 Export iOS (.USDZ)</button>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+              <button type="button" id="btn-export-photo-ar-html" class="btn btn-secondary btn-sm" style="border-color: rgba(168,85,247,0.45); color: #c084fc; font-weight: 600;">🌐 3D Pitch Card (HTML)</button>
+              <button type="button" id="btn-export-photo-ar-stl" class="btn btn-secondary btn-sm" style="border-color: rgba(74,222,128,0.45); color: #86efac; font-weight: 600;">🧊 3D-Print Frame (.STL)</button>
+            </div>
           </div>
         </div>
 
@@ -6505,7 +6654,9 @@
   <script src="js/dungeonEngine.js?v=35.0"></script>
   <script src="js/converters.js?v=38.0"></script>
   <script src="js/viewer.js?v=38.0"></script>
-  <script src="js/app.js?v=40.0"></script>
+  <script src="js/app.js?v=41.0"></script>
+  <script src="js/photoArCore.js?v=41.0"></script>
+  <script src="js/photoArEngine.js?v=41.0"></script>
 
   <!-- NEW ENGINE MODULES (Tabs: Portrait 3D, Handwriting 3D, GIS Terrain Pro Suite) -->
   <script src="js/portraitEngine.js?v=38.1"></script>
@@ -6539,7 +6690,7 @@
 
   <!-- Studios-Pro Integration & Payment Bridge -->
   <script src="../ar-viewer/ar-bridge.js"></script>
-  <script src="js/studiosProBridge.js?v=35.0"></script>
+  <script src="js/studiosProBridge.js?v=41.0"></script>
 
   <!-- Local Fallback Payment Modal (Standalone & Embedded Fallback) -->
   <div id="local-payment-modal">

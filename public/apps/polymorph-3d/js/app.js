@@ -58,7 +58,8 @@ document.addEventListener('DOMContentLoaded', () => {
   // Update CAD Mesh Metrics
   function updateMeshMetrics(model) {
     if (!model) return;
-    const stats = CADInspector.analyze(model);
+    const metricTarget = (model.userData && model.userData.exportCleanGroup) || model;
+    const stats = CADInspector.analyze(metricTarget);
     
     document.getElementById('stat-triangles').textContent = stats.triangles.toLocaleString();
     document.getElementById('stat-vertices').textContent = stats.vertices.toLocaleString();
@@ -162,6 +163,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (btn.dataset.target === 'tab-draw-3d' && typeof initDraw3DStudio === 'function') {
         setTimeout(() => initDraw3DStudio(), 50);
+      }
+      if (btn.dataset.target === 'tab-photo-ar' && window.__photoArEngine) {
+        setTimeout(() => window.__photoArEngine.onTabEnter(), 50);
       }
       if (btn.dataset.target === 'tab-ar-studio' && typeof updateArSubpanels === 'function') {
         setTimeout(() => updateArSubpanels(), 50);
@@ -778,158 +782,8 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ----------------------------------------------------
-  // Photo in AR Framing Studio (Tab 5)
+  // Photo in AR Framing Studio (Tab 5 — delegated to photoArEngine.js v2.0!)
   // ----------------------------------------------------
-  const photoArDropzone = document.getElementById('photo-ar-dropzone');
-  const photoArFileInput = document.getElementById('photo-ar-file-input');
-  const photoArPreviewContainer = document.getElementById('photo-ar-preview-container');
-  const photoArPreviewImg = document.getElementById('photo-ar-preview-img');
-  const photoArClearBtn = document.getElementById('photo-ar-preview-clear');
-  const photoArStyleSelect = document.getElementById('photo-ar-style');
-  const photoArFrameColorGroup = document.getElementById('photo-ar-frame-color-group');
-  const photoArMatGroup = document.getElementById('photo-ar-mat-group');
-
-  if (photoArDropzone) {
-    photoArDropzone.addEventListener('click', () => photoArFileInput.click());
-    photoArDropzone.addEventListener('dragover', (e) => { e.preventDefault(); photoArDropzone.classList.add('dragover'); });
-    photoArDropzone.addEventListener('dragleave', () => photoArDropzone.classList.remove('dragover'));
-    photoArDropzone.addEventListener('drop', (e) => {
-      e.preventDefault();
-      photoArDropzone.classList.remove('dragover');
-      if (e.dataTransfer.files.length > 0) handlePhotoArUpload(e.dataTransfer.files[0]);
-    });
-  }
-
-  if (photoArFileInput) {
-    photoArFileInput.addEventListener('change', (e) => {
-      if (e.target.files.length > 0) handlePhotoArUpload(e.target.files[0]);
-    });
-  }
-
-  if (photoArClearBtn) {
-    photoArClearBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      state.activePhotoArImage = null;
-      if (photoArPreviewContainer) photoArPreviewContainer.style.display = 'none';
-      if (photoArDropzone) photoArDropzone.style.display = 'flex';
-    });
-  }
-
-  function handlePhotoArUpload(file) {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const img = new Image();
-      img.onload = () => {
-        state.activePhotoArImage = img;
-        state.activeImage = img;
-        window.__polymorph_active_image = img;
-        if (photoArPreviewImg) photoArPreviewImg.src = e.target.result;
-        if (photoArPreviewContainer) photoArPreviewContainer.style.display = 'block';
-        if (photoArDropzone) photoArDropzone.style.display = 'none';
-      };
-      img.src = e.target.result;
-    };
-    reader.readAsDataURL(file);
-  }
-
-  if (photoArStyleSelect) {
-    photoArStyleSelect.addEventListener('change', () => {
-      const s = photoArStyleSelect.value;
-      if (photoArFrameColorGroup) {
-        photoArFrameColorGroup.style.display = (s === 'poster' || s === 'canvas_wrap') ? 'none' : 'block';
-      }
-      if (photoArMatGroup) {
-        photoArMatGroup.style.display = (s === 'museum_frame') ? 'block' : 'none';
-      }
-    });
-  }
-
-  const photoArPlaqueToggle = document.getElementById('photo-ar-plaque-toggle');
-  const photoArPlaqueFields = document.getElementById('photo-ar-plaque-fields');
-  if (photoArPlaqueToggle && photoArPlaqueFields) {
-    photoArPlaqueToggle.addEventListener('change', () => {
-      photoArPlaqueFields.style.display = photoArPlaqueToggle.checked ? 'flex' : 'none';
-    });
-  }
-
-  document.querySelectorAll('.ar-size-preset').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const s = btn.dataset.size;
-      const slider = document.getElementById('photo-ar-width');
-      const valSpan = document.getElementById('photo-ar-width-val');
-      if (slider) slider.value = s;
-      if (valSpan) valSpan.textContent = `${s}cm`;
-    });
-  });
-
-  safeOn('btn-create-photo-ar', 'click', () => {
-    const img = state.activePhotoArImage || state.activeImage;
-    if (!img) {
-      const canvas = document.createElement('canvas');
-      canvas.width = 512;
-      canvas.height = 512;
-      const ctx = canvas.getContext('2d');
-      const grad = ctx.createLinearGradient(0, 0, 512, 512);
-      grad.addColorStop(0, '#00f0ff');
-      grad.addColorStop(0.5, '#7928ca');
-      grad.addColorStop(1, '#ff0080');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 512, 512);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 36px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('PolyMorph AR Studio', 256, 260);
-
-      const sampleImg = new Image();
-      sampleImg.onload = () => {
-        state.activePhotoArImage = sampleImg;
-        buildArPhotoModel(sampleImg);
-      };
-      sampleImg.src = canvas.toDataURL();
-      return;
-    }
-    buildArPhotoModel(img);
-  });
-
-  function buildArPhotoModel(img) {
-    setLoading(true, "Building 100% Quality AR Photo model...");
-    setTimeout(() => {
-      try {
-        const style = document.getElementById('photo-ar-style')?.value || 'museum_frame';
-        const color = document.getElementById('photo-ar-frame-color')?.value || 'black';
-        const widthCm = parseFloat(document.getElementById('photo-ar-width')?.value || 40);
-        const mat = parseFloat(document.getElementById('photo-ar-mat')?.value || 8);
-        const shape = document.getElementById('photo-ar-shape')?.value || 'single';
-        const surfaceFinish = document.getElementById('photo-ar-finish')?.value || 'smooth';
-        const hasPlaque = Boolean(document.getElementById('photo-ar-plaque-toggle')?.checked);
-        const plaqueText = document.getElementById('photo-ar-plaque-text')?.value || 'PolyMorph Gallery • 2026';
-        const plaqueMaterial = document.getElementById('photo-ar-plaque-material')?.value || 'gold';
-
-        const group = ModelGenerators.generatePhotoAR(img, {
-          style,
-          frameColor: color,
-          widthCm,
-          matMarginPercent: mat,
-          shape,
-          surfaceFinish,
-          hasPlaque,
-          plaqueText,
-          plaqueMaterial
-        });
-
-        CADInspector.centerObject(group);
-        CADInspector.autoGround(group);
-        setModel(group, `AR_Photo_${shape}_${style}.glb`);
-        showToast(I18N.t('toastPhotoArCreated'), 'success');
-      } catch (err) {
-        console.error(err);
-        showToast("Error creating AR photo: " + err.message, 'error');
-      } finally {
-        setLoading(false);
-      }
-    }, 80);
-  }
-
   safeOn('btn-quick-photo-ar-qr', 'click', () => {
     if (typeof window.launchPolyMorphARViewer === 'function') {
       window.launchPolyMorphARViewer(document.getElementById('btn-quick-photo-ar-qr'));
@@ -4974,7 +4828,8 @@ PRINT SETTINGS:
     }
     setLoading(true, `Exporting AR ${format.toUpperCase()} with baked HD textures...`);
     try {
-      const { blob, filename } = await ModelConverters.exportModel(state.loadedModel, format, state.currentFileName || 'AR_Model');
+      const exportTarget = (state.loadedModel.userData && state.loadedModel.userData.exportCleanGroup) || state.loadedModel;
+      const { blob, filename } = await ModelConverters.exportModel(exportTarget, format, state.currentFileName || 'AR_Model');
       ModelConverters.triggerDownload(blob, filename);
       showToast(I18N.t('toastConvertSuccess', { format: format.toUpperCase() }), 'success');
     } catch (err) {
@@ -4985,8 +4840,7 @@ PRINT SETTINGS:
     }
   };
 
-  safeOn('btn-export-photo-ar-glb', 'click', () => triggerARFileExport('glb'));
-  safeOn('btn-export-photo-ar-usdz', 'click', () => triggerARFileExport('usdz'));
+  // Note: btn-export-photo-ar-glb / usdz are owned by photoArEngine.js!
   safeOn('btn-modal-export-glb', 'click', () => triggerARFileExport('glb'));
   safeOn('btn-modal-export-usdz', 'click', () => triggerARFileExport('usdz'));
 
