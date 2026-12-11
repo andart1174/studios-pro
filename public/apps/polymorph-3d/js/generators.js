@@ -24,7 +24,9 @@ class ModelGenerators {
       depthCurve = 'linear',
       filterType = 'bilateral',
       frameShape = 'rect',
-      edgeFalloff = 'none'
+      edgeFalloff = 'none',
+      depthEngine = 'retinex',
+      aiDepth = null
     } = options;
 
     const aspect = (img.naturalWidth || img.width) / (img.naturalHeight || img.height) || 1;
@@ -38,6 +40,56 @@ class ModelGenerators {
     ctx.drawImage(img, 0, 0, w, h);
     const imgData = ctx.getImageData(0, 0, w, h);
     const data = imgData.data;
+
+    // Museum-Grade Retinex Bas-Relief & Optional Local AI Neural 3D Depth path
+    if ((depthEngine === 'retinex' || depthEngine === 'ai' || aiDepth) && typeof window !== 'undefined' && window.ReliefMeshCore) {
+      const Core = window.ReliefMeshCore;
+      const colors = new Float32Array(w * h * 3);
+      for (let ci = 0; ci < w * h; ci++) {
+        colors[ci * 3] = data[ci * 4] / 255.0;
+        colors[ci * 3 + 1] = data[ci * 4 + 1] / 255.0;
+        colors[ci * 3 + 2] = data[ci * 4 + 2] / 255.0;
+      }
+      const resRet = Core.computeMuseumPortraitDepth(data, w, h, {
+        convexity: (depthCurve === 'dome') ? 85 : 58,
+        detailBoost: Math.max(0.4, 0.8 + detailBoost * 1.4),
+        contrast: Math.max(0.6, 1.2 + (contrast || 0) / 80),
+        smooth: smoothing,
+        autoMatting: removeBgStrength > 0,
+        mattingStrength: removeBgStrength / 100.0,
+        invert: invert,
+        edgeVignette: (frameShape === 'tapered' || edgeFalloff === 'cosine' || edgeFalloff === 'chamfer'),
+        aiDepth: (aiDepth && aiDepth.length === w * h) ? aiDepth : null
+      });
+      const heights = new Float32Array(resRet.heights);
+      const bgMask = new Uint8Array(w * h);
+      const gammaExp = 1.0 / Math.max(0.2, gamma || 1.0);
+      const brightOff = (brightness || 0) / 140.0;
+      for (let i = 0; i < w * h; i++) {
+        let v = Math.max(0, Math.min(1, heights[i] + brightOff));
+        if (gammaExp !== 1.0) v = Math.pow(v, gammaExp);
+        if (depthCurve === 'sigmoid') v = 1.0 / (1.0 + Math.exp(-7.5 * (v - 0.46)));
+        else if (depthCurve === 'dome') v = Math.sqrt(Math.max(0, 1 - Math.pow(1 - v, 2)));
+        else if (depthCurve === 'ridge') v = Math.pow(v, 0.72);
+        else if (depthCurve === 'logarithmic') v = Math.log(1 + 9 * v) / Math.log(10);
+        heights[i] = Math.max(0, Math.min(1, v)) * (removeBgStrength > 0 ? resRet.subjectMask[i] : 1.0);
+        bgMask[i] = (removeBgStrength > 0 ? resRet.subjectMask[i] : 1.0) > 0.15 ? 1 : 0;
+      }
+      const depthCanvas = document.createElement('canvas');
+      depthCanvas.width = w;
+      depthCanvas.height = h;
+      const depthCtx = depthCanvas.getContext('2d');
+      const depthImgData = depthCtx.createImageData(w, h);
+      for (let i = 0; i < w * h; i++) {
+        const val = Math.round(heights[i] * 255);
+        depthImgData.data[i * 4] = val;
+        depthImgData.data[i * 4 + 1] = val;
+        depthImgData.data[i * 4 + 2] = val;
+        depthImgData.data[i * 4 + 3] = bgMask[i] ? 255 : 0;
+      }
+      depthCtx.putImageData(depthImgData, 0, 0);
+      return { heights, colors, bgMask, width: w, height: h, aspect, depthCanvas };
+    }
 
     // 1. Sample Background Color from Corners & Border Perimeter
     let bgR = 0, bgG = 0, bgB = 0, bgCount = 0;
@@ -356,7 +408,9 @@ class ModelGenerators {
       textureMode = 'photo',
       cavityAO = 0.5,
       edgeFalloff = 'none',
-      noBasePlate = false
+      noBasePlate = false,
+      depthEngine = 'retinex',
+      aiDepth = null
     } = options;
 
     const { heights, colors, bgMask, width: w, height: h, aspect, depthCanvas } = ModelGenerators.processImageDepth(img, {
@@ -371,11 +425,102 @@ class ModelGenerators {
       filterType,
       detailBoost,
       frameShape,
-      edgeFalloff
+      edgeFalloff,
+      depthEngine,
+      aiDepth
     });
 
     const physWidth = 60 * aspect;
     const physHeight = 60;
+
+    // 100% WATERTIGHT MEDALLION / OVAL CAMEO / ARCHITECTURAL FRAME VIA ReliefMeshCore!
+    // Fixes ghost rectangular side walls sticking around circular medallions & ovals!
+    if ((frameShape === 'medallion' || frameShape === 'oval' || frameShape === 'framed') && typeof window !== 'undefined' && window.ReliefMeshCore && !noBasePlate) {
+      const Core = window.ReliefMeshCore;
+      const getMatRgb = (preset, cav) => {
+        if (preset === 'marble') return [0.94 * cav, 0.93 * cav, 0.91 * cav];
+        if (preset === 'bronze') return cav < 0.72 ? [0.22 * cav + 0.06, 0.25 * cav + 0.11, 0.20 * cav + 0.07] : [0.76 * cav, 0.52 * cav, 0.27 * cav];
+        if (preset === 'gold') return [0.98 * cav, 0.80 * cav, 0.26 * cav];
+        if (preset === 'porcelain') return [0.98 * cav, 0.96 * cav, 0.92 * cav];
+        if (preset === 'obsidian') return [0.14 * cav, 0.16 * cav, 0.20 * cav];
+        if (preset === 'terracotta') return [0.78 * cav, 0.44 * cav, 0.29 * cav];
+        if (preset === 'jade') return [0.18 * cav, 0.72 * cav, 0.46 * cav];
+        return [0.90 * cav, 0.90 * cav, 0.90 * cav];
+      };
+      const colorFn = (u, v, hNorm, rFrac, sideTag) => {
+        const cav = Math.max(0.28, Math.min(1.15, 0.72 + (hNorm - 0.35) * (0.45 + cavityAO * 0.65)));
+        if (sideTag === 'frame') {
+          return (materialPreset === 'gold' || textureMode === 'photo') ? [0.84, 0.68, 0.25] : getMatRgb(materialPreset, 0.88);
+        }
+        if (textureMode === 'sculpted') return getMatRgb(materialPreset, cav);
+        const px = Math.min(w - 1, Math.max(0, Math.round(u * (w - 1))));
+        const py = Math.min(h - 1, Math.max(0, Math.round((1 - v) * (h - 1))));
+        const ci = (py * w + px) * 3;
+        return [Math.min(1, colors[ci] * cav), Math.min(1, colors[ci + 1] * cav), Math.min(1, colors[ci + 2] * cav)];
+      };
+
+      let wtGeo;
+      if (frameShape === 'framed') {
+        wtGeo = Core.buildRectWatertightSolid(THREE, {
+          width: physWidth,
+          height: physHeight,
+          baseThick: Math.max(1.5, baseThickness),
+          reliefDepth: reliefDepth,
+          nx: Math.min(260, w),
+          ny: Math.min(260, h),
+          heightmap: heights,
+          hmWidth: w,
+          hmHeight: h,
+          frameWidthFrac: 0.068,
+          frameHeightMm: Math.max(3.5, reliefDepth * 0.62),
+          cornerRadius: 2.0,
+          colorFn: colorFn
+        });
+      } else {
+        const rx = Math.min(physWidth, physHeight) * 0.5;
+        const ry = (frameShape === 'oval') ? rx * 1.24 : rx;
+        wtGeo = Core.buildPolarWatertightSolid(THREE, {
+          shape: frameShape === 'oval' ? 'oval' : 'circle',
+          rx: rx,
+          ry: ry,
+          baseThick: Math.max(2.0, baseThickness),
+          reliefDepth: reliefDepth,
+          rings: Math.max(64, Math.min(160, Math.round(resolution * 0.55))),
+          segs: Math.max(112, Math.min(240, Math.round(resolution * 0.9))),
+          heightmap: heights,
+          hmWidth: w,
+          hmHeight: h,
+          rimHeight: Math.max(1.8, reliefDepth * 0.45),
+          rimWidthFrac: 0.075,
+          edgeStyle: frameShape === 'medallion' ? 'reeded' : 'beveled',
+          colorFn: colorFn
+        });
+      }
+
+      const wtMat = (textureMode === 'photo')
+        ? new THREE.MeshStandardMaterial({
+            map: new THREE.CanvasTexture(img),
+            vertexColors: false,
+            roughness: 0.36,
+            metalness: 0.06,
+            side: THREE.FrontSide
+          })
+        : new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            vertexColors: true,
+            roughness: (materialPreset === 'gold' ? 0.18 : (materialPreset === 'bronze' ? 0.30 : (materialPreset === 'obsidian' ? 0.12 : 0.30))),
+            metalness: (materialPreset === 'gold' ? 0.94 : (materialPreset === 'bronze' ? 0.85 : (materialPreset === 'obsidian' ? 0.25 : 0.04))),
+            side: THREE.FrontSide
+          });
+
+      const wtMesh = new THREE.Mesh(wtGeo, wtMat);
+      wtMesh.name = 'Heightmap_' + frameShape + '_Watertight';
+      wtMesh.userData.sourceImage = img;
+      wtMesh.userData.depthCanvas = depthCanvas;
+      wtMesh.userData.heightmapData = { heights, width: w, height: h };
+      return wtMesh;
+    }
+
     const dx = physWidth / (w - 1);
     const dy = physHeight / (h - 1);
 
@@ -659,6 +804,7 @@ class ModelGenerators {
     mesh.name = "Heightmap_Relief";
     mesh.userData.sourceImage = img;
     mesh.userData.depthCanvas = depthCanvas;
+    mesh.userData.heightmapData = { heights, width: w, height: h };
 
     // Architectural Moulding Frame assembly if selected
     if (frameShape === 'framed' && !noBasePlate) {
@@ -783,141 +929,46 @@ class ModelGenerators {
 
     canvas.width = w;
     canvas.height = h;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     ctx.drawImage(img, 0, 0, w, h);
     const imgData = ctx.getImageData(0, 0, w, h).data;
 
-    const positions = [];
-    const indices = [];
-    const uvs = [];
-
-    const height = width / aspect;
-    const arcAngle = (shape === 'cylinder') ? Math.PI * 2 : (shape === 'curved' ? (Math.PI * 2 / 3) : 0);
-    const radius = width / (arcAngle || 1);
-
-    const borderPixelsX = Math.round((frameBorder / width) * w);
-    const borderPixelsY = Math.round((frameBorder / height) * h);
-
-    // Front (Inner/Outer) and Back Grid
-    for (let y = 0; y < h; y++) {
-      const v = y / (h - 1);
-      const py = (1 - v) * height;
-
-      for (let x = 0; x < w; x++) {
-        const u = x / (w - 1);
-        const idx = (y * w + x) * 4;
-        let lum = (imgData[idx] * 0.299 + imgData[idx + 1] * 0.587 + imgData[idx + 2] * 0.114) / 255.0;
-        if (invert) lum = 1.0 - lum;
-
-        // In Lithophane: Darker pixel -> Thicker plastic
-        let thick = minThickness + (1.0 - lum) * (maxThickness - minThickness);
-
-        // Solid reinforcement border frame
-        if (frameBorder > 0 && (x < borderPixelsX || x >= w - borderPixelsX || y < borderPixelsY || y >= h - borderPixelsY)) {
-          thick = Math.max(thick, maxThickness + 0.4);
-        }
-
-        let fx, fz;
-        if (shape === 'flat') {
-          fx = (u - 0.5) * width;
-          fz = thick;
-        } else {
-          const angle = (u - 0.5) * arcAngle;
-          fx = (radius + thick) * Math.sin(angle);
-          fz = (radius + thick) * Math.cos(angle) - radius;
-        }
-
-        positions.push(fx, py, fz); // Front
-        uvs.push(u, 1 - v);
+    // Delegate to 100% WATERTIGHT Beer-Lambert Lithophane Kernel (fixes open seam on Cylinder!)
+    let geometry;
+    if (typeof window !== 'undefined' && window.ReliefMeshCore) {
+      const lumMap = new Float32Array(w * h);
+      for (let i = 0; i < w * h; i++) {
+        const idx = i * 4;
+        lumMap[i] = (0.2126 * imgData[idx] + 0.7152 * imgData[idx + 1] + 0.0722 * imgData[idx + 2]) / 255.0;
       }
+      geometry = window.ReliefMeshCore.buildWatertightLithophane(THREE, {
+        shape: shape,
+        width: width,
+        height: width / aspect,
+        minThick: minThickness,
+        maxThick: maxThickness,
+        borderMm: frameBorder,
+        nx: w,
+        ny: h,
+        lumMap: lumMap,
+        hmWidth: w,
+        hmHeight: h,
+        invert: invert
+      });
+    } else {
+      geometry = new THREE.BoxGeometry(width, width / aspect, maxThickness);
     }
-
-    const backOffset = positions.length / 3;
-
-    for (let y = 0; y < h; y++) {
-      const v = y / (h - 1);
-      const py = (1 - v) * height;
-
-      for (let x = 0; x < w; x++) {
-        const u = x / (w - 1);
-        let bx, bz;
-        if (shape === 'flat') {
-          bx = (u - 0.5) * width;
-          bz = 0;
-        } else {
-          const angle = (u - 0.5) * arcAngle;
-          bx = radius * Math.sin(angle);
-          bz = radius * Math.cos(angle) - radius;
-        }
-        positions.push(bx, py, bz); // Back
-        uvs.push(u, 1 - v);
-      }
-    }
-
-    // Indices for front surface
-    for (let y = 0; y < h - 1; y++) {
-      for (let x = 0; x < w - 1; x++) {
-        const a = y * w + x;
-        const b = y * w + (x + 1);
-        const c = (y + 1) * w + x;
-        const d = (y + 1) * w + (x + 1);
-        indices.push(a, c, b);
-        indices.push(b, c, d);
-      }
-    }
-
-    // Indices for back surface
-    for (let y = 0; y < h - 1; y++) {
-      for (let x = 0; x < w - 1; x++) {
-        const a = backOffset + y * w + x;
-        const b = backOffset + y * w + (x + 1);
-        const c = backOffset + (y + 1) * w + x;
-        const d = backOffset + (y + 1) * w + (x + 1);
-        indices.push(a, b, c);
-        indices.push(b, d, c);
-      }
-    }
-
-    // Side border caps
-    const addBorder = (f1, f2, b1, b2) => {
-      indices.push(f1, b1, f2);
-      indices.push(f2, b1, b2);
-    };
-
-    for (let x = 0; x < w - 1; x++) {
-      addBorder(x + 1, x, backOffset + x + 1, backOffset + x);
-      const topA = (h - 1) * w + x;
-      const topB = (h - 1) * w + (x + 1);
-      addBorder(topA, topB, backOffset + topA, backOffset + topB);
-    }
-
-    if (shape !== 'cylinder') {
-      for (let y = 0; y < h - 1; y++) {
-        const a = y * w;
-        const b = (y + 1) * w;
-        addBorder(a, b, backOffset + a, backOffset + b);
-        const c = y * w + (w - 1);
-        const d = (y + 1) * w + (w - 1);
-        addBorder(d, c, backOffset + d, backOffset + c);
-      }
-    }
-
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    geometry.setIndex(indices);
-    geometry.computeVertexNormals();
 
     // Preset color
     let matColor = 0xffffff;
-    let matRough = 0.32;
-    let matTrans = 0.65;
+    let matRough = 0.30;
+    let matTrans = 0.62;
     if (lithoPreset === 'warm') {
       matColor = 0xfff3e0;
-      matTrans = 0.68;
+      matTrans = 0.66;
     } else if (lithoPreset === 'amber') {
       matColor = 0xffd8a8;
-      matTrans = 0.6;
+      matTrans = 0.58;
     } else if (lithoPreset === 'cool') {
       matColor = 0xe8f4f8;
       matTrans = 0.64;
@@ -925,15 +976,16 @@ class ModelGenerators {
 
     const material = new THREE.MeshPhysicalMaterial({
       color: matColor,
+      vertexColors: !!(geometry.attributes && geometry.attributes.color),
       roughness: matRough,
       transmission: matTrans,
-      thickness: 1.6,
+      thickness: 1.8,
       ior: 1.48,
-      side: THREE.DoubleSide
+      side: THREE.FrontSide
     });
 
     const mesh = new THREE.Mesh(geometry, material);
-    mesh.name = "Lithophane_3D";
+    mesh.name = "Lithophane_3D_Watertight";
     mesh.userData.sourceImage = img;
     return mesh;
   }
@@ -954,72 +1006,49 @@ class ModelGenerators {
       finish = 'cyan'
     } = options;
 
+    const aspect = (img.naturalWidth || img.width) / (img.naturalHeight || img.height) || 1;
+    const maxDim = 256;
+    const w = aspect >= 1 ? maxDim : Math.max(64, Math.round(maxDim * aspect));
+    const h = aspect >= 1 ? Math.max(64, Math.round(maxDim / aspect)) : maxDim;
     const canvas = document.createElement('canvas');
-    const w = 160;
-    const h = 160;
     canvas.width = w;
     canvas.height = h;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     ctx.drawImage(img, 0, 0, w, h);
     const imgData = ctx.getImageData(0, 0, w, h).data;
 
-    const shape = new THREE.Shape();
-    const points = [];
-    const totalRays = 120;
+    // TRUE Multi-Island + Interior Holes Vector Silhouette Tracing (replaces broken 120-ray blob!)
+    const mask = new Float32Array(w * h);
+    let transparentBorder = 0;
+    for (let bx = 0; bx < w; bx++) {
+      if (imgData[bx * 4 + 3] < 40) transparentBorder++;
+      if (imgData[((h - 1) * w + bx) * 4 + 3] < 40) transparentBorder++;
+    }
+    const useAlpha = transparentBorder > w * 0.4;
 
-    for (let step = 0; step < totalRays; step++) {
-      const rad = (step / totalRays) * Math.PI * 2;
-      const cos = Math.cos(rad);
-      const sin = Math.sin(rad);
-      let found = false;
-
-      for (let r = 74; r > 3; r--) {
-        const px = Math.round(80 + r * cos);
-        const py = Math.round(80 + r * sin);
-        if (px >= 0 && px < w && py >= 0 && py < h) {
-          const idx = (py * w + px) * 4;
-          const a = imgData[idx + 3];
-          const lum = imgData[idx] * 0.299 + imgData[idx + 1] * 0.587 + imgData[idx + 2] * 0.114;
-
-          const isFilled = (a > 60) && (invert ? lum >= threshold : lum < threshold);
-          if (isFilled) {
-            points.push(new THREE.Vector2((px - 80) * 0.45, (80 - py) * 0.45));
-            found = true;
-            break;
-          }
-        }
-      }
-      if (!found) {
-        points.push(new THREE.Vector2(cos * 4, sin * 4));
+    for (let i = 0; i < w * h; i++) {
+      const idx = i * 4;
+      const a = imgData[idx + 3];
+      if (useAlpha) {
+        const filled = invert ? (a <= threshold) : (a > Math.min(200, Math.max(20, threshold * 0.6)));
+        mask[i] = filled ? 1.0 : 0.0;
+      } else {
+        const lum = imgData[idx] * 0.299 + imgData[idx + 1] * 0.587 + imgData[idx + 2] * 0.114;
+        const filled = (a > 60) && (invert ? lum >= threshold : lum < threshold);
+        mask[i] = filled ? 1.0 : 0.0;
       }
     }
 
-    // Smooth contour points
-    const smoothed = [];
-    const len = points.length;
-    for (let i = 0; i < len; i++) {
-      const prev = points[(i - 1 + len) % len];
-      const cur = points[i];
-      const next = points[(i + 1) % len];
-      smoothed.push(new THREE.Vector2(
-        prev.x * 0.25 + cur.x * 0.5 + next.x * 0.25,
-        prev.y * 0.25 + cur.y * 0.5 + next.y * 0.25
-      ));
-    }
+    const physW = aspect >= 1 ? 68 : 68 * aspect;
+    const physH = aspect >= 1 ? 68 / aspect : 68;
+    let shapes = (typeof window !== 'undefined' && window.ReliefMeshCore)
+      ? window.ReliefMeshCore.extractThreeShapesFromMask(THREE, mask, w, h, physW, physH, { smoothPasses: 2, minAreaPx: 14 })
+      : [];
 
-    if (smoothed.length > 2) {
-      shape.moveTo(smoothed[0].x, smoothed[0].y);
-      for (let i = 1; i < smoothed.length; i++) {
-        shape.lineTo(smoothed[i].x, smoothed[i].y);
-      }
-      shape.closePath();
-    } else {
-      shape.moveTo(-16, -16);
-      shape.lineTo(16, -16);
-      shape.lineTo(16, 12);
-      shape.lineTo(0, 22);
-      shape.lineTo(-16, 12);
-      shape.closePath();
+    if (shapes.length === 0) {
+      const fb = new THREE.Shape();
+      fb.moveTo(-16, -16); fb.lineTo(16, -16); fb.lineTo(16, 12); fb.lineTo(0, 22); fb.lineTo(-16, 12); fb.closePath();
+      shapes = [fb];
     }
 
     const extrudeSettings = {
@@ -1028,10 +1057,11 @@ class ModelGenerators {
       bevelEnabled: bevelThickness > 0,
       bevelThickness: bevelThickness,
       bevelSize: bevelSize,
-      bevelSegments: 4
+      bevelSegments: 4,
+      curveSegments: 16
     };
 
-    const geometry = new THREE.ExtrudeGeometry(shape, extrudeSettings);
+    const geometry = new THREE.ExtrudeGeometry(shapes, extrudeSettings);
     geometry.center();
     geometry.computeVertexNormals();
 

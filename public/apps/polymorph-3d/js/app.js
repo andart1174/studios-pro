@@ -202,6 +202,9 @@ document.addEventListener('DOMContentLoaded', () => {
       if (btn.dataset.target === 'tab-portrait' && window.__portraitEngine) {
         setTimeout(() => window.__portraitEngine.generate(), 50);
       }
+      if (btn.dataset.target === 'tab-basrelief' && window.__basReliefEngine) {
+        setTimeout(() => window.__basReliefEngine.generate(), 50);
+      }
       if (btn.dataset.target === 'tab-terrain' && window.__terrainEngine) {
         setTimeout(() => {
           if (typeof window.__terrainEngine.onTabEnter === 'function') window.__terrainEngine.onTabEnter();
@@ -476,6 +479,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const invert = document.getElementById('relief-invert')?.checked || false;
     const frameShape = document.getElementById('relief-frame-shape')?.value || 'rect';
     const edgeFalloff = document.getElementById('relief-edge-falloff')?.value || 'none';
+    const depthEngine = document.getElementById('relief-depth-engine')?.value || 'retinex';
 
     const result = ModelGenerators.processImageDepth(img, {
       resolution: previewW,
@@ -489,7 +493,8 @@ document.addEventListener('DOMContentLoaded', () => {
       filterType: filterType,
       detailBoost: detail,
       frameShape: frameShape,
-      edgeFalloff: edgeFalloff
+      edgeFalloff: edgeFalloff,
+      depthEngine: depthEngine
     });
 
     if (depthPreviewMode === 'mask') {
@@ -534,7 +539,7 @@ document.addEventListener('DOMContentLoaded', () => {
   [
     'relief-contrast', 'relief-brightness', 'relief-gamma', 'relief-curve',
     'relief-filter-type', 'relief-smooth', 'relief-detail', 'relief-remove-bg',
-    'relief-invert', 'relief-frame-shape', 'relief-edge-falloff'
+    'relief-invert', 'relief-frame-shape', 'relief-edge-falloff', 'relief-depth-engine'
   ].forEach(id => {
     const el = document.getElementById(id);
     if (el) {
@@ -542,6 +547,90 @@ document.addEventListener('DOMContentLoaded', () => {
       el.addEventListener('change', schedulePreviewUpdate);
     }
   });
+
+  // Optional Local AI Neural 3D Depth button inside Image to 3D tab
+  let cachedImgAiDepth = null;
+  const btnImgAiDepth = document.getElementById('btn-image3d-ai-depth');
+  if (btnImgAiDepth) {
+    btnImgAiDepth.addEventListener('click', async () => {
+      if (!state.activeImage) {
+        showToast('Upload an image first to run Local AI 3D Depth!', 'warning');
+        return;
+      }
+      const statusEl = document.getElementById('image3d-ai-status');
+      const resVal = parseInt(document.getElementById('relief-res')?.value || 200, 10);
+      const aspect = (state.activeImage.naturalWidth || state.activeImage.width) / (state.activeImage.naturalHeight || state.activeImage.height) || 1;
+      const w = Math.max(32, Math.round(resVal * (aspect >= 1 ? 1 : aspect)));
+      const h = Math.max(32, Math.round(resVal / (aspect >= 1 ? aspect : 1)));
+      setLoading(true, 'Running Local AI Neural 3D Depth...');
+      if (statusEl) { statusEl.style.display = 'block'; statusEl.textContent = '⏳ Loading local AI depth weights...'; }
+      try {
+        const aiArr = await window.ReliefMeshCore.runLocalAIDepth(state.activeImage, w, h, (msg) => {
+          setLoading(true, msg);
+          if (statusEl) statusEl.textContent = '✨ ' + msg;
+        });
+        cachedImgAiDepth = { src: state.activeImage.src, w, h, data: aiArr };
+        if (statusEl) {
+          statusEl.textContent = '✅ Local AI Neural Depth active (100% private, cached offline)';
+          statusEl.style.color = '#34d399';
+        }
+        runImageGeneration();
+      } catch (err) {
+        cachedImgAiDepth = null;
+        if (statusEl) {
+          statusEl.textContent = 'ℹ️ Local AI model unavailable offline — using instant Retinex Bas-Relief.';
+          statusEl.style.color = '#fbbf24';
+        }
+        showToast('AI Depth unavailable — instant Retinex Bas-Relief remains active.', 'warning');
+      } finally {
+        setLoading(false);
+      }
+    });
+  }
+
+  // Image to 3D Pro Export Suite buttons (.STL, .3MF, 16-bit CNC PNG, .GLB)
+  const runImage3DExport = async (fmt) => {
+    if (!state.loadedModel) { showToast('Generate a 3D model from your image first!', 'warning'); return; }
+    if (typeof window.checkExportPermission === 'function') {
+      const ok = await window.checkExportPermission('polymorph', fmt);
+      if (!ok) return;
+    }
+    setLoading(true, 'Exporting ' + fmt.toUpperCase() + '...');
+    try {
+      if (fmt === 'cnc16') {
+        const hm = state.loadedModel.userData && state.loadedModel.userData.heightmapData;
+        if (!hm) {
+          const blob = await ModelConverters.generateDepthmapPNG(state.loadedModel, 1024);
+          ModelConverters.triggerDownload(blob, 'Image3D_Depthmap.png');
+        } else {
+          const rPng = ModelConverters.exportCNC16BitPNG(hm.heights, hm.width, hm.height, 'Image3D_Relief');
+          ModelConverters.triggerDownload(rPng.blob, rPng.filename);
+        }
+        showToast('🪵 16-bit CNC Depthmap PNG exported!', 'success');
+      } else if (fmt === '3mf') {
+        const r3 = await ModelConverters.export3MF(state.loadedModel, 'Image3D_Model');
+        ModelConverters.triggerDownload(r3.blob, r3.filename);
+        showToast('🌈 Multi-Color (.3MF) exported!', 'success');
+      } else if (fmt === 'stl') {
+        const rs = await ModelConverters.exportSTL(state.loadedModel, 'Image3D_Model');
+        ModelConverters.triggerDownload(rs.blob, rs.filename);
+        showToast('🧊 Watertight (.STL) exported!', 'success');
+      } else {
+        const rg = await ModelConverters.exportModel(state.loadedModel, fmt, 'Image3D_Model');
+        ModelConverters.triggerDownload(rg.blob, rg.filename);
+        showToast('Exported ' + fmt.toUpperCase() + '!', 'success');
+      }
+    } catch (e) {
+      console.error(e);
+      showToast('Export error: ' + e.message, 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+  safeOn('btn-export-img3d-stl', 'click', () => runImage3DExport('stl'));
+  safeOn('btn-export-img3d-3mf', 'click', () => runImage3DExport('3mf'));
+  safeOn('btn-export-img3d-cnc16', 'click', () => runImage3DExport('cnc16'));
+  safeOn('btn-export-img3d-glb', 'click', () => runImage3DExport('glb'));
 
   // Range Slider values updates
   document.querySelectorAll('input[type="range"]').forEach(slider => {
@@ -610,6 +699,8 @@ document.addEventListener('DOMContentLoaded', () => {
           const textureMode = document.getElementById('relief-texture-mode')?.value || 'photo';
           const materialPreset = document.getElementById('relief-material-preset')?.value || 'marble';
           const cavityAO = parseFloat(document.getElementById('relief-cavity-ao')?.value || 50) / 100;
+          const depthEngine = document.getElementById('relief-depth-engine')?.value || 'retinex';
+          const aiDepthArr = (cachedImgAiDepth && cachedImgAiDepth.src === state.activeImage.src) ? cachedImgAiDepth.data : null;
 
           mesh = ModelGenerators.generateHeightmap(state.activeImage, {
             reliefDepth: depth,
@@ -629,7 +720,9 @@ document.addEventListener('DOMContentLoaded', () => {
             edgeFalloff: edgeFalloff,
             textureMode: textureMode,
             materialPreset: materialPreset,
-            cavityAO: cavityAO
+            cavityAO: cavityAO,
+            depthEngine: depthEngine,
+            aiDepth: aiDepthArr
           });
         } else if (mode === 'litho') {
           const shape = document.getElementById('litho-shape').value;

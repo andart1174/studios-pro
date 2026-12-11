@@ -56,16 +56,22 @@ class Viewer3D {
     this.grid.position.y = -0.01;
     this.scene.add(this.grid);
 
-    // 4. Lighting System
+    // 4. Lighting System & Procedural HDR Studio Softbox IBL (PMREM)
     this.lightsGroup = new THREE.Group();
     this.scene.add(this.lightsGroup);
+    this._envRT = null;
+    this.setupEnvironmentIBL('studio');
     this.setupLighting('studio');
 
-    // 5. Backlit lamp for Lithophane simulation
-    this.lithoLight = new THREE.PointLight(0xfff0dd, 2.5, 200);
+    // 5. Backlit lamp for Lithophane simulation (calibrated optical backlight + temperature control)
+    this.lithoLight = new THREE.PointLight(0xfff0dd, 3.2, 260);
     this.lithoLight.position.set(0, 30, -35);
     this.lithoLight.visible = false;
     this.scene.add(this.lithoLight);
+    this.lithoFillLight = new THREE.PointLight(0xffe7c2, 1.4, 240);
+    this.lithoFillLight.position.set(0, 30, 45);
+    this.lithoFillLight.visible = false;
+    this.scene.add(this.lithoFillLight);
 
     // 6. Matcap & Shader materials
     this.setupSpecialMaterials();
@@ -87,25 +93,108 @@ class Viewer3D {
     this.animate();
   }
 
+  /**
+   * Builds a zero-dependency procedural HDR Jewelry & Sculpture Studio Softbox IBL
+   * via THREE.PMREMGenerator so high-metalness gold, silver, rose gold, bronze & titanium
+   * render with photorealistic specular reflections instead of black faces!
+   */
+  setupEnvironmentIBL(preset = 'studio') {
+    if (!this.renderer || typeof THREE.PMREMGenerator !== 'function') return;
+    try {
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      pmrem.compileEquirectangularShader();
+      const envScene = new THREE.Scene();
+
+      // Base studio cyclorama enclosure
+      const bgHex = preset === 'cyber' ? 0x0b1024 : (preset === 'warm' ? 0x1e150e : (preset === 'dark' ? 0x090b10 : 0x141926));
+      envScene.background = new THREE.Color(bgHex);
+
+      const addSoftbox = (colorHex, intensity, w, h, pos, rot) => {
+        const col = new THREE.Color(colorHex).multiplyScalar(intensity);
+        const mat = new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide });
+        const panel = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+        panel.position.set(pos[0], pos[1], pos[2]);
+        if (rot) panel.rotation.set(rot[0], rot[1], rot[2]);
+        envScene.add(panel);
+      };
+
+      const keyHex = preset === 'cyber' ? 0x38f2ff : (preset === 'warm' ? 0xffe4b5 : (preset === 'sky' ? 0xf4f9ff : 0xfffaf0));
+      const fillHex = preset === 'cyber' ? 0xff2a9d : (preset === 'warm' ? 0xffa852 : (preset === 'sky' ? 0x8bc6ff : 0xdbeafe));
+      const rimHex = preset === 'cyber' ? 0x8b5cf6 : (preset === 'warm' ? 0xffd27d : 0xfff4d6);
+      const mult = preset === 'dark' ? 0.55 : 1.0;
+
+      // Overhead warm museum/jewelry key softbox
+      addSoftbox(keyHex, 3.2 * mult, 22, 16, [0, 14, 4], [Math.PI / 2, 0, 0]);
+      // Front-right hero reflection card (makes gold/silver medallions gleam directly toward camera!)
+      addSoftbox(keyHex, 2.8 * mult, 16, 12, [13, 7, 14], [0.25, -0.75, 0]);
+      // Front-left cool silk reflector fill panel
+      addSoftbox(fillHex, 2.0 * mult, 16, 12, [-14, 5, 12], [0.15, 0.85, 0]);
+      // Side rim strips for crisp engraved-bevel contrast
+      addSoftbox(rimHex, 2.5 * mult, 14, 5, [15, 2, -6], [0, -Math.PI * 0.65, 0]);
+      addSoftbox(fillHex, 1.8 * mult, 14, 5, [-15, 3, -7], [0, Math.PI * 0.65, 0]);
+      // Soft dark studio table bounce (keeps gold underside warm instead of pitch black)
+      addSoftbox(preset === 'warm' ? 0x5c3d22 : 0x334155, 0.85 * mult, 28, 28, [0, -12, 0], [-Math.PI / 2, 0, 0]);
+
+      const rt = pmrem.fromScene(envScene, 0.04);
+      if (this._envRT) this._envRT.dispose();
+      this._envRT = rt;
+      this.scene.environment = rt.texture;
+
+      // Clean up temporary geometry/materials
+      envScene.traverse((c) => {
+        if (c.geometry) c.geometry.dispose();
+        if (c.material) c.material.dispose();
+      });
+      pmrem.dispose();
+    } catch (err) {
+      console.warn('Viewer3D IBL fallback:', err);
+    }
+  }
+
+  /**
+   * Configures live backlit LED lamp color temperature for Lithophane preview
+   * @param {'warm'|'neutral'|'cool'|'amber'} temp
+   */
+  setLithoBacklight(temp = 'warm') {
+    const map = {
+      warm: 0xffd6a0,
+      amber: 0xffae52,
+      neutral: 0xfff8ee,
+      cool: 0xdff2ff
+    };
+    const hex = map[temp] || map.warm;
+    if (this.lithoLight) this.lithoLight.color.setHex(hex);
+    if (this.lithoFillLight) this.lithoFillLight.color.setHex(hex);
+    this.setRenderMode('litho');
+  }
+
   setupLighting(preset = 'studio') {
     this.currentLightingPreset = preset || 'studio';
     this.scene.background = new THREE.Color(0x0c0e14);
+    this.setupEnvironmentIBL(this.currentLightingPreset);
     // Clear existing lights
     while (this.lightsGroup.children.length > 0) {
       this.lightsGroup.remove(this.lightsGroup.children[0]);
     }
 
-    const ambient = new THREE.AmbientLight(0xffffff, 0.6);
+    const ambient = new THREE.AmbientLight(0xffffff, 0.55);
     this.lightsGroup.add(ambient);
 
-    const dirLight1 = new THREE.DirectionalLight(0xffffff, 1.2);
-    dirLight1.position.set(50, 80, 50);
+    const hemi = new THREE.HemisphereLight(0xf8fafc, 0x1e293b, 0.45);
+    this.lightsGroup.add(hemi);
+
+    const dirLight1 = new THREE.DirectionalLight(0xffffff, 1.35);
+    dirLight1.position.set(55, 85, 65);
     dirLight1.castShadow = true;
     this.lightsGroup.add(dirLight1);
 
-    const dirLight2 = new THREE.DirectionalLight(0xffffff, 0.4);
-    dirLight2.position.set(-50, 40, -50);
+    const dirLight2 = new THREE.DirectionalLight(0xe0ecff, 0.55);
+    dirLight2.position.set(-60, 45, 35);
     this.lightsGroup.add(dirLight2);
+
+    const rimLight = new THREE.DirectionalLight(0xfff1d6, 0.45);
+    rimLight.position.set(0, 50, -70);
+    this.lightsGroup.add(rimLight);
 
     if (preset === 'cyber') {
       dirLight1.color.setHex(0x00f0ff);
@@ -120,8 +209,8 @@ class Viewer3D {
       dirLight2.color.setHex(0x90c5ff);
       ambient.color.setHex(0x283b54);
     } else if (preset === 'dark') {
-      dirLight1.intensity = 0.5;
-      dirLight2.intensity = 0.2;
+      dirLight1.intensity = 0.6;
+      dirLight2.intensity = 0.25;
       ambient.intensity = 0.2;
     }
   }
@@ -363,6 +452,7 @@ class Viewer3D {
     if (!this.currentModel) return;
 
     this.lithoLight.visible = (this.renderMode === 'litho');
+    if (this.lithoFillLight) this.lithoFillLight.visible = (this.renderMode === 'litho');
 
     this.currentModel.traverse((child) => {
       if (child.isMesh) {

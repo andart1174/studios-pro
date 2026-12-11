@@ -1,543 +1,543 @@
 /**
- * PolyMorph 3D Studio - Bas-Relief & Coin Medallion Studio (Tab: 🪙 Bas-Relief & Coins)
- * Generates Ultra-HD Numismatic Coins, Commemorative Medallions,
- * Heraldic Shields, and Minted Jewelry Pendants with TRUE 3D PHYSICAL VERTEX DISPLACEMENT.
- * Both the 3D geometry (STL/GLB/3MF) and PBR materials contain full photographic relief.
+ * PolyMorph 3D Studio — Royal Mint Numismatic Bas-Relief & Dual-Sided Coin Engine v4.0
+ * ------------------------------------------------------------------------------------
+ * Built on ReliefMeshCore:
+ * - 100% Watertight Manifold Solids for Circle, Octagon, Heraldic Shield & Rectangular Ingot/Plaque
+ *   (Eliminates the open perimeter crack, oval plaque back, and 72 floating gold reed boxes!)
+ * - Strict Separation of Pure 32-bit Physical Heightmap vs PBR Cavity Oxidation Patina
+ * - 10 Crisp Sculptural Vector Numismatic Emblems (ZERO OS Emojis!) + SDF Domed Inflation
+ * - Custom Photo Upload powered by Museum Retinex Bas-Relief Depth
+ * - TRUE Dual-Sided Coins (Obverse + Reverse Dedication / Secondary Emblem / Scannable 3D QR Code!)
+ * - Real Physical Reeded/Milled & Rope-Twist Manifold Coin Edges
+ * - Printable Snap-Fit Tabletop Easel Stand + Live Precious Metal Weight Calculator
+ * - True Multi-Color Bambu AMS (.3MF), Watertight (.STL Z-Up), 16-bit CNC PNG, .GLB, Standalone HTML.
  */
 (function () {
   'use strict';
+
   var currentBasReliefMesh = null;
   var customUploadedImg = null;
+  var lastHeightmapData = null;
+  var debounceTimer = null;
 
   function el(id) { return document.getElementById(id); }
   function showMsg(msg, type) {
-    if (typeof showToast === 'function') showToast(msg, type || 'info');
-    else console.log('[BasRelief]', msg);
+    if (typeof window.showToast === 'function') window.showToast(msg, type || 'info');
   }
-  function setLoading(on, txt) {
-    var ov = el('loading-overlay'), lb = el('loading-text');
-    if (!ov) return;
-    if (on) { if (lb) lb.textContent = txt || 'Minting 3D Medallion...'; ov.classList.add('visible'); }
-    else { ov.classList.remove('visible'); }
+  function setLoading(show, text) {
+    var ov = el('loading-overlay'), tx = el('loading-text');
+    if (ov) ov.classList.toggle('active', !!show);
+    if (tx && text) tx.textContent = text;
   }
 
-  function pushModel(mesh, name) {
+  function pushModel(mesh, fileName, preserveCamera) {
     currentBasReliefMesh = mesh;
-    if (typeof window.__polymorphSetModel === 'function') {
-      window.__polymorphSetModel(mesh, name);
+    if (typeof window.__setPolyMorphModel === 'function') {
+      window.__setPolyMorphModel(mesh, fileName, { preserveCamera: !!preserveCamera });
+    } else if (window.viewer) {
+      window.viewer.setModel(mesh, { preserveCamera: !!preserveCamera });
+    }
+    updateWeightBadge(mesh);
+  }
+
+  // =========================================================================
+  // 1. NUMISMATIC PBR PATINA PALETTES (Cavity Oxidation vs Polished Highs!)
+  // =========================================================================
+  var PATINA_DEFS = {
+    gold:      { hex: 0xf4c44e, rough: 0.18, metal: 0.94, low: [0.56, 0.40, 0.11], high: [0.99, 0.84, 0.34], rim: [0.95, 0.76, 0.24] },
+    silver:    { hex: 0xdce4ee, rough: 0.19, metal: 0.94, low: [0.34, 0.37, 0.42], high: [0.94, 0.96, 0.99], rim: [0.86, 0.89, 0.94] },
+    bronze:    { hex: 0xb97b42, rough: 0.34, metal: 0.86, low: [0.22, 0.15, 0.09], high: [0.80, 0.54, 0.28], rim: [0.68, 0.45, 0.22] },
+    verdigris: { hex: 0x5da08c, rough: 0.50, metal: 0.58, low: [0.16, 0.42, 0.38], high: [0.76, 0.56, 0.32], rim: [0.64, 0.48, 0.28] },
+    titanium:  { hex: 0x9099a6, rough: 0.26, metal: 0.90, low: [0.28, 0.31, 0.36], high: [0.78, 0.82, 0.88], rim: [0.68, 0.72, 0.78] },
+    bicolor:   { hex: 0xf4c44e, rough: 0.18, metal: 0.94, low: [0.58, 0.62, 0.68], high: [0.98, 0.82, 0.30], rim: [0.96, 0.78, 0.25], isBicolor: true }
+  };
+
+  // =========================================================================
+  // 2. PURE PHYSICAL HEIGHTMAP SYNTHESIZER (ZERO DROP SHADOWS, ZERO BOWL WARP!)
+  // =========================================================================
+  function drawCurvedTextPure(ctx, text, cx, cy, R, isTop, fontPx) {
+    var clean = (text || '').trim().toUpperCase();
+    if (!clean) return;
+    ctx.save();
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = Math.max(1.5, fontPx * 0.06);
+    ctx.font = '800 ' + fontPx + 'px Georgia, "Times New Roman", serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    var totalSpread = Math.min(Math.PI * 0.74, clean.length * 0.108);
+    for (var i = 0; i < clean.length; i++) {
+      var frac = clean.length > 1 ? (i / (clean.length - 1) - 0.5) : 0;
+      var ang = isTop ? (-Math.PI * 0.5 + frac * totalSpread) : (Math.PI * 0.5 - frac * totalSpread);
+      ctx.save();
+      ctx.translate(cx + Math.cos(ang) * R, cy + Math.sin(ang) * R);
+      ctx.rotate(ang + (isTop ? Math.PI * 0.5 : -Math.PI * 0.5));
+      ctx.strokeText(clean[i], 0, 0);
+      ctx.fillText(clean[i], 0, 0);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function drawBorderMotifPure(ctx, borderStyle, cx, cy, R, isPlaque) {
+    ctx.save();
+    ctx.strokeStyle = '#ffffff';
+    ctx.fillStyle = '#ffffff';
+    if (isPlaque) {
+      var pad = R * 0.12;
+      ctx.lineWidth = R * 0.032;
+      ctx.strokeRect(cx - R + pad, cy - R * 0.74 + pad, (R - pad) * 2, (R * 0.74 - pad) * 2);
+      ctx.restore();
       return;
     }
-    document.dispatchEvent(new CustomEvent('basRelief3dReady', { detail: { mesh: mesh, name: name } }));
-  }
 
-  function wireSlider(sid, vid) {
-    var s = el(sid), v = el(vid);
-    if (!s || !v) return;
-    function upd() {
-      var step = parseFloat(s.step || 1);
-      var decimals = step < 1 ? 1 : 0;
-      v.textContent = parseFloat(s.value).toFixed(decimals) + (s.dataset.unit || '');
-    }
-    s.addEventListener('input', function () {
-      upd();
-      generateBasRelief();
-    });
-    upd();
-  }
-
-  // ── 2048x2048 ULTRA-HD MINTED PROOF CANVAS (DIFFUSE + HEIGHTMAP) ──────────
-  function generateMedallionTextures(p) {
-    var size = 2048;
-    var canvas = document.createElement('canvas');
-    canvas.width = size;
-    canvas.height = size;
-    var ctx = canvas.getContext('2d', { willReadFrequently: true });
-    var center = size / 2;
-    var radius = size * 0.45;
-
-    // Patina Base Colors
-    var patina = p.patina || 'gold';
-    var cBase = '#d4af37', cDark = '#8f681a', cLight = '#fff2a3', cHighlight = '#ffffff';
-    if (patina === 'silver') { cBase = '#d8e0e8'; cDark = '#64748b'; cLight = '#f8fafc'; cHighlight = '#ffffff'; }
-    else if (patina === 'bronze') { cBase = '#92400e'; cDark = '#451a03'; cLight = '#d97706'; cHighlight = '#fde68a'; }
-    else if (patina === 'verdigris') { cBase = '#0d9488'; cDark = '#115e59'; cLight = '#5eead4'; cHighlight = '#ccfbf1'; }
-    else if (patina === 'titanium') { cBase = '#475569'; cDark = '#1e293b'; cLight = '#94a3b8'; cHighlight = '#f1f5f9'; }
-
-    // 1. Radial Coin Surface Gradient
-    var grad = ctx.createRadialGradient(center, center, radius * 0.05, center, center, radius);
-    grad.addColorStop(0, cLight);
-    grad.addColorStop(0.5, cBase);
-    grad.addColorStop(0.95, cDark);
-    grad.addColorStop(1, cBase);
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, size, size);
-
-    // 2. Outer Raised Beveled Rim
-    ctx.lineWidth = size * 0.035;
-    ctx.strokeStyle = cHighlight;
-    ctx.shadowColor = '#000000';
-    ctx.shadowBlur = 16;
-    ctx.beginPath();
-    ctx.arc(center, center, radius - size * 0.02, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-
-    // 3. Recessed Inner Groove
-    var innerR = radius * 0.88;
-    ctx.lineWidth = size * 0.014;
-    ctx.strokeStyle = 'rgba(0,0,0,0.6)';
-    ctx.beginPath();
-    ctx.arc(center, center, innerR, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // 4. Secondary Frosted Inner Field Table
-    var fieldGrad = ctx.createRadialGradient(center, center, 0, center, center, innerR);
-    fieldGrad.addColorStop(0, 'rgba(255,255,255,0.22)');
-    fieldGrad.addColorStop(1, 'rgba(0,0,0,0.25)');
-    ctx.fillStyle = fieldGrad;
-    ctx.beginPath();
-    ctx.arc(center, center, innerR, 0, Math.PI * 2);
-    ctx.fill();
-
-    // ── GREEK MEANDER / LAUREL WREATH BORDER ────────────────────────────────
-    if (p.border === 'meander' || p.border === 'wreath') {
-      var midR = (radius + innerR) / 2;
-      ctx.lineWidth = 12;
-      ctx.strokeStyle = cLight;
-      ctx.beginPath();
-      ctx.arc(center, center, midR, 0, Math.PI * 2);
-      ctx.stroke();
-
-      var beads = 48;
-      for (var b = 0; b < beads; b++) {
-        var bAng = (b * Math.PI * 2) / beads;
-        var bx = center + Math.cos(bAng) * midR;
-        var by = center + Math.sin(bAng) * midR;
-        ctx.fillStyle = cHighlight;
+    // Inner beaded pearl ring (authentic Royal Mint denticles!)
+    var dentR = R * 0.875;
+    if (borderStyle === 'meander') {
+      // Greek Key Meander geometric fretwork blocks around perimeter
+      var segs = 36;
+      ctx.lineWidth = R * 0.022;
+      ctx.beginPath(); ctx.arc(cx, cy, R * 0.90, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, R * 0.81, 0, Math.PI * 2); ctx.stroke();
+      for (var k = 0; k < segs; k++) {
+        var a0 = (k / segs) * Math.PI * 2;
+        var a1 = ((k + 0.55) / segs) * Math.PI * 2;
         ctx.beginPath();
-        ctx.arc(bx, by, 9, 0, Math.PI * 2);
+        ctx.moveTo(cx + Math.cos(a0) * R * 0.81, cy + Math.sin(a0) * R * 0.81);
+        ctx.lineTo(cx + Math.cos(a0) * R * 0.87, cy + Math.sin(a0) * R * 0.87);
+        ctx.lineTo(cx + Math.cos(a1) * R * 0.87, cy + Math.sin(a1) * R * 0.87);
+        ctx.lineTo(cx + Math.cos(a1) * R * 0.84, cy + Math.sin(a1) * R * 0.84);
+        ctx.stroke();
+      }
+    } else if (borderStyle === 'wreath') {
+      // Sculpted Victory Laurel Wreath flanking left & right arcs
+      for (var side = -1; side <= 1; side += 2) {
+        for (var l = 0; l < 13; l++) {
+          var t = l / 12;
+          var ang = (side > 0 ? -0.34 : Math.PI + 0.34) + side * t * (Math.PI * 0.68);
+          var lx = cx + Math.cos(ang) * R * 0.84;
+          var ly = cy + Math.sin(ang) * R * 0.84;
+          ctx.save();
+          ctx.translate(lx, ly);
+          ctx.rotate(ang + side * 0.45);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, R * 0.055, R * 0.022, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+    } else {
+      // Classic numismatic beaded pearl ring
+      var pearls = 64;
+      for (var p = 0; p < pearls; p++) {
+        var pa = (p / pearls) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(pa) * dentR, cy + Math.sin(pa) * dentR, R * 0.015, 0, Math.PI * 2);
         ctx.fill();
       }
     }
+    ctx.restore();
+  }
 
-    // ── CENTER PORTRAIT PHOTO OR NUMISMATIC PRESET (UPRIGHT) ────────────────
+  function synthesizeObverseHeightmap(p, S) {
+    var Core = window.ReliefMeshCore;
+    var cx = S * 0.5, cy = S * 0.5, R = S * 0.47;
+    var isPlaque = (p.shape === 'plaque');
+
+    // Layer 1: Center Emblem OR Custom Photo Heightmap
+    var centerHmap = new Float32Array(S * S);
     if (customUploadedImg) {
-      ctx.save();
-      ctx.beginPath();
-      var targetR = innerR * 0.80;
-      ctx.arc(center, center, targetR, 0, Math.PI * 2);
-      ctx.clip();
-
-      var imgW = customUploadedImg.naturalWidth || customUploadedImg.width || 1;
-      var imgH = customUploadedImg.naturalHeight || customUploadedImg.height || 1;
-      var maxDim = Math.max(imgW, imgH);
-      var drawW = (imgW / maxDim) * (targetR * 2.0);
-      var drawH = (imgH / maxDim) * (targetR * 2.0);
-
-      // Draw portrait upright and centered
-      ctx.drawImage(customUploadedImg, center - drawW / 2, center - drawH / 2, drawW, drawH);
-      ctx.restore();
-
-      // High-definition numismatic relief tonal processing
-      var imgData = ctx.getImageData(0, 0, size, size);
-      var data = imgData.data;
-      for (var i = 0; i < data.length; i += 4) {
-        var r = data[i], g = data[i+1], b = data[i+2];
-        var lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0;
-        // Non-linear S-curve for crisp minted portrait highlights and shadows
-        var tone = Math.pow(lum, 0.82);
-        if (patina === 'silver') {
-          data[i]   = Math.min(255, Math.round(data[i] * 0.2 + tone * 220));
-          data[i+1] = Math.min(255, Math.round(data[i+1] * 0.2 + tone * 230));
-          data[i+2] = Math.min(255, Math.round(data[i+2] * 0.2 + tone * 240));
-        } else if (patina === 'bronze') {
-          data[i]   = Math.min(255, Math.round(data[i] * 0.2 + tone * 230));
-          data[i+1] = Math.min(255, Math.round(data[i+1] * 0.2 + tone * 140));
-          data[i+2] = Math.min(255, Math.round(data[i+2] * 0.2 + tone * 50));
-        } else {
-          // Gold / Titanium / Verdigris
-          data[i]   = Math.min(255, Math.round(data[i] * 0.2 + tone * 245));
-          data[i+1] = Math.min(255, Math.round(data[i+1] * 0.2 + tone * 205));
-          data[i+2] = Math.min(255, Math.round(data[i+2] * 0.2 + tone * 75));
+      var photoC = document.createElement('canvas');
+      photoC.width = photoC.height = S;
+      var pCtx = photoC.getContext('2d', { willReadFrequently: true });
+      var iw = customUploadedImg.naturalWidth || customUploadedImg.width || S;
+      var ih = customUploadedImg.naturalHeight || customUploadedImg.height || S;
+      var minS = Math.min(iw, ih);
+      var sx = (iw - minS) * 0.5;
+      var sy = ih > iw ? Math.max(0, ih * 0.42 - minS * 0.5) : 0;
+      pCtx.fillStyle = '#000000';
+      pCtx.fillRect(0, 0, S, S);
+      var pad = Math.round(S * 0.16);
+      pCtx.drawImage(customUploadedImg, sx, sy, minS, minS, pad, pad, S - pad * 2, S - pad * 2);
+      var rgba = pCtx.getImageData(0, 0, S, S).data;
+      var depthRes = Core.computeMuseumPortraitDepth(rgba, S, S, {
+        convexity: 68,
+        detailBoost: 1.35,
+        contrast: 1.35,
+        smooth: 2,
+        autoMatting: true,
+        mattingStrength: 0.62
+      });
+      // Circular clip photo cleanly inside text track radius
+      for (var y = 0; y < S; y++) {
+        for (var x = 0; x < S; x++) {
+          var rn = Math.hypot(x - cx, y - cy) / (R * 0.64);
+          var fade = Core.smoothstep(1.0, 0.84, rn);
+          centerHmap[y * S + x] = depthRes.heights[y * S + x] * fade;
         }
       }
-      ctx.putImageData(imgData, 0, 0);
-
     } else {
-      ctx.save();
-      ctx.fillStyle = cHighlight;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = 'bold 380px "Segoe UI", serif';
-      ctx.shadowColor = '#000000';
-      ctx.shadowBlur = 20;
-      ctx.shadowOffsetX = 8;
-      ctx.shadowOffsetY = 8;
-
-      var emblem = '🦅';
-      if (p.preset === 'caesar') emblem = '🏛️';
-      else if (p.preset === 'lion') emblem = '🦁';
-      else if (p.preset === 'dragon') emblem = '🐉';
-      else if (p.preset === 'zodiac') emblem = '🌌';
-      else if (p.preset === 'crown') emblem = '👑';
-
-      ctx.fillText(emblem, center, center - 20);
-      ctx.restore();
-    }
-
-    // ── CURVED ARC TEXT (TOP & BOTTOM) ──────────────────────────────────────
-    function drawCurvedText(text, r, isTop) {
-      if (!text || !text.trim()) return;
-      ctx.save();
-      ctx.font = 'bold 76px "Cinzel", "Times New Roman", Georgia, serif';
-      ctx.fillStyle = cHighlight;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.shadowColor = '#1f1300';
-      ctx.shadowBlur = 14;
-      ctx.shadowOffsetX = 5;
-      ctx.shadowOffsetY = 5;
-
-      var len = text.length;
-      var arcAngle = Math.min(Math.PI * 0.82, len * 0.084);
-      var startAng = isTop ? (-Math.PI / 2 - arcAngle / 2) : (Math.PI / 2 + arcAngle / 2);
-      var step = arcAngle / (len - 1 || 1);
-
-      for (var i = 0; i < len; i++) {
-        var charAng = isTop ? (startAng + i * step) : (startAng - i * step);
-        var cx = center + Math.cos(charAng) * r;
-        var cy = center + Math.sin(charAng) * r;
-
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.rotate(charAng + (isTop ? Math.PI / 2 : -Math.PI / 2));
-        ctx.fillText(text[i], 0, 0);
-        ctx.restore();
+      // Crisp Vector Emblem -> Exact 2D Euclidean SDF Domed Relief!
+      var embC = document.createElement('canvas');
+      embC.width = embC.height = S;
+      var eCtx = embC.getContext('2d', { willReadFrequently: true });
+      eCtx.fillStyle = '#000000';
+      eCtx.fillRect(0, 0, S, S);
+      Core.drawSculpturalEmblem(eCtx, p.preset || 'eagle', cx, cy, R * 0.62);
+      var eData = eCtx.getImageData(0, 0, S, S).data;
+      var eMask = new Float32Array(S * S);
+      var eGray = new Float32Array(S * S);
+      for (var i = 0; i < S * S; i++) {
+        var g = eData[i * 4] / 255.0;
+        eGray[i] = g;
+        eMask[i] = g > 0.35 ? 1.0 : 0.0;
       }
-      ctx.restore();
+      var sdfEmb = Core.buildSDFBevelHeightmap(eMask, S, S, {
+        profile: 'domed',
+        bevelPx: Math.max(4, S * 0.028)
+      });
+      for (var j = 0; j < S * S; j++) {
+        // Blend SDF dome with carved internal details (like lion facial grooves!)
+        centerHmap[j] = sdfEmb[j] * (0.45 + 0.55 * eGray[j]);
+      }
     }
 
-    drawCurvedText(p.topText || 'LIBERTAS • INVICTA', innerR * 0.84, true);
-    drawCurvedText(p.bottomText || 'MMXXVI • POLYMORPH', innerR * 0.84, false);
+    // Layer 2: Border Motif + Curved Numismatic Mottos -> Crisp Chiseled SDF!
+    var txtC = document.createElement('canvas');
+    txtC.width = txtC.height = S;
+    var tCtx = txtC.getContext('2d', { willReadFrequently: true });
+    tCtx.fillStyle = '#000000';
+    tCtx.fillRect(0, 0, S, S);
+    drawBorderMotifPure(tCtx, p.border || 'beveled', cx, cy, R, isPlaque);
+    var fontPx = Math.max(14, Math.round(S * 0.064));
+    var textRad = R * (p.border === 'meander' ? 0.72 : 0.76);
+    if (isPlaque) {
+      tCtx.fillStyle = '#ffffff';
+      tCtx.font = '800 ' + fontPx + 'px Georgia, serif';
+      tCtx.textAlign = 'center';
+      tCtx.textBaseline = 'middle';
+      if (p.topText) tCtx.fillText(p.topText.toUpperCase(), cx, S * 0.19);
+      if (p.bottomText) tCtx.fillText(p.bottomText.toUpperCase(), cx, S * 0.81);
+    } else {
+      drawCurvedTextPure(tCtx, p.topText, cx, cy, textRad, true, fontPx);
+      drawCurvedTextPure(tCtx, p.bottomText, cx, cy, textRad, false, fontPx);
+    }
 
-    // Extract Heightmap Array from Canvas Pixels for True 3D Physical Vertex Displacement
-    var fullImgData = ctx.getImageData(0, 0, size, size);
-    var rawPixels = fullImgData.data;
+    var tData = tCtx.getImageData(0, 0, S, S).data;
+    var tMask = new Float32Array(S * S);
+    for (var ti = 0; ti < S * S; ti++) tMask[ti] = (tData[ti * 4] / 255.0) > 0.35 ? 1.0 : 0.0;
+    var sdfTxt = Core.buildSDFBevelHeightmap(tMask, S, S, {
+      profile: 'chisel',
+      bevelPx: Math.max(2.5, S * 0.012)
+    });
 
-    var tex = new THREE.CanvasTexture(canvas);
-    tex.wrapS = THREE.ClampToEdgeWrapping;
-    tex.wrapT = THREE.ClampToEdgeWrapping;
-    tex.needsUpdate = true;
-
-    return { texture: tex, canvas: canvas, rawPixels: rawPixels, size: size };
+    // Combine pure layers (zero shadows, zero lighting distortion!)
+    var out = new Float32Array(S * S);
+    for (var k = 0; k < S * S; k++) {
+      out[k] = Math.max(centerHmap[k], sdfTxt[k] * 0.78);
+    }
+    return Core.bilateralFilterFast(out, S, S, 1.4, 0.22, 1);
   }
 
-  // ── BUILD TRUE 3D PHYSICAL DISPLACEMENT MESH FOR COINS / MEDALLIONS ────────
-  function createDisplacedMedallionMesh(p, texData, coinMat) {
-    var T = window.THREE;
-    var shape = p.shape || 'circle';
-    var diam = p.diam || 60;
-    var thickness = p.thickness || 4.5;
-    var reliefDepth = p.reliefDepth || 3.0;
-    var radius = diam / 2.0;
+  function synthesizeReverseOptions(p, S) {
+    var Core = window.ReliefMeshCore;
+    var revMode = p.reverseMode || 'flat';
+    if (revMode === 'flat') return null;
+    if (revMode === 'magnet_8') return { type: 'magnet_8', depth: Math.min(2.8, p.thickness * 0.65) };
 
-    var size = texData.size;
-    var rawPixels = texData.rawPixels;
+    var revHmap = new Float32Array(S * S);
+    var cx = S * 0.5, cy = S * 0.5, R = S * 0.45;
 
-    // Helper: Sample heightmap normalized [0.0, 1.0] from canvas UV
-    function sampleHeight(u, v) {
-      var px = Math.min(size - 1, Math.max(0, Math.floor(u * (size - 1))));
-      var py = Math.min(size - 1, Math.max(0, Math.floor((1.0 - v) * (size - 1))));
-      var idx = (py * size + px) * 4;
-      var r = rawPixels[idx];
-      var g = rawPixels[idx + 1];
-      var b = rawPixels[idx + 2];
-      return (0.299 * r + 0.587 * g + 0.114 * b) / 255.0;
-    }
-
-    var N = 200; // High-density grid for crisp physical 3D relief
-    var positions = [];
-    var uvs = [];
-    var indices = [];
-    var grid = [];
-    var vertCount = 0;
-
-    // Shape inside test
-    function isInside(x, y) {
-      if (shape === 'circle') {
-        return (x * x + y * y) <= (radius * radius);
-      } else if (shape === 'octagon') {
-        var d = Math.sqrt(x * x + y * y);
-        if (d > radius) return false;
-        var ang = Math.atan2(y, x);
-        var octR = radius * (Math.cos(Math.PI / 8) / Math.cos(((ang % (Math.PI / 4)) + (Math.PI / 4)) % (Math.PI / 4) - Math.PI / 8));
-        return d <= octR;
-      } else if (shape === 'shield') {
-        if (y > radius * 0.85 || y < -radius * 1.05) return false;
-        if (Math.abs(x) > radius * 0.88) return false;
-        if (y < 0) {
-          var normX = Math.abs(x) / (radius * 0.88);
-          var normY = -y / (radius * 1.05);
-          if (normX * normX + normY * normY > 1.05) return false;
-        }
-        return true;
-      } else {
-        // Plaque
-        return Math.abs(x) <= (radius * 1.3) && Math.abs(y) <= (radius * 0.95);
-      }
-    }
-
-    var boundW = (shape === 'plaque' ? radius * 1.3 : radius);
-    var boundH = (shape === 'plaque' ? radius * 0.95 : (shape === 'shield' ? radius * 1.05 : radius));
-
-    // 1. FRONT DISPLACED 3D SURFACE VERTICES
-    for (var j = 0; j < N; j++) {
-      grid[j] = [];
-      var v = j / (N - 1);
-      var y = (v - 0.5) * 2 * boundH;
-
-      for (var i = 0; i < N; i++) {
-        var u = i / (N - 1);
-        var x = (u - 0.5) * 2 * boundW;
-
-        if (isInside(x, y)) {
-          var hNorm = sampleHeight(u, v);
-          var z = thickness + hNorm * reliefDepth;
-
-          positions.push(x, y, z);
-          uvs.push(u, v);
-          grid[j][i] = vertCount++;
-        } else {
-          grid[j][i] = -1;
+    if (revMode === 'qr') {
+      // REAL PHYSICAL 3D SCANNABLE QR CODE RELIEF ON THE REVERSE SIDE!
+      var qrUrl = (p.qrText || 'https://studios-pro.com').trim();
+      var qrRaw = Core.generateQRHeightmap(qrUrl, Math.round(S * 0.56));
+      var qS = Math.round(S * 0.56);
+      var qOff = Math.floor((S - qS) * 0.5);
+      for (var y = 0; y < qS; y++) {
+        for (var x = 0; x < qS; x++) {
+          if (qrRaw[y * qS + x] > 0.5) {
+            revHmap[(y + qOff) * S + (x + qOff)] = 0.88;
+          }
         }
       }
-    }
-
-    // Front Triangulation
-    for (var j = 0; j < N - 1; j++) {
-      for (var i = 0; i < N - 1; i++) {
-        var p00 = grid[j][i];
-        var p10 = grid[j][i + 1];
-        var p01 = grid[j + 1][i];
-        var p11 = grid[j + 1][i + 1];
-
-        if (p00 !== -1 && p10 !== -1 && p01 !== -1) {
-          indices.push(p00, p10, p01);
-        }
-        if (p10 !== -1 && p11 !== -1 && p01 !== -1) {
-          indices.push(p10, p11, p01);
-        }
+      // Subtle ring around QR code
+      var ringC = document.createElement('canvas');
+      ringC.width = ringC.height = S;
+      var rCtx = ringC.getContext('2d');
+      rCtx.fillStyle = '#000000';
+      rCtx.fillRect(0, 0, S, S);
+      drawCurvedTextPure(rCtx, p.reverseText || 'SCAN ME • VERIFIED', cx, cy, R * 0.83, true, Math.round(S * 0.056));
+      var rData = rCtx.getImageData(0, 0, S, S).data;
+      for (var ri = 0; ri < S * S; ri++) {
+        var rv = rData[ri * 4] / 255.0;
+        if (rv > 0.3) revHmap[ri] = Math.max(revHmap[ri], 0.72 * rv);
       }
+      return { type: 'relief', heightmap: revHmap, width: S, height: S, reliefDepth: Math.min(1.6, p.reliefDepth * 0.65), rimFade: true };
     }
 
-    // 2. FLAT BACK FACE & WATERTIGHT SIDE BORDER WALLS
-    var perimSegs = 128;
-    var frontRimIdx = [];
-    var backRimIdx = [];
+    // Dedication OR Secondary Emblem Reverse Face!
+    var c = document.createElement('canvas');
+    c.width = c.height = S;
+    var ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, S, S);
 
-    var backCenterIdx = positions.length / 3;
-    positions.push(0, 0, 0);
-    uvs.push(0.5, 0.5);
-
-    for (var s = 0; s < perimSegs; s++) {
-      var ang = (s * Math.PI * 2) / perimSegs;
-      var px, py;
-
-      if (shape === 'circle') {
-        px = Math.cos(ang) * radius;
-        py = Math.sin(ang) * radius;
-      } else if (shape === 'octagon') {
-        var octR = radius * (Math.cos(Math.PI / 8) / Math.cos(((ang % (Math.PI / 4)) + (Math.PI / 4)) % (Math.PI / 4) - Math.PI / 8));
-        px = Math.cos(ang) * octR;
-        py = Math.sin(ang) * octR;
-      } else if (shape === 'shield') {
-        px = Math.cos(ang) * radius * 0.88;
-        py = Math.sin(ang) * (Math.sin(ang) < 0 ? radius * 1.05 : radius * 0.85);
-      } else {
-        px = Math.cos(ang) * boundW;
-        py = Math.sin(ang) * boundH;
-      }
-
-      var uRim = (px / (2 * boundW)) + 0.5;
-      var vRim = (py / (2 * boundH)) + 0.5;
-      var hRim = sampleHeight(uRim, vRim);
-
-      var fIdx = positions.length / 3;
-      positions.push(px, py, thickness + hRim * reliefDepth);
-      uvs.push(uRim, vRim);
-      frontRimIdx.push(fIdx);
-
-      var bIdx = positions.length / 3;
-      positions.push(px, py, 0);
-      uvs.push(uRim, vRim);
-      backRimIdx.push(bIdx);
+    if (revMode === 'emblem') {
+      Core.drawSculpturalEmblem(ctx, p.reverseEmblem || 'compass', cx, cy, R * 0.58);
+      drawCurvedTextPure(ctx, p.reverseText || 'EDITION LIMITEE • 2026', cx, cy, R * 0.78, true, Math.round(S * 0.058));
+    } else {
+      // Dedication engraved reverse plaque
+      drawBorderMotifPure(ctx, 'wreath', cx, cy, R, false);
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      var lines = (p.reverseText || 'ROYAL MINT\nEDITION\n2026').split('\n').filter(Boolean);
+      var fpx = Math.round(S * (lines.length <= 2 ? 0.105 : 0.082));
+      ctx.font = '800 ' + fpx + 'px Georgia, serif';
+      var lh = fpx * 1.3;
+      var sy = cy - ((lines.length - 1) * lh) * 0.5;
+      lines.forEach(function (ln, idx) { ctx.fillText(ln.trim().toUpperCase(), cx, sy + idx * lh); });
     }
+    var d = ctx.getImageData(0, 0, S, S).data;
+    var m = new Float32Array(S * S);
+    for (var i = 0; i < S * S; i++) m[i] = (d[i * 4] / 255.0) > 0.35 ? 1.0 : 0.0;
+    revHmap = Core.buildSDFBevelHeightmap(m, S, S, { profile: 'domed', bevelPx: Math.max(3, S * 0.018) });
 
-    // Side Wall Quads & Back Face Fan Triangles
-    for (var s = 0; s < perimSegs; s++) {
-      var nextS = (s + 1) % perimSegs;
-      var f0 = frontRimIdx[s];
-      var f1 = frontRimIdx[nextS];
-      var b0 = backRimIdx[s];
-      var b1 = backRimIdx[nextS];
-
-      // Side wall quad
-      indices.push(f0, b0, f1);
-      indices.push(f1, b0, b1);
-
-      // Back face fan
-      indices.push(backCenterIdx, b1, b0);
-    }
-
-    var geo = new T.BufferGeometry();
-    geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
-    geo.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2));
-    geo.setIndex(indices);
-    geo.computeVertexNormals();
-
-    var mesh = new T.Mesh(geo, coinMat);
-    mesh.name = 'Sculpted_Medallion_Body';
-    return mesh;
+    return { type: 'relief', heightmap: revHmap, width: S, height: S, reliefDepth: Math.min(2.2, p.reliefDepth * 0.78), rimFade: true };
   }
 
-  // ── BUILD 3D COIN OBJECT ─────────────────────────────────────────────────
+  // =========================================================================
+  // 3. BUILD 100% WATERTIGHT MEDALLION OBJECT
+  // =========================================================================
   function buildBasReliefObject(p) {
     var T = window.THREE;
+    var Core = window.ReliefMeshCore;
     var shape = p.shape || 'circle';
     var diam = p.diam || 60;
-    var thickness = p.thickness || 4.5;
-    var hasBail = p.hasBail !== false;
-    var patina = p.patina || 'gold';
+    var radius = diam * 0.5;
+    var thickness = Math.max(2.0, p.thickness || 4.5);
+    var reliefDepth = Math.max(0.6, p.reliefDepth || 3.0);
+    var patinaKey = p.patina || 'gold';
+    var patDef = PATINA_DEFS[patinaKey] || PATINA_DEFS.gold;
+
+    var S = 384;
+    var hmap = synthesizeObverseHeightmap(p, S);
+    lastHeightmapData = { heights: hmap, width: S, height: S };
+    var backOpts = synthesizeReverseOptions(p, S);
+
+    // PBR Cavity / Elevation Patina Vertex Color Function (Drives BOTH viewport look AND Multi-Color .3MF!)
+    var colorFn = function (u, v, hNorm, rFrac, sideTag) {
+      if (patDef.isBicolor) {
+        // Bi-Metal Euro-style Coin: Silver inner field, 24K Gold outer ring & raised emblem!
+        if (sideTag === 'side' || rFrac > 0.85 || hNorm > 0.25) return patDef.high;
+        return patDef.low;
+      }
+      if (sideTag === 'side') return patDef.rim;
+      if (sideTag === 'frame' || rFrac > 0.90) return patDef.rim;
+      var t = Core.smoothstep(0.04, 0.78, hNorm);
+      return [
+        patDef.low[0] * (1 - t) + patDef.high[0] * t,
+        patDef.low[1] * (1 - t) + patDef.high[1] * t,
+        patDef.low[2] * (1 - t) + patDef.high[2] * t
+      ];
+    };
+
+    var coinMat = new T.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      roughness: patDef.rough,
+      metalness: patDef.metal,
+      side: T.FrontSide
+    });
+    var accentMat = new T.MeshStandardMaterial({
+      color: patDef.hex,
+      roughness: patDef.rough,
+      metalness: patDef.metal
+    });
 
     var grp = new T.Group();
     grp.name = 'BasRelief_Coin_' + shape;
 
-    var texData = generateMedallionTextures(p);
+    var geo;
+    var rx = radius;
+    var ry = (shape === 'shield') ? radius * 1.12 : radius;
 
-    var rough = 0.22, metal = 0.94;
-    if (patina === 'silver') { rough = 0.18; metal = 0.95; }
-    else if (patina === 'bronze') { rough = 0.45; metal = 0.85; }
-    else if (patina === 'verdigris') { rough = 0.65; metal = 0.35; }
-    else if (patina === 'titanium') { rough = 0.25; metal = 0.9; }
+    if (shape === 'plaque') {
+      var pW = diam;
+      var pH = diam * 0.74;
+      geo = Core.buildRectWatertightSolid(T, {
+        width: pW,
+        height: pH,
+        baseThick: thickness,
+        reliefDepth: reliefDepth,
+        nx: 200,
+        ny: 150,
+        heightmap: hmap,
+        hmWidth: S,
+        hmHeight: S,
+        frameWidthFrac: 0.065,
+        frameHeightMm: Math.max(1.4, reliefDepth * 0.75),
+        cornerRadius: 3.0,
+        backOpts: backOpts,
+        colorFn: colorFn
+      });
+      rx = pW * 0.5;
+      ry = pH * 0.5;
+    } else {
+      var edgeStyle = (p.border === 'reeded') ? 'reeded' : (p.border === 'wreath' ? 'rope' : 'beveled');
+      geo = Core.buildPolarWatertightSolid(T, {
+        shape: shape,
+        rx: rx,
+        ry: ry,
+        baseThick: thickness,
+        reliefDepth: reliefDepth,
+        rings: 112,
+        segs: 200,
+        heightmap: hmap,
+        hmWidth: S,
+        hmHeight: S,
+        rimHeight: Math.max(1.2, reliefDepth * 0.72),
+        rimWidthFrac: 0.085,
+        edgeStyle: edgeStyle,
+        reedCount: 110,
+        backOpts: backOpts,
+        colorFn: colorFn,
+        contentScale: 0.90
+      });
+    }
 
-    var coinMat = new T.MeshStandardMaterial({
-      color: 0xffffff, // Pure white diffuse multiplier so canvas gold colors shine with full clarity
-      roughness: rough,
-      metalness: metal,
-      map: texData.texture,
-      side: T.DoubleSide
-    });
-
-    var radius = diam / 2.0;
-
-    // 1. TRUE 3D PHYSICAL DISPLACEMENT MESH (DISPLACED VERTICES IN 3D GEOMETRY)
-    var coinMesh = createDisplacedMedallionMesh(p, texData, coinMat);
+    var coinMesh = new T.Mesh(geo, coinMat);
+    coinMesh.name = 'Sculpted_Medallion_Watertight_Solid';
     grp.add(coinMesh);
 
-    // 2. REEDED MILLED FLUTING (IF CIRCLE & REEDED)
-    if (shape === 'circle' && p.border === 'reeded') {
-      var reedMat = new T.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.15, metalness: metal });
-      for (var re = 0; re < 72; re++) {
-        var rAng = (re * Math.PI * 2) / 72;
-        var rMesh = new T.Mesh(new T.BoxGeometry(0.8, 1.2, thickness * 0.95), reedMat);
-        rMesh.position.set(Math.cos(rAng) * (radius + 0.3), Math.sin(rAng) * (radius + 0.3), thickness / 2);
-        rMesh.rotation.z = rAng;
-        grp.add(rMesh);
-      }
+    if (p.hasBail) {
+      grp.add(Core.buildFusedBailAssembly(T, {
+        shape: shape === 'plaque' ? 'rect' : shape,
+        rx: rx,
+        ry: ry,
+        baseThick: thickness,
+        material: accentMat
+      }));
     }
 
-    // 3. PENDANT RING / BAIL (FUSED SOLID WITH MOUNTING LUG)
-    if (hasBail) {
-      var bailGrp = new T.Group();
-      bailGrp.name = 'Pendant_Bail_Attachment';
-
-      var topY = (shape === 'shield' ? radius * 0.85 : (shape === 'plaque' ? radius * 0.95 : radius));
-
-      // Solid Mounting Lug / Bridge
-      var lugW = radius * 0.28;
-      var lugH = 5.5;
-      var lugThick = thickness * 0.95;
-      var lugGeo = new T.BoxGeometry(lugW, lugH, lugThick);
-      var lug = new T.Mesh(lugGeo, coinMat);
-      lug.position.set(0, topY + lugH * 0.4, thickness / 2);
-      bailGrp.add(lug);
-
-      // Torus Ring
-      var bailR = Math.max(4.0, radius * 0.13);
-      var bailPipe = Math.max(1.4, bailR * 0.28);
-      var bailGeo = new T.TorusGeometry(bailR, bailPipe, 16, 28);
-      var bail = new T.Mesh(bailGeo, coinMat);
-      bail.position.set(0, topY + lugH + bailR * 0.8, thickness / 2);
-      bailGrp.add(bail);
-
-      grp.add(bailGrp);
+    if (p.addStand) {
+      var stand = Core.buildDisplayStandGroup(T, { width: diam, thickness: thickness + reliefDepth * 0.5 });
+      grp.updateMatrixWorld(true);
+      var bS = new T.Box3().setFromObject(grp);
+      stand.position.set(0, bS.min.y - 4.2, thickness * 0.5);
+      grp.add(stand);
     }
 
-    // Grounding and Auto-centering
+    // Auto-ground cleanly at Y = 0
     grp.updateMatrixWorld(true);
     var box = new T.Box3().setFromObject(grp);
     var cen = new T.Vector3();
     box.getCenter(cen);
-    grp.position.x = -cen.x;
-    grp.position.y = -cen.y;
-    grp.position.z = -cen.z;
+    grp.position.set(-cen.x, -box.min.y, -cen.z);
     grp.updateMatrixWorld(true);
-
     return grp;
   }
 
-  function generateBasRelief() {
-    setLoading(true, 'Minting 3D Medallion...');
+  function updateWeightBadge(mesh) {
+    var badge = el('relief-weight-badge');
+    if (!badge || !window.ReliefMeshCore || !mesh) return;
+    var vol = window.ReliefMeshCore.computeMeshVolumeCm3(mesh);
+    var est = window.ReliefMeshCore.estimateMaterialWeights(vol);
+    badge.style.display = 'block';
+    badge.innerHTML =
+      '<strong>⚖️ Mint Weight (' + vol.toFixed(2) + ' cm³):</strong> ' +
+      'PLA ~' + est.pla.grams.toFixed(1) + 'g • ' +
+      'Silver 925 ~' + est.silver.grams.toFixed(1) + 'g • ' +
+      '18K Gold ~' + est.gold18k.grams.toFixed(1) + 'g';
+  }
+
+  function readParams() {
+    return {
+      shape: (el('relief-shape-select') || {}).value || 'circle',
+      preset: (el('relief-preset-select') || {}).value || 'eagle',
+      border: (el('relief-border-select') || {}).value || 'beveled',
+      patina: (el('relief-patina-select') || {}).value || 'gold',
+      diam: parseFloat((el('relief-diam-slider') || {}).value || 60),
+      thickness: parseFloat((el('relief-thick-slider') || {}).value || 4.5),
+      reliefDepth: parseFloat((el('relief-depth-slider') || {}).value || 3.0),
+      hasBail: !!(el('relief-bail-toggle') || {}).checked,
+      addStand: !!(el('relief-stand-toggle') || {}).checked,
+      topText: (el('relief-top-text') || {}).value || 'LIBERTAS • INVICTA',
+      bottomText: (el('relief-bottom-text') || {}).value || 'MMXXVI • POLYMORPH',
+      reverseMode: (el('relief-reverse-mode') || {}).value || 'flat',
+      reverseEmblem: (el('relief-reverse-emblem') || {}).value || 'compass',
+      reverseText: (el('relief-reverse-text') || {}).value || 'ROYAL MINT\nEDITION\n2026',
+      qrText: (el('relief-qr-text') || {}).value || 'https://studios-pro.com',
+      layFlatZUp: !!(el('relief-lay-flat') || { checked: true }).checked
+    };
+  }
+
+  function generateBasRelief(preserveCamera) {
+    setLoading(true, 'Minting watertight 3D medallion...');
     setTimeout(function () {
       try {
-        var shape = (el('relief-shape-select') || {}).value || 'circle';
-        var preset = (el('relief-preset-select') || {}).value || 'eagle';
-        var border = (el('relief-border-select') || {}).value || 'beveled';
-        var patina = (el('relief-patina-select') || {}).value || 'gold';
-        var diam = parseFloat((el('relief-diam-slider') || {}).value || 60);
-        var thickness = parseFloat((el('relief-thick-slider') || {}).value || 4.5);
-        var reliefDepth = parseFloat((el('relief-depth-slider') || {}).value || 3.0);
-        var hasBail = !!(el('relief-bail-toggle') || {}).checked;
-        var topText = (el('relief-top-text') || {}).value || 'LIBERTAS • INVICTA';
-        var bottomText = (el('relief-bottom-text') || {}).value || 'MMXXVI • POLYMORPH';
-
-        var p = {
-          shape: shape,
-          preset: preset,
-          border: border,
-          patina: patina,
-          diam: diam,
-          thickness: thickness,
-          reliefDepth: reliefDepth,
-          hasBail: hasBail,
-          topText: topText,
-          bottomText: bottomText
-        };
-
+        var p = readParams();
         var model = buildBasReliefObject(p);
-        pushModel(model, 'medallion_' + shape + '_' + (customUploadedImg ? 'custom' : preset));
-        showMsg((window.I18N && I18N.t) ? I18N.t('toastReliefGenerated') : 'Numismatic 3D Medallion minted with true physical relief!', 'success');
+        pushModel(model, 'medallion_' + p.shape + '_' + (customUploadedImg ? 'custom' : p.preset) + '.glb', preserveCamera);
+        if (!preserveCamera) {
+          showMsg('🪙 Watertight Numismatic 3D Medallion minted!', 'success');
+        }
       } catch (err) {
-        console.error(err);
+        console.error('BasRelief Error:', err);
         showMsg('Error: ' + err.message, 'error');
       } finally {
         setLoading(false);
       }
-    }, 40);
+    }, 30);
+  }
+
+  function scheduleLiveGenerate() {
+    if (debounceTimer) clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(function () { generateBasRelief(true); }, 150);
+  }
+
+  function updateReverseUI() {
+    var mode = (el('relief-reverse-mode') || {}).value || 'flat';
+    var qrRow = el('relief-qr-row');
+    var revTextRow = el('relief-reverse-text-row');
+    var revEmbRow = el('relief-reverse-emblem-row');
+    if (qrRow) qrRow.style.display = (mode === 'qr') ? 'block' : 'none';
+    if (revTextRow) revTextRow.style.display = (mode === 'dedication' || mode === 'emblem' || mode === 'qr') ? 'block' : 'none';
+    if (revEmbRow) revEmbRow.style.display = (mode === 'emblem') ? 'block' : 'none';
   }
 
   async function doExport(fmt) {
     if (!currentBasReliefMesh) { showMsg('Please generate a medallion first!', 'warning'); return; }
+    if (typeof window.checkExportPermission === 'function') {
+      var allowed = await window.checkExportPermission('polymorph', fmt);
+      if (!allowed) return;
+    }
+    var p = readParams();
     setLoading(true, 'Exporting ' + fmt.toUpperCase() + '...');
     try {
-      if (fmt === '3mf') {
-        var r3 = await ModelConverters.export3MF(currentBasReliefMesh, 'BasRelief_Medallion');
-        ModelConverters.triggerDownload(r3.blob, r3.filename);
-        showMsg('Multi-Color 3MF exported!', 'success');
+      if (fmt === 'cnc16') {
+        if (!lastHeightmapData) throw new Error('No heightmap data available.');
+        var rp = window.ModelConverters.exportCNC16BitPNG(lastHeightmapData.heights, lastHeightmapData.width, lastHeightmapData.height, 'Medallion_' + p.preset);
+        window.ModelConverters.triggerDownload(rp.blob, rp.filename);
+        showMsg('🪵 16-bit CNC Depthmap PNG exported!', 'success');
         return;
       }
-      var r = await ModelConverters.exportModel(currentBasReliefMesh, fmt, 'bas_relief_medallion');
-      ModelConverters.triggerDownload(r.blob, r.filename);
+      if (fmt === '3mf') {
+        var r3 = await window.ModelConverters.export3MF(currentBasReliefMesh, 'BasRelief_Medallion', { layFlatZUp: p.layFlatZUp });
+        window.ModelConverters.triggerDownload(r3.blob, r3.filename);
+        showMsg('🌈 Multi-Color Bambu AMS (.3MF) exported!', 'success');
+        return;
+      }
+      if (fmt === 'stl') {
+        var rs = await window.ModelConverters.exportSTL(currentBasReliefMesh, 'bas_relief_medallion', { layFlatZUp: p.layFlatZUp });
+        window.ModelConverters.triggerDownload(rs.blob, rs.filename);
+        showMsg('🧊 Watertight Medallion (.STL) exported!', 'success');
+        return;
+      }
+      var r = await window.ModelConverters.exportModel(currentBasReliefMesh, fmt, 'bas_relief_medallion');
+      window.ModelConverters.triggerDownload(r.blob, r.filename);
       showMsg('Exported ' + fmt.toUpperCase() + ' successfully!', 'success');
     } catch (e) {
       console.error(e);
@@ -556,11 +556,20 @@
         customUploadedImg = img;
         var pvC = el('relief-preview-container'), pvI = el('relief-preview-img');
         if (pvC && pvI) { pvI.src = img.src; pvC.style.display = 'block'; }
-        generateBasRelief();
+        generateBasRelief(false);
       };
       img.src = evt.target.result;
     };
     reader.readAsDataURL(file);
+  }
+
+  function wireSlider(sliderId, valId) {
+    var s = el(sliderId), v = el(valId);
+    if (!s) return;
+    s.addEventListener('input', function () {
+      if (v) v.textContent = s.value + (s.dataset.unit || '');
+      scheduleLiveGenerate();
+    });
   }
 
   function init() {
@@ -568,50 +577,33 @@
     wireSlider('relief-thick-slider', 'relief-thick-val');
     wireSlider('relief-depth-slider', 'basrelief-depth-val');
 
-    var shpSel = el('relief-shape-select');
-    if (shpSel) shpSel.addEventListener('change', generateBasRelief);
-    var preSel = el('relief-preset-select');
-    if (preSel) preSel.addEventListener('change', generateBasRelief);
-    var borSel = el('relief-border-select');
-    if (borSel) borSel.addEventListener('change', generateBasRelief);
-    var patSel = el('relief-patina-select');
-    if (patSel) patSel.addEventListener('change', generateBasRelief);
-    
-    var bailTog = el('relief-bail-toggle');
-    if (bailTog) bailTog.addEventListener('change', generateBasRelief);
+    ['relief-shape-select', 'relief-preset-select', 'relief-border-select', 'relief-patina-select', 'relief-reverse-mode', 'relief-reverse-emblem'].forEach(function (id) {
+      var n = el(id);
+      if (n) n.addEventListener('change', function () {
+        updateReverseUI();
+        scheduleLiveGenerate();
+      });
+    });
 
-    var tt = el('relief-top-text');
-    if (tt) tt.addEventListener('input', generateBasRelief);
-    var bt = el('relief-bottom-text');
-    if (bt) bt.addEventListener('input', generateBasRelief);
+    ['relief-bail-toggle', 'relief-stand-toggle'].forEach(function (id) {
+      var n = el(id);
+      if (n) n.addEventListener('change', scheduleLiveGenerate);
+    });
 
-    // Image Upload & Drag-and-Drop Handling
-    var dropz = el('relief-dropzone');
-    var finput = el('relief-file-input');
+    ['relief-top-text', 'relief-bottom-text', 'relief-reverse-text', 'relief-qr-text'].forEach(function (id) {
+      var n = el(id);
+      if (n) n.addEventListener('input', scheduleLiveGenerate);
+    });
+
+    var dropz = el('relief-dropzone'), finput = el('relief-file-input');
     if (dropz && finput) {
       dropz.addEventListener('click', function () { finput.click(); });
-      finput.addEventListener('change', function (e) {
-        if (e.target.files && e.target.files[0]) {
-          handleFile(e.target.files[0]);
-        }
-      });
-      dropz.addEventListener('dragover', function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        dropz.classList.add('drag-active');
-      });
-      dropz.addEventListener('dragleave', function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        dropz.classList.remove('drag-active');
-      });
+      finput.addEventListener('change', function (e) { if (e.target.files[0]) handleFile(e.target.files[0]); });
+      dropz.addEventListener('dragover', function (e) { e.preventDefault(); dropz.classList.add('drag-active'); });
+      dropz.addEventListener('dragleave', function () { dropz.classList.remove('drag-active'); });
       dropz.addEventListener('drop', function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        dropz.classList.remove('drag-active');
-        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-          handleFile(e.dataTransfer.files[0]);
-        }
+        e.preventDefault(); dropz.classList.remove('drag-active');
+        if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
       });
     }
 
@@ -623,12 +615,12 @@
         if (finput) finput.value = '';
         var pvC = el('relief-preview-container');
         if (pvC) pvC.style.display = 'none';
-        generateBasRelief();
+        generateBasRelief(true);
       });
     }
 
     var gb = el('btn-generate-relief');
-    if (gb) gb.addEventListener('click', generateBasRelief);
+    if (gb) gb.addEventListener('click', function () { generateBasRelief(false); });
 
     var estl = el('btn-export-relief-stl');
     if (estl) estl.addEventListener('click', function () { doExport('stl'); });
@@ -636,11 +628,16 @@
     if (eglb) eglb.addEventListener('click', function () { doExport('glb'); });
     var e3mf = el('btn-export-relief-3mf');
     if (e3mf) e3mf.addEventListener('click', function () { doExport('3mf'); });
+    var ecnc = el('btn-export-relief-cnc16');
+    if (ecnc) ecnc.addEventListener('click', function () { doExport('cnc16'); });
     var ehtml = el('btn-export-relief-html');
     if (ehtml) ehtml.addEventListener('click', function () { doExport('html'); });
+
+    updateReverseUI();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
-  window.__basReliefEngine = { generate: generateBasRelief };
+
+  window.__basReliefEngine = { generate: function () { generateBasRelief(false); } };
 })();

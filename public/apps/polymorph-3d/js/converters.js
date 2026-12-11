@@ -1029,11 +1029,149 @@ ${buildItemsXml.join('\n')}
   }
 
   /**
+   * Prepares an export clone optionally laid flat on the 3D printer build plate (Z-Up)
+   * without disturbing the upright museum display orientation in the live viewport.
+   */
+  static prepareForPrintExport(object, layFlatZUp = false) {
+    if (!layFlatZUp || !object) return object;
+    const wrapper = new THREE.Group();
+    const clone = object.clone(true);
+    wrapper.add(clone);
+    wrapper.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(wrapper);
+    const size = new THREE.Vector3();
+    box.getSize(size);
+    // If standing upright (XY facing +Z, i.e. height Y > depth Z), rotate -90 deg X so relief faces +Y/+Z print bed cleanly
+    if (size.y > size.z * 1.15) {
+      clone.rotation.x -= Math.PI / 2;
+      wrapper.updateMatrixWorld(true);
+      const b2 = new THREE.Box3().setFromObject(wrapper);
+      clone.position.y -= b2.min.y;
+      wrapper.updateMatrixWorld(true);
+    }
+    return wrapper;
+  }
+
+  /**
+   * Encodes a genuine 16-bit Grayscale PNG (65,535 elevation steps — zero 8-bit banding!)
+   * ready for Vectric Aspire, Carveco, ArtCAM, Blender Displacement & 2.5D Fiber Lasers.
+   * @param {Float32Array} heightmap Normalized [0..1] array of length width * height
+   * @param {number} width
+   * @param {number} height
+   * @param {string} baseName
+   * @returns {{blob: Blob, filename: string}}
+   */
+  static exportCNC16BitPNG(heightmap, width, height, baseName = "cnc_depthmap_16bit") {
+    const cleanName = baseName.replace(/\.[^/.]+$/, "");
+    const w = Math.max(2, Math.round(width));
+    const h = Math.max(2, Math.round(height));
+
+    // Build raw PNG scanlines: 1 filter byte (0) + w * 2 bytes (big-endian uint16) per row
+    const rowBytes = 1 + w * 2;
+    const raw = new Uint8Array(rowBytes * h);
+    for (let y = 0; y < h; y++) {
+      const rowStart = y * rowBytes;
+      raw[rowStart] = 0; // Filter type 0 (None)
+      for (let x = 0; x < w; x++) {
+        const val = heightmap[y * w + x] || 0;
+        const clamped = val < 0 ? 0 : (val > 1 ? 1 : val);
+        const u16 = Math.round(clamped * 65535);
+        raw[rowStart + 1 + x * 2] = (u16 >> 8) & 0xff;
+        raw[rowStart + 2 + x * 2] = u16 & 0xff;
+      }
+    }
+
+    // Compress using fflate.zlibSync (loaded in index.html) or uncompressed zlib stored blocks fallback
+    let compressed;
+    if (typeof window !== 'undefined' && window.fflate && typeof window.fflate.zlibSync === 'function') {
+      compressed = window.fflate.zlibSync(raw, { level: 6 });
+    } else {
+      // RFC 1950 + RFC 1951 uncompressed zlib fallback (works everywhere!)
+      const blocks = [];
+      let offset = 0;
+      let s1 = 1, s2 = 0;
+      for (let i = 0; i < raw.length; i++) {
+        s1 = (s1 + raw[i]) % 65521;
+        s2 = (s2 + s1) % 65521;
+      }
+      blocks.push(new Uint8Array([0x78, 0x01]));
+      while (offset < raw.length) {
+        const len = Math.min(65535, raw.length - offset);
+        const isLast = (offset + len >= raw.length) ? 1 : 0;
+        const hdr = new Uint8Array(5);
+        hdr[0] = isLast;
+        hdr[1] = len & 0xff; hdr[2] = (len >> 8) & 0xff;
+        const nlen = (~len) & 0xffff;
+        hdr[3] = nlen & 0xff; hdr[4] = (nlen >> 8) & 0xff;
+        blocks.push(hdr);
+        blocks.push(raw.subarray(offset, offset + len));
+        offset += len;
+      }
+      const adler = ((s2 << 16) | s1) >>> 0;
+      blocks.push(new Uint8Array([(adler >>> 24) & 0xff, (adler >>> 16) & 0xff, (adler >>> 8) & 0xff, adler & 0xff]));
+      let totalLen = 0;
+      blocks.forEach((b) => { totalLen += b.length; });
+      compressed = new Uint8Array(totalLen);
+      let pos = 0;
+      blocks.forEach((b) => { compressed.set(b, pos); pos += b.length; });
+    }
+
+    // IEEE 802.3 CRC32 table
+    const crcTable = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+      crcTable[n] = c >>> 0;
+    }
+    const crc32 = (bytes) => {
+      let c = 0xffffffff;
+      for (let i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+      return (c ^ 0xffffffff) >>> 0;
+    };
+
+    const makeChunk = (typeStr, payload) => {
+      const chunk = new Uint8Array(12 + payload.length);
+      const dv = new DataView(chunk.buffer);
+      dv.setUint32(0, payload.length, false);
+      for (let i = 0; i < 4; i++) chunk[4 + i] = typeStr.charCodeAt(i);
+      chunk.set(payload, 8);
+      const crc = crc32(chunk.subarray(4, 8 + payload.length));
+      dv.setUint32(8 + payload.length, crc, false);
+      return chunk;
+    };
+
+    const ihdr = new Uint8Array(13);
+    const idv = new DataView(ihdr.buffer);
+    idv.setUint32(0, w, false);
+    idv.setUint32(4, h, false);
+    ihdr[8] = 16; // 16-bit depth!
+    ihdr[9] = 0;  // Grayscale
+    ihdr[10] = 0; // Deflate
+    ihdr[11] = 0; // Adaptive filter
+    ihdr[12] = 0; // Non-interlaced
+
+    const sig = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+    const cIHDR = makeChunk('IHDR', ihdr);
+    const cIDAT = makeChunk('IDAT', compressed);
+    const cIEND = makeChunk('IEND', new Uint8Array(0));
+
+    const out = new Uint8Array(sig.length + cIHDR.length + cIDAT.length + cIEND.length);
+    let ptr = 0;
+    [sig, cIHDR, cIDAT, cIEND].forEach((part) => { out.set(part, ptr); ptr += part.length; });
+
+    return {
+      blob: new Blob([out], { type: 'image/png' }),
+      filename: `${cleanName}_16bit_CNC.png`
+    };
+  }
+
+  /**
    * Direct Exporter Helpers
    */
-  static async export3MF(object, baseName = "model") {
+  static async export3MF(object, baseName = "model", options = {}) {
     const cleanName = baseName.replace(/\.[^/.]+$/, "");
-    const blob = await ModelConverters.generate3MF(object, cleanName);
+    const targetObj = options && options.layFlatZUp ? ModelConverters.prepareForPrintExport(object, true) : object;
+    const blob = await ModelConverters.generate3MF(targetObj, cleanName);
     return { blob, filename: `${cleanName}.3mf` };
   }
 
@@ -1041,8 +1179,9 @@ ${buildItemsXml.join('\n')}
     return await ModelConverters.exportModel(object, 'glb', baseName);
   }
 
-  static async exportSTL(object, baseName = "model") {
-    return await ModelConverters.exportModel(object, 'stl', baseName);
+  static async exportSTL(object, baseName = "model", options = {}) {
+    const targetObj = options && options.layFlatZUp ? ModelConverters.prepareForPrintExport(object, true) : object;
+    return await ModelConverters.exportModel(targetObj, 'stl', baseName);
   }
 
   /**

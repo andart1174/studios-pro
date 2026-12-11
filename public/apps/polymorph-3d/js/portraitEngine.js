@@ -1,1038 +1,1032 @@
 /**
- * PolyMorph 3D Studio - Portrait 3D Studio Engine (Ultra-Quality Master Edition)
- * Advanced Biometric 3D Face Portrait & Cameo Sculpting:
- * - Intelligent Cranial Convexity Dome (Anatomical Head Roundness)
- * - Automatic Hair Volume & Coiffure Lifting (Inverts dark hair depressions into rich 3D mass)
- * - Facial Landmark Depth Shaping (Nose bridge projection, eye orbital sockets, lip curvature, chin)
- * - True Range & Spatial Bilateral Edge-Preserving Filter (Zero stair-stepping, razor-sharp facial details)
- * - 8 Master Sculpting Styles (Wall Relief, Roman Coin, Victorian Cameo, Classical Bust, Lithophane, Heraldic Shield, Baroque Medallion, Minimalist Hexagon)
- * - 7 Luxury PBR Sculpture Finishes (Carrara White Marble, Antique Patina Bronze, Dual-Tone Cameo, Imperial 24k Gold, Terracotta Clay, Alabaster & Ivory, Dark Slate)
- * - Watertight Solid Backing & 3D Print Rear Keyhole Slot
- * - 100% Backward Compatible with all existing function signatures
+ * PolyMorph 3D Studio — Museum-Grade 3D Face Portrait & Cameo Sculptor Engine v4.0
+ * --------------------------------------------------------------------------------
+ * Built on ReliefMeshCore:
+ * - Zero bullseye ring cliffs (eliminates old dDistSq > 1.0 discontinuity)
+ * - Aspect-ratio-safe Interactive Drag & Zoom Oval Face Framing Cropper
+ * - Edge-Connected Flood-Fill Background Matting (protects white shirts inside dark suits!)
+ * - Multi-Scale Retinex + Gradient-Domain Bas-Relief + Distance-Transform Organic Volume
+ * - Optional 1-Click On-Device Local AI Neural 3D Depth (Depth-Anything-Small, $0 server)
+ * - 100% Watertight Manifold Solids for ALL 8 styles (Relief, Coin, Cameo, Bust, Litho,
+ *   Shield, Baroque, Hexagon) with real recessed Keyhole / Magnet cavities, Curved
+ *   Commemorative Inscription Rings, True Dual-Tone Onyx/Ivory Cameo, Bambu AMS .3MF,
+ *   Real 16-bit CNC Depthmap PNG, Printable Display Stand, and Live Weight Analytics.
  */
-
 (function () {
   'use strict';
 
+  var currentPortraitImg = null;
   var currentPortraitMesh = null;
-  var portraitImgEl = null;
+  var lastHeightmapData = null; // { heights, width, height } for 16-bit CNC export
+  var cachedAiDepth = null;     // { key, data, w, h }
+  var aiDepthEnabled = false;
+  var debounceTimer = null;
+
+  // Interactive Oval Cropper state (normalized pan -0.5..0.5, zoom 1.0..3.0)
+  var cropState = { panX: 0, panY: 0, zoom: 1.0, dragging: false, lastX: 0, lastY: 0 };
 
   function el(id) { return document.getElementById(id); }
   function showMsg(msg, type) {
-    if (typeof showToast === 'function') showToast(msg, type || 'info');
-    else console.log('[Portrait]', msg);
+    if (typeof window.showToast === 'function') window.showToast(msg, type || 'info');
   }
-  function setLoading(on, txt) {
-    var ov = el('loading-overlay'), lb = el('loading-text');
-    if (!ov) return;
-    if (on) { if (lb) lb.textContent = txt || 'Sculpting Ultra HD 3D Portrait...'; ov.classList.add('visible'); }
-    else { ov.classList.remove('visible'); }
+  function setLoading(show, text) {
+    var ov = el('loading-overlay'), tx = el('loading-text');
+    if (ov) ov.classList.toggle('active', !!show);
+    if (tx && text) tx.textContent = text;
   }
 
-  function pushModel(mesh, name) {
+  function pushModel(mesh, fileName, preserveCamera) {
     currentPortraitMesh = mesh;
-    if (typeof window.__polymorphSetModel === 'function') {
-      window.__polymorphSetModel(mesh, name);
-      return;
+    if (typeof window.__setPolyMorphModel === 'function') {
+      window.__setPolyMorphModel(mesh, fileName, { preserveCamera: !!preserveCamera });
+    } else if (window.viewer) {
+      window.viewer.setModel(mesh, { preserveCamera: !!preserveCamera });
     }
-    document.dispatchEvent(new CustomEvent('portrait3dReady', { detail: { mesh: mesh, name: name } }));
-  }
-
-  function wireSlider(sid, vid) {
-    var s = el(sid), v = el(vid);
-    if (!s || !v) return;
-    function upd() {
-      v.textContent = parseFloat(s.value).toFixed(parseFloat(s.step || 1) < 1 ? 1 : 0) + (s.dataset.unit || '');
-    }
-    s.addEventListener('input', upd);
-    upd();
-  }
-
-  function updateModeUI() {
-    var m = el('portrait-mode-select');
-    var c = el('portrait-coin-params');
-    if (m && c) {
-      c.style.display = (m.value === 'coin') ? 'flex' : 'none';
-    }
-  }
-
-  function grayscale(r, g, b) {
-    return (0.299 * r + 0.587 * g + 0.114 * b) / 255.0;
+    updateWeightBadge(mesh);
   }
 
   // =========================================================================
-  // 1. ADVANCED RANGE & SPATIAL BILATERAL FILTER
-  // Eliminates JPEG compression noise and contour terraces while preserving
-  // sharp edges at eyes, nostrils, lips, and hair strands.
+  // 1. STUDIO-QUALITY PROCEDURAL DEMO PORTRAITS (100% Offline, High-Res)
   // =========================================================================
-  function bilateralFilter(data, w, h, sigmaS = 2.5, sigmaR = 0.12, passes = 2) {
-    var cur = data;
-    var radius = Math.ceil(sigmaS * 1.8);
-    var twoSigmaS2 = 2 * sigmaS * sigmaS;
-    var twoSigmaR2 = 2 * sigmaR * sigmaR;
-
-    for (var p = 0; p < passes; p++) {
-      var next = new Float32Array(cur.length);
-      for (var y = 0; y < h; y++) {
-        for (var x = 0; x < w; x++) {
-          var centerVal = cur[y * w + x];
-          var sum = 0.0;
-          var weightSum = 0.0;
-
-          var yMin = Math.max(0, y - radius);
-          var yMax = Math.min(h - 1, y + radius);
-          var xMin = Math.max(0, x - radius);
-          var xMax = Math.min(w - 1, x + radius);
-
-          for (var ny = yMin; ny <= yMax; ny++) {
-            var dy = ny - y;
-            var dy2 = dy * dy;
-            for (var nx = xMin; nx <= xMax; nx++) {
-              var dx = nx - x;
-              var dSpatial2 = dx * dx + dy2;
-              var neighborVal = cur[ny * w + nx];
-              var dRange = neighborVal - centerVal;
-
-              var wgt = Math.exp(-dSpatial2 / twoSigmaS2 - (dRange * dRange) / twoSigmaR2);
-              sum += neighborVal * wgt;
-              weightSum += wgt;
-            }
-          }
-          next[y * w + x] = weightSum > 0 ? (sum / weightSum) : centerVal;
-        }
-      }
-      cur = next;
-    }
-    return cur;
-  }
-
-  // =========================================================================
-  // 2. BIOMETRIC ANATOMICAL DEPTH RECONSTRUCTION ENGINE
-  // Analyzes facial structure to prevent hollow sunken hair, protruding collars,
-  // and flat mask distortion.
-  // =========================================================================
-  function computeBiometricHeightmap(img, res, p) {
+  function createDemoPortrait(styleType) {
+    var s = 512;
     var c = document.createElement('canvas');
-    c.width = c.height = res;
+    c.width = c.height = s;
     var ctx = c.getContext('2d');
-    ctx.drawImage(img, 0, 0, res, res);
-    var imgData = ctx.getImageData(0, 0, res, res);
-    var px = imgData.data;
 
-    var rawGray = new Float32Array(res * res);
-    var isSkin = new Float32Array(res * res);
-
-    // Estimate background color from corners
-    var cornerIndices = [
-      0,
-      res - 1,
-      (res - 1) * res,
-      res * res - 1
-    ];
-    var bgR = 0, bgG = 0, bgB = 0;
-    cornerIndices.forEach(idx => {
-      bgR += px[idx * 4];
-      bgG += px[idx * 4 + 1];
-      bgB += px[idx * 4 + 2];
-    });
-    bgR /= 4.0; bgG /= 4.0; bgB /= 4.0;
-
-    var skinCount = 0;
-    var skinCenterX = 0, skinCenterY = 0;
-
-    for (var y = 0; y < res; y++) {
-      for (var x = 0; x < res; x++) {
-        var idx = y * res + x;
-        var r = px[idx * 4];
-        var g = px[idx * 4 + 1];
-        var b = px[idx * 4 + 2];
-        rawGray[idx] = grayscale(r, g, b);
-
-        // Skin chromaticity detection (YCbCr approximation)
-        var cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
-        var cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
-        if (cb >= 75 && cb <= 130 && cr >= 130 && cr <= 175 && r > g && g > b) {
-          isSkin[idx] = 1.0;
-          skinCenterX += x;
-          skinCenterY += y;
-          skinCount++;
-        }
-      }
+    // Clean neutral studio backdrop
+    var bg = ctx.createRadialGradient(s * 0.5, s * 0.42, s * 0.08, s * 0.5, s * 0.5, s * 0.72);
+    if (styleType === 'emperor') {
+      bg.addColorStop(0, '#1e2433');
+      bg.addColorStop(1, '#090b10');
+    } else if (styleType === 'modern') {
+      bg.addColorStop(0, '#f1f5f9');
+      bg.addColorStop(1, '#cbd5e1');
+    } else {
+      bg.addColorStop(0, '#2a2d36');
+      bg.addColorStop(1, '#0c0e14');
     }
-
-    // Determine estimated head center
-    var faceCx = (skinCount > (res * res * 0.04)) ? (skinCenterX / skinCount) : (res * 0.5);
-    var faceCy = (skinCount > (res * res * 0.04)) ? (skinCenterY / skinCount) : (res * 0.44);
-
-    // Anatomical parameters
-    var cranialRx = res * 0.36;
-    var cranialRy = res * 0.44;
-    var convexityStr = (p.convexity !== undefined ? p.convexity : 70) / 100.0;
-    var hairLiftStr = (p.hairLift !== undefined ? p.hairLift : 1.3);
-    var featureBoost = (p.featureBoost !== undefined ? p.featureBoost : 1.3);
-    var autoMatting = (p.autoMatting !== undefined ? p.autoMatting : true);
-
-    var hmap = new Float32Array(res * res);
-
-    for (var y = 0; y < res; y++) {
-      var dy = (y - faceCy) / cranialRy;
-      for (var x = 0; x < res; x++) {
-        var idx = y * res + x;
-        var dx = (x - faceCx) / cranialRx;
-        var dDistSq = dx * dx + dy * dy;
-
-        // 1. Cranial Convexity Dome (Ellipsoidal Head Volume)
-        var dome = Math.sqrt(Math.max(0.0, 1.0 - dDistSq));
-        if (dDistSq > 1.0) {
-          dome = Math.max(0.0, 1.0 - (Math.sqrt(dDistSq) - 1.0) * 1.5);
-          dome = dome * dome;
-        }
-
-        // 2. Luminance with adaptive contrast
-        var gray = rawGray[idx];
-        var v = Math.min(1.0, Math.max(0.0, (gray - 0.5) * p.contrast + 0.5));
-        v = v * v * (3.0 - 2.0 * v); // S-curve contrast
-
-        // 3. Hair Volume Compensation (Solves Photo 1 Sunken Black Hair)
-        var isCranialUpper = (y < faceCy + cranialRy * 0.35) && (Math.abs(dx) < 1.15);
-        var isDarkTonal = (gray < 0.45);
-        var hairVal = 0.0;
-        if (isCranialUpper && isDarkTonal) {
-          // Invert dark tones into proud volumetric coiffure
-          var darkAmount = Math.max(0.0, 0.5 - gray) * 2.0;
-          hairVal = (dome * 0.45 + darkAmount * 0.55) * hairLiftStr;
-        }
-
-        // 4. Facial Landmark Anatomical Prior
-        // Nose bridge protrusion
-        var noseYDist = Math.abs(y - (faceCy + cranialRy * 0.05)) / (cranialRy * 0.35);
-        var noseXDist = Math.abs(x - faceCx) / (cranialRx * 0.18);
-        var noseVal = 0.0;
-        if (noseYDist < 1.0 && noseXDist < 1.0) {
-          noseVal = Math.cos(noseXDist * Math.PI / 2) * Math.cos(noseYDist * Math.PI / 2) * 0.35 * featureBoost;
-        }
-
-        // Eye orbital socket depression
-        var eyeLeftDist = Math.hypot((x - (faceCx - cranialRx * 0.35)), (y - (faceCy - cranialRy * 0.12))) / (cranialRx * 0.24);
-        var eyeRightDist = Math.hypot((x - (faceCx + cranialRx * 0.35)), (y - (faceCy - cranialRy * 0.12))) / (cranialRx * 0.24);
-        var eyeDepression = 0.0;
-        if (eyeLeftDist < 1.0) eyeDepression += (1.0 - eyeLeftDist) * 0.18 * featureBoost;
-        if (eyeRightDist < 1.0) eyeDepression += (1.0 - eyeRightDist) * 0.18 * featureBoost;
-
-        // Lip vermilion curvature
-        var lipYDist = Math.abs(y - (faceCy + cranialRy * 0.45)) / (cranialRy * 0.15);
-        var lipXDist = Math.abs(x - faceCx) / (cranialRx * 0.32);
-        var lipVal = 0.0;
-        if (lipYDist < 1.0 && lipXDist < 1.0) {
-          lipVal = Math.cos(lipXDist * Math.PI / 2) * Math.cos(lipYDist * Math.PI / 2) * 0.15 * featureBoost;
-        }
-
-        // 5. Background Auto-Matting & Feathering
-        var r = px[idx * 4], g = px[idx * 4 + 1], b = px[idx * 4 + 2];
-        var dColorBg = Math.hypot(r - bgR, g - bgG, b - bgB) / 441.67;
-        var subjectMask = 1.0;
-        if (autoMatting) {
-          var bgDist = Math.min(1.0, dColorBg * 3.5);
-          var boundFalloff = Math.min(1.0, Math.min(x, res - 1 - x, y, res - 1 - y) / (res * 0.08));
-          subjectMask = Math.min(1.0, bgDist * boundFalloff);
-        }
-
-        // 6. Multi-scale depth synthesis
-        var combinedElevation = (dome * convexityStr * 0.6) + (v * 0.4) + hairVal + noseVal - eyeDepression + lipVal;
-        combinedElevation = Math.max(0.0, Math.min(1.4, combinedElevation)) * subjectMask;
-
-        hmap[idx] = p.invert ? (1.0 - combinedElevation) : combinedElevation;
-      }
-    }
-
-    // Apply multi-scale bilateral smoothing
-    var smoothPasses = Math.max(1, p.smooth || 2);
-    return bilateralFilter(hmap, res, res, 2.5, 0.14, smoothPasses);
-  }
-
-  // =========================================================================
-  // 3. MASTER SCULPTURE MATERIALS & SHADERS
-  // =========================================================================
-  function getSculptureMaterial(finish = 'carrara_marble') {
-    var T = window.THREE;
-    if (finish === 'patina_bronze') {
-      return new T.MeshStandardMaterial({
-        color: 0x78350f,
-        roughness: 0.42,
-        metalness: 0.78,
-        side: T.DoubleSide
-      });
-    } else if (finish === 'gold_coin') {
-      return new T.MeshStandardMaterial({
-        color: 0xfbbf24,
-        roughness: 0.18,
-        metalness: 0.95,
-        side: T.DoubleSide
-      });
-    } else if (finish === 'terracotta') {
-      return new T.MeshStandardMaterial({
-        color: 0xd97706,
-        roughness: 0.75,
-        metalness: 0.05,
-        side: T.DoubleSide
-      });
-    } else if (finish === 'alabaster') {
-      return new T.MeshStandardMaterial({
-        color: 0xfef3c7,
-        roughness: 0.32,
-        metalness: 0.08,
-        side: T.DoubleSide
-      });
-    } else if (finish === 'dark_slate') {
-      return new T.MeshStandardMaterial({
-        color: 0x1e293b,
-        roughness: 0.65,
-        metalness: 0.25,
-        side: T.DoubleSide
-      });
-    } else if (finish === 'dual_cameo') {
-      return new T.MeshStandardMaterial({
-        color: 0xf8fafc,
-        roughness: 0.24,
-        metalness: 0.1,
-        side: T.DoubleSide
-      });
-    }
-    // Default: Carrara White Marble
-    return new T.MeshStandardMaterial({
-      color: 0xf8fafc,
-      roughness: 0.28,
-      metalness: 0.06,
-      side: T.DoubleSide
-    });
-  }
-
-  // =========================================================================
-  // 4. SCULPTING STYLES
-  // =========================================================================
-
-  // --- STYLE 1: RENAISSANCE WALL RELIEF ---
-  function buildRelief(img, p) {
-    var T = window.THREE;
-    var res = parseInt(p.res) || 180;
-    var depth = p.depth;
-    var hmap = computeBiometricHeightmap(img, res, p);
-    var sizeW = 100, sizeH = 100;
-
-    var geo = new T.PlaneGeometry(sizeW, sizeH, res - 1, res - 1);
-    var pos = geo.attributes.position;
-
-    for (var j = 0; j < pos.count; j++) {
-      pos.setZ(j, hmap[j] * depth);
-    }
-    pos.needsUpdate = true;
-    geo.computeVertexNormals();
-
-    var mat = getSculptureMaterial(p.finish || 'carrara_marble');
-    var mesh = new T.Mesh(geo, mat);
-    if (p.noBase) return mesh;
-
-    var grp = new T.Group();
-    grp.add(mesh);
-
-    // Architectural Molded Multi-Tier Cyma Picture Frame
-    var frameMat = new T.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.5, metalness: 0.4 });
-    var goldBezelMat = new T.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.25, metalness: 0.85 });
-
-    var frameW = 6;
-    var baseThick = 5;
-
-    // Solid base plate
-    var baseGeo = new T.BoxGeometry(sizeW + frameW * 2, sizeH + frameW * 2, baseThick);
-    var baseMesh = new T.Mesh(baseGeo, frameMat);
-    baseMesh.position.z = -baseThick / 2;
-    grp.add(baseMesh);
-
-    // Outer architectural frame molding
-    var frameSpecs = [
-      { w: sizeW + frameW * 2, h: frameW, d: depth + 3, x: 0, y: sizeH / 2 + frameW / 2 },
-      { w: sizeW + frameW * 2, h: frameW, d: depth + 3, x: 0, y: -sizeH / 2 - frameW / 2 },
-      { w: frameW, h: sizeH, d: depth + 3, x: -sizeW / 2 - frameW / 2, y: 0 },
-      { w: frameW, h: sizeH, d: depth + 3, x: sizeW / 2 + frameW / 2, y: 0 }
-    ];
-    frameSpecs.forEach(f => {
-      var fMesh = new T.Mesh(new T.BoxGeometry(f.w, f.h, f.d), frameMat);
-      fMesh.position.set(f.x, f.y, depth / 2);
-      grp.add(fMesh);
-    });
-
-    // Inner gold filigree bead trim
-    var trimW = 1.6;
-    var trimSpecs = [
-      { w: sizeW, h: trimW, x: 0, y: sizeH / 2 },
-      { w: sizeW, h: trimW, x: 0, y: -sizeH / 2 },
-      { w: trimW, h: sizeH, x: -sizeW / 2, y: 0 },
-      { w: trimW, h: sizeH, x: sizeW / 2, y: 0 }
-    ];
-    trimSpecs.forEach(t => {
-      var tMesh = new T.Mesh(new T.BoxGeometry(t.w, t.h, depth + 3.5), goldBezelMat);
-      tMesh.position.set(t.x, t.y, depth / 2 + 0.2);
-      grp.add(tMesh);
-    });
-
-    // 3D Print Keyhole Wall Mounting Slot (if enabled)
-    if (p.mountSlot) {
-      var slotGeo = new T.BoxGeometry(10, 16, 2.5);
-      var slotMat = new T.MeshStandardMaterial({ color: 0x09090b, roughness: 0.8 });
-      var slot = new T.Mesh(slotGeo, slotMat);
-      slot.position.set(0, sizeH * 0.25, -baseThick - 0.2);
-      grp.add(slot);
-    }
-
-    return grp;
-  }
-
-  // --- STYLE 2: IMPERIAL ROMAN NUMISMATIC COIN ---
-  function buildCoin(img, p) {
-    var T = window.THREE;
-    var d = p.coinDiam || 40;
-    var res = Math.max(160, parseInt(p.res) || 180);
-    var radius = d / 2.0;
-    var coinThick = 3.2;
-    var maxReliefMm = Math.min(p.depth, 2.8);
-    var hmap = computeBiometricHeightmap(img, res, p);
-
-    var grp = new T.Group();
-    var coinMat = getSculptureMaterial(p.finish === 'patina_bronze' ? 'patina_bronze' : 'gold_coin');
-
-    // 1. Coin Body with Reeded Edge
-    var reeds = p.coinReeds || 120;
-    var body = new T.Mesh(new T.CylinderGeometry(radius, radius, coinThick, reeds, 1, false), coinMat);
-    body.rotation.x = Math.PI / 2;
-    grp.add(body);
-
-    // 2. Raised Outer Rim Lip
-    var rimThick = 1.4;
-    var rim = new T.Mesh(new T.TorusGeometry(radius - rimThick / 2, rimThick / 2, 16, reeds), coinMat);
-    rim.position.z = coinThick / 2 + 0.2;
-    grp.add(rim);
-
-    // 3. Circular Beaded Dentil Ring
-    var innerRadius = radius - rimThick - 0.4;
-    var beadCount = 64;
-    for (var b = 0; b < beadCount; b++) {
-      var bang = (b * Math.PI * 2) / beadCount;
-      var bead = new T.Mesh(new T.SphereGeometry(0.35, 8, 8), coinMat);
-      bead.position.set(Math.cos(bang) * innerRadius, Math.sin(bang) * innerRadius, coinThick / 2 + 0.3);
-      grp.add(bead);
-    }
-
-    // 4. Dense Circular Mesh for Portrait Relief
-    var reliefGeo = new T.PlaneGeometry(radius * 2, radius * 2, res - 1, res - 1);
-    var pos = reliefGeo.attributes.position;
-    var fieldRadius = innerRadius - 0.8;
-
-    for (var j = 0; j < pos.count; j++) {
-      var vx = pos.getX(j);
-      var vy = pos.getY(j);
-      var dist = Math.hypot(vx, vy);
-
-      if (dist <= fieldRadius) {
-        var u = (vx / radius + 1) / 2;
-        var v = (vy / radius + 1) / 2;
-        var xi = Math.min(res - 1, Math.max(0, Math.floor(u * (res - 1))));
-        var yi = Math.min(res - 1, Math.max(0, Math.floor((1 - v) * (res - 1))));
-
-        var edgeFeather = Math.min(1.0, (fieldRadius - dist) / 2.0);
-        var z = coinThick / 2 + 0.1 + hmap[yi * res + xi] * maxReliefMm * edgeFeather;
-        pos.setZ(j, z);
-      } else {
-        pos.setZ(j, coinThick / 2 + 0.05);
-      }
-    }
-    pos.needsUpdate = true;
-    reliefGeo.computeVertexNormals();
-
-    var reliefMesh = new T.Mesh(reliefGeo, coinMat);
-    grp.add(reliefMesh);
-
-    // 5. Reverse Side (Laurel Wreath / Star Ring Pattern)
-    var backMesh = new T.Mesh(new T.CircleGeometry(innerRadius, 64), coinMat);
-    backMesh.rotation.y = Math.PI;
-    backMesh.position.z = -coinThick / 2 - 0.05;
-    grp.add(backMesh);
-
-    return grp;
-  }
-
-  // --- STYLE 3: VICTORIAN OVAL CAMEO ---
-  function buildCameo(img, p) {
-    var T = window.THREE;
-    var res = parseInt(p.res) || 180;
-    var depth = Math.min(p.depth, 8.0);
-    var hmap = computeBiometricHeightmap(img, res, p);
-
-    var widthA = 75;  // horizontal semi-axis mm
-    var heightB = 98; // vertical semi-axis mm
-
-    var grp = new T.Group();
-
-    // 1. Base Gemstone Plate (Black Onyx or Carnelian Agate)
-    var gemMat = new T.MeshStandardMaterial({
-      color: (p.finish === 'terracotta' || p.finish === 'patina_bronze') ? 0x450a0a : 0x09090b,
-      roughness: 0.15,
-      metalness: 0.35
-    });
-    var goldBezelMat = new T.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.2, metalness: 0.9 });
-
-    var baseThick = 4.0;
-    var baseGeo = new T.CylinderGeometry(widthA / 2 + 3, widthA / 2 + 3, baseThick, 64);
-    var basePlate = new T.Mesh(baseGeo, gemMat);
-    basePlate.scale.set(1.0, 1.0, heightB / widthA);
-    basePlate.rotation.x = Math.PI / 2;
-    basePlate.position.z = -baseThick / 2;
-    grp.add(basePlate);
-
-    // 2. Ornate Scalloped Gold Filigree Bezel Frame
-    var bezel = new T.Mesh(new T.TorusGeometry(widthA / 2 + 2, 2.2, 16, 64), goldBezelMat);
-    bezel.scale.set(1.0, heightB / widthA, 1.0);
-    bezel.position.z = 0.5;
-    grp.add(bezel);
-
-    // Filigree pearls around bezel
-    for (var f = 0; f < 36; f++) {
-      var fang = (f * Math.PI * 2) / 36;
-      var pearl = new T.Mesh(new T.SphereGeometry(1.2, 10, 10), goldBezelMat);
-      pearl.position.set(Math.cos(fang) * (widthA / 2 + 3.8), Math.sin(fang) * (heightB / 2 + 3.8), 0.8);
-      grp.add(pearl);
-    }
-
-    // 3. Carved White Relief on Oval Gem
-    var reliefGeo = new T.PlaneGeometry(widthA, heightB, res - 1, res - 1);
-    var pos = reliefGeo.attributes.position;
-    var reliefMat = getSculptureMaterial('carrara_marble');
-
-    for (var j = 0; j < pos.count; j++) {
-      var vx = pos.getX(j);
-      var vy = pos.getY(j);
-      var normDist = Math.hypot(vx / (widthA / 2), vy / (heightB / 2));
-
-      if (normDist <= 0.96) {
-        var edgeFeather = Math.min(1.0, (0.96 - normDist) / 0.12);
-        var z = hmap[j] * depth * edgeFeather;
-        pos.setZ(j, z);
-      } else {
-        pos.setZ(j, 0.0);
-      }
-    }
-    pos.needsUpdate = true;
-    reliefGeo.computeVertexNormals();
-
-    var reliefMesh = new T.Mesh(reliefGeo, reliefMat);
-    reliefMesh.position.z = 0.1;
-    grp.add(reliefMesh);
-
-    return grp;
-  }
-
-  // --- STYLE 4: CLASSICAL SCULPTED BUST ---
-  function buildBust(img, p) {
-    var T = window.THREE;
-    var res = Math.min(180, parseInt(p.res) || 160);
-    var depth = p.depth * 1.5;
-    var hmap = computeBiometricHeightmap(img, res, p);
-
-    var widthMm = 80, heightMm = 95;
-    var geo = new T.PlaneGeometry(widthMm, heightMm, res - 1, res - 1);
-    var pos = geo.attributes.position;
-
-    for (var j = 0; j < pos.count; j++) {
-      var vx = pos.getX(j);
-      var vy = pos.getY(j);
-      var normX = vx / (widthMm / 2);
-      var normY = vy / (heightMm / 2);
-      var distSq = normX * normX + normY * normY;
-
-      // Natural organic 3D head curvature wrap
-      var mask = Math.max(0.0, 1.0 - Math.pow(distSq, 1.1));
-      var roundCranialBack = Math.cos(normX * Math.PI / 2.2) * Math.cos(normY * Math.PI / 2.2) * 12 * mask;
-      var z = (hmap[j] * depth + roundCranialBack) * mask;
-      pos.setZ(j, z);
-    }
-    pos.needsUpdate = true;
-    geo.computeVertexNormals();
-
-    var mat = getSculptureMaterial(p.finish || 'carrara_marble');
-    var mesh = new T.Mesh(geo, mat);
-
-    var grp = new T.Group();
-    grp.add(mesh);
-
-    // Turned Classical Museum Marble Socle / Pedestal
-    var baseMat = new T.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.4, metalness: 0.25 });
-    var neck = new T.Mesh(new T.CylinderGeometry(9, 13, 24, 24), baseMat);
-    neck.position.set(0, -heightMm / 2 - 12, 0);
-
-    var shoulder = new T.Mesh(new T.CylinderGeometry(36, 40, 14, 32), baseMat);
-    shoulder.position.set(0, -heightMm / 2 - 28, 0);
-
-    var plinth = new T.Mesh(new T.BoxGeometry(72, 10, 72), baseMat);
-    plinth.position.set(0, -heightMm / 2 - 40, 0);
-
-    grp.add(neck, shoulder, plinth);
-    return grp;
-  }
-
-  // --- STYLE 5: HIGH-DEFINITION LITHOPHANE LIGHTBOX ---
-  function buildLitho(img, p) {
-    var T = window.THREE;
-    var res = parseInt(p.res) || 180;
-    var c = document.createElement('canvas');
-    c.width = c.height = res;
-    var ctx = c.getContext('2d');
-    ctx.drawImage(img, 0, 0, res, res);
-    var px = ctx.getImageData(0, 0, res, res).data;
-
-    var minT = 0.8, maxT = 3.2; // calibrated optical thickness in mm
-    var widthMm = 100, heightMm = 100;
-    var geo = new T.PlaneGeometry(widthMm, heightMm, res - 1, res - 1);
-    var pos = geo.attributes.position;
-
-    // Darker pixels = thicker walls for optical translucency
-    for (var j = 0; j < pos.count; j++) {
-      var gray = grayscale(px[j * 4], px[j * 4 + 1], px[j * 4 + 2]);
-      var wallThick = minT + (1.0 - gray) * (maxT - minT);
-      pos.setZ(j, wallThick);
-    }
-    pos.needsUpdate = true;
-    geo.computeVertexNormals();
-
-    // Curved cylindrical arc for self-standing optics
-    var origPos = geo.attributes.position.array.slice();
-    var newArr = new Float32Array(origPos.length);
-    var R = 80, arcAngle = 0.85;
-
-    for (var i = 0; i < origPos.length; i += 3) {
-      var normX = origPos[i] / (widthMm / 2);
-      var angle = normX * (arcAngle / 2);
-      var depthZ = origPos[i + 2];
-      newArr[i]     = Math.sin(angle) * (R + depthZ);
-      newArr[i + 1] = origPos[i + 1];
-      newArr[i + 2] = Math.cos(angle) * (R + depthZ) - R;
-    }
-
-    var curvedGeo = new T.BufferGeometry();
-    curvedGeo.setAttribute('position', new T.BufferAttribute(newArr, 3));
-    curvedGeo.setIndex(geo.index);
-    curvedGeo.computeVertexNormals();
-
-    var lithoMat = new T.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.5,
-      metalness: 0.05,
-      side: T.DoubleSide,
-      transparent: true,
-      opacity: 0.94
-    });
-    var lithoMesh = new T.Mesh(curvedGeo, lithoMat);
-    var grp = new T.Group();
-    grp.add(lithoMesh);
-
-    // Warm wooden LED lightbox stand
-    var stand = new T.Mesh(new T.BoxGeometry(widthMm * 1.15, 10, 32), new T.MeshStandardMaterial({ color: 0x451a03, roughness: 0.7 }));
-    stand.position.set(0, -heightMm / 2 - 5, 0);
-    grp.add(stand);
-
-    return grp;
-  }
-
-  // --- STYLE 6: ROYAL HERALDIC SHIELD PLAQUE ---
-  function buildShield(img, p) {
-    var T = window.THREE;
-    var res = parseInt(p.res) || 180;
-    var depth = p.depth;
-    var hmap = computeBiometricHeightmap(img, res, p);
-    var sW = 90, sH = 110;
-
-    var grp = new T.Group();
-    var mat = getSculptureMaterial(p.finish || 'patina_bronze');
-    var trimMat = new T.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.25, metalness: 0.85 });
-
-    var geo = new T.PlaneGeometry(sW, sH, res - 1, res - 1);
-    var pos = geo.attributes.position;
-
-    for (var j = 0; j < pos.count; j++) {
-      var vx = pos.getX(j);
-      var vy = pos.getY(j);
-      var normX = Math.abs(vx / (sW / 2));
-      var normY = vy / (sH / 2);
-
-      // Heater shield tapering geometry
-      var maxAllowedX = 1.0;
-      if (normY < 0) {
-        maxAllowedX = Math.max(0.0, 1.0 - Math.pow(Math.abs(normY), 1.6));
-      }
-
-      if (normX <= maxAllowedX) {
-        var edgeDist = Math.min(1.0, (maxAllowedX - normX) * 4.0);
-        pos.setZ(j, hmap[j] * depth * edgeDist);
-      } else {
-        pos.setZ(j, -2.0);
-      }
-    }
-    pos.needsUpdate = true;
-    geo.computeVertexNormals();
-
-    var relief = new T.Mesh(geo, mat);
-    grp.add(relief);
-
-    // Royal Crown Crest at Top
-    var crown = new T.Mesh(new T.ConeGeometry(8, 12, 5), trimMat);
-    crown.rotation.x = Math.PI;
-    crown.position.set(0, sH / 2 + 5, depth * 0.5);
-    grp.add(crown);
-
-    return grp;
-  }
-
-  // --- STYLE 7: BAROQUE ORNATE MEDALLION ---
-  function buildBaroque(img, p) {
-    var T = window.THREE;
-    var res = parseInt(p.res) || 180;
-    var depth = Math.min(p.depth, 10.0);
-    var hmap = computeBiometricHeightmap(img, res, p);
-    var radius = 45;
-
-    var grp = new T.Group();
-    var mat = getSculptureMaterial(p.finish || 'carrara_marble');
-    var goldMat = new T.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.22, metalness: 0.92 });
-
-    // Central circular relief
-    var geo = new T.PlaneGeometry(radius * 2, radius * 2, res - 1, res - 1);
-    var pos = geo.attributes.position;
-
-    for (var j = 0; j < pos.count; j++) {
-      var vx = pos.getX(j);
-      var vy = pos.getY(j);
-      var dist = Math.hypot(vx, vy);
-
-      if (dist <= radius) {
-        var feather = Math.min(1.0, (radius - dist) / 3.0);
-        pos.setZ(j, hmap[j] * depth * feather);
-      } else {
-        pos.setZ(j, 0.0);
-      }
-    }
-    pos.needsUpdate = true;
-    geo.computeVertexNormals();
-
-    var relief = new T.Mesh(geo, mat);
-    grp.add(relief);
-
-    // Baroque Acanthus Leaf Scroll Motifs around Perimeter
-    for (var i = 0; i < 16; i++) {
-      var ang = (i * Math.PI * 2) / 16;
-      var scroll = new T.Mesh(new T.TorusGeometry(5, 1.8, 12, 24, Math.PI * 1.2), goldMat);
-      scroll.position.set(Math.cos(ang) * (radius + 3), Math.sin(ang) * (radius + 3), 1.5);
-      scroll.rotation.z = ang + Math.PI / 4;
-      grp.add(scroll);
-    }
-
-    return grp;
-  }
-
-  // --- STYLE 8: MODERN MINIMALIST HEXAGON ---
-  function buildHexagon(img, p) {
-    var T = window.THREE;
-    var res = parseInt(p.res) || 180;
-    var depth = p.depth;
-    var hmap = computeBiometricHeightmap(img, res, p);
-    var hexR = 52;
-
-    var grp = new T.Group();
-    var mat = getSculptureMaterial(p.finish || 'dark_slate');
-
-    // Hexagonal Beveled Backplate
-    var hexBase = new T.Mesh(new T.CylinderGeometry(hexR + 4, hexR + 4, 5, 6), new T.MeshStandardMaterial({ color: 0x18181b, roughness: 0.4, metalness: 0.7 }));
-    hexBase.rotation.x = Math.PI / 2;
-    hexBase.position.z = -2.5;
-    grp.add(hexBase);
-
-    // Hexagonal Relief Surface
-    var geo = new T.PlaneGeometry(hexR * 2, hexR * 2, res - 1, res - 1);
-    var pos = geo.attributes.position;
-
-    for (var j = 0; j < pos.count; j++) {
-      var vx = pos.getX(j);
-      var vy = pos.getY(j);
-      // Regular hexagon inradius test: max(|x|*sqrt(3)/2 + |y|/2, |y|) <= hexR
-      var qx = Math.abs(vx);
-      var qy = Math.abs(vy);
-      var hexDist = Math.max(qx * 0.866025 + qy * 0.5, qy);
-
-      if (hexDist <= hexR) {
-        var edgeFeather = Math.min(1.0, (hexR - hexDist) / 3.5);
-        pos.setZ(j, hmap[j] * depth * edgeFeather);
-      } else {
-        pos.setZ(j, 0.0);
-      }
-    }
-    pos.needsUpdate = true;
-    geo.computeVertexNormals();
-
-    var relief = new T.Mesh(geo, mat);
-    grp.add(relief);
-
-    return grp;
-  }
-
-  function createDemoPortraitCanvas(preset) {
-    var c = document.createElement('canvas');
-    c.width = c.height = 256;
-    var ctx = c.getContext('2d');
-    // Dark studio backdrop so head elevation dominates depthmap cleanly
-    var bgGrad = ctx.createRadialGradient(128, 128, 30, 128, 128, 130);
-    bgGrad.addColorStop(0, preset === 'emperor' ? '#24221d' : '#181e29');
-    bgGrad.addColorStop(1, '#090b10');
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, 256, 256);
-
-    var skinTone = preset === 'emperor' ? [230, 200, 145] : (preset === 'modern' ? [235, 220, 210] : [248, 248, 250]);
-    var hi = 'rgb(' + skinTone.join(',') + ')';
-    var mid = 'rgb(' + skinTone.map(function (v) { return Math.round(v * 0.72); }).join(',') + ')';
-    var low = 'rgb(' + skinTone.map(function (v) { return Math.round(v * 0.42); }).join(',') + ')';
-
-    // Shoulders & neck pedestal
-    var shGrad = ctx.createLinearGradient(0, 175, 0, 252);
-    shGrad.addColorStop(0, mid);
-    shGrad.addColorStop(1, low);
-    ctx.fillStyle = shGrad;
-    ctx.beginPath();
-    ctx.ellipse(128, 232, 74, 42, 0, Math.PI, Math.PI * 2);
-    ctx.fill();
-    ctx.fillRect(108, 152, 40, 48);
-
-    // Cranial oval dome
-    var headGrad = ctx.createRadialGradient(124, 108, 10, 128, 114, 72);
-    headGrad.addColorStop(0, hi);
-    headGrad.addColorStop(0.65, mid);
-    headGrad.addColorStop(1, low);
-    ctx.fillStyle = headGrad;
-    ctx.beginPath();
-    ctx.ellipse(128, 112, 48, 62, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Sculpted hair / laurel crown
-    ctx.fillStyle = low;
-    ctx.beginPath();
-    ctx.ellipse(128, 66, 46, 24, 0, Math.PI, Math.PI * 2);
-    ctx.fill();
-    if (preset === 'emperor') {
-      ctx.strokeStyle = hi;
-      ctx.lineWidth = 4;
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, s, s);
+
+    ctx.save();
+    if (styleType === 'emperor') {
+      // Sculpted Roman Imperial Laureate Side Profile
+      ctx.translate(s * 0.5, s * 0.52);
+      var grad = ctx.createLinearGradient(-s * 0.25, -s * 0.35, s * 0.22, s * 0.35);
+      grad.addColorStop(0, '#e5e7eb');
+      grad.addColorStop(0.55, '#cbd5e1');
+      grad.addColorStop(1, '#64748b');
+      ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.arc(128, 86, 48, Math.PI * 1.12, Math.PI * 1.88);
+      ctx.moveTo(-s * 0.26, s * 0.38);
+      ctx.quadraticCurveTo(-s * 0.20, s * 0.20, -s * 0.11, s * 0.15);
+      ctx.lineTo(-s * 0.12, s * 0.02);
+      ctx.bezierCurveTo(-s * 0.27, -s * 0.10, -s * 0.25, -s * 0.36, -s * 0.02, -s * 0.38);
+      ctx.bezierCurveTo(s * 0.14, -s * 0.38, s * 0.17, -s * 0.24, s * 0.16, -s * 0.16);
+      ctx.lineTo(s * 0.24, -s * 0.04); // aquiline nose
+      ctx.lineTo(s * 0.17, -s * 0.01);
+      ctx.lineTo(s * 0.20, s * 0.04);  // upper lip
+      ctx.lineTo(s * 0.16, s * 0.06);
+      ctx.lineTo(s * 0.19, s * 0.10);  // lower lip
+      ctx.quadraticCurveTo(s * 0.18, s * 0.17, s * 0.09, s * 0.19); // chin
+      ctx.lineTo(s * 0.07, s * 0.25);
+      ctx.quadraticCurveTo(s * 0.21, s * 0.28, s * 0.26, s * 0.38);
+      ctx.closePath();
+      ctx.fill();
+
+      // Laurel wreath
+      ctx.fillStyle = '#ffffff';
+      for (var i = 0; i < 8; i++) {
+        var t = i / 7;
+        ctx.save();
+        ctx.translate(-s * 0.16 + t * s * 0.26, -s * 0.07 - t * s * 0.21);
+        ctx.rotate(-0.62 + t * 0.3);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, s * 0.048, s * 0.02, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      // Subtle eye & cheekbone shading
+      ctx.fillStyle = '#475569';
+      ctx.beginPath();
+      ctx.ellipse(s * 0.10, -s * 0.13, s * 0.022, s * 0.012, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Classical / Modern Sculpted Frontal Bust Portrait
+      var cx = s * 0.5, cy = s * 0.44;
+      // Shoulders / Suit or Marble Toga
+      var torsoGrad = ctx.createRadialGradient(cx, s * 0.82, s * 0.04, cx, s * 0.88, s * 0.36);
+      if (styleType === 'modern') {
+        torsoGrad.addColorStop(0, '#334155');
+        torsoGrad.addColorStop(1, '#0f172a');
+      } else {
+        torsoGrad.addColorStop(0, '#f8fafc');
+        torsoGrad.addColorStop(1, '#94a3b8');
+      }
+      ctx.fillStyle = torsoGrad;
+      ctx.beginPath();
+      ctx.ellipse(cx, s * 0.90, s * 0.34, s * 0.22, 0, Math.PI, Math.PI * 2);
+      ctx.lineTo(cx + s * 0.34, s);
+      ctx.lineTo(cx - s * 0.34, s);
+      ctx.closePath();
+      ctx.fill();
+
+      // Collar V-shirt in modern mode
+      if (styleType === 'modern') {
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.moveTo(cx - s * 0.08, s * 0.68);
+        ctx.lineTo(cx + s * 0.08, s * 0.68);
+        ctx.lineTo(cx, s * 0.88);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Neck
+      var neckGrad = ctx.createLinearGradient(cx - s * 0.09, 0, cx + s * 0.09, 0);
+      neckGrad.addColorStop(0, '#94a3b8');
+      neckGrad.addColorStop(0.5, '#e2e8f0');
+      neckGrad.addColorStop(1, '#94a3b8');
+      ctx.fillStyle = neckGrad;
+      ctx.fillRect(cx - s * 0.075, s * 0.57, s * 0.15, s * 0.16);
+
+      // Sculpted Coiffure / Hair Crown
+      ctx.fillStyle = styleType === 'modern' ? '#1e293b' : '#cbd5e1';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy - s * 0.05, s * 0.195, s * 0.23, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Head / Cranium Oval with soft directional sculpture shading
+      var faceGrad = ctx.createRadialGradient(cx - s * 0.03, cy - s * 0.04, s * 0.02, cx, cy, s * 0.22);
+      faceGrad.addColorStop(0, '#ffffff');
+      faceGrad.addColorStop(0.65, '#e2e8f0');
+      faceGrad.addColorStop(1, '#94a3b8');
+      ctx.fillStyle = faceGrad;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, s * 0.165, s * 0.215, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Ears
+      ctx.fillStyle = '#cbd5e1';
+      ctx.beginPath();
+      ctx.ellipse(cx - s * 0.168, cy + s * 0.01, s * 0.022, s * 0.052, -0.1, 0, Math.PI * 2);
+      ctx.ellipse(cx + s * 0.168, cy + s * 0.01, s * 0.022, s * 0.052, 0.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Soft brow ridges & orbital planes
+      ctx.fillStyle = 'rgba(71, 85, 105, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(cx - s * 0.062, cy - s * 0.02, s * 0.038, s * 0.018, -0.08, 0, Math.PI * 2);
+      ctx.ellipse(cx + s * 0.062, cy - s * 0.02, s * 0.038, s * 0.018, 0.08, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Eyes (sculpted eyelids & irises)
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.ellipse(cx - s * 0.062, cy - s * 0.018, s * 0.028, s * 0.012, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + s * 0.062, cy - s * 0.018, s * 0.028, s * 0.012, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#334155';
+      ctx.beginPath();
+      ctx.arc(cx - s * 0.062, cy - s * 0.018, s * 0.011, 0, Math.PI * 2);
+      ctx.arc(cx + s * 0.062, cy - s * 0.018, s * 0.011, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Nose bridge highlight & subtle nostril shadow
+      var noseGrad = ctx.createLinearGradient(cx - s * 0.028, 0, cx + s * 0.028, 0);
+      noseGrad.addColorStop(0, 'rgba(148,163,184,0.45)');
+      noseGrad.addColorStop(0.5, '#ffffff');
+      noseGrad.addColorStop(1, 'rgba(148,163,184,0.45)');
+      ctx.fillStyle = noseGrad;
+      ctx.beginPath();
+      ctx.moveTo(cx - s * 0.016, cy - s * 0.03);
+      ctx.lineTo(cx + s * 0.016, cy - s * 0.03);
+      ctx.lineTo(cx + s * 0.028, cy + s * 0.068);
+      ctx.lineTo(cx - s * 0.028, cy + s * 0.068);
+      ctx.closePath();
+      ctx.fill();
+
+      // Sculpted Lips
+      ctx.fillStyle = '#cbd5e1';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + s * 0.118, s * 0.052, s * 0.018, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(71, 85, 105, 0.55)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(cx - s * 0.048, cy + s * 0.118);
+      ctx.quadraticCurveTo(cx, cy + s * 0.125, cx + s * 0.048, cy + s * 0.118);
       ctx.stroke();
+
+      // Hair fringe / wave at crown
+      ctx.fillStyle = styleType === 'modern' ? '#1e293b' : '#e2e8f0';
+      ctx.beginPath();
+      ctx.arc(cx, cy - s * 0.08, s * 0.175, Math.PI * 1.08, Math.PI * 1.92);
+      ctx.quadraticCurveTo(cx + s * 0.05, cy - s * 0.15, cx - s * 0.16, cy - s * 0.12);
+      ctx.closePath();
+      ctx.fill();
     }
+    ctx.restore();
 
-    // Facial landmarks: brow ridge, orbital sockets, nose bridge, cheekbones, lips
-    ctx.fillStyle = low;
-    ctx.beginPath();
-    ctx.ellipse(106, 104, 11, 6, -0.08, 0, Math.PI * 2);
-    ctx.ellipse(150, 104, 11, 6, 0.08, 0, Math.PI * 2);
-    ctx.fill();
+    var img = new Image();
+    img.src = c.toDataURL('image/png');
+    return img;
+  }
 
-    var noseGrad = ctx.createLinearGradient(118, 96, 138, 132);
-    noseGrad.addColorStop(0, hi);
-    noseGrad.addColorStop(1, mid);
-    ctx.fillStyle = noseGrad;
-    ctx.beginPath();
-    ctx.moveTo(128, 94);
-    ctx.lineTo(136, 130);
-    ctx.lineTo(120, 130);
-    ctx.closePath();
-    ctx.fill();
+  // =========================================================================
+  // 2. ASPECT-RATIO-SAFE INTERACTIVE CROPPER SAMPLING
+  //    Never stretches rectangular photos! Crops cleanly inside user pan/zoom.
+  // =========================================================================
+  function renderCroppedCanvas(img, res) {
+    var c = document.createElement('canvas');
+    c.width = c.height = res;
+    var ctx = c.getContext('2d', { willReadFrequently: true });
+    var iw = img.naturalWidth || img.width || res;
+    var ih = img.naturalHeight || img.height || res;
+    var minSide = Math.min(iw, ih);
 
-    // Lips
-    ctx.fillStyle = mid;
-    ctx.beginPath();
-    ctx.ellipse(128, 146, 15, 5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = hi;
-    ctx.beginPath();
-    ctx.ellipse(128, 144, 11, 2.5, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // Fill backdrop with edge-sampled color so panning never leaves harsh black bars!
+    ctx.fillStyle = '#e5e7eb';
+    try {
+      var probe = document.createElement('canvas');
+      probe.width = probe.height = 8;
+      var pctx = probe.getContext('2d');
+      pctx.drawImage(img, 0, 0, 8, 8);
+      var pd = pctx.getImageData(0, 0, 8, 8).data;
+      // Top-center pixel avoids letterbox sidebars!
+      ctx.fillStyle = 'rgb(' + pd[16] + ',' + pd[17] + ',' + pd[18] + ')';
+    } catch (_) {}
+    ctx.fillRect(0, 0, res, res);
 
+    var zoom = Math.max(0.8, Math.min(3.5, cropState.zoom || 1.0));
+    var cropSize = minSide / zoom;
+    // Default slightly biased upward (0.44 instead of 0.5) so portrait heads are centered automatically!
+    var baseCenterX = iw * 0.5;
+    var baseCenterY = ih > iw ? (ih * 0.42) : (ih * 0.5);
+    var srcCx = baseCenterX - cropState.panX * cropSize;
+    var srcCy = baseCenterY - cropState.panY * cropSize;
+
+    var sx = srcCx - cropSize * 0.5;
+    var sy = srcCy - cropSize * 0.5;
+    ctx.drawImage(img, sx, sy, cropSize, cropSize, 0, 0, res, res);
     return c;
   }
 
-  function loadDemoPortrait(preset, autoRun) {
-    var c = createDemoPortraitCanvas(preset || 'classical');
-    var dataUrl = c.toDataURL('image/png');
-    var img = new Image();
-    img.onload = function () {
-      portraitImgEl = img;
-      var p = el('portrait-preview-img'), cont = el('portrait-preview-container'), dz = el('portrait-dropzone');
-      if (p) p.src = dataUrl;
-      if (cont) cont.style.display = 'block';
-      if (dz) dz.style.display = 'none';
-      if (autoRun) generatePortrait();
-    };
-    img.src = dataUrl;
+  function redrawCropperUI() {
+    var cv = el('portrait-crop-canvas');
+    var box = el('portrait-cropper-box');
+    if (!cv || !box) return;
+    if (!currentPortraitImg) {
+      box.style.display = 'none';
+      return;
+    }
+    box.style.display = 'block';
+    var S = 180;
+    if (cv.width !== S) { cv.width = S; cv.height = S; }
+    var ctx = cv.getContext('2d');
+    var cropped = renderCroppedCanvas(currentPortraitImg, S);
+    ctx.clearRect(0, 0, S, S);
+    ctx.drawImage(cropped, 0, 0);
+
+    // Draw translucent guide mask outside framing oval/circle
+    var mode = (el('portrait-mode-select') || {}).value || 'relief';
+    ctx.save();
+    ctx.strokeStyle = 'rgba(0, 240, 255, 0.85)';
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    if (mode === 'cameo') {
+      ctx.ellipse(S * 0.5, S * 0.5, S * 0.37, S * 0.46, 0, 0, Math.PI * 2);
+    } else if (mode === 'coin' || mode === 'baroque' || mode === 'hexagon') {
+      ctx.arc(S * 0.5, S * 0.5, S * 0.44, 0, Math.PI * 2);
+    } else {
+      ctx.rect(S * 0.08, S * 0.08, S * 0.84, S * 0.84);
+    }
+    ctx.stroke();
+    ctx.restore();
   }
 
   // =========================================================================
-  // 5. MASTER GENERATE & EXPORT CONTROLLER
+  // 3. CURVED COMMEMORATIVE INSCRIPTION RING OVERLAY (Added Purely into Heightmap)
   // =========================================================================
-  function generatePortrait() {
-    if (!portraitImgEl) {
-      loadDemoPortrait('classical', true);
-      return;
+  function stampCurvedInscriptionIntoHeightmap(hmap, res, topText, bottomText, isOval) {
+    var tTop = (topText || '').trim().toUpperCase();
+    var tBot = (bottomText || '').trim().toUpperCase();
+    if (!tTop && !tBot) return;
+
+    var c = document.createElement('canvas');
+    c.width = c.height = res;
+    var ctx = c.getContext('2d');
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, res, res);
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    var fontPx = Math.max(10, Math.round(res * 0.068));
+    ctx.font = '800 ' + fontPx + 'px Georgia, "Times New Roman", serif';
+    var cx = res * 0.5, cy = res * 0.5;
+    var radX = res * (isOval ? 0.36 : 0.405);
+    var radY = res * (isOval ? 0.43 : 0.405);
+
+    if (tTop) {
+      var spreadT = Math.min(Math.PI * 0.78, tTop.length * 0.115);
+      for (var i = 0; i < tTop.length; i++) {
+        var frac = tTop.length > 1 ? (i / (tTop.length - 1) - 0.5) : 0;
+        var ang = -Math.PI * 0.5 + frac * spreadT;
+        ctx.save();
+        ctx.translate(cx + Math.cos(ang) * radX, cy + Math.sin(ang) * radY);
+        ctx.rotate(ang + Math.PI * 0.5);
+        ctx.fillText(tTop[i], 0, 0);
+        ctx.restore();
+      }
     }
-    setLoading(true, 'Sculpting Ultra HD 3D Portrait...');
+    if (tBot) {
+      var spreadB = Math.min(Math.PI * 0.72, tBot.length * 0.115);
+      for (var j = 0; j < tBot.length; j++) {
+        var fracB = tBot.length > 1 ? (j / (tBot.length - 1) - 0.5) : 0;
+        var angB = Math.PI * 0.5 - fracB * spreadB;
+        ctx.save();
+        ctx.translate(cx + Math.cos(angB) * radX, cy + Math.sin(angB) * radY);
+        ctx.rotate(angB - Math.PI * 0.5);
+        ctx.fillText(tBot[j], 0, 0);
+        ctx.restore();
+      }
+    }
+
+    var d = ctx.getImageData(0, 0, res, res).data;
+    // Gently soften text edge by 1px for crisp beveled engraving
+    for (var idx = 0; idx < res * res; idx++) {
+      var lum = d[idx * 4] / 255.0;
+      if (lum > 0.15) {
+        hmap[idx] = Math.max(hmap[idx], 0.58 * lum);
+      }
+    }
+  }
+
+  // =========================================================================
+  // 4. MASTER SCULPTURE PBR MATERIALS & DUAL-TONE / HUEFORGE COLOR SYNTHESIS
+  // =========================================================================
+  var MATERIAL_DEFS = {
+    carrara_marble: { color: 0xf4f1ea, rough: 0.28, metal: 0.02, bg: [0.88, 0.87, 0.84], fg: [0.98, 0.97, 0.94], frame: [0.78, 0.65, 0.34] },
+    patina_bronze:  { color: 0xcd8c46, rough: 0.34, metal: 0.86, bg: [0.22, 0.25, 0.21], fg: [0.78, 0.54, 0.28], frame: [0.58, 0.38, 0.18] },
+    dual_cameo:     { color: 0xffffff, rough: 0.22, metal: 0.06, bg: [0.06, 0.08, 0.12], fg: [0.98, 0.96, 0.90], frame: [0.85, 0.68, 0.25] },
+    wedgwood_blue:  { color: 0xffffff, rough: 0.34, metal: 0.04, bg: [0.16, 0.31, 0.52], fg: [0.98, 0.97, 0.94], frame: [0.94, 0.92, 0.88] },
+    gold_coin:      { color: 0xf5c84c, rough: 0.18, metal: 0.94, bg: [0.68, 0.50, 0.14], fg: [0.98, 0.82, 0.30], frame: [0.92, 0.72, 0.22] },
+    silver_mint:    { color: 0xe6ecf5, rough: 0.18, metal: 0.94, bg: [0.46, 0.49, 0.54], fg: [0.92, 0.94, 0.98], frame: [0.82, 0.85, 0.90] },
+    terracotta:     { color: 0xc86a47, rough: 0.76, metal: 0.02, bg: [0.58, 0.30, 0.20], fg: [0.84, 0.48, 0.32], frame: [0.52, 0.28, 0.18] },
+    alabaster:      { color: 0xfff8ed, rough: 0.22, metal: 0.02, bg: [0.86, 0.82, 0.75], fg: [1.00, 0.98, 0.94], frame: [0.80, 0.66, 0.34] },
+    dark_slate:     { color: 0x2c3340, rough: 0.52, metal: 0.12, bg: [0.14, 0.16, 0.20], fg: [0.42, 0.46, 0.54], frame: [0.22, 0.25, 0.30] },
+    hueforge_ams:   { color: 0xffffff, rough: 0.38, metal: 0.04, isHueForge: true }
+  };
+
+  function makePortraitMaterial(matKey) {
+    var T = window.THREE;
+    var def = MATERIAL_DEFS[matKey] || MATERIAL_DEFS.carrara_marble;
+    return new T.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      roughness: def.rough,
+      metalness: def.metal,
+      side: T.FrontSide
+    });
+  }
+
+  function makePortraitColorFn(matKey) {
+    var def = MATERIAL_DEFS[matKey] || MATERIAL_DEFS.carrara_marble;
+    return function (u, v, hNorm, rFrac, sideTag) {
+      if (def.isHueForge) {
+        // 4-Color Bambu AMS Filament Painting bands (Obsidian -> Slate -> Silver -> Ivory)
+        if (sideTag === 'back' || sideTag === 'side') return [0.08, 0.09, 0.12];
+        if (sideTag === 'frame') return [0.84, 0.68, 0.26];
+        if (hNorm < 0.22) return [0.09, 0.10, 0.13];
+        if (hNorm < 0.50) return [0.36, 0.40, 0.47];
+        if (hNorm < 0.76) return [0.74, 0.76, 0.78];
+        return [0.98, 0.97, 0.93];
+      }
+      if (sideTag === 'frame') return def.frame;
+      if (sideTag === 'back' || sideTag === 'side') {
+        return [def.bg[0] * 0.92, def.bg[1] * 0.92, def.bg[2] * 0.92];
+      }
+      // Dual-tone Cameo (Onyx/Wedgwood) switches sharply from background gem to ivory relief!
+      var t = (matKey === 'dual_cameo' || matKey === 'wedgwood_blue')
+        ? window.ReliefMeshCore.smoothstep(0.08, 0.22, hNorm)
+        : window.ReliefMeshCore.clamp(hNorm, 0, 1);
+      // Add subtle cavity contrast so every eye, lip, and fold reads cleanly
+      var r = def.bg[0] * (1 - t) + def.fg[0] * t;
+      var g = def.bg[1] * (1 - t) + def.fg[1] * t;
+      var b = def.bg[2] * (1 - t) + def.fg[2] * t;
+      return [r, g, b];
+    };
+  }
+
+  // =========================================================================
+  // 5. ALL 8 WATERTIGHT MASTER BUILDERS (USING ReliefMeshCore!)
+  // =========================================================================
+  function buildPortraitModel(depthResult, croppedCanvas, p) {
+    var T = window.THREE;
+    var Core = window.ReliefMeshCore;
+    var mode = p.mode || 'relief';
+    var res = p.res || 180;
+    var depthMm = p.depth || 14;
+    var baseThick = p.noBase ? 1.8 : 4.2;
+    var hmap = new Float32Array(depthResult.heights);
+
+    // Optional curved inscription for coin / cameo / baroque / hexagon
+    if (mode === 'coin' || mode === 'cameo' || mode === 'baroque' || mode === 'hexagon') {
+      stampCurvedInscriptionIntoHeightmap(hmap, res, p.topText, p.bottomText, mode === 'cameo');
+    }
+
+    lastHeightmapData = { heights: hmap, width: res, height: res };
+
+    var backType = p.rearMount || (p.mountSlot ? 'keyhole' : 'none');
+    var backOpts = backType !== 'none' ? { type: backType, depth: Math.min(2.6, baseThick * 0.62) } : null;
+    var colorFn = makePortraitColorFn(p.matKey);
+    var mainMat = makePortraitMaterial(p.matKey);
+
+    var grp = new T.Group();
+    grp.name = 'Portrait3D_' + mode;
+    var rings = Math.max(48, Math.min(180, Math.round(res * 0.55)));
+    var segs = Math.max(96, Math.min(280, Math.round(res * 0.95)));
+    var standWidth = 100;
+
+    if (mode === 'litho') {
+      // REAL 2-Wall Watertight Curved Lithophane using original luminance!
+      var ctxL = croppedCanvas.getContext('2d', { willReadFrequently: true });
+      var pxL = ctxL.getImageData(0, 0, res, res).data;
+      var lumMap = new Float32Array(res * res);
+      for (var li = 0; li < res * res; li++) {
+        lumMap[li] = (0.2126 * pxL[li * 4] + 0.7152 * pxL[li * 4 + 1] + 0.0722 * pxL[li * 4 + 2]) / 255.0;
+      }
+      var lithoGeo = Core.buildWatertightLithophane(T, {
+        shape: 'curved',
+        width: 112,
+        height: 112,
+        minThick: 0.8,
+        maxThick: Math.max(2.6, Math.min(4.8, depthMm * 0.24)),
+        borderMm: 3.0,
+        nx: Math.min(240, res),
+        ny: Math.min(240, res),
+        lumMap: lumMap,
+        hmWidth: res,
+        hmHeight: res,
+        invert: p.invert
+      });
+      var lithoMat = new T.MeshPhysicalMaterial({
+        color: 0xfffaf2,
+        vertexColors: true,
+        roughness: 0.28,
+        metalness: 0.0,
+        transmission: 0.52,
+        thickness: 2.2,
+        ior: 1.48,
+        side: T.FrontSide
+      });
+      var lithoMesh = new T.Mesh(lithoGeo, lithoMat);
+      lithoMesh.name = 'Portrait_Curved_Lithophane_Solid';
+      grp.add(lithoMesh);
+      standWidth = 112;
+    } else if (mode === 'relief') {
+      // Watertight Renaissance Wall Relief with integrated architectural stepped moulding frame!
+      var plaqueGeo = Core.buildRectWatertightSolid(T, {
+        width: 108,
+        height: 108,
+        baseThick: baseThick,
+        reliefDepth: depthMm,
+        nx: res,
+        ny: res,
+        heightmap: hmap,
+        hmWidth: res,
+        hmHeight: res,
+        frameWidthFrac: p.noBase ? 0 : 0.075,
+        frameHeightMm: Math.max(4.5, depthMm * 0.55),
+        cornerRadius: 2.5,
+        backOpts: backOpts,
+        colorFn: colorFn
+      });
+      var plaqueMesh = new T.Mesh(plaqueGeo, mainMat);
+      plaqueMesh.name = 'Portrait_Renaissance_Relief_Solid';
+      grp.add(plaqueMesh);
+      standWidth = 108;
+    } else if (mode === 'bust') {
+      // Sculpted Classical Pedestal Portrait Medallion (Watertight High-Relief Oval + Stepped Marble Plinth)
+      var bustRx = 42, bustRy = 54;
+      var bustGeo = Core.buildPolarWatertightSolid(T, {
+        shape: 'oval',
+        rx: bustRx,
+        ry: bustRy,
+        baseThick: Math.max(6.0, baseThick * 1.6),
+        reliefDepth: Math.max(12, depthMm * 1.25),
+        rings: rings,
+        segs: segs,
+        heightmap: hmap,
+        hmWidth: res,
+        hmHeight: res,
+        rimHeight: 2.4,
+        rimWidthFrac: 0.06,
+        edgeStyle: 'beveled',
+        backOpts: backOpts,
+        colorFn: colorFn
+      });
+      var bustMesh = new T.Mesh(bustGeo, mainMat);
+      bustMesh.name = 'Portrait_Sculpted_Bust_Medallion';
+      bustMesh.position.y = 22;
+      grp.add(bustMesh);
+
+      // Integrated stepped classical plinth (solid watertight boxes fused cleanly under the bust!)
+      var defM = MATERIAL_DEFS[p.matKey] || MATERIAL_DEFS.carrara_marble;
+      var pedMat = new T.MeshStandardMaterial({
+        color: new T.Color(defM.fg ? defM.fg[0] * 0.85 : 0.82, defM.fg ? defM.fg[1] * 0.85 : 0.82, defM.fg ? defM.fg[2] * 0.85 : 0.82),
+        roughness: defM.rough,
+        metalness: defM.metal
+      });
+      var colNeck = new T.Mesh(new T.CylinderGeometry(16, 20, 14, 40), pedMat);
+      colNeck.position.set(0, -28, 3.0);
+      colNeck.name = 'Pedestal_Column';
+      grp.add(colNeck);
+
+      var plinthTop = new T.Mesh(new T.BoxGeometry(56, 7, 32), pedMat);
+      plinthTop.position.set(0, -37.5, 3.0);
+      plinthTop.name = 'Pedestal_Upper_Tier';
+      grp.add(plinthTop);
+
+      var plinthBase = new T.Mesh(new T.BoxGeometry(68, 9, 40), pedMat);
+      plinthBase.position.set(0, -45.5, 3.0);
+      plinthBase.name = 'Pedestal_Base_Plinth';
+      grp.add(plinthBase);
+      standWidth = 68;
+    } else {
+      // Polar Watertight Solids: coin, cameo, shield, baroque, hexagon!
+      var isCoin = (mode === 'coin');
+      var isCameo = (mode === 'cameo');
+      var rx = isCoin ? (p.coinDiam || 48) * 0.5 : (isCameo ? 42 : 52);
+      var ry = isCameo ? 55 : (mode === 'shield' ? 58 : rx);
+      var relScale = isCoin ? Math.min(depthMm * 0.32, 4.8) : depthMm * 0.82;
+      var rimH = isCoin ? Math.max(1.8, relScale * 0.65) : Math.max(2.6, relScale * 0.48);
+      var edgeStyle = isCoin ? 'reeded' : (mode === 'baroque' ? 'rope' : 'beveled');
+
+      var polarGeo = Core.buildPolarWatertightSolid(T, {
+        shape: mode,
+        rx: rx,
+        ry: ry,
+        baseThick: isCoin ? Math.max(3.2, baseThick * 0.85) : baseThick,
+        reliefDepth: relScale,
+        rings: rings,
+        segs: segs,
+        heightmap: hmap,
+        hmWidth: res,
+        hmHeight: res,
+        rimHeight: rimH,
+        rimWidthFrac: isCoin ? 0.08 : 0.075,
+        edgeStyle: edgeStyle,
+        reedCount: p.coinReeds || 110,
+        backOpts: backOpts,
+        colorFn: colorFn,
+        contentScale: (p.topText || p.bottomText) ? 0.78 : 0.90
+      });
+      var polarMesh = new T.Mesh(polarGeo, mainMat);
+      polarMesh.name = 'Portrait_' + mode + '_Watertight_Solid';
+      grp.add(polarMesh);
+
+      if (isCameo || isCoin) {
+        // Optional subtle bail ring if user enabled mountSlot on coin/cameo? Keep clean unless requested
+      }
+      standWidth = rx * 2;
+    }
+
+    // Optional Printable Tabletop Easel Stand (generated cleanly behind/under model!)
+    if (p.addStand && mode !== 'bust') {
+      var standGrp = Core.buildDisplayStandGroup(T, {
+        width: standWidth,
+        thickness: baseThick + 1.0
+      });
+      // Align stand to ground and position nicely beneath portrait
+      grp.updateMatrixWorld(true);
+      var mBox = new T.Box3().setFromObject(grp);
+      standGrp.position.set(0, mBox.min.y - 4.2, baseThick * 0.5);
+      grp.add(standGrp);
+    }
+
+    // AUTO-GROUND CLEANLY ABOVE Y=0 SO THE VIEWPORT GRID NEVER SLICES THROUGH THE FACE!
+    grp.updateMatrixWorld(true);
+    var box = new T.Box3().setFromObject(grp);
+    var cen = new T.Vector3();
+    box.getCenter(cen);
+    grp.position.set(-cen.x, -box.min.y, -cen.z);
+    grp.updateMatrixWorld(true);
+    grp.userData.sourceImage = croppedCanvas;
+    return grp;
+  }
+
+  function readParams() {
+    return {
+      mode: (el('portrait-mode-select') || {}).value || 'relief',
+      matKey: (el('portrait-material-select') || {}).value || 'carrara_marble',
+      depth: parseFloat((el('portrait-depth-slider') || {}).value || 12),
+      convexity: parseFloat((el('portrait-convexity-slider') || {}).value || 70),
+      hairLift: parseFloat((el('portrait-hair-slider') || {}).value || 1.2),
+      featureBoost: parseFloat((el('portrait-feature-slider') || {}).value || 1.25),
+      contrast: parseFloat((el('portrait-contrast-slider') || {}).value || 1.3),
+      smooth: parseInt((el('portrait-smooth-slider') || {}).value || 2, 10),
+      res: parseInt((el('portrait-res-select') || {}).value || 180, 10),
+      coinDiam: parseFloat((el('portrait-coin-diam-slider') || {}).value || 48),
+      coinReeds: parseInt((el('portrait-coin-reeds-slider') || {}).value || 110, 10),
+      autoMatting: !!(el('portrait-automatting') || { checked: true }).checked,
+      mountSlot: !!(el('portrait-mount-slot') || {}).checked,
+      rearMount: (el('portrait-rear-mount') || {}).value || ((el('portrait-mount-slot') || {}).checked ? 'keyhole' : 'none'),
+      invert: !!(el('portrait-invert') || {}).checked,
+      noBase: !!(el('portrait-no-base') || {}).checked,
+      topText: (el('portrait-top-text') || {}).value || '',
+      bottomText: (el('portrait-bottom-text') || {}).value || '',
+      addStand: !!(el('portrait-add-stand') || {}).checked,
+      layFlatZUp: !!(el('portrait-lay-flat') || { checked: true }).checked
+    };
+  }
+
+  function updateWeightBadge(mesh) {
+    var badge = el('portrait-weight-badge');
+    if (!badge || !window.ReliefMeshCore || !mesh) return;
+    var vol = window.ReliefMeshCore.computeMeshVolumeCm3(mesh);
+    var est = window.ReliefMeshCore.estimateMaterialWeights(vol);
+    badge.style.display = 'block';
+    badge.innerHTML =
+      '<strong>⚖️ Est. Print / Cast Weight:</strong> ' +
+      'PLA ~' + est.pla.grams.toFixed(1) + 'g ($' + est.pla.costUsd.toFixed(2) + ') • ' +
+      'Resin ~' + est.resin.grams.toFixed(1) + 'g • ' +
+      'Silver 925 ~' + est.silver.grams.toFixed(1) + 'g';
+  }
+
+  function getCropCacheKey(res) {
+    var srcId = currentPortraitImg ? (currentPortraitImg.src || '').slice(0, 64) + '_' + (currentPortraitImg.src || '').length : 'none';
+    return srcId + '|' + res + '|' + cropState.panX.toFixed(3) + '|' + cropState.panY.toFixed(3) + '|' + cropState.zoom.toFixed(2);
+  }
+
+  function generatePortrait(preserveCamera) {
+    if (!currentPortraitImg) {
+      currentPortraitImg = createDemoPortrait('classical');
+      currentPortraitImg.onload = function () {
+        redrawCropperUI();
+        generatePortrait(preserveCamera);
+      };
+      if (currentPortraitImg.complete) {
+        redrawCropperUI();
+      } else {
+        return;
+      }
+    }
+
+    var p = readParams();
+    setLoading(true, 'Sculpting watertight 3D portrait...');
     setTimeout(function () {
       try {
-        var mode = (el('portrait-mode-select') || {}).value || 'relief';
-        var p = {
-          depth: parseFloat((el('portrait-depth-slider') || {}).value || 14),
-          contrast: parseFloat((el('portrait-contrast-slider') || {}).value || 1.4),
-          smooth: parseInt((el('portrait-smooth-slider') || {}).value || 2),
-          res: (el('portrait-res-select') || {}).value || '180',
-          invert: !!(el('portrait-invert') || {}).checked,
-          noBase: !!(el('portrait-no-base') || {}).checked,
-          finish: (el('portrait-material-select') || {}).value || 'carrara_marble',
-          convexity: parseFloat((el('portrait-convexity-slider') || {}).value || 70),
-          hairLift: parseFloat((el('portrait-hair-slider') || {}).value || 1.3),
-          featureBoost: parseFloat((el('portrait-feature-slider') || {}).value || 1.3),
-          autoMatting: !!(el('portrait-automatting') || { checked: true }).checked,
-          mountSlot: !!(el('portrait-mount-slot') || {}).checked,
-          coinDiam: parseFloat((el('portrait-coin-diam-slider') || {}).value || 40),
-          coinReeds: parseInt((el('portrait-coin-reeds-slider') || {}).value || 120)
-        };
+        var Core = window.ReliefMeshCore;
+        var cropped = renderCroppedCanvas(currentPortraitImg, p.res);
+        var ctx = cropped.getContext('2d', { willReadFrequently: true });
+        var rgba = ctx.getImageData(0, 0, p.res, p.res).data;
 
-        var model;
-        if (mode === 'relief') model = buildRelief(portraitImgEl, p);
-        else if (mode === 'coin') model = buildCoin(portraitImgEl, p);
-        else if (mode === 'cameo') model = buildCameo(portraitImgEl, p);
-        else if (mode === 'bust') model = buildBust(portraitImgEl, p);
-        else if (mode === 'litho') model = buildLitho(portraitImgEl, p);
-        else if (mode === 'shield') model = buildShield(portraitImgEl, p);
-        else if (mode === 'baroque') model = buildBaroque(portraitImgEl, p);
-        else if (mode === 'hexagon') model = buildHexagon(portraitImgEl, p);
-        else model = buildRelief(portraitImgEl, p);
+        var cacheKey = getCropCacheKey(p.res);
+        var aiArr = (aiDepthEnabled && cachedAiDepth && cachedAiDepth.key === cacheKey) ? cachedAiDepth.data : null;
 
-        var box = new THREE.Box3().setFromObject(model);
-        var cen = new THREE.Vector3();
-        box.getCenter(cen);
-        model.position.sub(cen);
+        var depthResult = Core.computeMuseumPortraitDepth(rgba, p.res, p.res, {
+          convexity: p.convexity,
+          detailBoost: p.featureBoost,
+          contrast: p.contrast,
+          smooth: p.smooth,
+          autoMatting: p.autoMatting,
+          mattingStrength: p.autoMatting ? 0.68 : 0,
+          invert: p.invert,
+          edgeVignette: p.mode === 'relief',
+          aiDepth: aiArr
+        });
 
-        pushModel(model, 'portrait_3d');
-        showMsg((window.I18N && I18N.t) ? I18N.t('toastPortraitGenerated') : 'Ultra HD 3D Portrait generated successfully!', 'success');
+        var model = buildPortraitModel(depthResult, cropped, p);
+        pushModel(model, 'portrait_3d_' + p.mode + '.glb', preserveCamera);
+
+        // If lithophane mode, activate warm backlit lamp simulation automatically!
+        if (p.mode === 'litho' && window.viewer && typeof window.viewer.setLithoBacklight === 'function') {
+          var lampTemp = (el('portrait-litho-lamp') || {}).value || 'warm';
+          window.viewer.setLithoBacklight(lampTemp);
+        } else if (window.viewer && window.viewer.renderMode === 'litho') {
+          window.viewer.setRenderMode('shaded');
+        }
+
+        if (!preserveCamera) {
+          showMsg(depthResult.usedAI
+            ? '✨ Local AI Neural 3D Portrait sculpted (100% watertight)!'
+            : '✨ Museum-grade 3D Portrait sculpted (100% watertight)!', 'success');
+        }
       } catch (err) {
-        console.error(err);
-        showMsg('Error: ' + err.message, 'error');
+        console.error('Portrait3D Error:', err);
+        showMsg('Portrait Error: ' + err.message, 'error');
       } finally {
         setLoading(false);
       }
-    }, 60);
+    }, 30);
   }
 
-  async function doExport(fmt) {
-    if (!currentPortraitMesh) { showMsg('Please generate a 3D portrait first!', 'warning'); return; }
-    setLoading(true, 'Exporting ' + fmt.toUpperCase() + '...');
+  function scheduleLiveGenerate() {
+    if (debounceTimer) clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(function () {
+      generatePortrait(true);
+    }, 150);
+  }
+
+  async function triggerLocalAIDepth() {
+    if (!currentPortraitImg) {
+      showMsg('Upload or select a portrait photo first!', 'warning');
+      return;
+    }
+    var statusEl = el('portrait-ai-status');
+    var p = readParams();
+    setLoading(true, 'Initializing Local AI Neural 3D Depth...');
+    if (statusEl) {
+      statusEl.style.display = 'block';
+      statusEl.textContent = '⏳ Starting local browser AI neural depth...';
+    }
     try {
-      var r = await ModelConverters.exportModel(currentPortraitMesh, fmt, 'portrait_3d');
-      ModelConverters.triggerDownload(r.blob, r.filename);
-      showMsg('Exported ' + fmt.toUpperCase() + ' successfully!', 'success');
-    } catch (e) {
-      showMsg('Export error: ' + e.message, 'error');
+      var cropped = renderCroppedCanvas(currentPortraitImg, p.res);
+      var aiData = await window.ReliefMeshCore.runLocalAIDepth(cropped, p.res, p.res, function (msg) {
+        setLoading(true, msg);
+        if (statusEl) statusEl.textContent = '✨ ' + msg;
+      });
+      cachedAiDepth = { key: getCropCacheKey(p.res), data: aiData, w: p.res, h: p.res };
+      aiDepthEnabled = true;
+      if (statusEl) {
+        statusEl.textContent = '✅ Local AI Neural Depth active (100% private, cached on device)';
+        statusEl.style.color = '#34d399';
+      }
+      generatePortrait(true);
+    } catch (err) {
+      console.warn('Local AI Depth fallback:', err);
+      aiDepthEnabled = false;
+      if (statusEl) {
+        statusEl.textContent = 'ℹ️ Local AI model unavailable offline — using instant Retinex Bas-Relief engine.';
+        statusEl.style.color = '#fbbf24';
+      }
+      showMsg('AI Depth download unavailable — instant Retinex 3D engine remains active.', 'warning');
     } finally {
       setLoading(false);
     }
   }
 
-  function handlePortraitImage(file) {
-    if (!file || !file.type.startsWith('image/')) return;
+  async function doExport(fmt) {
+    if (!currentPortraitMesh) {
+      showMsg('Generate a 3D Portrait first!', 'warning');
+      return;
+    }
+    if (typeof window.checkExportPermission === 'function') {
+      var allowed = await window.checkExportPermission('polymorph', fmt);
+      if (!allowed) return;
+    }
+    var p = readParams();
+    setLoading(true, 'Exporting Portrait ' + fmt.toUpperCase() + '...');
+    try {
+      if (fmt === 'cnc16') {
+        if (!lastHeightmapData) throw new Error('No heightmap data available.');
+        var rPng = window.ModelConverters.exportCNC16BitPNG(
+          lastHeightmapData.heights,
+          lastHeightmapData.width,
+          lastHeightmapData.height,
+          'Portrait_3D_' + p.mode
+        );
+        window.ModelConverters.triggerDownload(rPng.blob, rPng.filename);
+        showMsg('🪵 16-bit CNC Depthmap PNG exported (65,535 levels)!', 'success');
+        return;
+      }
+      if (fmt === '3mf') {
+        var r3 = await window.ModelConverters.export3MF(currentPortraitMesh, 'Portrait_3D_' + p.mode, { layFlatZUp: p.layFlatZUp });
+        window.ModelConverters.triggerDownload(r3.blob, r3.filename);
+        showMsg('🌈 Multi-Color Bambu AMS (.3MF) exported!', 'success');
+        return;
+      }
+      if (fmt === 'stl') {
+        var rs = await window.ModelConverters.exportSTL(currentPortraitMesh, 'Portrait_3D_' + p.mode, { layFlatZUp: p.layFlatZUp });
+        window.ModelConverters.triggerDownload(rs.blob, rs.filename);
+        showMsg('🧊 Watertight 3D Print (.STL) exported!', 'success');
+        return;
+      }
+      var res = await window.ModelConverters.exportModel(currentPortraitMesh, fmt, 'Portrait_3D_' + p.mode);
+      window.ModelConverters.triggerDownload(res.blob, res.filename);
+      showMsg('Exported ' + fmt.toUpperCase() + ' successfully!', 'success');
+    } catch (err) {
+      console.error(err);
+      showMsg('Export error: ' + err.message, 'error');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function handleUploadedImage(file) {
+    if (!file || !file.type.match(/^image\//)) return;
     var reader = new FileReader();
-    reader.onload = function (ev) {
+    reader.onload = function (evt) {
       var img = new Image();
       img.onload = function () {
-        portraitImgEl = img;
-        var p = el('portrait-preview-img'), c = el('portrait-preview-container'), dz = el('portrait-dropzone');
-        if (p) p.src = ev.target.result;
-        if (c) c.style.display = 'block';
-        if (dz) dz.style.display = 'none';
+        currentPortraitImg = img;
+        cachedAiDepth = null;
+        aiDepthEnabled = false;
+        cropState.panX = 0; cropState.panY = 0; cropState.zoom = 1.0;
+        var zSlider = el('portrait-crop-zoom');
+        if (zSlider) { zSlider.value = '1.0'; var zv = el('portrait-crop-zoom-val'); if (zv) zv.textContent = '1.0x'; }
+        var statusEl = el('portrait-ai-status');
+        if (statusEl) statusEl.style.display = 'none';
+        var pvC = el('portrait-preview-container'), pvI = el('portrait-preview-img');
+        if (pvC && pvI) { pvI.src = img.src; pvC.style.display = 'none'; } // replaced cleanly by interactive cropper!
+        redrawCropperUI();
+        generatePortrait(false);
       };
-      img.src = ev.target.result;
+      img.src = evt.target.result;
     };
     reader.readAsDataURL(file);
   }
 
+  function updateConditionalUI() {
+    var mode = (el('portrait-mode-select') || {}).value || 'relief';
+    var coinP = el('portrait-coin-params');
+    if (coinP) coinP.style.display = (mode === 'coin') ? 'flex' : 'none';
+    var textP = el('portrait-inscription-group');
+    if (textP) textP.style.display = (mode === 'coin' || mode === 'cameo' || mode === 'baroque' || mode === 'hexagon') ? 'flex' : 'none';
+    var lithoP = el('portrait-litho-lamp-row');
+    if (lithoP) lithoP.style.display = (mode === 'litho') ? 'flex' : 'none';
+    redrawCropperUI();
+  }
+
+  function wireSlider(sliderId, valId) {
+    var s = el(sliderId), v = el(valId);
+    if (!s) return;
+    s.addEventListener('input', function () {
+      if (v) v.textContent = s.value + (s.dataset.unit || '');
+      scheduleLiveGenerate();
+    });
+  }
+
   function init() {
+    // Photo Upload & Drag-Drop
     var dz = el('portrait-dropzone'), fi = el('portrait-file-input');
     if (dz && fi) {
       dz.addEventListener('click', function () { fi.click(); });
-      ['dragenter', 'dragover'].forEach(function (ev) {
-        dz.addEventListener(ev, function (e) { e.preventDefault(); dz.classList.add('dragover'); });
+      fi.addEventListener('change', function (e) {
+        if (e.target.files && e.target.files[0]) handleUploadedImage(e.target.files[0]);
       });
-      ['dragleave', 'drop'].forEach(function (ev) {
-        dz.addEventListener(ev, function (e) {
-          e.preventDefault();
-          dz.classList.remove('dragover');
-          if (ev === 'drop' && e.dataTransfer.files[0]) handlePortraitImage(e.dataTransfer.files[0]);
-        });
-      });
-      fi.addEventListener('change', function () { if (fi.files[0]) handlePortraitImage(fi.files[0]); });
-    }
-    var clr = el('portrait-preview-clear');
-    if (clr) {
-      clr.addEventListener('click', function () {
-        portraitImgEl = null;
-        var c = el('portrait-preview-container'), dz = el('portrait-dropzone');
-        if (c) c.style.display = 'none';
-        if (dz) dz.style.display = 'flex';
+      dz.addEventListener('dragover', function (e) { e.preventDefault(); dz.classList.add('drag-active'); });
+      dz.addEventListener('dragleave', function () { dz.classList.remove('drag-active'); });
+      dz.addEventListener('drop', function (e) {
+        e.preventDefault(); dz.classList.remove('drag-active');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) handleUploadedImage(e.dataTransfer.files[0]);
       });
     }
 
+    // 1-Click Offline Demo Portraits
     document.querySelectorAll('.portrait-demo-btn').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        loadDemoPortrait(btn.dataset.demo || 'classical', true);
+        var demoType = btn.dataset.demo || 'classical';
+        var img = createDemoPortrait(demoType);
+        img.onload = function () {
+          currentPortraitImg = img;
+          cachedAiDepth = null;
+          aiDepthEnabled = false;
+          cropState.panX = 0; cropState.panY = 0; cropState.zoom = 1.0;
+          if (demoType === 'emperor' && el('portrait-mode-select')) {
+            el('portrait-mode-select').value = 'coin';
+            if (el('portrait-material-select')) el('portrait-material-select').value = 'gold_coin';
+          }
+          updateConditionalUI();
+          redrawCropperUI();
+          generatePortrait(false);
+        };
       });
     });
 
-    var ms = el('portrait-mode-select');
-    if (ms) { ms.addEventListener('change', updateModeUI); updateModeUI(); }
+    // Interactive Drag & Zoom Cropper Canvas
+    var cropCv = el('portrait-crop-canvas');
+    if (cropCv) {
+      var startDrag = function (clientX, clientY) {
+        cropState.dragging = true;
+        cropState.lastX = clientX;
+        cropState.lastY = clientY;
+      };
+      var moveDrag = function (clientX, clientY) {
+        if (!cropState.dragging) return;
+        var dx = (clientX - cropState.lastX) / 180;
+        var dy = (clientY - cropState.lastY) / 180;
+        cropState.lastX = clientX;
+        cropState.lastY = clientY;
+        cropState.panX = Math.max(-0.5, Math.min(0.5, cropState.panX + dx));
+        cropState.panY = Math.max(-0.5, Math.min(0.5, cropState.panY + dy));
+        redrawCropperUI();
+        scheduleLiveGenerate();
+      };
+      var endDrag = function () { cropState.dragging = false; };
 
+      cropCv.addEventListener('mousedown', function (e) { startDrag(e.clientX, e.clientY); });
+      window.addEventListener('mousemove', function (e) { moveDrag(e.clientX, e.clientY); });
+      window.addEventListener('mouseup', endDrag);
+      cropCv.addEventListener('touchstart', function (e) {
+        if (e.touches[0]) startDrag(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      cropCv.addEventListener('touchmove', function (e) {
+        if (cropState.dragging && e.touches[0]) {
+          e.preventDefault();
+          moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: false });
+      cropCv.addEventListener('touchend', endDrag);
+    }
+
+    var zSlider = el('portrait-crop-zoom');
+    if (zSlider) {
+      zSlider.addEventListener('input', function () {
+        cropState.zoom = parseFloat(zSlider.value) || 1.0;
+        var zv = el('portrait-crop-zoom-val');
+        if (zv) zv.textContent = cropState.zoom.toFixed(1) + 'x';
+        redrawCropperUI();
+        scheduleLiveGenerate();
+      });
+    }
+    var resetCropBtn = el('btn-portrait-reset-crop');
+    if (resetCropBtn) {
+      resetCropBtn.addEventListener('click', function () {
+        cropState.panX = 0; cropState.panY = 0; cropState.zoom = 1.0;
+        if (zSlider) { zSlider.value = '1.0'; var zv = el('portrait-crop-zoom-val'); if (zv) zv.textContent = '1.0x'; }
+        redrawCropperUI();
+        generatePortrait(true);
+      });
+    }
+    var clearCropBtn = el('portrait-crop-clear');
+    if (clearCropBtn) {
+      clearCropBtn.addEventListener('click', function () {
+        currentPortraitImg = null;
+        cachedAiDepth = null;
+        aiDepthEnabled = false;
+        if (fi) fi.value = '';
+        redrawCropperUI();
+      });
+    }
+
+    // Sliders & Selects (Live Debounced Preview!)
     wireSlider('portrait-depth-slider', 'portrait-depth-val');
-    wireSlider('portrait-contrast-slider', 'portrait-contrast-val');
-    wireSlider('portrait-smooth-slider', 'portrait-smooth-val');
     wireSlider('portrait-convexity-slider', 'portrait-convexity-val');
     wireSlider('portrait-hair-slider', 'portrait-hair-val');
     wireSlider('portrait-feature-slider', 'portrait-feature-val');
+    wireSlider('portrait-contrast-slider', 'portrait-contrast-val');
+    wireSlider('portrait-smooth-slider', 'portrait-smooth-val');
     wireSlider('portrait-coin-diam-slider', 'portrait-coin-diam-val');
     wireSlider('portrait-coin-reeds-slider', 'portrait-coin-reeds-val');
 
-    var gb = el('btn-generate-portrait');
-    if (gb) gb.addEventListener('click', generatePortrait);
-    var estl = el('btn-export-portrait-stl');
-    if (estl) estl.addEventListener('click', function () { doExport('stl'); });
-    var eglb = el('btn-export-portrait-glb');
-    if (eglb) eglb.addEventListener('click', function () { doExport('glb'); });
-    var ehtml = el('btn-export-portrait-html');
-    if (ehtml) ehtml.addEventListener('click', function () { doExport('html'); });
+    ['portrait-mode-select', 'portrait-material-select', 'portrait-res-select', 'portrait-rear-mount'].forEach(function (id) {
+      var node = el(id);
+      if (node) node.addEventListener('change', function () {
+        updateConditionalUI();
+        scheduleLiveGenerate();
+      });
+    });
+
+    ['portrait-automatting', 'portrait-mount-slot', 'portrait-invert', 'portrait-no-base', 'portrait-add-stand'].forEach(function (id) {
+      var node = el(id);
+      if (node) node.addEventListener('change', scheduleLiveGenerate);
+    });
+
+    ['portrait-top-text', 'portrait-bottom-text'].forEach(function (id) {
+      var node = el(id);
+      if (node) node.addEventListener('input', scheduleLiveGenerate);
+    });
+
+    var lampSel = el('portrait-litho-lamp');
+    if (lampSel) {
+      lampSel.addEventListener('change', function () {
+        if (window.viewer && typeof window.viewer.setLithoBacklight === 'function') {
+          window.viewer.setLithoBacklight(lampSel.value);
+        }
+      });
+    }
+
+    var aiBtn = el('btn-portrait-ai-depth');
+    if (aiBtn) aiBtn.addEventListener('click', triggerLocalAIDepth);
+
+    var genBtn = el('btn-generate-portrait');
+    if (genBtn) genBtn.addEventListener('click', function () { generatePortrait(false); });
+
+    // Export buttons
+    var bStl = el('btn-export-portrait-stl');
+    if (bStl) bStl.addEventListener('click', function () { doExport('stl'); });
+    var bGlb = el('btn-export-portrait-glb');
+    if (bGlb) bGlb.addEventListener('click', function () { doExport('glb'); });
+    var b3mf = el('btn-export-portrait-3mf');
+    if (b3mf) b3mf.addEventListener('click', function () { doExport('3mf'); });
+    var bCnc = el('btn-export-portrait-cnc16');
+    if (bCnc) bCnc.addEventListener('click', function () { doExport('cnc16'); });
+    var bHtml = el('btn-export-portrait-html');
+    if (bHtml) bHtml.addEventListener('click', function () { doExport('html'); });
+
+    updateConditionalUI();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 
-  // Public module API
-  window.PortraitEngine = {
-    generatePortrait,
-    buildRelief,
-    buildCoin,
-    buildCameo,
-    buildBust,
-    buildLitho,
-    buildShield,
-    buildBaroque,
-    buildHexagon,
-    computeBiometricHeightmap,
-    getSculptureMaterial
+  window.__portraitEngine = {
+    generate: function () { generatePortrait(false); },
+    triggerLocalAIDepth: triggerLocalAIDepth
   };
-  window.__portraitEngine = { generate: generatePortrait };
 })();
