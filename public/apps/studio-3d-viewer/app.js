@@ -171,8 +171,9 @@ document.addEventListener('DOMContentLoaded', () => {
     renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(width, height);
     renderer.shadowMap.enabled = true;
+    renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.0;
+    renderer.toneMappingExposure = 1.05;
     viewport.appendChild(renderer.domElement);
 
     // Controls
@@ -181,8 +182,9 @@ document.addEventListener('DOMContentLoaded', () => {
     controls.dampingFactor = 0.05;
 
     // Lighting
-    ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+    ambientLight = new THREE.AmbientLight(0xffffff, 0.58);
     scene.add(ambientLight);
+    scene.add(new THREE.HemisphereLight(0xf8fafc, 0x334155, 0.45));
 
     dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
     dirLight.position.set(200, 400, 200);
@@ -569,11 +571,29 @@ document.addEventListener('DOMContentLoaded', () => {
             centerAndFit3D();
           }
         } 
-        else if (extension === 'glb') {
+        else if (extension === 'glb' || extension === 'gltf') {
           const loader = new THREE.GLTFLoader();
           loader.parse(data, '', (gltf) => {
             try {
               const glbScene = gltf.scene;
+              // Preserve embedded GLB PBR materials, photo textures, vertex colors & transparency!
+              glbScene.traverse((child) => {
+                if (child.isMesh) {
+                  child.castShadow = true;
+                  child.receiveShadow = true;
+                  if (!child.material) {
+                    child.material = createMaterial(modelColorPicker.value, modelMaterialSelect.value);
+                  } else {
+                    const mats = Array.isArray(child.material) ? child.material : [child.material];
+                    mats.forEach((m) => {
+                      if (m && m.map) {
+                        m.map.encoding = THREE.sRGBEncoding;
+                        m.needsUpdate = true;
+                      }
+                    });
+                  }
+                }
+              });
               if (addToScene) {
                 scene.add(glbScene);
                 addModelToScene(glbScene, name, extension);
@@ -581,7 +601,6 @@ document.addEventListener('DOMContentLoaded', () => {
               } else {
                 modelMesh = glbScene;
                 scene.add(modelMesh);
-                updateModelAppearance();
                 addModelToScene(modelMesh, name, extension);
                 centerAndFit3D();
               }
@@ -1761,45 +1780,51 @@ document.addEventListener('DOMContentLoaded', () => {
   function centerAndFit3D() {
     if (!modelMesh) return;
 
+    modelMesh.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(modelMesh);
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
 
-    modelMesh.position.x += (modelMesh.position.x - center.x);
-    modelMesh.position.y += (modelMesh.position.y - center.y) - box.min.y;
-    modelMesh.position.z += (modelMesh.position.z - center.z);
+    // Exact X/Z centering & exact Y=0 floor grounding (fixes half-sunk model bug!)
+    modelMesh.position.x -= center.x;
+    modelMesh.position.y -= box.min.y;
+    modelMesh.position.z -= center.z;
     
     // Reset rotation on new load
     modelMesh.rotation.set(0, 0, 0);
 
-    modelDimsLabel.innerText = `X: ${size.x.toFixed(1)}, Y: ${size.y.toFixed(1)}, Z: ${size.z.toFixed(1)}`;
+    modelDimsLabel.innerText = `X: ${size.x.toFixed(2)}, Y: ${size.y.toFixed(2)}, Z: ${size.z.toFixed(2)}`;
 
     if (gridHelper) {
       if (gridHelper.geometry) gridHelper.geometry.dispose();
       if (gridHelper.material) gridHelper.material.dispose();
       scene.remove(gridHelper);
     }
-    const maxDim = Math.max(size.x, size.y, size.z);
+    const maxDim = Math.max(size.x, size.y, size.z, 0.01);
     
-    camera.far = Math.max(5000, maxDim * 10);
+    camera.near = Math.max(0.001, maxDim * 0.005);
+    camera.far = Math.max(5000, maxDim * 25);
     camera.updateProjectionMatrix();
 
     if (dirLight) dirLight.position.set(maxDim * 2, maxDim * 4, maxDim * 2);
     if (dirLight2) dirLight2.position.set(-maxDim * 2, maxDim * 2, -maxDim * 2);
     
-    const gridLimit = Math.max(10, Math.ceil(maxDim * 2.5));
-    gridHelper = new THREE.GridHelper(gridLimit, 50, 0x3b82f6, 0x334155);
-    gridHelper.position.y = -0.01;
+    const gridLimit = Math.max(1.5, maxDim * 2.5);
+    gridHelper = new THREE.GridHelper(gridLimit, 40, 0x3b82f6, 0x334155);
+    gridHelper.position.y = -maxDim * 0.002;
     scene.add(gridHelper);
     gridHelper.visible = showGridCheck.checked;
 
     const fovRad = (camera.fov * Math.PI) / 180;
     let cameraDistance = (maxDim / 2) / Math.tan(fovRad / 2);
-    cameraDistance *= 2.2;
+    cameraDistance *= 1.85;
 
-    camera.position.set(maxDim * 0.8, maxDim * 0.8, cameraDistance);
+    camera.position.set(maxDim * 0.35, size.y * 0.62, cameraDistance);
     camera.lookAt(new THREE.Vector3(0, size.y / 2, 0));
     controls.target.set(0, size.y / 2, 0);
+    controls.minDistance = maxDim * 0.2;
+    controls.maxDistance = maxDim * 12;
+    controls.update();
 
     scaleSlider.value = 1.0;
     scaleValLabel.innerText = '1.0';
@@ -3564,7 +3589,6 @@ document.addEventListener('DOMContentLoaded', () => {
             const loader = new THREE.GLTFLoader();
             loader.parse(buffer, '', (gltf) => {
               model = gltf.scene;
-              applyModelMaterial();
               scene.add(model);
               fitCamera();
             });
@@ -3584,12 +3608,13 @@ document.addEventListener('DOMContentLoaded', () => {
             const size = box.getSize(new THREE.Vector3());
             const center = box.getCenter(new THREE.Vector3());
 
-            model.position.x += (model.position.x - center.x);
-            model.position.y += (model.position.y - center.y) - box.min.y;
-            model.position.z += (model.position.z - center.z);
+            model.position.x -= center.x;
+            model.position.y -= box.min.y;
+            model.position.z -= center.z;
 
-            const maxDim = Math.max(size.x, size.y, size.z);
-            camera.far = Math.max(5000, maxDim * 10);
+            const maxDim = Math.max(size.x, size.y, size.z, 0.01);
+            camera.near = Math.max(0.001, maxDim * 0.005);
+            camera.far = Math.max(5000, maxDim * 25);
             camera.updateProjectionMatrix();
             if (typeof dirLight !== 'undefined') dirLight.position.set(maxDim * 2, maxDim * 4, maxDim * 2);
 

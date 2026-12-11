@@ -287,6 +287,26 @@
     });
   }
 
+  function buildNormalizedMetersClone(sourceGroup) {
+    var T = window.THREE;
+    var wrap = new T.Group();
+    wrap.name = sourceGroup.name || 'AR_Photo_1to1_Meters';
+    var clone = sourceGroup.clone(true);
+    clone.updateMatrixWorld(true);
+    var box = new T.Box3().setFromObject(clone);
+    wrap.add(clone);
+    if (!box.isEmpty()) {
+      var cen = new T.Vector3();
+      box.getCenter(cen);
+      // Scale millimeters -> exact glTF 2.0 / Apple USDZ 1:1 real-world meters!
+      var s = 0.001;
+      wrap.scale.setScalar(s);
+      wrap.position.set(-cen.x * s, -box.min.y * s, -cen.z * s);
+    }
+    wrap.updateMatrixWorld(true);
+    return wrap;
+  }
+
   async function doExport(fmt) {
     var target = currentCleanArtwork;
     if (!target) {
@@ -297,27 +317,46 @@
     var p = readParams();
     setLoading(true, 'Exporting 1:1 AR ' + fmt.toUpperCase() + '...');
     try {
-      if (fmt === 'stl_frame') {
-        // BONUS WORLD-FIRST: Export 100% Watertight 3D-Printable Empty Physical Frame (.STL)!
-        var T = window.THREE;
-        var frameGeo = window.PhotoARCore.buildPrintableFrameSTLGeometry(T, {
-          shape: p.shape,
-          widthCm: Math.min(28, p.widthCm), // Cap at 28cm if huge wall art so it fits home 3D printer, or scale in slicer!
-          aspect: (lastMeta && lastMeta.aspect) || 0.8
-        });
-        var frameMesh = new T.Mesh(frameGeo, new T.MeshStandardMaterial({ color: 0xd4af37 }));
-        frameMesh.name = 'Printable_3D_Frame_' + p.shape;
-        var rs = await ModelConverters.exportModel(frameMesh, 'stl', 'Printable_Frame_' + p.shape);
-        ModelConverters.triggerDownload(rs.blob, rs.filename);
-        frameGeo.dispose();
-        showMsg('Watertight 3D-Printable Frame (.STL w/ rear photo rabbet) exported!', 'success');
+      var T = window.THREE;
+      if (fmt === 'stl_relief') {
+        // 100% Watertight 3D-Printable Framed Photo Bas-Relief Plaque (.STL — YOUR ACTUAL PHOTO SCULPTED IN 3D!)
+        var srcImg = uploadedImages.length > 0 ? uploadedImages[0] : window.PhotoARCore.createCuratedSampleCanvas(activeSamplePreset);
+        var relGeo = window.PhotoARCore.buildPrintableReliefPlaqueSTLGeometry(T, srcImg, Object.assign({}, p, {
+          widthCm: Math.min(20, Math.max(12, p.widthCm * 0.35)),
+          resolution: 148
+        }));
+        var relMesh = new T.Mesh(relGeo, new T.MeshStandardMaterial({ color: 0xd4af37 }));
+        relMesh.name = 'Framed_3D_Photo_Relief_' + p.style;
+        var rr = await ModelConverters.exportModel(relMesh, 'stl', 'Framed_3D_Photo_' + p.style);
+        ModelConverters.triggerDownload(rr.blob, rr.filename);
+        relGeo.dispose();
+        showMsg('Watertight 3D Framed Photo Relief (.STL) exported!', 'success');
         return;
       }
 
+      if (fmt === 'stl_frame') {
+        // 100% Watertight 3D-Printable Sculpted Empty Physical Frame (.STL w/ rear photo rabbet!)
+        var frameGeo = window.PhotoARCore.buildPrintableFrameSTLGeometry(T, {
+          shape: p.shape,
+          style: p.style,
+          widthCm: Math.min(26, p.widthCm),
+          aspect: (lastMeta && lastMeta.aspect) || 0.8
+        });
+        var frameMesh = new T.Mesh(frameGeo, new T.MeshStandardMaterial({ color: 0xd4af37 }));
+        frameMesh.name = 'Printable_3D_Frame_' + p.shape + '_' + p.style;
+        var rs = await ModelConverters.exportModel(frameMesh, 'stl', 'Printable_Frame_' + p.shape + '_' + p.style);
+        ModelConverters.triggerDownload(rs.blob, rs.filename);
+        frameGeo.dispose();
+        showMsg('Watertight Sculpted Empty Frame (.STL w/ rear rabbet) exported!', 'success');
+        return;
+      }
+
+      // Normalize GLB / USDZ / HTML exports to EXACT 1:1 glTF/AR meters (0.60m for 60cm) & ground flush on Y=0!
+      var metersExport = buildNormalizedMetersClone(target);
       var fileBase = 'AR_Photo_' + p.shape + '_' + p.style + '_' + Math.round(p.widthCm) + 'cm';
-      var res = await ModelConverters.exportModel(target, fmt, fileBase);
+      var res = await ModelConverters.exportModel(metersExport, fmt, fileBase);
       ModelConverters.triggerDownload(res.blob, res.filename);
-      showMsg('Exported 1:1 ' + fmt.toUpperCase() + ' (Virtual Room automatically stripped)!', 'success');
+      showMsg('Exported 1:1 ' + fmt.toUpperCase() + ' (' + Math.round(p.widthCm) + 'cm real-world meters, full 4K texture)!', 'success');
     } catch (err) {
       console.error('[PhotoARExport]', err);
       showMsg('Export error: ' + err.message, 'error');
@@ -481,7 +520,9 @@
     var htmlBtn = el('btn-export-photo-ar-html');
     if (htmlBtn) htmlBtn.addEventListener('click', function () { doExport('html'); });
     var stlBtn = el('btn-export-photo-ar-stl');
-    if (stlBtn) stlBtn.addEventListener('click', function () { doExport('stl_frame'); });
+    if (stlBtn) stlBtn.addEventListener('click', function () { doExport('stl_relief'); });
+    var stlFrameBtn = el('btn-export-photo-ar-stl-frame');
+    if (stlFrameBtn) stlFrameBtn.addEventListener('click', function () { doExport('stl_frame'); });
 
     updateConditionalControls();
   }

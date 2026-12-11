@@ -172,8 +172,12 @@ class ModelConverters {
             (child.userData && child.userData.originalMaterial && child.userData.originalMaterial.map && child.userData.originalMaterial.map.image) ? child.userData.originalMaterial.map :
             (child.userData && child.userData.map && child.userData.map.image) ? child.userData.map : null;
 
+          const matDepthWrite = mat.depthWrite !== undefined ? Boolean(mat.depthWrite) : true;
+          const matAlphaTest = mat.alphaTest || 0;
+
           // If material has an image texture map (Photo AR, Image to 3D, Voxel 3D, textured CAD)
           if (targetMap) {
+            if (THREE.sRGBEncoding !== undefined) targetMap.encoding = THREE.sRGBEncoding;
             const texturedMat = new THREE.MeshStandardMaterial({
               color: new THREE.Color(0xffffff),
               map: targetMap,
@@ -182,8 +186,14 @@ class ModelConverters {
               metalness: matMetalness,
               side: matSide,
               transparent: Boolean(mat.transparent),
-              opacity: mat.opacity !== undefined ? mat.opacity : 1.0
+              opacity: mat.opacity !== undefined ? mat.opacity : 1.0,
+              depthWrite: matDepthWrite,
+              alphaTest: matAlphaTest
             });
+            if (mat.bumpMap && mat.bumpMap.image) {
+              texturedMat.bumpMap = mat.bumpMap;
+              texturedMat.bumpScale = mat.bumpScale || 0.5;
+            }
             return texturedMat;
           }
 
@@ -197,7 +207,9 @@ class ModelConverters {
               metalness: matMetalness,
               side: matSide,
               transparent: Boolean(mat.transparent),
-              opacity: mat.opacity !== undefined ? mat.opacity : 1.0
+              opacity: mat.opacity !== undefined ? mat.opacity : 1.0,
+              depthWrite: matDepthWrite,
+              alphaTest: matAlphaTest
             });
             return texturedMat;
           }
@@ -209,7 +221,9 @@ class ModelConverters {
             metalness: matMetalness,
             side: matSide,
             transparent: Boolean(mat.transparent),
-            opacity: mat.opacity !== undefined ? mat.opacity : 1.0
+            opacity: mat.opacity !== undefined ? mat.opacity : 1.0,
+            depthWrite: matDepthWrite,
+            alphaTest: matAlphaTest
           });
           if (mat.emissive && mat.emissive.isColor && mat.emissive.getHex() > 0) {
             cleanMat.emissive = mat.emissive.clone();
@@ -239,7 +253,7 @@ class ModelConverters {
     // Remove only non-mesh visual helpers/lines that can corrupt binary exporters
     const toRemove = [];
     exportScene.traverse((c) => {
-      if (c.isLine || c.isLineSegments || c.isCamera || c.isLight || c.userData?.isHelper) {
+      if (c.isLine || c.isLineSegments || c.isCamera || c.isLight || c.userData?.isHelper || c.userData?.isPreviewOnly) {
         toRemove.push(c);
       } else if (c.isMesh && (!c.geometry || !c.geometry.attributes || !c.geometry.attributes.position || c.geometry.attributes.position.count === 0)) {
         toRemove.push(c);
@@ -534,7 +548,10 @@ class ModelConverters {
     });
     triCount = Math.round(triCount);
     vertCount = Math.round(vertCount);
-    const dimStr = `${sz.x.toFixed(1)} x ${sz.y.toFixed(1)} x ${sz.z.toFixed(1)} mm`;
+    const maxDimUnit = Math.max(sz.x, sz.y, sz.z);
+    const dimStr = maxDimUnit <= 5.0
+      ? `${(sz.x * 100).toFixed(1)} x ${(sz.y * 100).toFixed(1)} x ${(sz.z * 100).toFixed(1)} cm`
+      : `${sz.x.toFixed(1)} x ${sz.y.toFixed(1)} x ${sz.z.toFixed(1)} mm`;
     const modelSizeKB = Math.round(glbBase64.length * 0.75 / 1024);
 
     // Step 3: Build the standalone HTML using r128 (matching app's Three.js version)
@@ -561,8 +578,8 @@ class ModelConverters {
     .btn.active{background:rgba(0,240,255,0.12);border-color:var(--accent);color:var(--accent)}
     .btn-ar{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border:none}
     .btn-ar:hover{opacity:0.85}
-    main{flex:1;position:relative;overflow:hidden}
-    #cv{display:block;width:100%;height:100%}
+    main{flex:1;position:relative;overflow:hidden;min-height:0}
+    #cv{position:absolute;inset:0;display:block;width:100%;height:100%}
     #loading{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--bg);z-index:5}
     .spin{width:44px;height:44px;border:3px solid rgba(0,240,255,0.2);border-top-color:var(--accent);border-radius:50%;animation:sp 0.75s linear infinite}
     @keyframes sp{to{transform:rotate(360deg)}}
@@ -646,64 +663,78 @@ class ModelConverters {
   var main = canvas.parentElement;
 
   var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, preserveDrawingBuffer: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.shadowMap.enabled = true;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = false;
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.1;
+  renderer.toneMappingExposure = 1.08;
 
-  var W = main.clientWidth || 800, H = main.clientHeight || 600;
-  renderer.setSize(W, H);
+  var lastW = main.clientWidth || 800, lastH = main.clientHeight || 600;
+  renderer.setSize(lastW, lastH, false);
 
   var scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0b0f19);
 
-  var camera = new THREE.PerspectiveCamera(45, W/H, 0.01, 50000);
-  camera.position.set(0, 2, 5);
+  var camera = new THREE.PerspectiveCamera(42, lastW / Math.max(1, lastH), 0.05, 2000);
+  camera.position.set(0, 1, 3);
 
   var controls = new THREE.OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
-  controls.dampingFactor = 0.07;
+  controls.dampingFactor = 0.08;
   controls.autoRotate = false;
-  controls.autoRotateSpeed = 1.5;
+  controls.autoRotateSpeed = 1.2;
 
-  // Lighting
+  // Dynamic Scale-Adaptive Lighting (never clips inside large models!)
   var lights = [];
+  var lightScale = 100;
+  var activeEnvPreset = 'studio';
   function setLights(preset) {
+    activeEnvPreset = preset || 'studio';
     lights.forEach(function(l){ scene.remove(l); });
     lights = [];
-    var amb = new THREE.AmbientLight(0xffffff, preset==='cyber'?0.12:0.35);
+    var amb = new THREE.AmbientLight(0xffffff, activeEnvPreset==='cyber'?0.24:0.55);
     scene.add(amb); lights.push(amb);
+    var hemi = new THREE.HemisphereLight(0xf8fafc, 0x1e293b, activeEnvPreset==='cyber'?0.25:0.45);
+    scene.add(hemi); lights.push(hemi);
+    var s = lightScale;
     var cfg = {
-      studio: [[0xffffff,1.4,[80,150,100]],[0xffffff,0.7,[-80,100,-50]],[0xffffff,0.35,[0,-40,80]]],
-      warm:   [[0xffb347,1.6,[80,130,80]],[0xffd580,0.7,[-80,80,-50]],[0xff6b35,0.3,[0,-30,80]]],
-      cyber:  [[0x00f0ff,1.8,[80,150,100]],[0x8b5cf6,1.2,[-80,100,-50]],[0xff007f,0.5,[0,-40,80]]],
-      day:    [[0xfff8e7,1.2,[80,150,100]],[0xe8f4fd,0.6,[-80,100,-50]],[0xffffff,0.25,[0,-40,80]]]
+      studio: [[0xffffff,1.15,[1.2*s,2.0*s,2.2*s]],[0xe0f2fe,0.55,[-1.5*s,1.2*s,-1.0*s]],[0xffffff,0.35,[0,-0.6*s,1.6*s]]],
+      warm:   [[0xffd6a5,1.25,[1.2*s,1.8*s,2.0*s]],[0xffe8c2,0.55,[-1.4*s,1.0*s,-1.0*s]],[0xff8c5a,0.30,[0,-0.5*s,1.5*s]]],
+      cyber:  [[0x00f0ff,1.45,[1.2*s,2.0*s,2.2*s]],[0x8b5cf6,1.05,[-1.5*s,1.2*s,-1.0*s]],[0xff007f,0.45,[0,-0.6*s,1.6*s]]],
+      day:    [[0xfff8e7,1.05,[1.2*s,2.0*s,2.2*s]],[0xe8f4fd,0.55,[-1.5*s,1.2*s,-1.0*s]],[0xffffff,0.30,[0,-0.6*s,1.6*s]]]
     };
-    var c = cfg[preset] || cfg.studio;
+    var c = cfg[activeEnvPreset] || cfg.studio;
     c.forEach(function(item){
       var dl = new THREE.DirectionalLight(item[0], item[1]);
       dl.position.set(item[2][0], item[2][1], item[2][2]);
-      dl.castShadow = true;
       scene.add(dl); lights.push(dl);
     });
   }
   setLights('studio');
 
-  // Fit camera to bounding box
+  // Fit camera with tight depth-buffer near/far ratio (ZERO Z-fighting or flicker!)
   var loadedModel = null;
   function fitCam(obj) {
+    obj.updateMatrixWorld(true);
     var box = new THREE.Box3().setFromObject(obj);
     var size = box.getSize(new THREE.Vector3());
     var center = box.getCenter(new THREE.Vector3());
-    var maxDim = Math.max(size.x, size.y, size.z) || 1;
+    var maxDim = Math.max(size.x, size.y, size.z, 0.01);
+    lightScale = maxDim;
+    setLights(activeEnvPreset);
+
+    // Keep far/near ratio tight (~4000:1) so layered photo/mat/glass frames never Z-fight!
+    camera.near = Math.max(0.001, maxDim * 0.008);
+    camera.far = Math.max(20, maxDim * 35);
+    camera.updateProjectionMatrix();
+
     var fovRad = camera.fov * Math.PI / 180;
-    var dist = (maxDim / 2 / Math.tan(fovRad / 2)) * 1.8;
-    camera.position.set(center.x, center.y + maxDim*0.3, center.z + dist);
+    var dist = (maxDim / 2 / Math.tan(fovRad / 2)) * 1.55;
+    camera.position.set(center.x, center.y + maxDim * 0.08, center.z + dist);
     camera.lookAt(center);
     controls.target.copy(center);
-    controls.minDistance = dist * 0.02;
-    controls.maxDistance = dist * 20;
+    controls.minDistance = maxDim * 0.25;
+    controls.maxDistance = maxDim * 12;
     controls.update();
   }
 
@@ -713,7 +744,7 @@ class ModelConverters {
 
   if (GLB_B64 && GLB_B64.length > 20) {
     try {
-      // Decode Base64 â†’ ArrayBuffer
+      // Decode Base64 -> ArrayBuffer
       var b64 = GLB_B64;
       var binStr = atob(b64);
       var buf = new ArrayBuffer(binStr.length);
@@ -724,8 +755,16 @@ class ModelConverters {
       loader.parse(buf, '', function(gltf) {
         loadedModel = gltf.scene || new THREE.Group();
         loadedModel.traverse(function(c) {
-          if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; }
+          if (c.isMesh && c.material) {
+            var ms = Array.isArray(c.material) ? c.material : [c.material];
+            ms.forEach(function(m){ if (m && m.map) { m.map.encoding = THREE.sRGBEncoding; m.needsUpdate = true; } });
+          }
         });
+        // Center X/Z and ground Y=0 cleanly once on load
+        loadedModel.updateMatrixWorld(true);
+        var b0 = new THREE.Box3().setFromObject(loadedModel);
+        var c0 = b0.getCenter(new THREE.Vector3());
+        loadedModel.position.set(-c0.x, -b0.min.y, -c0.z);
         scene.add(loadedModel);
         fitCam(loadedModel);
         ld.style.display = 'none';
@@ -817,12 +856,14 @@ class ModelConverters {
     });
   });
 
-  // Resize
+  // Resize (guarded against feedback jitter loop!)
   new ResizeObserver(function() {
     var w = main.clientWidth || 800, h = main.clientHeight || 600;
-    camera.aspect = w/h;
+    if (Math.abs(w - lastW) <= 1 && Math.abs(h - lastH) <= 1) return;
+    lastW = w; lastH = h;
+    camera.aspect = w / Math.max(1, h);
     camera.updateProjectionMatrix();
-    renderer.setSize(w, h);
+    renderer.setSize(w, h, false);
   }).observe(main);
 
   // Render loop
