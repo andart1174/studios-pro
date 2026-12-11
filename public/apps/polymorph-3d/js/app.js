@@ -205,6 +205,9 @@ document.addEventListener('DOMContentLoaded', () => {
       if (btn.dataset.target === 'tab-basrelief' && window.__basReliefEngine) {
         setTimeout(() => window.__basReliefEngine.generate(), 50);
       }
+      if (btn.dataset.target === 'tab-boardgame' && window.__boardGameEngine) {
+        setTimeout(() => window.__boardGameEngine.generate(), 50);
+      }
       if (btn.dataset.target === 'tab-terrain' && window.__terrainEngine) {
         setTimeout(() => {
           if (typeof window.__terrainEngine.onTabEnter === 'function') window.__terrainEngine.onTabEnter();

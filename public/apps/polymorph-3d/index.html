@@ -5190,16 +5190,138 @@
           <div class="control-group">
             <label class="control-label" data-i18n="boardTypeLabel">Tabletop Component Archetype</label>
             <select id="board-type-select" class="form-select">
-              <option value="d6" selected data-i18n="boardTypeD6">🎲 D6 Cube Die (Recessed Pips)</option>
-              <option value="d20" data-i18n="boardTypeD20">✨ D20 Icosahedron RPG Die (Engraved Numbers)</option>
-              <option value="d4" data-i18n="boardTypeD4">🔺 D4 Tetrahedron Die</option>
-              <option value="d8" data-i18n="boardTypeD8">🔷 D8 Octahedron Die</option>
-              <option value="d10" data-i18n="boardTypeD10">🔟 D10 Trapezohedron Die</option>
-              <option value="d12" data-i18n="boardTypeD12">🪐 D12 Dodecahedron Die</option>
-              <option value="meeple" data-i18n="boardTypeMeeple">♟️ Classic Euro Board Game Meeple</option>
-              <option value="catan_hex" data-i18n="boardTypeHex">🗺️ Resource Hexagon Tile (Catan Style Relief)</option>
-              <option value="dungeon_tile" data-i18n="boardTypeTile">🧩 Modular Magnetic Dungeon Grid Floor</option>
+              <option value="d20" selected data-i18n="boardTypeD20">✨ D20 Icosahedron RPG Die (Engraved Numbers)</option>
+              <option value="rpg_set_7">👁️ Full 7-Piece RPG Dice Set Showcase (D4–D20)</option>
+              <option value="d6" data-i18n="boardTypeD6">🎲 D6 Cube Die (Recessed Pips / Numerals / Fudge)</option>
+              <option value="d12" data-i18n="boardTypeD12">🪐 D12 Dodecahedron Die (1–12)</option>
+              <option value="d10" data-i18n="boardTypeD10">🔟 D10 Trapezohedron Die (0–9)</option>
+              <option value="d100">💯 D% Percentile Trapezohedron Die (00–90)</option>
+              <option value="d8" data-i18n="boardTypeD8">🔷 D8 Octahedron Die (1–8)</option>
+              <option value="d4" data-i18n="boardTypeD4">🔺 D4 Tetrahedron Die (Classic Apex)</option>
+              <option value="d4_shard">💎 D4 Crystal / Shard Die (Anti-Caltrop!)</option>
+              <option value="meeple" data-i18n="boardTypeMeeple">♟️ Custom RPG Hero Meeples &amp; Pawns (6 Styles)</option>
+              <option value="catan_hex" data-i18n="boardTypeHex">🗺️ Catan 3D Biome Hex Tile + 25mm Chit Seat</option>
+              <option value="dungeon_tile" data-i18n="boardTypeTile">🧩 Modular Magnetic D&amp;D Dungeon Floor (Real Pockets)</option>
+              <option value="dice_vault">📦 Hexagonal Magnetic 7-Dice Vault (Box + Lid)</option>
+              <option value="dice_tower">🏰 Printable Support-Free Spiral Dice Tower</option>
             </select>
+          </div>
+
+          <!-- Polyhedral Dice Pro Sculpting Controls (Font, Nat-20 Icon, Fairness, SLA Fin Supports) -->
+          <div id="board-dice-pro-options" style="display: flex; flex-direction: column; gap: 6px; background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(251, 191, 36, 0.25); border-radius: var(--radius-sm); padding: 8px; margin-bottom: 6px;">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+              <div class="control-group" style="margin: 0;">
+                <label class="control-label" style="font-size: 0.69rem;">🔤 Typography Font</label>
+                <select id="board-font-select" class="form-select" style="font-size: 0.74rem;">
+                  <option value="serif" selected>🏛️ Classic RPG Serif</option>
+                  <option value="gothic">⚔️ Medieval Gothic</option>
+                  <option value="elvish">🌿 Elvish Calligraphic</option>
+                  <option value="cyber">🤖 Sci-Fi Geometric</option>
+                  <option value="casino">🎰 Bold Casino</option>
+                </select>
+              </div>
+              <div class="control-group" style="margin: 0;">
+                <label class="control-label" style="font-size: 0.69rem;">🐉 Nat-20 / High Face</label>
+                <select id="board-high-icon-select" class="form-select" style="font-size: 0.74rem;">
+                  <option value="none" selected>Standard Number</option>
+                  <option value="dragon">🐉 Dragon Crest</option>
+                  <option value="crown">👑 Royal Crown</option>
+                  <option value="sword">⚔️ Crossed Swords</option>
+                  <option value="skull">💀 Crit Skull</option>
+                  <option value="star">⭐ Critical Star</option>
+                  <option value="shield">🛡️ Knight Shield</option>
+                  <option value="rune">⚡ Elder Rune</option>
+                  <option value="heart">❤️ Hero Heart</option>
+                  <option value="paw">🐾 Wolf Paw</option>
+                  <option value="moon">🌙 Crescent Moon</option>
+                  <option value="alchemy">🔮 Alchemy Seal</option>
+                  <option value="upload">📷 Upload Custom Logo…</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="board-custom-logo-row" style="display: none;">
+              <label class="btn btn-secondary btn-sm btn-block" style="margin: 0; cursor: pointer; font-size: 0.72rem; border-color: rgba(56,189,248,0.5); color: #7dd3fc;">
+                📷 Choose PNG/SVG Emblem for Nat-20 Face
+                <input type="file" id="board-logo-file-input" accept="image/*" style="display: none;">
+              </label>
+            </div>
+
+            <div id="board-d20-layout-row">
+              <label class="control-label" style="font-size: 0.69rem;">🎯 D20 Number Layout</label>
+              <select id="board-layout-select" class="form-select" style="font-size: 0.74rem;">
+                <option value="balanced" selected>⚖️ Standard Balanced RPG (Opposites = 21)</option>
+                <option value="spindown">🔄 MTG Spindown Life Counter (20→19→18)</option>
+              </select>
+            </div>
+
+            <div id="board-d6-mode-row" style="display: none;">
+              <label class="control-label" style="font-size: 0.69rem;">🎲 D6 Face Style</label>
+              <select id="board-d6-mode-select" class="form-select" style="font-size: 0.74rem;">
+                <option value="pips" selected>⚫ Recessed Hemispherical Pips (Opposites = 7)</option>
+                <option value="numbers">🔢 Engraved Numerals (1–6)</option>
+                <option value="fudge">➕ Fudge / Fate RPG (+ / − / Blank)</option>
+              </select>
+            </div>
+
+            <div class="control-group" style="margin: 0;">
+              <label class="control-label" style="font-size: 0.69rem;">✍️ Custom Words / Decision Faces (Optional, comma-separated)</label>
+              <input type="text" id="board-custom-words" class="form-input" style="font-size: 0.74rem;" placeholder="e.g. CRIT, HIT, BLOCK, MAGIC, DODGE, FLEE">
+            </div>
+
+            <label style="display: flex; align-items: center; gap: 7px; font-size: 0.74rem; color: var(--text-secondary); cursor: pointer;">
+              <input type="checkbox" id="board-mark69-toggle" checked>
+              <span>Underline <strong>6</strong> &amp; <strong>9</strong> Disambiguation</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 7px; font-size: 0.74rem; color: #34d399; cursor: pointer;">
+              <input type="checkbox" id="board-autobalance-toggle" checked>
+              <span>⚖️ Auto-Balance Face Depths (Casino Center-of-Mass Fairness)</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 7px; font-size: 0.74rem; color: #38bdf8; cursor: pointer;">
+              <input type="checkbox" id="board-sla-supports-toggle">
+              <span>🖨️ Add SLA Resin Master Fin Supports (45° DiceMaker Style)</span>
+            </label>
+          </div>
+
+          <!-- Conditional Sub-Options for Meeple / Catan / Dungeon Tile -->
+          <div id="board-meeple-row" class="control-group" style="display: none;">
+            <label class="control-label">♟️ Meeple / Hero Archetype</label>
+            <select id="board-meeple-variant" class="form-select">
+              <option value="classic" selected>♟️ Classic Euro Meeple</option>
+              <option value="king">👑 Crowned Sovereign King</option>
+              <option value="knight">🛡️ Armored Shield Knight</option>
+              <option value="wizard">🧙 Pointed-Hat Wizard</option>
+              <option value="dragon">🐉 Winged Dragon Token</option>
+              <option value="heart">❤️ RPG Health / Life Heart</option>
+            </select>
+          </div>
+
+          <div id="board-catan-row" class="control-group" style="display: none;">
+            <label class="control-label">🗺️ 3D Sculpted Resource Biome</label>
+            <select id="board-catan-biome" class="form-select">
+              <option value="ore_mountain" selected>⛰️ Ore Alpine Mountains</option>
+              <option value="lumber_forest">🌲 Lumber Pine Forest</option>
+              <option value="wheat_field">🌾 Terraced Wheat Fields</option>
+              <option value="brick_quarry">🧱 Stepped Brick Quarry</option>
+              <option value="pasture_hills">🐑 Emerald Pasture Hills &amp; Stream</option>
+              <option value="desert_oasis">🏜️ Desert Dunes &amp; Oasis</option>
+            </select>
+          </div>
+
+          <div id="board-dungeon-row" style="display: none; flex-direction: column; gap: 6px; margin-bottom: 6px;">
+            <div class="control-group" style="margin: 0;">
+              <label class="control-label">🧩 Dungeon Floor Texture (50.8mm 2×2" D&amp;D Grid)</label>
+              <select id="board-dungeon-style" class="form-select">
+                <option value="flagstone" selected>🪨 Chiseled Dungeon Flagstone</option>
+                <option value="cobblestone">🏰 Medieval Cobblestone Pavers</option>
+                <option value="tavern_wood">🪵 Tavern Hardwood Planks</option>
+                <option value="cavern_lava">🌋 Volcanic Basalt &amp; Lava Cracks</option>
+              </select>
+            </div>
+            <label style="display: flex; align-items: center; gap: 7px; font-size: 0.75rem; color: var(--text-secondary); cursor: pointer;">
+              <input type="checkbox" id="board-dungeon-wall-toggle">
+              <span>🧱 Add Back Stone Wall Section</span>
+            </label>
           </div>
 
           <div class="control-group">
@@ -5215,31 +5337,50 @@
               <span data-i18n="boardInsetLabel">Number / Pip Recess Depth</span>
               <span id="board-inset-val" class="control-label-value">1.2mm</span>
             </div>
-            <input type="range" id="board-inset-slider" min="0.4" max="3.0" step="0.2" value="1.2" data-unit="mm">
+            <input type="range" id="board-inset-slider" min="0.4" max="2.6" step="0.1" value="1.2" data-unit="mm">
           </div>
 
           <div class="control-group">
             <div class="control-label">
-              <span data-i18n="boardChamferLabel">Corner Rounding / Chamfer</span>
-              <span id="board-chamfer-val" class="control-label-value">1.5mm</span>
+              <span data-i18n="boardChamferLabel">Edge Chamfer (0 = Sharp Resin Master)</span>
+              <span id="board-chamfer-val" class="control-label-value">1.4mm</span>
             </div>
-            <input type="range" id="board-chamfer-slider" min="0.2" max="3.5" step="0.1" value="1.5" data-unit="mm">
+            <input type="range" id="board-chamfer-slider" min="0.0" max="3.0" step="0.1" value="1.4" data-unit="mm">
           </div>
 
           <div class="control-group">
             <label class="control-label" data-i18n="boardStyleLabel">Material &amp; Visual Style</label>
             <select id="board-style-select" class="form-select">
-              <option value="marble" selected data-i18n="boardStyleMarble">Swirled Marbled Resin</option>
-              <option value="gold" data-i18n="boardStyleGold">Luxury Cast Brass Gold</option>
-              <option value="dragon" data-i18n="boardStyleDragon">Crimson Dragon Gemstone</option>
-              <option value="obsidian" data-i18n="boardStyleObsidian">Dark Obsidian Night</option>
-              <option value="glow" data-i18n="boardStyleGlow">Bioluminescent Neon Glow</option>
-              <option value="wood" data-i18n="boardStyleWood">Classic Carved Hardwood</option>
+              <option value="marble" selected data-i18n="boardStyleMarble">💎 Swirled Marbled Resin + 24K Gold Ink</option>
+              <option value="gold" data-i18n="boardStyleGold">🥇 Luxury Cast Brass Gold + Obsidian Ink</option>
+              <option value="dragon" data-i18n="boardStyleDragon">🐉 Crimson Dragon Gemstone + Gold Ink</option>
+              <option value="obsidian" data-i18n="boardStyleObsidian">🌋 Volcanic Obsidian + Magma Ink</option>
+              <option value="glow" data-i18n="boardStyleGlow">⚡ Bioluminescent Neon Glow</option>
+              <option value="wood" data-i18n="boardStyleWood">🪵 Carved Walnut Hardwood + Brass Ink</option>
+              <option value="galaxy">🌌 Cosmic Nebula Glitter Resin</option>
+              <option value="ice">❄️ Frosted Glacial Ice Crystal</option>
             </select>
+            <label style="display: flex; align-items: center; gap: 7px; font-size: 0.73rem; color: var(--text-secondary); cursor: pointer; margin-top: 5px;">
+              <input type="checkbox" id="board-custom-colors-toggle">
+              <span>🎨 Custom Body &amp; Ink Colors (Bambu AMS 2-Color)</span>
+            </label>
+            <div id="board-custom-colors-row" style="display: none; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 5px;">
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 0.70rem; color: var(--text-muted);">
+                <input type="color" id="board-body-color" value="#2563eb" style="width: 28px; height: 22px; border: none; padding: 0; cursor: pointer;"> Body
+              </label>
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 0.70rem; color: var(--text-muted);">
+                <input type="color" id="board-ink-color" value="#fbbf24" style="width: 28px; height: 22px; border: none; padding: 0; cursor: pointer;"> Ink
+              </label>
+            </div>
           </div>
 
+          <!-- Live Fairness Center-of-Mass Audit Card + Roll Result History + Weight -->
+          <div id="board-fairness-card" style="display: none; background: rgba(15,23,42,0.72); border: 1px solid rgba(52,211,153,0.35); border-radius: 6px; padding: 6px 8px; margin-bottom: 6px;"></div>
+          <div id="board-roll-history" style="display: none; background: rgba(15,23,42,0.72); border: 1px solid rgba(251,191,36,0.35); border-radius: 6px; padding: 6px 8px; margin-bottom: 6px; font-size: 0.73rem;"></div>
+          <div id="board-weight-card" style="display: none; font-size: 0.69rem; color: #cbd5e1; background: rgba(15,23,42,0.65); border: 1px solid rgba(148,163,184,0.25); border-radius: 6px; padding: 5px 8px; margin-bottom: 6px;"></div>
+
           <button type="button" id="btn-roll-dice" class="btn btn-secondary btn-block" style="margin-top: 4px; border-color: rgba(245,158,11,0.5); color: #fbbf24; font-weight: 700;">
-            <span data-i18n="btnRollDice">🎲 Tumble &amp; Roll 3D Die in Viewport</span>
+            <span data-i18n="btnRollDice">🎲 Tumble, Bounce &amp; Read Real Roll!</span>
           </button>
 
           <button type="button" id="btn-generate-board" class="btn btn-primary btn-block" style="margin-top: 8px; background: linear-gradient(135deg, #d97706, #b45309); border: none;">
@@ -6233,7 +6374,7 @@
   <script src="js/dungeonEngine.js?v=35.0"></script>
   <script src="js/converters.js?v=38.0"></script>
   <script src="js/viewer.js?v=38.0"></script>
-  <script src="js/app.js?v=38.1"></script>
+  <script src="js/app.js?v=39.0"></script>
 
   <!-- NEW ENGINE MODULES (Tabs: Portrait 3D, Handwriting 3D, GIS Terrain Pro Suite) -->
   <script src="js/portraitEngine.js?v=38.1"></script>
@@ -6254,7 +6395,8 @@
   <script src="js/maskEngine.js?v=35.0"></script>
   <script src="js/basReliefEngine.js?v=38.1"></script>
   <script src="js/fractalEngine.js?v=35.0"></script>
-  <script src="js/boardGameEngine.js?v=35.0"></script>
+  <script src="js/diceGeometryCore.js?v=39.0"></script>
+  <script src="js/boardGameEngine.js?v=39.0"></script>
   <script src="js/horologyEngine.js?v=35.0"></script>
   <script src="js/artifactEngine.js?v=35.0"></script>
   <!-- GROUNDBREAKING COMPARTMENT ENGINES (Optics 3D, Illusion 3D, GridMaster) -->
