@@ -209,6 +209,8 @@
         // Strict Export & AR Bridge Hygiene: NEVER export the virtual room stage!
         displayGrp.userData.isPhotoARModel = true;
         displayGrp.userData.exportCleanGroup = cleanArtwork;
+        displayGrp.userData.preferredCameraMode = 'gallery_front';
+        displayGrp.userData.hasVirtualRoom = !!(p.roomPreset && p.roomPreset !== 'none');
         displayGrp.userData.arPlacement = built.placement;
         displayGrp.userData.arAutoScale = 'fixed';
         displayGrp.userData.physicalDimsMm = built.dimsMm;

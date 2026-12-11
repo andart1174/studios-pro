@@ -42,13 +42,13 @@ class Viewer3D {
 
     // 2. Camera & OrbitControls
     const aspect = w / h;
-    this.camera = new THREE.PerspectiveCamera(45, (isFinite(aspect) && aspect > 0) ? aspect : (16 / 9), 0.1, 2000);
+    this.camera = new THREE.PerspectiveCamera(45, (isFinite(aspect) && aspect > 0) ? aspect : (16 / 9), 0.1, 25000);
     this.camera.position.set(60, 50, 80);
 
     this.controls = new THREE.OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.05;
-    this.controls.maxDistance = 1500;
+    this.controls.maxDistance = 12000;
     this.controls.minDistance = 2;
 
     // 3. Grid & Ground
@@ -418,28 +418,66 @@ class Viewer3D {
   fitCameraToModel() {
     if (!this.currentModel) return;
 
-    const box = new THREE.Box3().setFromObject(this.currentModel);
-    const size = new THREE.Vector3();
-    box.getSize(size);
-    const center = new THREE.Vector3();
-    box.getCenter(center);
+    this.currentModel.updateMatrixWorld(true);
+    const fullBox = new THREE.Box3().setFromObject(this.currentModel);
+    const fullSize = new THREE.Vector3();
+    fullBox.getSize(fullSize);
+    const fullCenter = new THREE.Vector3();
+    fullBox.getCenter(fullCenter);
 
-    const maxDim = Math.max(size.x, size.y, size.z) || 30;
-    const fov = this.camera.fov * (Math.PI / 180);
-    let cameraZ = Math.abs(maxDim / 2 / Math.tan(fov / 2)) * 1.6;
+    const fullMaxDim = Math.max(fullSize.x, fullSize.y, fullSize.z) || 30;
 
-    this.camera.position.set(center.x + cameraZ * 0.8, center.y + cameraZ * 0.6, center.z + cameraZ * 0.9);
-    this.camera.lookAt(center);
-    this.controls.target.copy(center);
-    this.controls.update();
+    // Dynamically expand camera near/far & orbit limits so large architectural 1:1 scenes NEVER clip!
+    this.camera.near = Math.max(0.1, fullMaxDim * 0.0005);
+    this.camera.far = Math.max(25000, fullMaxDim * 15);
+    this.camera.updateProjectionMatrix();
+    this.controls.maxDistance = Math.max(6000, fullMaxDim * 4.5);
+    this.controls.minDistance = Math.max(2, fullMaxDim * 0.03);
 
-    // Adjust Grid Size
-    const gridDim = Math.max(100, Math.ceil(maxDim * 2.5 / 10) * 10);
-    this.grid.scale.set(gridDim / 100, 1, gridDim / 100);
+    const isGalleryFront = !!(this.currentModel.userData && this.currentModel.userData.preferredCameraMode === 'gallery_front');
+    const cleanTarget = (this.currentModel.userData && this.currentModel.userData.exportCleanGroup) || null;
+    const hasRoomStage = !!(this.currentModel.userData && this.currentModel.userData.hasVirtualRoom);
+
+    if (isGalleryFront && cleanTarget) {
+      // Rock-solid eye-level frontal gallery framing focused cleanly on the artwork!
+      const artBox = new THREE.Box3().setFromObject(cleanTarget);
+      const artSize = new THREE.Vector3();
+      const artCenter = new THREE.Vector3();
+      artBox.getSize(artSize);
+      artBox.getCenter(artCenter);
+
+      const focusDim = Math.max(artSize.x, artSize.y, 120);
+      const fov = this.camera.fov * (Math.PI / 180);
+      const margin = hasRoomStage ? 1.85 : 1.38;
+      const dist = Math.abs((focusDim * 0.5) / Math.tan(fov * 0.5)) * margin;
+
+      const targetY = hasRoomStage ? (artCenter.y - artSize.y * 0.14) : artCenter.y;
+      this.camera.position.set(artCenter.x + dist * 0.06, targetY + dist * 0.04, artCenter.z + dist);
+      this.controls.target.set(artCenter.x, targetY, artCenter.z);
+      this.camera.lookAt(this.controls.target);
+      this.controls.update();
+
+      // Hide CAD grid when inside a virtual interior room for museum realism
+      if (this.grid) this.grid.visible = !hasRoomStage;
+    } else {
+      const fov = this.camera.fov * (Math.PI / 180);
+      let cameraZ = Math.abs(fullMaxDim / 2 / Math.tan(fov / 2)) * 1.6;
+
+      this.camera.position.set(fullCenter.x + cameraZ * 0.8, fullCenter.y + cameraZ * 0.6, fullCenter.z + cameraZ * 0.9);
+      this.camera.lookAt(fullCenter);
+      this.controls.target.copy(fullCenter);
+      this.controls.update();
+
+      if (this.grid) {
+        this.grid.visible = true;
+        const gridDim = Math.max(100, Math.ceil(fullMaxDim * 2.5 / 10) * 10);
+        this.grid.scale.set(gridDim / 100, 1, gridDim / 100);
+      }
+    }
 
     // Update clipping limits
-    this.modelHeight = size.y || 50;
-    this.modelCenterY = center.y;
+    this.modelHeight = fullSize.y || 50;
+    this.modelCenterY = fullCenter.y;
     this.clippingPlane.constant = this.modelCenterY + this.modelHeight;
   }
 

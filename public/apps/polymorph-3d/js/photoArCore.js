@@ -1313,10 +1313,16 @@
     if (shape === 'diptych' || shape === 'triptych' || shape === 'pentaptych') {
       var count = shape === 'diptych' ? 2 : (shape === 'triptych' ? 3 : 5);
       var waveHeights = count === 5 ? [0.58, 0.78, 1.0, 0.78, 0.58] : (count === 3 ? [1.0, 1.0, 1.0] : [1.0, 1.0]);
-      var panelW = (totalW - gapMm * (count - 1)) / count;
+      // Estimate inner photo width so framed panels fit neatly around totalW with guaranteed non-overlapping gaps!
+      var matPctFrac = (style === 'canvas_wrap' || style === 'poster') ? 0 : (clamp(parseFloat(o.matMarginPercent !== undefined ? o.matMarginPercent : 8), 0, 22) / 100);
+      var overheadScale = 1 + matPctFrac * 2 + (style === 'canvas_wrap' || style === 'poster' ? 0 : 0.14);
+      var panelW = Math.max(45, ((totalW - gapMm * (count - 1)) / count) / overheadScale);
+      var panelHBase = Math.max(60, (panelW * count) / aspect);
 
+      var builtPanels = [];
+      var totalSpanX = 0;
       for (var i = 0; i < count; i++) {
-        var sliceH = photoH * waveHeights[i];
+        var sliceH = panelHBase * waveHeights[i];
         var sliceCvs = primaryCanvas;
         if (hasDomCanvas() && !primaryCanvas.isMock) {
           var sw = Math.max(32, Math.floor(primaryCanvas.width / count));
@@ -1327,23 +1333,46 @@
           sliceCvs.getContext('2d').drawImage(primaryCanvas, i * sw, sy, sw, sh, 0, 0, sw, sh);
         }
         var pGrp = buildSinglePanel(THREE, sliceCvs, panelW, sliceH, Object.assign({}, o, { shape: 'single' }));
-        var xPos = (i - (count - 1) * 0.5) * (panelW + gapMm);
-        var yOff = (photoH - sliceH) * 0.5;
-        pGrp.position.set(xPos, yOff, 0);
-        grp.add(pGrp);
+        pGrp.updateMatrixWorld(true);
+        var pBox = new THREE.Box3().setFromObject(pGrp);
+        var pSz = new THREE.Vector3(); pBox.getSize(pSz);
+        builtPanels.push({ grp: pGrp, w: pSz.x, h: pSz.y, minY: pBox.min.y });
+        totalSpanX += pSz.x;
       }
+      totalSpanX += gapMm * (count - 1);
+      var maxPanelH = builtPanels.reduce(function (m, bp) { return Math.max(m, bp.h); }, 0);
+      var cursorX = -totalSpanX * 0.5;
+      builtPanels.forEach(function (bp) {
+        bp.grp.position.set(cursorX + bp.w * 0.5, (maxPanelH - bp.h) * 0.5 - bp.minY, 0);
+        cursorX += bp.w + gapMm;
+        grp.add(bp.grp);
+      });
     } else if (shape === 'gallery_grid') {
-      // 2x2 CURATED MUSEUM GALLERY WALL (Supports up to 4 uploaded photos or 4 artistic crops!)
-      var cellW = (totalW - gapMm) * 0.5;
+      // 2x2 CURATED MUSEUM GALLERY WALL — measured outer bounds guarantee ZERO frame collision!
+      var matPctG = (style === 'canvas_wrap' || style === 'poster') ? 0 : (clamp(parseFloat(o.matMarginPercent !== undefined ? o.matMarginPercent : 8), 0, 22) / 100);
+      var ovG = 1 + matPctG * 2 + (style === 'canvas_wrap' || style === 'poster' ? 0 : 0.14);
+      var cellW = Math.max(60, ((totalW - gapMm) * 0.5) / ovG);
       var cellH = cellW / clamp(aspect, 0.75, 1.35);
-      var offsets = [[-1, 1], [1, 1], [-1, -1], [1, -1]];
+      var gridCells = [];
       for (var g = 0; g < 4; g++) {
         var gSrc = imgList[g] ? processPhotoToCanvas(imgList[g], o) : primaryCanvas;
         var cellGrp = buildSinglePanel(THREE, gSrc, cellW, cellH, Object.assign({}, o, { shape: 'single' }));
-        var gx = offsets[g][0] * (cellW * 0.5 + gapMm * 0.65);
-        var gy = (offsets[g][1] > 0 ? (cellH + gapMm * 1.15) : 0);
-        cellGrp.position.set(gx, gy, 0);
-        grp.add(cellGrp);
+        cellGrp.updateMatrixWorld(true);
+        var cBox = new THREE.Box3().setFromObject(cellGrp);
+        var cSz = new THREE.Vector3(); cBox.getSize(cSz);
+        gridCells.push({ grp: cellGrp, w: cSz.x, h: cSz.y, minY: cBox.min.y });
+      }
+      var colW = Math.max(gridCells[0].w, gridCells[1].w, gridCells[2].w, gridCells[3].w);
+      var rowH = Math.max(gridCells[0].h, gridCells[1].h, gridCells[2].h, gridCells[3].h);
+      var coords = [
+        [-(colW + gapMm) * 0.5, rowH + gapMm],
+        [+(colW + gapMm) * 0.5, rowH + gapMm],
+        [-(colW + gapMm) * 0.5, 0],
+        [+(colW + gapMm) * 0.5, 0]
+      ];
+      for (var g2 = 0; g2 < 4; g2++) {
+        gridCells[g2].grp.position.set(coords[g2][0], coords[g2][1] - gridCells[g2].minY, 0);
+        grp.add(gridCells[g2].grp);
       }
     } else {
       var single = buildSinglePanel(THREE, primaryCanvas, totalW, photoH, o);
@@ -1440,19 +1469,19 @@
       return grp;
     }
 
-    // Wall-mounted Gallery / Living Room / Brick Loft Stage
-    var wallW = Math.max(3200, dimsMm.x * 2.4);
-    var wallH = 2500;
-    // Place floor 1080mm below bottom of artwork so eye-level center sits realistically above sofa!
-    var floorY = -Math.max(820, 1250 - artH * 0.5);
+    // Wall-mounted Gallery / Living Room / Brick Loft Stage (compact architectural proportions!)
+    var wallW = Math.max(2600, dimsMm.x * 2.1);
+    var wallH = 2200;
+    // Place floor cleanly so sofa backrest sits ~200mm below artwork bottom (Architectural Digest proportion!)
+    var floorY = -960;
 
     var wallMesh = new THREE.Mesh(new THREE.BoxGeometry(wallW, wallH, 30), wallMat);
     wallMesh.position.set(0, floorY + wallH * 0.5, artZBack - 15);
     wallMesh.receiveShadow = true;
     grp.add(wallMesh);
 
-    var floorMesh = new THREE.Mesh(new THREE.BoxGeometry(wallW, 24, 1600), floorMat);
-    floorMesh.position.set(0, floorY - 12, artZBack + 785);
+    var floorMesh = new THREE.Mesh(new THREE.BoxGeometry(wallW, 24, 1150), floorMat);
+    floorMesh.position.set(0, floorY - 12, artZBack + 560);
     floorMesh.receiveShadow = true;
     grp.add(floorMesh);
 
