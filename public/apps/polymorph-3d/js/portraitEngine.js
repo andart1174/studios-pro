@@ -31,16 +31,17 @@
   }
   function setLoading(show, text) {
     var ov = el('loading-overlay'), tx = el('loading-text');
-    if (ov) ov.classList.toggle('active', !!show);
+    if (ov) ov.classList.toggle('visible', !!show);
     if (tx && text) tx.textContent = text;
   }
 
   function pushModel(mesh, fileName, preserveCamera) {
     currentPortraitMesh = mesh;
-    if (typeof window.__setPolyMorphModel === 'function') {
-      window.__setPolyMorphModel(mesh, fileName, { preserveCamera: !!preserveCamera });
-    } else if (window.viewer) {
-      window.viewer.setModel(mesh, { preserveCamera: !!preserveCamera });
+    var v = window.__polymorphViewer || window.Viewer;
+    if (typeof window.__polymorphSetModel === 'function') {
+      window.__polymorphSetModel(mesh, fileName, { preserveCamera: !!preserveCamera });
+    } else if (v && typeof v.setModel === 'function') {
+      v.setModel(mesh, { preserveCamera: !!preserveCamera });
     }
     updateWeightBadge(mesh);
   }
@@ -704,11 +705,12 @@
         pushModel(model, 'portrait_3d_' + p.mode + '.glb', preserveCamera);
 
         // If lithophane mode, activate warm backlit lamp simulation automatically!
-        if (p.mode === 'litho' && window.viewer && typeof window.viewer.setLithoBacklight === 'function') {
+        var vObj = window.__polymorphViewer || window.Viewer;
+        if (p.mode === 'litho' && vObj && typeof vObj.setLithoBacklight === 'function') {
           var lampTemp = (el('portrait-litho-lamp') || {}).value || 'warm';
-          window.viewer.setLithoBacklight(lampTemp);
-        } else if (window.viewer && window.viewer.renderMode === 'litho') {
-          window.viewer.setRenderMode('shaded');
+          vObj.setLithoBacklight(lampTemp);
+        } else if (vObj && vObj.renderMode === 'litho') {
+          vObj.setRenderMode('shaded');
         }
 
         if (!preserveCamera) {
@@ -995,8 +997,9 @@
     var lampSel = el('portrait-litho-lamp');
     if (lampSel) {
       lampSel.addEventListener('change', function () {
-        if (window.viewer && typeof window.viewer.setLithoBacklight === 'function') {
-          window.viewer.setLithoBacklight(lampSel.value);
+        var vObj = window.__polymorphViewer || window.Viewer;
+        if (vObj && typeof vObj.setLithoBacklight === 'function') {
+          vObj.setLithoBacklight(lampSel.value);
         }
       });
     }

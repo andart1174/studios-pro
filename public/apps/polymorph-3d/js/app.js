@@ -5058,6 +5058,7 @@ PRINT SETTINGS:
     const opts = options || {};
     setModel(object3D, filename || 'model', !opts.preserveCamera, opts);
   };
+  window.showToast = showToast;
   window.__polymorphUpdateMetrics = function(object3D) {
     if (object3D) updateMeshMetrics(object3D);
   };

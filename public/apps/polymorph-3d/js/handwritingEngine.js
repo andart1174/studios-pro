@@ -35,16 +35,17 @@
   }
   function setLoading(show, text) {
     var ov = el('loading-overlay'), tx = el('loading-text');
-    if (ov) ov.classList.toggle('active', !!show);
+    if (ov) ov.classList.toggle('visible', !!show);
     if (tx && text) tx.textContent = text;
   }
 
   function pushModel(mesh, fileName, preserveCamera) {
     currentMesh = mesh;
-    if (typeof window.__setPolyMorphModel === 'function') {
-      window.__setPolyMorphModel(mesh, fileName, { preserveCamera: !!preserveCamera });
-    } else if (window.viewer) {
-      window.viewer.setModel(mesh, { preserveCamera: !!preserveCamera });
+    var v = window.__polymorphViewer || window.Viewer;
+    if (typeof window.__polymorphSetModel === 'function') {
+      window.__polymorphSetModel(mesh, fileName, { preserveCamera: !!preserveCamera });
+    } else if (v && typeof v.setModel === 'function') {
+      v.setModel(mesh, { preserveCamera: !!preserveCamera });
     }
     updateJewelerWeightCard(mesh);
   }
