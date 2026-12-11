@@ -1601,7 +1601,7 @@
           </div>
         </div>
 
-        <!-- Tab: Draw to 3D & 4D Studio -->
+        <!-- Tab: Draw to 3D & 4D Studio (23 Watertight Modes + Sketch Pad Pro) -->
         <div id="tab-draw-3d" class="tab-pane panel-section" style="display: none;">
           <div class="section-header">
             <span>
@@ -1610,97 +1610,141 @@
             </span>
           </div>
 
-          <!-- Drawing Generator Mode Selector -->
+          <!-- 23-Mode Grouped Generator Selector -->
           <div class="control-group">
-            <label class="control-label" data-i18n="drawModeLabel">3D / 4D Generator Mode</label>
+            <label class="control-label" data-i18n="drawModeLabel">3D / 4D Generator Mode (23 Watertight Modes)</label>
             <select id="draw3d-mode-select" class="form-select">
-              <option value="inflatable" selected>🎈 Magical 3D Inflator (Teddy / Organic)</option>
-              <option value="keychain">🔑 3D Keychain Maker (10 Shapes & Rings)</option>
-              <option value="ring_wrap">💍 3D Ring & Jewelry Band Wrap (360°)</option>
-              <option value="lithophane">💡 3D Lithophane Bedside Lamp (Glow LED)</option>
-              <option value="coin_medal">🪙 3D Commemorative Coin & Medal (Reeded)</option>
-              <option value="origami_crystal">💎 Low-Poly Origami & Crystal Faceter</option>
-              <option value="cookie_cutter">🍪 3D Cookie Cutter & Stamp (Dual Lip)</option>
-              <option value="dna_helix">🧬 3D DNA Helix & Twisted Vortex</option>
-              <option value="kinetic_spinner">🌪️ 3D Kinetic Fidget Spinner (608 Bearing)</option>
-              <option value="puzzle_3d">🧩 3D Interlocking Jigsaw Puzzle (Explode)</option>
-              <option value="stained_glass">🪟 3D Stained Glass & Lead Cames</option>
-              <option value="voronoi_lattice">🧬 Voronoi Bio-Lattice (Titanium Skeleton)</option>
-              <option value="lathe">🌀 Potter's Wheel & Lathe (Spiral Grooves)</option>
-              <option value="tube">🐍 Neon Tube & Path Ribbon 3D</option>
-              <option value="sound_wave_4d">🎵 4D Audio-Reactive Frequency Wave</option>
-              <option value="hypermorph_4d">⏳ 4D Temporal Hyper-Morph (Time Alive)</option>
-              <option value="morph4d_dual">🎬 4D Dual-Sketch Morph (Frame A ➔ B)</option>
-              <option value="multilayer_topo">🧊 Multi-Layer Topo Sculptor (Color Tiers)</option>
-              <option value="tesseract_4d">🌌 4D Tesseract & Particle Nebula</option>
+              <optgroup label="🎨 Sculpt &amp; Art Studio">
+                <option value="inflatable" selected>🎈 Magical 3D Inflator (Teddy / Multi-Color)</option>
+                <option value="origami_crystal">💎 Low-Poly Origami &amp; Crystal Faceter</option>
+                <option value="stained_glass">🪟 3D Stained Glass &amp; Solid Lead Cames</option>
+                <option value="voronoi_lattice">🧬 Solid Voronoi Bio-Lattice (3D Struts)</option>
+                <option value="lathe">🌀 Potter's Wheel Hollow Vessel (Dual-Wall)</option>
+                <option value="multilayer_topo">🧊 Multi-Layer Topo Sculptor (Color Tiers)</option>
+              </optgroup>
+              <optgroup label="🖨️ Practical 3D Prints &amp; Gifts">
+                <option value="keychain">🔑 3D Keychain Maker (10 Shapes &amp; Rings)</option>
+                <option value="ring_wrap">💍 3D Comfort-Fit Ring &amp; Signet (US/EU Sizes)</option>
+                <option value="coin_medal">🪙 3D Commemorative Coin &amp; Medal (Reeded)</option>
+                <option value="cookie_cutter">🍪 3D Cookie Cutter + Matching Clay Stamp</option>
+                <option value="lithophane">💡 3D Lithophane Lamp (Flat ➔ 360° Cylinder)</option>
+                <option value="wax_seal">🔥 Mirrored Brass Wax Seal Stamp + Handle</option>
+                <option value="led_channel">⚡ DIY 6mm LED Neon Strip Channel Sign</option>
+                <option value="gobo_lantern">🏮 Pierced Shadow-Caster Gobo Lantern</option>
+              </optgroup>
+              <optgroup label="⚙️ Mechanical, Toys &amp; Paths">
+                <option value="kinetic_spinner">🌪️ 3D Kinetic Fidget Spinner (Real 608 Hole)</option>
+                <option value="puzzle_3d">🧩 3D Interlocking Jigsaw Puzzle (True Tabs)</option>
+                <option value="flexi_toy">🦎 Articulated Print-in-Place Flexi Toy</option>
+                <option value="tube">🐍 Multi-Stroke Neon Tube &amp; Sign Backing</option>
+                <option value="dna_helix">🧬 3D DNA Double Helix &amp; Vortex (Capped)</option>
+              </optgroup>
+              <optgroup label="⏳ 4D Living, Audio &amp; Hyper-Geometry">
+                <option value="sound_wave_4d">🎵 4D Live Mic / MP3 Audio-Reactive Wave</option>
+                <option value="hypermorph_4d">⏳ 4D Temporal Hyper-Morph (Freeze Frame)</option>
+                <option value="morph4d_dual">🎬 4D Dual-Sketch Morph &amp; Time-Slice Statue</option>
+                <option value="tesseract_4d">🌌 Solid 4D Projected Tesseract Polytope</option>
+              </optgroup>
             </select>
           </div>
 
-          <!-- Interactive 2D Drawing Canvas Container -->
-          <div class="control-group" style="background: rgba(0, 240, 255, 0.03); border: 1px solid rgba(0, 240, 255, 0.2); border-radius: var(--radius-sm); padding: 8px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-              <span style="font-size: 0.72rem; font-weight: 700; color: var(--accent-cyan);" data-i18n="drawCanvasLabel">🖌️ Interactive 2D Sketch Pad</span>
+          <!-- Interactive 2D Sketch Pad Pro -->
+          <div class="control-group" style="background: rgba(0, 240, 255, 0.03); border: 1px solid rgba(0, 240, 255, 0.22); border-radius: var(--radius-sm); padding: 8px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 4px; margin-bottom: 5px; flex-wrap: wrap;">
+              <span style="font-size: 0.70rem; font-weight: 700; color: var(--accent-cyan);" data-i18n="drawCanvasLabel">🖌️ Sketch Pad Pro</span>
               <div style="display: flex; gap: 3px; flex-wrap: wrap;">
-                <button type="button" id="btn-draw-tool-pen" class="btn btn-secondary btn-sm active" title="Pen Tool" style="padding: 2px 6px; font-size: 0.68rem;" data-i18n-title="drawToolPen">✏️</button>
-                <button type="button" id="btn-draw-tool-line" class="btn btn-secondary btn-sm" title="Straight Line" style="padding: 2px 6px; font-size: 0.68rem;" data-i18n-title="drawToolLine">📏</button>
-                <button type="button" id="btn-draw-tool-circle" class="btn btn-secondary btn-sm" title="Circle / Ellipse" style="padding: 2px 6px; font-size: 0.68rem;" data-i18n-title="drawToolCircle">⭕</button>
-                <button type="button" id="btn-draw-tool-rect" class="btn btn-secondary btn-sm" title="Rectangle / Box" style="padding: 2px 6px; font-size: 0.68rem;" data-i18n-title="drawToolRect">⬛</button>
-                <button type="button" id="btn-draw-tool-fill" class="btn btn-secondary btn-sm" title="Flood Fill Bucket" style="padding: 2px 6px; font-size: 0.68rem;" data-i18n-title="drawToolFill">🪣</button>
-                <button type="button" id="btn-draw-tool-eraser" class="btn btn-secondary btn-sm" title="Eraser" style="padding: 2px 6px; font-size: 0.68rem;" data-i18n-title="drawToolEraser">🧹</button>
-                <button type="button" id="btn-draw-tool-clear" class="btn btn-secondary btn-sm" title="Clear Canvas" style="padding: 2px 6px; font-size: 0.68rem; color: #ef4444;" data-i18n-title="drawToolClear">🗑️</button>
+                <button type="button" id="btn-draw-tool-pen" class="btn btn-secondary btn-sm active" title="Smooth Pen" style="padding: 2px 5px; font-size: 0.68rem;" data-i18n-title="drawToolPen">✏️</button>
+                <button type="button" id="btn-draw-tool-line" class="btn btn-secondary btn-sm" title="Straight Line" style="padding: 2px 5px; font-size: 0.68rem;" data-i18n-title="drawToolLine">📏</button>
+                <button type="button" id="btn-draw-tool-circle" class="btn btn-secondary btn-sm" title="Circle / Ellipse" style="padding: 2px 5px; font-size: 0.68rem;" data-i18n-title="drawToolCircle">⭕</button>
+                <button type="button" id="btn-draw-tool-rect" class="btn btn-secondary btn-sm" title="Rectangle / Box" style="padding: 2px 5px; font-size: 0.68rem;" data-i18n-title="drawToolRect">⬛</button>
+                <button type="button" id="btn-draw-tool-fill" class="btn btn-secondary btn-sm" title="Flood Fill Bucket" style="padding: 2px 5px; font-size: 0.68rem;" data-i18n-title="drawToolFill">🪣</button>
+                <button type="button" id="btn-draw-tool-text" class="btn btn-secondary btn-sm" title="Text / Emoji Stamp" style="padding: 2px 5px; font-size: 0.68rem;">🔤</button>
+                <button type="button" id="btn-draw-tool-eraser" class="btn btn-secondary btn-sm" title="Eraser" style="padding: 2px 5px; font-size: 0.68rem;" data-i18n-title="drawToolEraser">🧹</button>
+                <button type="button" id="btn-draw-undo" class="btn btn-secondary btn-sm" title="Undo (Ctrl+Z)" style="padding: 2px 5px; font-size: 0.68rem;">↩️</button>
+                <button type="button" id="btn-draw-redo" class="btn btn-secondary btn-sm" title="Redo (Ctrl+Y)" style="padding: 2px 5px; font-size: 0.68rem;">↪️</button>
+                <button type="button" id="btn-draw-tool-clear" class="btn btn-secondary btn-sm" title="Clear Canvas" style="padding: 2px 5px; font-size: 0.68rem; color: #ef4444;" data-i18n-title="drawToolClear">🗑️</button>
               </div>
             </div>
 
-            <!-- Canvas Element -->
-            <div style="width: 100%; aspect-ratio: 1/1; max-height: 250px; background: #0f172a; border-radius: var(--radius-sm); overflow: hidden; position: relative; border: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: center; cursor: crosshair;">
-              <canvas id="draw3d-canvas" width="280" height="280" style="width: 100%; height: 100%; touch-action: none;"></canvas>
-              <div id="draw3d-symmetry-line" style="display: none; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: rgba(0, 240, 255, 0.4); pointer-events: none; border-left: 1px dashed rgba(0, 240, 255, 0.6);"></div>
+            <!-- Optional Text/Emoji Stamp Input Row (shown when 🔤 active) -->
+            <div id="draw3d-text-stamp-row" style="display: none; gap: 4px; align-items: center; margin-bottom: 5px;">
+              <input type="text" id="draw3d-stamp-text" class="form-input" value="PRO" maxlength="10" placeholder="Text or Emoji..." style="flex: 1; font-size: 0.72rem; padding: 3px 6px;">
+              <span style="font-size: 0.64rem; color: var(--text-muted);">Tap canvas to stamp</span>
             </div>
 
-            <!-- Brush Size & Spirograph Symmetry Toolbar -->
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px;">
+            <!-- Canvas Element with Photo Trace Underlay -->
+            <div style="width: 100%; aspect-ratio: 1/1; max-height: 245px; background: #0f172a; border-radius: var(--radius-sm); overflow: hidden; position: relative; border: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: center; cursor: crosshair;">
+              <img id="draw3d-trace-img" alt="Trace reference" style="display: none; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; opacity: 0.35; z-index: 1;">
+              <canvas id="draw3d-canvas" width="280" height="280" style="width: 100%; height: 100%; touch-action: none; position: relative; z-index: 2;"></canvas>
+              <div id="draw3d-symmetry-line" style="display: none; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: rgba(0, 240, 255, 0.45); pointer-events: none; border-left: 1px dashed rgba(0, 240, 255, 0.7); z-index: 3;"></div>
+            </div>
+
+            <!-- Photo Trace & Shape Fill Row -->
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 5px; margin-top: 5px; flex-wrap: wrap;">
+              <div style="display: flex; align-items: center; gap: 4px;">
+                <button type="button" id="btn-draw3d-trace-upload" class="btn btn-secondary btn-sm" style="padding: 2px 6px; font-size: 0.64rem;" title="Load an image behind the canvas to trace">📸 Trace Photo</button>
+                <input type="file" id="draw3d-trace-file" accept="image/*" style="display: none;">
+                <input type="range" id="draw3d-trace-opacity" min="10" max="80" step="5" value="35" title="Trace photo opacity" style="width: 52px;">
+                <button type="button" id="btn-draw3d-trace-clear" class="btn btn-secondary btn-sm" style="padding: 1px 5px; font-size: 0.62rem;" title="Clear trace image">✕</button>
+              </div>
+              <label style="display: flex; align-items: center; gap: 4px; font-size: 0.65rem; color: var(--text-secondary); cursor: pointer;">
+                <input type="checkbox" id="draw3d-fill-shapes-toggle" checked>
+                <span>Fill Shapes</span>
+              </label>
+            </div>
+
+            <!-- Brush Size & Symmetry Toolbar -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 5px;">
               <div>
                 <div class="control-label" style="margin-bottom: 2px;">
                   <span data-i18n="brushSizeLabel">Brush Size</span>
-                  <span id="draw3d-brush-val" class="control-label-value">14px</span>
+                  <span id="draw3d-brush-val" class="control-label-value">16px</span>
                 </div>
-                <input type="range" id="draw3d-brush-slider" min="3" max="36" step="1" value="14" data-unit="px">
+                <input type="range" id="draw3d-brush-slider" min="3" max="38" step="1" value="16" data-unit="px">
               </div>
               <div>
                 <div class="control-label" style="margin-bottom: 2px;">
-                  <span data-i18n="drawSymmetry">🌀 Symmetry / Spirograph</span>
+                  <span data-i18n="drawSymmetry">🌀 Symmetry</span>
                 </div>
-                <select id="draw3d-symmetry-select" class="form-select" style="font-size: 0.72rem; padding: 2px 6px;">
-                  <option value="1" selected>1x Normal (Off)</option>
-                  <option value="2">2x Mirror (Bilateral)</option>
-                  <option value="4">4x Cross (Quad 90°)</option>
-                  <option value="6">6x Hexagonal (Snowflake 60°)</option>
-                  <option value="8">8x Octagram (Crystal 45°)</option>
-                  <option value="12">12x Mandala (Sacred 30°)</option>
+                <select id="draw3d-symmetry-select" class="form-select" style="font-size: 0.70rem; padding: 2px 6px;">
+                  <option value="1" selected>1× Normal (Off)</option>
+                  <option value="2">2× Bilateral Mirror (L↔R)</option>
+                  <option value="3">3× Tri-Radial (120°)</option>
+                  <option value="4">4× Cross Quad (90°)</option>
+                  <option value="6">6× Hexagonal (60°)</option>
+                  <option value="8">8× Octagram (45°)</option>
+                  <option value="12">12× Sacred Mandala (30°)</option>
                 </select>
               </div>
             </div>
 
-            <!-- Color Swatches -->
-            <div style="display: flex; gap: 6px; align-items: center; margin-top: 6px;">
-              <span style="font-size: 0.68rem; color: var(--text-muted);">Color:</span>
-              <div style="display: flex; gap: 4px; flex: 1;">
-                <button type="button" class="draw3d-color-swatch active" data-color="#00f0ff" style="width: 18px; height: 18px; border-radius: 50%; background: #00f0ff; border: 2px solid #fff; cursor: pointer;"></button>
-                <button type="button" class="draw3d-color-swatch" data-color="#ff007f" style="width: 18px; height: 18px; border-radius: 50%; background: #ff007f; border: 1px solid rgba(255,255,255,0.3); cursor: pointer;"></button>
-                <button type="button" class="draw3d-color-swatch" data-color="#ffd166" style="width: 18px; height: 18px; border-radius: 50%; background: #ffd166; border: 1px solid rgba(255,255,255,0.3); cursor: pointer;"></button>
-                <button type="button" class="draw3d-color-swatch" data-color="#10b981" style="width: 18px; height: 18px; border-radius: 50%; background: #10b981; border: 1px solid rgba(255,255,255,0.3); cursor: pointer;"></button>
-                <button type="button" class="draw3d-color-swatch" data-color="#ffffff" style="width: 18px; height: 18px; border-radius: 50%; background: #ffffff; border: 1px solid rgba(255,255,255,0.3); cursor: pointer;"></button>
-                <button type="button" class="draw3d-color-swatch" data-color="#8b5cf6" style="width: 18px; height: 18px; border-radius: 50%; background: #8b5cf6; border: 1px solid rgba(255,255,255,0.3); cursor: pointer;"></button>
+            <!-- Multi-Color Swatches -->
+            <div style="display: flex; gap: 5px; align-items: center; margin-top: 6px;">
+              <span style="font-size: 0.66rem; color: var(--text-muted);">Color:</span>
+              <div style="display: flex; gap: 4px; flex: 1; flex-wrap: wrap;">
+                <button type="button" class="draw3d-color-swatch active" data-color="#00f0ff" style="width: 17px; height: 17px; border-radius: 50%; background: #00f0ff; border: 2px solid #fff; cursor: pointer;"></button>
+                <button type="button" class="draw3d-color-swatch" data-color="#ff007f" style="width: 17px; height: 17px; border-radius: 50%; background: #ff007f; border: 1px solid rgba(255,255,255,0.3); cursor: pointer;"></button>
+                <button type="button" class="draw3d-color-swatch" data-color="#ffd166" style="width: 17px; height: 17px; border-radius: 50%; background: #ffd166; border: 1px solid rgba(255,255,255,0.3); cursor: pointer;"></button>
+                <button type="button" class="draw3d-color-swatch" data-color="#10b981" style="width: 17px; height: 17px; border-radius: 50%; background: #10b981; border: 1px solid rgba(255,255,255,0.3); cursor: pointer;"></button>
+                <button type="button" class="draw3d-color-swatch" data-color="#8b5cf6" style="width: 17px; height: 17px; border-radius: 50%; background: #8b5cf6; border: 1px solid rgba(255,255,255,0.3); cursor: pointer;"></button>
+                <button type="button" class="draw3d-color-swatch" data-color="#d98a3c" style="width: 17px; height: 17px; border-radius: 50%; background: #d98a3c; border: 1px solid rgba(255,255,255,0.3); cursor: pointer;"></button>
+                <button type="button" class="draw3d-color-swatch" data-color="#ffffff" style="width: 17px; height: 17px; border-radius: 50%; background: #ffffff; border: 1px solid rgba(255,255,255,0.3); cursor: pointer;"></button>
+                <button type="button" class="draw3d-color-swatch" data-color="#1e293b" style="width: 17px; height: 17px; border-radius: 50%; background: #1e293b; border: 1px solid rgba(255,255,255,0.4); cursor: pointer;"></button>
               </div>
             </div>
 
-            <!-- Preset Sketches Quick Picker -->
-            <div style="display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap;">
-              <button type="button" class="btn btn-secondary btn-sm draw3d-preset-btn" data-preset="heart" style="flex: 1; font-size: 0.68rem; padding: 2px;">💖 Heart</button>
-              <button type="button" class="btn btn-secondary btn-sm draw3d-preset-btn" data-preset="teddy" style="flex: 1; font-size: 0.68rem; padding: 2px;">🧸 Teddy</button>
-              <button type="button" class="btn btn-secondary btn-sm draw3d-preset-btn" data-preset="vase_profile" style="flex: 1; font-size: 0.68rem; padding: 2px;">🏺 Vase</button>
-              <button type="button" class="btn btn-secondary btn-sm draw3d-preset-btn" data-preset="star" style="flex: 1; font-size: 0.68rem; padding: 2px;">⭐ Star</button>
-              <button type="button" class="btn btn-secondary btn-sm draw3d-preset-btn" data-preset="spiral" style="flex: 1; font-size: 0.68rem; padding: 2px;">🌀 Spiral</button>
+            <!-- 10 Curated Pro Sketch Presets (Multi-Color Teddy Default!) -->
+            <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; margin-top: 6px;">
+              <button type="button" class="btn btn-secondary btn-sm draw3d-preset-btn" data-preset="teddy" style="font-size: 0.63rem; padding: 2px 1px;">🧸 Teddy</button>
+              <button type="button" class="btn btn-secondary btn-sm draw3d-preset-btn" data-preset="heart" style="font-size: 0.63rem; padding: 2px 1px;">💖 Heart</button>
+              <button type="button" class="btn btn-secondary btn-sm draw3d-preset-btn" data-preset="star" style="font-size: 0.63rem; padding: 2px 1px;">⭐ Star</button>
+              <button type="button" class="btn btn-secondary btn-sm draw3d-preset-btn" data-preset="butterfly" style="font-size: 0.63rem; padding: 2px 1px;">🦋 Wings</button>
+              <button type="button" class="btn btn-secondary btn-sm draw3d-preset-btn" data-preset="crown" style="font-size: 0.63rem; padding: 2px 1px;">👑 Crown</button>
+              <button type="button" class="btn btn-secondary btn-sm draw3d-preset-btn" data-preset="cat" style="font-size: 0.63rem; padding: 2px 1px;">🐱 Cat</button>
+              <button type="button" class="btn btn-secondary btn-sm draw3d-preset-btn" data-preset="mandala" style="font-size: 0.63rem; padding: 2px 1px;">🪷 Lotus</button>
+              <button type="button" class="btn btn-secondary btn-sm draw3d-preset-btn" data-preset="bolt" style="font-size: 0.63rem; padding: 2px 1px;">⚡ Bolt</button>
+              <button type="button" class="btn btn-secondary btn-sm draw3d-preset-btn" data-preset="vase_profile" style="font-size: 0.63rem; padding: 2px 1px;">🏺 Vase</button>
+              <button type="button" class="btn btn-secondary btn-sm draw3d-preset-btn" data-preset="spiral" style="font-size: 0.63rem; padding: 2px 1px;">🌀 Spiral</button>
             </div>
           </div>
 
@@ -1709,14 +1753,14 @@
             <div class="control-group">
               <div class="control-label">
                 <span data-i18n="inflatableDepthLabel">3D Organic Inflation Depth</span>
-                <span id="draw3d-depth-val" class="control-label-value">30mm</span>
+                <span id="draw3d-depth-val" class="control-label-value">28mm</span>
               </div>
-              <input type="range" id="draw3d-depth-slider" min="10" max="60" step="2" value="30" data-unit="mm">
+              <input type="range" id="draw3d-depth-slider" min="8" max="60" step="2" value="28" data-unit="mm">
             </div>
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px;">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 5px;">
               <div class="control-group">
                 <label class="control-label" data-i18n="inflationProfileLabel">Inflation Profile</label>
-                <select id="draw3d-inflation-profile" class="form-select" style="font-size: 0.72rem;">
+                <select id="draw3d-inflation-profile" class="form-select" style="font-size: 0.70rem;">
                   <option value="dome" data-i18n="inflationProfileDome" selected>🌐 Harmonic Dome</option>
                   <option value="cushion" data-i18n="inflationProfileCushion">🛋️ Puffy Cushion</option>
                   <option value="bevel" data-i18n="inflationProfileBevel">💎 Sculpted Chamfer</option>
@@ -1726,17 +1770,27 @@
               <div class="control-group">
                 <div class="control-label">
                   <span data-i18n="meshResolutionLabel">Grid Resolution</span>
-                  <span id="draw3d-res-val" class="control-label-value">140</span>
+                  <span id="draw3d-res-val" class="control-label-value">110</span>
                 </div>
-                <input type="range" id="draw3d-res-slider" min="80" max="220" step="10" value="140">
+                <input type="range" id="draw3d-res-slider" min="64" max="150" step="8" value="110">
               </div>
             </div>
-            <div class="control-group" style="margin-top: 6px;">
+            <div class="control-group" style="margin-top: 5px;">
               <div class="control-label">
                 <span data-i18n="surfaceSmoothnessLabel">Surface Smoothness</span>
                 <span id="draw3d-smoothness-val" class="control-label-value">3</span>
               </div>
               <input type="range" id="draw3d-smoothness-slider" min="0" max="6" step="1" value="3">
+            </div>
+            <div style="display: flex; justify-content: space-between; gap: 6px; margin-top: 5px; flex-wrap: wrap;">
+              <label style="display: flex; align-items: center; gap: 5px; font-size: 0.68rem; color: var(--text-secondary); cursor: pointer;">
+                <input type="checkbox" id="draw3d-multicolor-toggle" checked>
+                <span>🌈 Multi-Color Sketch Paint</span>
+              </label>
+              <label style="display: flex; align-items: center; gap: 5px; font-size: 0.68rem; color: var(--text-secondary); cursor: pointer;">
+                <input type="checkbox" id="draw3d-flatback-toggle">
+                <span>🧲 Flat Back (Fridge Magnet)</span>
+              </label>
             </div>
           </div>
 
@@ -1757,11 +1811,10 @@
                 <option value="oval">🥚 Smooth Oval</option>
               </select>
             </div>
-
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px;">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 5px;">
               <div class="control-group">
                 <label class="control-label" style="font-size: 0.68rem;">Ring Hole Style</label>
-                <select id="draw3d-keychain-ring-style" class="form-select" style="font-size: 0.72rem;">
+                <select id="draw3d-keychain-ring-style" class="form-select" style="font-size: 0.70rem;">
                   <option value="top_loop" selected>⭕ Top Loop Ring</option>
                   <option value="corner_loop">↗️ Corner Ring</option>
                   <option value="internal_hole">🕳️ Embedded Hole</option>
@@ -1770,7 +1823,7 @@
               </div>
               <div class="control-group">
                 <label class="control-label" style="font-size: 0.68rem;">Baseplate Color</label>
-                <select id="draw3d-keychain-base-color" class="form-select" style="font-size: 0.72rem;">
+                <select id="draw3d-keychain-base-color" class="form-select" style="font-size: 0.70rem;">
                   <option value="#1e293b" selected>⬛ Obsidian Slate</option>
                   <option value="#0f172a">🖤 Midnight Black</option>
                   <option value="#ffffff">⚪ Pure White</option>
@@ -1781,8 +1834,7 @@
                 </select>
               </div>
             </div>
-
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px;">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 5px;">
               <div class="control-group">
                 <div class="control-label">
                   <span>Base Thickness</span>
@@ -1800,15 +1852,29 @@
             </div>
           </div>
 
-          <!-- Ring Wrap Subpanel -->
+          <!-- Ring Wrap Subpanel (US/EU Comfort-Fit Sizing + Signet Mode!) -->
           <div id="draw3d-ring-params" class="draw3d-subpanel" style="display: none;">
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+            <div class="control-group">
+              <label class="control-label" style="font-size: 0.68rem;">💍 Standard US / EU Ring Size</label>
+              <select id="draw3d-ring-size-preset" class="form-select" style="font-size: 0.70rem;">
+                <option value="15.7">US 5 / EU 49 (15.7mm)</option>
+                <option value="16.5">US 6 / EU 52 (16.5mm)</option>
+                <option value="17.3">US 7 / EU 54 (17.3mm)</option>
+                <option value="18.1" selected>US 8 / EU 57 (18.1mm)</option>
+                <option value="19.0">US 9 / EU 60 (19.0mm)</option>
+                <option value="19.8">US 10 / EU 62 (19.8mm)</option>
+                <option value="20.6">US 11 / EU 65 (20.6mm)</option>
+                <option value="21.4">US 12 / EU 67 (21.4mm)</option>
+                <option value="22.2">US 13 / EU 70 (22.2mm)</option>
+              </select>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 5px;">
               <div class="control-group">
                 <div class="control-label">
-                  <span>Ring Diameter</span>
-                  <span id="draw3d-ring-diam-val" class="control-label-value">18mm</span>
+                  <span>Inner Diameter</span>
+                  <span id="draw3d-ring-diam-val" class="control-label-value">18.1mm</span>
                 </div>
-                <input type="range" id="draw3d-ring-diam-slider" min="14" max="24" step="0.5" value="18" data-unit="mm">
+                <input type="range" id="draw3d-ring-diam-slider" min="14" max="24" step="0.1" value="18.1" data-unit="mm">
               </div>
               <div class="control-group">
                 <div class="control-label">
@@ -1819,15 +1885,16 @@
               </div>
             </div>
             <div class="control-group" style="margin-top: 4px;">
-              <label class="control-label">Relief Mode</label>
-              <select id="draw3d-ring-relief-mode" class="form-select" style="font-size: 0.72rem;">
-                <option value="emboss" selected>✨ Embossed (Raised 3D Outside)</option>
-                <option value="deboss">🖋️ Debossed (Engraved Groove Inside)</option>
+              <label class="control-label">Relief Style</label>
+              <select id="draw3d-ring-relief-mode" class="form-select" style="font-size: 0.70rem;">
+                <option value="emboss" selected>✨ Embossed (Raised 3D All Around)</option>
+                <option value="deboss">🖋️ Debossed (Engraved Groove)</option>
+                <option value="signet">👑 Front Signet Crest (Raised Top)</option>
               </select>
             </div>
           </div>
 
-          <!-- Lithophane Subpanel -->
+          <!-- Lithophane Subpanel (0° Flat to 360° Full Cylinder!) -->
           <div id="draw3d-lithophane-params" class="draw3d-subpanel" style="display: none;">
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
               <div class="control-group">
@@ -1835,7 +1902,7 @@
                   <span>Lamp Arc Angle</span>
                   <span id="draw3d-litho-arc-val" class="control-label-value">120°</span>
                 </div>
-                <input type="range" id="draw3d-litho-arc-slider" min="0" max="180" step="15" value="120" data-unit="°">
+                <input type="range" id="draw3d-litho-arc-slider" min="0" max="360" step="15" value="120" data-unit="°">
               </div>
               <div class="control-group">
                 <div class="control-label">
@@ -1845,6 +1912,7 @@
                 <input type="range" id="draw3d-litho-thick-slider" min="1.8" max="5.0" step="0.2" value="3.2" data-unit="mm">
               </div>
             </div>
+            <div style="font-size: 0.62rem; color: var(--text-muted); margin-top: 3px;">💡 Tip: Set 0° for Flat Nightlight, 120° for Desk Arch, or 360° for Full Cylinder Lampshade.</div>
           </div>
 
           <!-- Coin & Medal Subpanel -->
@@ -1853,9 +1921,9 @@
               <div class="control-group">
                 <div class="control-label">
                   <span>Coin Diameter</span>
-                  <span id="draw3d-coin-diam-val" class="control-label-value">40mm</span>
+                  <span id="draw3d-coin-diam-val" class="control-label-value">42mm</span>
                 </div>
-                <input type="range" id="draw3d-coin-diam-slider" min="25" max="60" step="2" value="40" data-unit="mm">
+                <input type="range" id="draw3d-coin-diam-slider" min="25" max="65" step="2" value="42" data-unit="mm">
               </div>
               <div class="control-group">
                 <div class="control-label">
@@ -1866,7 +1934,7 @@
               </div>
             </div>
             <div class="control-group" style="margin-top: 4px;">
-              <label style="display: flex; align-items: center; gap: 6px; font-size: 0.72rem; color: var(--text-secondary); cursor: pointer;">
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 0.70rem; color: var(--text-secondary); cursor: pointer;">
                 <input type="checkbox" id="draw3d-coin-ribbon-toggle">
                 <span>🎖️ Add Medal Ribbon Loop Top</span>
               </label>
@@ -1878,18 +1946,23 @@
             <div class="control-group">
               <div class="control-label">
                 <span>Crystalline Facet Density</span>
-                <span id="draw3d-origami-facet-val" class="control-label-value">28</span>
+                <span id="draw3d-origami-facet-val" class="control-label-value">22</span>
               </div>
-              <input type="range" id="draw3d-origami-facet-slider" min="14" max="60" step="2" value="28">
+              <input type="range" id="draw3d-origami-facet-slider" min="10" max="48" step="2" value="22">
             </div>
           </div>
 
-          <!-- Kinetic Spinner Subpanel -->
+          <!-- Kinetic Spinner Subpanel (Real 22.15mm 608 Bearing Bore + 3/4-Lobe Auto-Balance!) -->
           <div id="draw3d-spinner-params" class="draw3d-subpanel" style="display: none;">
             <div class="control-group" style="background: rgba(236, 72, 153, 0.05); border: 1px solid rgba(236, 72, 153, 0.25); border-radius: var(--radius-sm); padding: 8px;">
               <div class="control-label">
-                <span style="font-weight: 700; color: #f472b6;">🌪️ 608 Ball Bearing Core (22mm)</span>
+                <span style="font-weight: 700; color: #f472b6;">🌪️ Real 22.15mm 608 Bearing Bore</span>
               </div>
+              <select id="draw3d-spinner-lobes" class="form-select" style="font-size: 0.70rem; margin-top: 4px;">
+                <option value="3" selected>🌀 3-Lobe Auto-Balanced (120° Symmetrical)</option>
+                <option value="4">✳️ 4-Lobe Quad-Balanced (90° Symmetrical)</option>
+                <option value="0">🎨 Custom Freehand Silhouette (With 608 Bore)</option>
+              </select>
               <button type="button" id="btn-draw3d-spin-test" class="btn btn-primary btn-block btn-sm" style="margin-top: 6px; background: linear-gradient(135deg, #ec4899, #8b5cf6);">
                 <span>🌀 Spin Test (Kinetic Momentum)</span>
               </button>
@@ -1898,46 +1971,67 @@
 
           <!-- Jigsaw Puzzle Subpanel -->
           <div id="draw3d-puzzle-params" class="draw3d-subpanel" style="display: none;">
-            <div class="control-group">
-              <div class="control-label">
-                <span>🧩 3D Puzzle Explode Distance</span>
-                <span id="draw3d-puzzle-explode-val" class="control-label-value">0mm</span>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+              <div class="control-group">
+                <label class="control-label" style="font-size: 0.68rem;">Puzzle Grid</label>
+                <select id="draw3d-puzzle-grid" class="form-select" style="font-size: 0.70rem;">
+                  <option value="2">🧩 2×2 (4 Pieces)</option>
+                  <option value="3" selected>🧩 3×3 (9 Interlocking)</option>
+                  <option value="4">🧩 4×4 (16 Pieces)</option>
+                </select>
               </div>
-              <input type="range" id="draw3d-puzzle-explode-slider" min="0" max="40" step="1" value="0" data-unit="mm">
+              <div class="control-group">
+                <div class="control-label">
+                  <span>Explode View</span>
+                  <span id="draw3d-puzzle-explode-val" class="control-label-value">0mm</span>
+                </div>
+                <input type="range" id="draw3d-puzzle-explode-slider" min="0" max="45" step="1" value="0" data-unit="mm">
+              </div>
             </div>
           </div>
 
-          <!-- Audio Wave 4D Subpanel -->
+          <!-- Audio Wave 4D Subpanel (Live Mic + MP3/WAV FFT!) -->
           <div id="draw3d-audio-params" class="draw3d-subpanel" style="display: none;">
             <div class="control-group" style="background: rgba(16, 185, 129, 0.05); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: var(--radius-sm); padding: 8px;">
               <div class="control-label">
-                <span style="font-weight: 700; color: #34d399;">🎵 Audio Frequency Synthesis</span>
+                <span style="font-weight: 700; color: #34d399;">🎵 Real-Time Audio FFT Sculptor</span>
               </div>
-              <select id="draw3d-audio-preset" class="form-select" style="margin-top: 4px;">
+              <select id="draw3d-audio-preset" class="form-select" style="margin-top: 4px; font-size: 0.70rem;">
                 <option value="synthwave" selected>🎹 Synthwave Harmonic Ripple</option>
                 <option value="bass_drop">🔊 Sub-Bass Radial Pulse</option>
                 <option value="cyber_cymatics">🌊 Cyber Cymatic Nodes</option>
               </select>
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 6px;">
+                <button type="button" id="btn-draw3d-mic-toggle" class="btn btn-secondary btn-sm" style="font-size: 0.68rem; border-color: rgba(52, 211, 153, 0.45); color: #34d399;">🎤 Live Mic FFT</button>
+                <button type="button" id="btn-draw3d-audio-upload" class="btn btn-secondary btn-sm" style="font-size: 0.68rem;">🎵 MP3 / WAV</button>
+                <input type="file" id="draw3d-audio-file" accept="audio/*" style="display: none;">
+              </div>
             </div>
           </div>
 
-          <!-- Cookie Cutter Subpanel -->
+          <!-- Cookie Cutter + Matching Stamp Subpanel -->
           <div id="draw3d-cookie-params" class="draw3d-subpanel" style="display: none;">
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
               <div class="control-group">
                 <div class="control-label">
-                  <span>Cut Height</span>
-                  <span id="draw3d-cookie-height-val" class="control-label-value">15mm</span>
+                  <span>Blade Height</span>
+                  <span id="draw3d-cookie-height-val" class="control-label-value">16mm</span>
                 </div>
-                <input type="range" id="draw3d-cookie-height-slider" min="10" max="25" step="1" value="15" data-unit="mm">
+                <input type="range" id="draw3d-cookie-height-slider" min="10" max="26" step="1" value="16" data-unit="mm">
               </div>
               <div class="control-group">
                 <div class="control-label">
                   <span>Grip Flange</span>
-                  <span id="draw3d-cookie-lip-val" class="control-label-value">4.5mm</span>
+                  <span id="draw3d-cookie-lip-val" class="control-label-value">5.0mm</span>
                 </div>
-                <input type="range" id="draw3d-cookie-lip-slider" min="2" max="8" step="0.5" value="4.5" data-unit="mm">
+                <input type="range" id="draw3d-cookie-lip-slider" min="2.5" max="8" step="0.5" value="5.0" data-unit="mm">
               </div>
+            </div>
+            <div class="control-group" style="margin-top: 4px;">
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 0.70rem; color: var(--text-secondary); cursor: pointer;">
+                <input type="checkbox" id="draw3d-cookie-stamp-toggle" checked>
+                <span>🍪 Include Matching Inner Detail Stamp (Side-by-Side)</span>
+              </label>
             </div>
           </div>
 
@@ -1947,21 +2041,21 @@
               <div class="control-group">
                 <div class="control-label">
                   <span>Spiral Turns</span>
-                  <span id="draw3d-helix-turns-val" class="control-label-value">3.5</span>
+                  <span id="draw3d-helix-turns-val" class="control-label-value">3.5x</span>
                 </div>
                 <input type="range" id="draw3d-helix-turns-slider" min="1" max="8" step="0.5" value="3.5" data-unit="x">
               </div>
               <div class="control-group">
                 <label class="control-label">Strands</label>
-                <select id="draw3d-helix-strands" class="form-select" style="font-size: 0.72rem;">
-                  <option value="2" selected>🧬 DNA Double Helix</option>
+                <select id="draw3d-helix-strands" class="form-select" style="font-size: 0.70rem;">
+                  <option value="2" selected>🧬 DNA Double Helix + Rungs</option>
                   <option value="1">🌀 Single Vortex Spiral</option>
                 </select>
               </div>
             </div>
           </div>
 
-          <!-- Lathe Fluting Subpanel -->
+          <!-- Hollow Lathe Vessel Subpanel -->
           <div id="draw3d-lathe-params" class="draw3d-subpanel" style="display: none;">
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
               <div class="control-group">
@@ -1969,7 +2063,7 @@
                   <span>Spiral Flutes</span>
                   <span id="draw3d-lathe-flutes-val" class="control-label-value">0</span>
                 </div>
-                <input type="range" id="draw3d-lathe-flutes-slider" min="0" max="16" step="1" value="0">
+                <input type="range" id="draw3d-lathe-flutes-slider" min="0" max="18" step="1" value="0">
               </div>
               <div class="control-group">
                 <div class="control-label">
@@ -1979,37 +2073,49 @@
                 <input type="range" id="draw3d-lathe-twist-slider" min="-2.0" max="2.0" step="0.2" value="0.0">
               </div>
             </div>
+            <div class="control-group" style="margin-top: 5px;">
+              <div class="control-label">
+                <span>Hollow Wall Thickness</span>
+                <span id="draw3d-lathe-wall-val" class="control-label-value">3.2mm</span>
+              </div>
+              <input type="range" id="draw3d-lathe-wall-slider" min="2.0" max="6.0" step="0.2" value="3.2" data-unit="mm">
+            </div>
           </div>
 
-          <!-- Dual Sketch Morph 4D Subpanel -->
+          <!-- Dual Sketch Morph 4D + Time-Slice Loft Statue Subpanel -->
           <div id="draw3d-dualmorph-params" class="draw3d-subpanel" style="display: none;">
             <div class="control-group" style="background: rgba(139, 92, 246, 0.05); border: 1px solid rgba(139, 92, 246, 0.25); border-radius: var(--radius-sm); padding: 8px;">
               <div class="control-label">
                 <span style="font-weight: 700; color: #a78bfa;">🎬 4D Dual-Sketch Keyframes</span>
               </div>
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px;">
-                <button type="button" id="btn-draw3d-capture-frame-a" class="btn btn-secondary btn-sm" style="font-size: 0.68rem;">📸 Set Frame A (Current)</button>
-                <button type="button" id="btn-draw3d-capture-frame-b" class="btn btn-secondary btn-sm" style="font-size: 0.68rem;">📸 Set Frame B (Current)</button>
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 5px;">
+                <button type="button" id="btn-draw3d-capture-frame-a" class="btn btn-secondary btn-sm" style="font-size: 0.66rem;">📸 Set Frame A</button>
+                <button type="button" id="btn-draw3d-capture-frame-b" class="btn btn-secondary btn-sm" style="font-size: 0.66rem;">📸 Set Frame B</button>
               </div>
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px;">
-                <button type="button" id="btn-draw3d-morph-preset-1" class="btn btn-secondary btn-sm" style="font-size: 0.68rem; color: #a78bfa;">💖 Heart ➔ ⭐ Star</button>
-                <button type="button" id="btn-draw3d-morph-preset-2" class="btn btn-secondary btn-sm" style="font-size: 0.68rem; color: #a78bfa;">🧸 Teddy ➔ 🌀 Spiral</button>
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 5px;">
+                <button type="button" id="btn-draw3d-morph-preset-1" class="btn btn-secondary btn-sm" style="font-size: 0.66rem; color: #a78bfa;">💖 Heart ➔ ⭐ Star</button>
+                <button type="button" id="btn-draw3d-morph-preset-2" class="btn btn-secondary btn-sm" style="font-size: 0.66rem; color: #a78bfa;">🧸 Teddy ➔ 🦋 Wings</button>
               </div>
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 0.68rem; color: #ddd6fe; cursor: pointer; margin-top: 6px;">
+                <input type="checkbox" id="draw3d-dualmorph-loft-toggle">
+                <span>🗿 Solid 4D Time-Slice Loft Statue (A Base ➔ B Top)</span>
+              </label>
             </div>
           </div>
 
+          <!-- Multi-Stroke Neon Tube & LED Channel Subpanel -->
           <div id="draw3d-tube-params" class="draw3d-subpanel" style="display: none;">
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
               <div class="control-group">
                 <div class="control-label">
                   <span data-i18n="tubeRadiusLabel">Radius (mm)</span>
-                  <span id="draw3d-tuberadius-val" class="control-label-value">3.5mm</span>
+                  <span id="draw3d-tuberadius-val" class="control-label-value">3.2mm</span>
                 </div>
-                <input type="range" id="draw3d-tuberadius-slider" min="1.0" max="10.0" step="0.5" value="3.5" data-unit="mm">
+                <input type="range" id="draw3d-tuberadius-slider" min="1.2" max="9.0" step="0.4" value="3.2" data-unit="mm">
               </div>
               <div class="control-group">
                 <label class="control-label" data-i18n="tubeProfileLabel">Profile Shape</label>
-                <select id="draw3d-tube-profile" class="form-select" style="font-size: 0.72rem;">
+                <select id="draw3d-tube-profile" class="form-select" style="font-size: 0.70rem;">
                   <option value="round" selected>⭕ Round Pipe</option>
                   <option value="square">⬛ Square Tube</option>
                   <option value="star">⭐ Star Extrusion</option>
@@ -2017,51 +2123,120 @@
                 </select>
               </div>
             </div>
+            <div class="control-group" style="margin-top: 4px;">
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 0.70rem; color: var(--text-secondary); cursor: pointer;">
+                <input type="checkbox" id="draw3d-neon-backing-toggle">
+                <span>🪧 Add Clear Acrylic Wall-Mount Backing Plate</span>
+              </label>
+            </div>
           </div>
 
+          <!-- 4D Temporal Controls + Freeze-to-Print Scrubber -->
           <div id="draw3d-4d-params" class="draw3d-subpanel" style="display: none;">
             <div class="control-group" style="background: rgba(139, 92, 246, 0.05); border: 1px solid rgba(139, 92, 246, 0.25); border-radius: var(--radius-sm); padding: 8px;">
               <div class="control-label">
                 <span style="font-weight: 700; color: #a78bfa;" data-i18n="morph4dTypeLabel">⏳ 4D Temporal Dynamics</span>
               </div>
-              <select id="draw3d-4d-morph-type" class="form-select" style="margin-top: 4px;">
+              <select id="draw3d-4d-morph-type" class="form-select" style="margin-top: 4px; font-size: 0.70rem;">
                 <option value="pulse" selected>🫀 Biological Pulse (Breathing Organism)</option>
                 <option value="cymatic_wave">🌊 Cymatic Harmonic Wave (Ferrofluid)</option>
                 <option value="temporal_growth">🌿 Temporal 4D Growth (Crystal Bloom)</option>
+                <option value="twist_vortex">🌀 Quantum Torsion Vortex</option>
               </select>
-
-              <div class="control-label" style="margin-top: 8px;">
-                <span data-i18n="morph4dSpeedLabel">4D Time Velocity</span>
-                <span id="draw3d-4d-speed-val" class="control-label-value">1.0x</span>
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px;">
+                <div>
+                  <div class="control-label">
+                    <span data-i18n="morph4dSpeedLabel">4D Speed</span>
+                    <span id="draw3d-4d-speed-val" class="control-label-value">1.0x</span>
+                  </div>
+                  <input type="range" id="draw3d-4d-speed-slider" min="0.2" max="3.0" step="0.1" value="1.0" data-unit="x">
+                </div>
+                <div>
+                  <div class="control-label">
+                    <span>4D Scrubber</span>
+                    <span id="draw3d-4d-scrub-val" class="control-label-value">35%</span>
+                  </div>
+                  <input type="range" id="draw3d-4d-scrub-slider" min="0" max="100" step="1" value="35">
+                </div>
               </div>
-              <input type="range" id="draw3d-4d-speed-slider" min="0.2" max="3.0" step="0.1" value="1.0" data-unit="x">
+              <button type="button" id="btn-draw3d-4d-pause" class="btn btn-secondary btn-block btn-sm" style="margin-top: 6px; font-size: 0.68rem; border-color: rgba(167, 139, 250, 0.45); color: #c4b5fd;">
+                ❄️ Freeze 4D Frame (For 3D Print)
+              </button>
+            </div>
+          </div>
+
+          <!-- NEW Mode 20: Mirrored Wax Seal Subpanel -->
+          <div id="draw3d-wax-params" class="draw3d-subpanel" style="display: none;">
+            <div class="control-group" style="background: rgba(245, 158, 11, 0.06); border: 1px solid rgba(245, 158, 11, 0.25); border-radius: var(--radius-sm); padding: 7px;">
+              <div class="control-label">
+                <span style="color: #fbbf24; font-weight: 700;">🔥 Auto-Mirrored Wax Stamp Die</span>
+                <span id="draw3d-wax-diam-val" class="control-label-value">30mm</span>
+              </div>
+              <input type="range" id="draw3d-wax-diam-slider" min="20" max="45" step="2" value="30" data-unit="mm">
+              <div style="font-size: 0.62rem; color: var(--text-muted); margin-top: 2px;">Engraving is automatically horizontally mirrored so hot wax impressions read correctly!</div>
+            </div>
+          </div>
+
+          <!-- NEW Mode 21: Articulated Flexi Toy Subpanel -->
+          <div id="draw3d-flexi-params" class="draw3d-subpanel" style="display: none;">
+            <div class="control-group" style="background: rgba(16, 185, 129, 0.06); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: var(--radius-sm); padding: 7px;">
+              <div class="control-label">
+                <span style="color: #34d399; font-weight: 700;">🦎 Articulated Hinge Segments</span>
+                <span id="draw3d-flexi-segs-val" class="control-label-value">5</span>
+              </div>
+              <input type="range" id="draw3d-flexi-segs-slider" min="3" max="8" step="1" value="5">
+              <div style="font-size: 0.62rem; color: var(--text-muted); margin-top: 2px;">Print-in-place flexi joints sliced through your sketch — zero assembly required!</div>
+            </div>
+          </div>
+
+          <!-- NEW Mode 23: Pierced Shadow-Caster Gobo Lantern Subpanel -->
+          <div id="draw3d-lantern-params" class="draw3d-subpanel" style="display: none;">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+              <div class="control-group">
+                <div class="control-label">
+                  <span>Lantern Radius</span>
+                  <span id="draw3d-lantern-rad-val" class="control-label-value">34mm</span>
+                </div>
+                <input type="range" id="draw3d-lantern-rad-slider" min="24" max="54" step="2" value="34" data-unit="mm">
+              </div>
+              <div class="control-group">
+                <div class="control-label">
+                  <span>Lantern Height</span>
+                  <span id="draw3d-lantern-height-val" class="control-label-value">78mm</span>
+                </div>
+                <input type="range" id="draw3d-lantern-height-slider" min="50" max="120" step="4" value="78" data-unit="mm">
+              </div>
             </div>
           </div>
 
           <!-- Material Finish Selector -->
           <div class="control-group" style="margin-top: 6px;">
-            <label class="control-label" data-i18n="drawMaterialLabel">Material Finish & Shader</label>
+            <label class="control-label" data-i18n="drawMaterialLabel">Material Finish &amp; Shader</label>
             <select id="draw3d-material-finish" class="form-select" style="font-size: 0.72rem;">
-              <option value="glossy" selected>✨ Glossy PBR Studio</option>
+              <option value="glossy" selected>✨ Glossy Clearcoat PBR Studio</option>
               <option value="gold_24k">👑 24K Pure Jewelry Gold</option>
               <option value="silver_925">💍 925 Sterling Silver</option>
               <option value="rose_gold">💖 18K Luxury Rose Gold</option>
               <option value="emerald_gem">💎 Emerald Crystal Gem</option>
               <option value="ruby_gem">🔴 Ruby Red Faceted Gem</option>
               <option value="obsidian_gem">🖤 Volcanic Obsidian Crystal</option>
-              <option value="mylar_silver">🫧 Mylar Silver Foil (Jeff Koons Balloon)</option>
+              <option value="mylar_silver">🫧 Mylar Silver Foil (Balloon Art)</option>
               <option value="mylar_gold">👑 Luxury Gold Foil Balloon</option>
               <option value="mylar_rosegold">💖 Rose Gold Metallic Foil</option>
               <option value="iridescent">🌈 Holographic Iridescent Sheen</option>
               <option value="neon_glow">💡 Neon Glow Luminescent</option>
               <option value="ceramic">🏺 Glazed Ceramic Pottery</option>
               <option value="crystal">💎 Transparent Crystal Glass</option>
+              <option value="wood_walnut">🪵 Turned Walnut Wood</option>
               <option value="clay">🧸 Soft Matte Clay</option>
             </select>
           </div>
 
+          <!-- Live Watertight Specs Card -->
+          <div id="draw3d-specs-card" style="background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(56, 189, 248, 0.28); border-radius: var(--radius-sm); padding: 7px; margin-top: 6px;"></div>
+
           <!-- Action & Export Suite -->
-          <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 8px;">
+          <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 7px;">
             <button type="button" id="btn-generate-draw3d" class="btn btn-primary btn-block">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
               <span data-i18n="btnBuildDraw3D">Generate 3D / 4D Model</span>
@@ -6646,6 +6821,7 @@
   <script src="js/cadInspector.js?v=35.0"></script>
   <script src="js/reliefMeshCore.js?v=38.0"></script>
   <script src="js/generators.js?v=38.0"></script>
+  <script src="js/draw3dCore.js?v=42.0"></script>
   <script src="js/draw3dEngine.js?v=35.0"></script>
   <script src="js/arEngine.js?v=35.0"></script>
   <script src="js/papercraftEngine.js?v=35.0"></script>
@@ -6654,7 +6830,8 @@
   <script src="js/dungeonEngine.js?v=35.0"></script>
   <script src="js/converters.js?v=38.0"></script>
   <script src="js/viewer.js?v=41.1"></script>
-  <script src="js/app.js?v=41.0"></script>
+  <script src="js/app.js?v=42.0"></script>
+  <script src="js/draw3dStudioEngine.js?v=42.0"></script>
   <script src="js/photoArCore.js?v=41.1"></script>
   <script src="js/photoArEngine.js?v=41.1"></script>
 
